@@ -1304,42 +1304,59 @@ function pintarPregunta(i) {
   $('#reg-ayuda').textContent = p.h;
 }
 
+// Hace una pregunta del registro hasta tener una respuesta confirmada
+async function preguntarRegistro(i, intro = '') {
+  estadoRegistro.paso = i;
+  const p = PREGUNTAS_REGISTRO[i];
+  pintarPregunta(i);
+  limpiarZona(zonaActiva());
+  await hablar(intro + `${p.q} ${p.h}`);
+  while (true) {
+    const r = await pedirRespuesta({ etiqueta: 'O escriba su respuesta' });
+    const valor = limpiarRespuesta(p.clave, r.texto);
+    if (!valor) { await hablar('Disculpe, no alcancé a entender. Vamos de nuevo.'); continue; }
+    if (r.escrito) { estadoRegistro.respuestas[p.clave] = valor; return; }
+    const z = zonaActiva();
+    if (z) mostrarOido(z, 'Usted dijo:', valor, false);
+    const leido = p.clave === 'telefono'
+      ? (valor === 'ninguno' ? 'Entendí que no quiere dejar un número.' : `Anoté el número ${valor.slice(3).split('').join(' ')}.`)
+      : `Escuché: ${valor}.`;
+    await hablar(p.clave === 'clave' ? 'Anoté su palabra clave. ¿Está bien?' : `${leido} ¿Está bien?`);
+    if (await confirmar({ si: 'Sí, está bien', no: 'Repetir' })) { estadoRegistro.respuestas[p.clave] = valor; return; }
+    limpiarZona(zonaActiva());
+    await hablar(`Bueno, de nuevo. ${p.q}`);
+  }
+}
+
 async function flujoRegistro(g) {
   for (let i = estadoRegistro.paso; i < PREGUNTAS_REGISTRO.length; i++) {
-    estadoRegistro.paso = i;
-    const p = PREGUNTAS_REGISTRO[i];
-    pintarPregunta(i);
-    limpiarZona(zonaActiva());
-    await hablar((i === 0 ? 'Le doy la bienvenida a SABERES. ' : '') + `${p.q} ${p.h}`);
-    while (true) {
-      const r = await pedirRespuesta({ etiqueta: 'O escriba su respuesta' });
-      const valor = limpiarRespuesta(p.clave, r.texto);
-      if (!valor) { await hablar('Disculpe, no alcancé a entender. Vamos de nuevo.'); continue; }
-      if (r.escrito) { estadoRegistro.respuestas[p.clave] = valor; break; }
-      const z = zonaActiva();
-      if (z) mostrarOido(z, 'Usted dijo:', valor, false);
-      const leido = p.clave === 'telefono'
-        ? (valor === 'ninguno' ? 'Entendí que no quiere dejar un número.' : `Anoté el número ${valor.slice(3).split('').join(' ')}.`)
-        : `Escuché: ${valor}.`;
-      await hablar(p.clave === 'clave' ? 'Anoté su palabra clave. ¿Está bien?' : `${leido} ¿Está bien?`);
-      if (await confirmar({ si: 'Sí, está bien', no: 'Repetir' })) { estadoRegistro.respuestas[p.clave] = valor; break; }
-      limpiarZona(zonaActiva());
-      await hablar(`Bueno, de nuevo. ${p.q}`);
-    }
+    await preguntarRegistro(i, i === 0 ? 'Le doy la bienvenida a SABERES. ' : '');
   }
-  $('#reg-pregunta').textContent = 'Un momento, estoy armando su perfil…';
-  $('#reg-ayuda').textContent = '';
+  const armando = () => {
+    $('#reg-pregunta').textContent = 'Un momento, estoy armando su perfil…';
+    $('#reg-ayuda').textContent = '';
+  };
+  armando();
   let datos;
   while (true) {
     datos = await pensar(post('/api/registro', { respuestas: estadoRegistro.respuestas }));
     vigente(g);
     if (datos && !datos.error) break;
+    // El servidor rechazó una respuesta (p. ej. palabra clave repetida): se vuelve a preguntar solo esa
+    const i = PREGUNTAS_REGISTRO.findIndex(p => p.clave === datos?.campo);
+    if (i >= 0) {
+      delete estadoRegistro.respuestas[datos.campo];
+      await preguntarRegistro(i, `${datos.error} `);
+      vigente(g);
+      armando();
+      continue;
+    }
     // Sus respuestas quedan guardadas: no tiene que contestar todo de nuevo
     $('#reg-pregunta').textContent = datos?.error || 'No pude crear su perfil.';
     await hablar(`${$('#reg-pregunta').textContent} Sus respuestas quedaron anotadas.`);
     const otraVez = await confirmar({ si: 'Intentar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozSi: ['intent', 'de nuevo', 'otra vez'], vozNo: ['volver', 'inicio'] });
     if (!otraVez) return abrir('bienvenida');
-    $('#reg-pregunta').textContent = 'Un momento, estoy armando su perfil…';
+    armando();
   }
   usuario = Object.assign({ oficio: estadoRegistro.respuestas.oficio, sueno: estadoRegistro.respuestas.sueno }, datos);
   pintarBarraUsuario();

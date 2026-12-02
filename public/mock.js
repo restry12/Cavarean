@@ -333,6 +333,11 @@
   // ---------- Endpoints simulados ----------
   function registro({ respuestas = {} }) {
     const r = respuestas;
+    const clave = String(r.clave || '').toLowerCase();
+    const mismoNombre = (u) => norm(u.nombre) === norm(r.nombre || '');
+    if (clave && usuarios.some(u => mismoNombre(u) && u.palabra_clave === clave)) {
+      return { error: 'Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor.', campo: 'clave' };
+    }
     const u = {
       id: 'u-' + Date.now().toString(36),
       nombre: r.nombre || 'Amigo',
@@ -341,7 +346,7 @@
       sueno: r.sueno || '',
       intereses: r.aprender ? [r.aprender] : [],
       saberes: r.ensenar ? [r.ensenar] : [],
-      palabra_clave: String(r.clave || '').toLowerCase(),
+      palabra_clave: clave,
       telefono: r.telefono && r.telefono !== 'ninguno' ? r.telefono : '',
       ensenados: 0
     };
