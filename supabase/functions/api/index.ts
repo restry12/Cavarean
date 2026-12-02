@@ -1,5 +1,7 @@
 // =========================================================
-// SABERES · Backend (Supabase Edge Function "api")
+// SABERES · Backend de REFERENCIA (versión de la hackatón, Supabase Edge Function)
+// ⚠️ Ya no está desplegado. El contrato vigente está en docs/API.md: esta versión
+// NO tiene tokens de sesión ni /publicar, y guarda la palabra clave sin hash.
 // Atiende todos los /api/* que usa el frontend. Los datos viven en
 // Postgres (tablas usuarios y guias, con RLS: solo esta función entra).
 // La IA se usa solo en /ensenar (ordenar) y /ayuda (explicar).
@@ -7,7 +9,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { ordenarGuia, explicarPaso, responderPregunta, tipoNombre } from "./ia.js";
 import { avisarGracias } from "./avisos.js";
-import { hayVoz, sintetizar } from "./voz.js";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -341,14 +342,6 @@ async function aprendi(body: any, req: Request) {
   }, req);
 }
 
-// ---------- Voz (Mistral Voxtral) ----------
-// Devuelve MP3. Si no hay voz, 503 y el frontend usa la del navegador.
-async function voz({ texto }: any) {
-  if (!hayVoz()) return json({ error: "Voz no configurada." }, 503);
-  const audio = await sintetizar(texto);
-  return new Response(audio, { headers: { ...CORS, "Content-Type": "audio/mpeg" } });
-}
-
 // ---------- Enrutador ----------
 // deno-lint-ignore no-explicit-any
 const RUTAS: Record<string, (body: any, req: Request) => Promise<Response>> = {
@@ -362,7 +355,6 @@ const RUTAS: Record<string, (body: any, req: Request) => Promise<Response>> = {
   "POST /agradecer": agradecer,
   "POST /certificados": certificados,
   "POST /aprendi": aprendi,
-  "POST /voz": voz,
   "GET /guias": async () => json(await leerGuias()),
 };
 

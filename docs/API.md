@@ -1,0 +1,242 @@
+# SABERES · Contrato del backend
+
+Este documento dice **qué tiene que responder el backend** para que la página funcione sin tocar el frontend.
+El frontend (`public/app.js`) ya está listo para este contrato; el modo simulado (`public/mock.js`, se abre con `/?mock=1`) lo imita y sirve como ejemplo vivo de cada respuesta.
+
+## Cómo se conecta
+
+```
+Navegador ──► Vercel (public/ + api/[ruta].js)  ──► SABERES_API + /api/<ruta> ──► backend
+              o server.js en local
+```
+
+1. El backend expone las rutas de abajo bajo **`/api/<ruta>`**.
+2. Se pone la URL del backend en **`SABERES_API`** (sin `/api` al final), por ejemplo `https://api-saberes.onrender.com`:
+   - **Producción (Vercel):** Vercel → proyecto → *Settings → Environment Variables* → `SABERES_API`, y luego *Redeploy*. No hay que tocar código.
+   - **Local:** en `.env`, y `npm start` (`GET /salud` dice si hay backend configurado).
+
+Los dos usan el mismo código de reenvío (`lib/reenviar.js`): en Vercel lo llama `api/[ruta].js`; en local, `server.js`.
+
+El proxy reenvía tal cual el cuerpo, `Content-Type`, `Authorization` y `X-Forwarded-For` (IP real de la persona), y espera hasta **30 s**. El navegador espera hasta **25 s**: cualquier ruta con IA debe responder antes (con respaldo sin IA si se pasa del tiempo).
+Como el navegador habla solo con el proxy (mismo dominio), **no hace falta CORS** en el backend (si se agrega, restringirlo al dominio del frontend; nunca `*`).
+
+## Reglas generales
+
+- Todo es JSON (`Content-Type: application/json`), salvo `/api/voz`.
+- **Errores:** `{ "error": "texto para leerle a la persona" }` con status 4xx. El frontend **lee ese texto en voz alta**, así que debe ser corto, amable y en "usted" (ej. *"No encontré una cuenta con ese nombre y esa palabra clave."*). Nunca mensajes técnicos.
+- **5xx o sin respuesta:** el frontend muestra *"Sin conexión"* y ofrece reintentar. Nunca inventa datos.
+- **Sesión:** `registro` y `entrar` devuelven un `token`. Desde ahí el frontend manda `Authorization: Bearer <token>` en **todas** las llamadas. Si el token no sirve → **401**, y el frontend le pide a la persona entrar de nuevo.
+- **Nunca** confiar en un `usuarioId` que venga en el cuerpo: la persona se identifica **solo por el token**.
+- **Nunca** devolver `palabra_clave` (ni su hash) al navegador.
+
+## Datos
+
+### Usuario (lo que se devuelve al navegador)
+```json
+{
+  "id": "u-1a2b3c", "token": "solo en registro/entrar",
+  "nombre": "Rosa Pérez", "comuna": "Maipú", "edad": 72,
+  "oficio": "Costurera", "sueno": "Ser profesora",
+  "intereses": ["hacer videollamadas"], "saberes": ["pan amasado"],
+  "telefono": "+56912345678 o vacío (la pantalla promete el WhatsApp solo si hay número)",
+  "ensenados": 1,
+  "leccion": true,
+  "bienvenida": "solo en registro: texto que se le lee (ver abajo)"
+}
+```
+Se guarda además (sin devolverlo nunca): `palabra_clave` **con hash** (bcrypt/scrypt/argon2). El `telefono` solo se devuelve a su dueña (en registro/entrar), nunca dentro de una guía.
+
+`leccion`: `true` si ya compartió al menos una lección de vida (la pantalla *Mi historia* lo muestra como logrado).
+
+### Guía
+```json
+{
+  "id": "g-1a2b3c", "titulo": "Pan amasado", "categoria": "cocina",
+  "autor": "Rosa Pérez", "autorId": "u-1a2b3c", "edad": 72, "comuna": "Maipú", "foto": null,
+  "materiales": ["Harina", "Manteca"],
+  "pasos": ["Ponga la harina en el mesón…", "…"],
+  "ayudas": ["el mismo paso explicado más simple, uno por paso", "…"],
+  "consejos": ["…"], "advertencias": ["…"],
+  "claves": ["pan", "amasado", "harina"],
+  "riesgo": "bajo | alto",
+  "estado": "borrador | en revisión | publicada",
+  "aprendieron": 34,
+  "resumen_voz": "Muy bien, Rosa. Ordené su guía «Pan amasado» en 6 pasos."
+}
+```
+- `categoria`: `cocina | oficios | huerto | hogar | digital | historias`.
+- `ayudas` tiene el **mismo largo** que `pasos`.
+- Ciclo de vida: `ensenar` la crea como **borrador** → la autora toca "Publicar" → `publicar` la deja **publicada** (o **en revisión** si `riesgo = "alto"`) → una persona del equipo la aprueba.
+  - Mientras es borrador, `estado` puede devolverse como `"en revisión"` cuando `riesgo = "alto"` (la pantalla avisa que será revisada) o `"borrador"`.
+  - Borradores no publicados en 24 h se pueden borrar.
+
+### Certificado
+```json
+{ "id": "c-…", "codigo": "SAB-1A2B3C4D", "guiaId": "g-…", "usuarioId": "u-… o null",
+  "aprendiz": "Tomás", "cursoTitulo": "Pan amasado", "autor": "Rosa Pérez", "emitidoEn": "2026-12-02T15:00:00Z" }
+```
+Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (con sesión) o `navegador:<uuid>` (vista pública, guardado en el navegador).
+
+## Rutas
+
+| Ruta | Sesión | IA |
+|---|---|---|
+| `POST /api/registro` | — | no |
+| `POST /api/entrar` | — | no |
+| `GET /api/guias` | opcional | no |
+| `POST /api/buscar` | — | no |
+| `POST /api/ayuda` | — | **sí** |
+| `POST /api/ensenar` | **obligatoria** | **sí** |
+| `POST /api/publicar` | **obligatoria** | no |
+| `POST /api/descartar` | **obligatoria** | no |
+| `POST /api/completar` | opcional | no (WhatsApp) |
+| `POST /api/agradecer` | — | no (WhatsApp) |
+| `POST /api/certificados` | opcional | no |
+| `GET /api/gracias` | **obligatoria** | no |
+| `GET /api/lecciones` | — | no |
+| `POST /api/lecciones` | **obligatoria** | **sí** |
+| `POST /api/publicar-leccion` | **obligatoria** | no |
+| `POST /api/voz` | — | opcional |
+
+### `POST /api/registro`
+```json
+{ "respuestas": { "nombre": "rosa pérez", "comuna": "maipú", "oficio": "Costurera", "sueno": "Ser profesora",
+                  "ensenar": "pan amasado", "telefono": "+56912345678 | ninguno", "clave": "clavel" } }
+```
+→ Usuario + `token` + `bienvenida`. Reglas:
+- `nombre` obligatorio (`400 { error: "Me faltó su nombre." }`). Nombre y comuna con mayúscula inicial ("de", "la", "y" en minúscula).
+- `telefono`: `"ninguno"` = no dejó número → guardar vacío. Aceptar `9XXXXXXXX`, `569…`, `+569…` y normalizar a `+569XXXXXXXX`.
+- `clave`: una palabra, minúsculas, sin puntuación. Guardar **solo el hash**.
+- `bienvenida` (se lee en voz alta): `"Así quedó su perfil: Rosa Pérez, de Maipú. Se dedicó a costurera y soñaba con ser profesora. Puede enseñar pan amasado. ¿Está todo bien?"`
+- Límite: ~5 registros por IP por hora.
+
+### `POST /api/entrar`
+```json
+{ "nombre": "Rosa", "clave": "clavel" }
+```
+→ Usuario + `token`, o `404 { error: "No encontré una cuenta con ese nombre y esa palabra clave." }`.
+- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → probar cada palabra contra el hash).
+- **Límite de intentos:** ~10 por IP cada 10 min (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
+- Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
+
+### `GET /api/guias`
+→ `Guía[]`, **más nuevas primero**. Publicadas + en revisión ya enviadas (el frontend esconde las "en revisión" en las listas públicas). Con token, incluir también los **borradores de esa persona**. Nunca los borradores de otros.
+
+### `POST /api/buscar`
+```json
+{ "pregunta": "quiero aprender a hacer pan" }
+```
+→ La guía publicada que mejor calce, o `{ "error": "Todavía no tengo una guía sobre eso." }` (status 200 o 404).
+Sin IA: palabras en común con `titulo`, `categoria` y `claves`, ignorando "quiero, aprender, como, hacer, para…" (ver `buscar()` en `supabase/functions/api/index.ts`).
+
+### `POST /api/ayuda` (IA)
+Dos usos:
+```json
+{ "guia": { "id": "g-…" }, "paso": "Ponga la harina…", "duda": "No entendí" }
+{ "guia": { "id": "g-…" }, "paso": "", "duda": "¿Puedo usar aceite en vez de manteca?" }
+```
+→ `{ "texto": "…" }` y, en preguntas, opcionalmente `"guiaRelacionada": { "id", "titulo", "autor" }`.
+- **Usar la guía guardada en la base** (buscarla por `guia.id`), nunca la que manda el navegador.
+- Con `paso`: `explicarPaso()`. Sin `paso`: `responderPregunta()` con hasta 2 guías relacionadas. Ambas en `supabase/functions/api/ia.js`.
+- Si la IA falla, respaldo sin IA (la `ayuda` guardada de ese paso). Nunca dejar a la persona sin respuesta.
+
+### `POST /api/ensenar` (IA, sesión obligatoria)
+```json
+{ "relato": "Ya, mijo, mire: primero se pone la harina…" }
+```
+→ Guía en **borrador**, con `resumen_voz`.
+- Relato: máx. 6000 caracteres; menos de 4 palabras → `400 { error: "El relato es muy corto." }`.
+- `ordenarGuia(relato, nombre)` de `ia.js` (ya valida: no inventa números, sin teléfonos ni links).
+- Además de la IA, marcar `riesgo = "alto"` si el relato o el título calzan con la lista `DELICADO` (gas, electricidad, remedios, escaleras…) y agregar una advertencia si no tiene.
+- Si la IA falla: `guiaSinIA()` (divide el relato en frases).
+- Límite: ~10 por persona por hora (la IA cuesta).
+
+### `POST /api/publicar` (sesión obligatoria)
+```json
+{ "id": "g-…" }
+```
+→ `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo la autora y solo si está en borrador. Suma 1 a `ensenados` de la autora.
+
+### `POST /api/descartar` (sesión obligatoria)
+```json
+{ "id": "g-…" }
+```
+→ `{ "ok": true }`. Borra la guía solo si es de esa persona y nadie ha aprendido con ella (`aprendieron = 0`). Se llama cuando la autora elige "Cambiar algo".
+
+### `POST /api/completar`
+```json
+{ "guiaId": "g-…", "aprendiz": "Tomás", "propietarioClave": "navegador:…", "mensaje": "¡Me quedó rico!", "agradecer": true }
+```
+→ `{ "ok": true, "aprendieron": 35, "certificado": Certificado, "yaEmitido": false }`.
+- Con token, el nombre del certificado sale **de la cuenta**, no de `aprendiz`.
+- Si ya existía certificado para (`guiaId`, `propietarioClave`) → devolverlo con `yaEmitido: true` y **no** sumar.
+- Sumar `aprendieron` como máximo **1 vez por IP y guía cada 10 min** (en una transacción: dos toques simultáneos no cuentan doble).
+- Si `agradecer` y sí sumó → WhatsApp al autor (ver abajo), **sin esperar** a que se envíe para responder.
+
+### `POST /api/agradecer`
+```json
+{ "guiaId": "g-…", "aprendiz": "Rosa", "mensaje": "¡Gracias por enseñarme!" }
+```
+→ `{ "ok": true }`. Manda el WhatsApp con el total actual (solo sale si es hito). Limitar por IP.
+
+### `POST /api/certificados`
+```json
+{ "propietarioClave": "usuario:u-… | navegador:…" }
+```
+→ `Certificado[]`, más nuevos primero. Si la clave es `usuario:<id>`, exigir que el token sea de ese usuario.
+
+### `GET /api/gracias` (sesión obligatoria)
+Los agradecimientos que recibió la persona (se muestran en *Inicio* y en *Mis guías y gracias*).
+→ `Gracia[]`, más nuevos primero:
+```json
+[{ "nombre": "Tomás", "edad": 19, "comuna": "La Florida", "guia": "Pan amasado",
+   "mensaje": "Me quedó igual al de mi abuela.", "cuando": "2026-12-02T15:00:00Z" }]
+```
+- Se guarda uno cada vez que `completar` (con `agradecer: true`) o `agradecer` reciben un `mensaje` para una guía de esta persona. `edad` y `comuna` son opcionales (solo si quien aprende tiene cuenta).
+- `mensaje` con el mismo filtro que el WhatsApp: máx. 200 caracteres, sin links ni teléfonos.
+- `cuando` en ISO; el frontend lo muestra como "Hoy", "Ayer", "Lunes"…
+
+### Lecciones de vida
+Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena en 4 partes y, si ella quiere, se comparte en *Por experiencia*.
+
+**`POST /api/lecciones`** (sesión obligatoria, IA) `{ "relato": "…" }` → lección en **borrador**:
+```json
+{ "id": "l-…", "titulo": "Lento también se llega", "situacion": "…", "hice": "…", "aprendi": "…", "consejo": "…",
+  "etiquetas": ["Estudio y trabajo"], "autor": "Rosa Muñoz", "edad": 72, "comuna": "Puente Alto" }
+```
+- `etiquetas[0]` debe ser una de: `Estudio y trabajo`, `Primera generación`, `Cambié de rumbo`, `Cuidé a mi familia`.
+- El título, con las palabras de la persona. Mismas reglas que `ensenar`: no inventar, sin links ni teléfonos. Respaldo sin IA: ver `armarLeccion()` en `public/mock.js`.
+
+**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…" }` → `{ "ok": true }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
+
+**`GET /api/lecciones`** → lecciones publicadas, más nuevas primero:
+```json
+[{ "id": "l-…", "autor": "Héctor", "edad": 75, "comuna": "Temuco", "titulo": "Empecé de cero a los 50",
+   "etiqueta": "Cambié de rumbo", "resumen": "(= situacion)", "consejo": "…", "minutos": "3 min", "nueva": true }]
+```
+`nueva: true` en las de los últimos 7 días.
+
+### `POST /api/voz` (opcional)
+`{ "texto": "…" }` → audio (`audio/mpeg`). Solo se usa si la página se abre con `?voz=ia`; por defecto se usa la voz del navegador. Si no se implementa, no pasa nada.
+
+## IA: OpenRouter
+
+- Código listo para usar: `supabase/functions/api/ia.js` (funciona en Node y Deno). Exporta `ordenarGuia`, `explicarPaso`, `responderPregunta`, `hayIA`, `tipoNombre`.
+- Variables: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (por defecto `google/gemini-2.5-flash`), `OPENROUTER_MODEL_RESPALDO` (opcional).
+- Probar los prompts: `npm run probar-ia` (lee `.env`).
+
+## WhatsApp: Zavu
+
+- Código listo: `supabase/functions/api/avisos.js` → `avisarGracias({ telefono, autor, titulo, aprendiz, aprendieron, nota })`. Nunca lanza errores.
+- Solo avisa en **hitos**: 1, 10, 50, 100 y luego cada 100 (`AVISAR_SIEMPRE=1` avisa siempre, solo para demos).
+- `telefono` = el del autor; si no tiene, `NUMERO_DEMO`.
+- `nota` (mensaje del aprendiz): máx. 200 caracteres y **sin links ni teléfonos** (si los trae, se manda vacía).
+- ⚠️ **Para producción:** con llave `zv_live_`, WhatsApp solo entrega texto libre si la persona escribió en las últimas 24 h. Para avisar a autores reales hay que **aprobar una plantilla** (template) en Zavu/Meta y enviar con ella.
+
+## Moderación
+
+Las guías `en revisión` necesitan que alguien del equipo las apruebe (pasar a `publicada`) o las rechace (borrar). Mínimo: hacerlo directo en la base; ideal: una página interna protegida.
+
+## Implementación de referencia
+
+`supabase/functions/api/index.ts` es el backend de la hackatón (Supabase Edge Function, **ya no está desplegado**). Sirve como guía de la lógica (búsqueda, respaldos sin IA, certificados, contador), pero le falta lo nuevo de este contrato: **tokens, `/publicar`, borradores, hash de la palabra clave y límites de intentos**. El esquema de tablas está en `supabase/migrations/` y las 5 guías de ejemplo en `supabase/seed.sql`.

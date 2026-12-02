@@ -88,6 +88,7 @@ body { margin: 0; background: #FFF8EE; }
 .marca-nombre { font-size: 28px; font-weight: 700; letter-spacing: .06em; }
 .nav-app, .nav-landing { display: flex; gap: 6px; margin-left: 20px; flex-wrap: wrap; }
 .nav-joven { display: flex; gap: 4px; margin-left: 12px; flex-wrap: wrap; }
+.solo-m { display: none; }
 .sb .navlink { display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 18px; border-radius: 14px; font-weight: 700; color: #2B1D14; text-decoration: none; transition: background-color 300ms, box-shadow 300ms; cursor: pointer; }
 .sb .navlink:hover { background: #F8E6CF; }
 .sb .navlink.on { background: #F8E0CC; box-shadow: inset 0 -4px 0 #A9461F; }
@@ -193,6 +194,7 @@ body[data-barra="joven"] .fila-volver { font-size: 18px; }
 .two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: start; }
 .side { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
 .side-g { grid-template-columns: minmax(0, 1fr) 400px; }
+.side-j2 { grid-template-columns: minmax(0, 1fr) 360px; }
 .jside { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 36px; align-items: start; }
 .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
@@ -442,7 +444,7 @@ body[data-barra="joven"] .lectura { font-size: 20px; }
 
 /* ---------- Pantallas medianas y celular ---------- */
 @media (max-width: 1100px) {
-  .two, .side, .side-g, .jside, .testimonio, .perfil-card, .e3-cabecera, .e3-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .two, .side, .side-g, .side-j2, .jside, .testimonio, .perfil-card, .e3-cabecera, .e3-cuerpo { grid-template-columns: minmax(0, 1fr); }
   .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hide-t { display: none !important; }
@@ -452,6 +454,7 @@ body[data-barra="joven"] .lectura { font-size: 20px; }
 }
 @media (max-width: 760px) {
   .hide-m { display: none !important; }
+  .solo-m { display: inline; }
   /* En celular la barra de arriba no queda fija: así nunca tapa el contenido ni el foco */
   .topbar { position: static; }
   html { scroll-padding-top: 16px; }
@@ -468,12 +471,42 @@ body[data-barra="joven"] .lectura { font-size: 20px; }
   .sb .lectura .btn .ico { width: 18px; height: 18px; }
   .g2, .g3, .g4, .g5 { grid-template-columns: minmax(0, 1fr); }
   .sb .btn { min-width: 0; width: 100%; }
+  /* …salvo el botón «Enviar» junto a un campo: a todo el ancho dejaba el campo de 1 cm */
+  /* Barra fija de «Publicar / Escucharla / Cambiar algo»: tapaba media pantalla (420 px) mientras se leía
+     la guía. En celular: el botón principal a lo ancho, los otros dos lado a lado y sin el campo de escribir
+     (los botones ya cubren esas respuestas). */
+  .barra-acciones .controles { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; min-height: 0 !important; padding-top: 10px; padding-bottom: 10px; }
+  .barra-acciones .controles > .btn { min-height: 56px; font-size: 16px; padding: 0 8px; gap: 6px; white-space: nowrap; }
+  .barra-acciones .controles > .btn-p { grid-column: 1 / -1; }
+  .barra-acciones .controles > .escribir { display: none; }
+  /* Tarjeta de la guía creada: menos margen interno para que los pasos no queden en una columna angosta */
+  .e3-cabecera, .e3-cuerpo { padding: 20px; gap: 24px; }
+  #e3-extra { padding: 0 20px 24px !important; }
+  /* Vista de aprender: el menú en una fila (se puede deslizar) en vez de tres */
+  .nav-joven { order: 5; flex: 1 1 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 0; scrollbar-width: none; }
+  .nav-joven .navlink { white-space: nowrap; font-size: 16px; padding: 0 10px; flex: none; }
+  /* Mis guías: el título y la fecha quedaban en una columna de 3 palabras; el contador baja a su propia línea */
+  .mi-guia { flex-wrap: wrap; padding: 18px; gap: 14px; }
+  .mi-guia > div { flex: 1 1 0 !important; }
+  .mi-guia-num { flex: 1 1 100%; text-align: left; display: flex; align-items: baseline; gap: 8px; }
+  .mi-guia-num br { display: none; }
+  /* Con letra A++ una palabra larga («certificados») era más ancha que la pantalla: se corta en sílabas */
+  .sb h1, .sb h2 { overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+  .sb .escribir-fila .btn, .sb .c-escribir .btn { width: auto; flex: none; padding-left: 16px; padding-right: 16px; }
   .wrap { padding-left: 16px; padding-right: 16px; }
   .focus { padding-left: 16px; padding-right: 16px; }
   .sb { --base: 24px; }
   .util-fila { flex-wrap: wrap; font-size: 16px; padding-top: 8px; padding-bottom: 8px; }
   .barra-principal { min-height: 72px; }
-  .nav-app { margin-left: 0; }
+  /* «Quiero empezar» junto al logo, no a todo el ancho: la barra ocupaba casi media pantalla */
+  .sb .barra-principal .btn { width: auto; min-height: 52px; padding: 0 14px; font-size: 17px; }
+  .barra-principal .marca-nombre { font-size: 22px; }
+  .util-lema { display: none; }   /* «Hecho en Chile» es decorativo: en celular se deja el espacio para el contenido */
+  .barra-principal .marca svg { width: 36px; height: 36px; }
+  /* En celular el menú ocupaba 3 filas. Las demás secciones están como tarjetas grandes en Inicio,
+     así que arriba queda solo «Inicio», junto al logo. */
+  .nav-app { margin-left: auto; flex-wrap: nowrap; }
+  .nav-app .navlink:not([data-ir="inicio"]) { display: none; }
   .sb .navlink { min-height: 48px; padding: 0 12px; }
   .testimonio, .perfil-card, .banda-jovenes, .paso-card, .j3-card { padding: 28px 22px; }
   .camino-linea { display: none; }

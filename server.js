@@ -1,46 +1,52 @@
-// Sirve la página en http://localhost:3000 y reenvía /api/* al backend en Supabase
-// (supabase/functions/api). Así el frontend llama a /api/... sin cambios.
+// Servidor para desarrollo local: sirve la página y reenvía /api/* al backend.
+// En producción (Vercel) lo mismo lo hacen vercel.json + api/[ruta].js.
+// La URL del backend va en SABERES_API (.env). El contrato está en docs/API.md.
 import "dotenv/config";
 import express from "express";
-import { hayVoz, sintetizar } from "./supabase/functions/api/voz.js";
+import { reenviar, urlBackend } from "./lib/reenviar.js";
 
-const API = process.env.SABERES_API || "https://qpaolqiurfnpdhzilxwe.supabase.co/functions/v1";
+const PORT = Number(process.env.PORT) || 3000;
 
 const app = express();
+app.disable("x-powered-by");
+app.set("trust proxy", 1); // detrás de un proxy, la IP real llega en X-Forwarded-For
+
+// Mismas cabeceras que vercel.json
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",
+    "X-Frame-Options": "DENY",
+    // El micrófono se usa en esta misma página (reconocimiento de voz)
+    "Permissions-Policy": "microphone=(self), camera=()",
+  });
+  next();
+});
 app.use(express.static("public"));
 
-// La voz se genera aquí mismo si hay MISTRAL_API_KEY en .env (para probar en local)
-if (hayVoz()) {
-  app.post("/api/voz", express.json(), async (req, res) => {
-    try {
-      res.type("audio/mpeg").send(Buffer.from(await sintetizar(req.body?.texto)));
-    } catch (e) {
-      console.warn("[voz]", e.message);
-      res.status(502).json({ error: "La voz no respondió." });
-    }
-  });
-}
+app.get("/salud", (_req, res) => res.json({ ok: true, backend: Boolean(urlBackend()) }));
+
 app.use("/api", express.raw({ type: "*/*", limit: "1mb" }));
-
-// Solo se reenvían las rutas del backend: así nadie puede usar este servidor
-// (por ejemplo con "../") para llegar a otras funciones del proyecto.
-const RUTAS_API = /^\/api\/(registro|entrar|buscar|ayuda|ensenar|descartar|aprendi|voz|guias)$/;
-
-app.all("/api/*ruta", async (req, res) => {
-  if (!RUTAS_API.test(req.path)) return res.status(404).json({ error: "Ruta no encontrada." });
-  try {
-    const r = await fetch(API + req.path, {
-      method: req.method,
-      headers: { "Content-Type": req.get("Content-Type") || "application/json" },
-      body: ["GET", "HEAD"].includes(req.method) ? undefined : req.body,
-      signal: AbortSignal.timeout(15000),
-    });
-    res.status(r.status).type(r.headers.get("Content-Type") || "application/json").send(Buffer.from(await r.arrayBuffer()));
-  } catch (e) {
-    console.warn("[api] Supabase no respondió:", e.message);
-    res.status(502).json({ error: "El servidor no respondió." });
-  }
+app.all("/api/:ruta", async (req, res) => {
+  const r = await reenviar({
+    ruta: req.params.ruta,
+    metodo: req.method,
+    tipo: req.get("Content-Type"),
+    autorizacion: req.get("Authorization"),
+    ip: req.ip,
+    cuerpo: Buffer.isBuffer(req.body) ? req.body : undefined,
+  });
+  res.status(r.status).type(r.tipo).set("Cache-Control", "no-store").send(r.cuerpo);
 });
+app.all("/api/*resto", (_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`SABERES en http://localhost:${PORT} · API: ${API} · voz: ${hayVoz() ? "Mistral (local)" : "Supabase"}`));
+app.listen(PORT, (error) => {
+  // Express 5 entrega aquí el error (p. ej. puerto ocupado): sin esto el proceso se cerraba en silencio
+  if (error) {
+    console.error(error.code === "EADDRINUSE"
+      ? `El puerto ${PORT} está ocupado por otro programa. Pruebe con: PORT=3001 npm start`
+      : `No pude iniciar el servidor: ${error.message}`);
+    process.exit(1);
+  }
+  console.log(`SABERES en http://localhost:${PORT} · backend: ${urlBackend() || "SIN CONECTAR (defina SABERES_API en .env; para probar sin backend abra /?mock=1)"}`);
+});

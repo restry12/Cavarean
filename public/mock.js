@@ -342,7 +342,7 @@
       intereses: r.aprender ? [r.aprender] : [],
       saberes: r.ensenar ? [r.ensenar] : [],
       palabra_clave: String(r.clave || '').toLowerCase(),
-      telefono: r.telefono || '',
+      telefono: r.telefono && r.telefono !== 'ninguno' ? r.telefono : '',
       ensenados: 0
     };
     u.bienvenida = [
@@ -354,7 +354,7 @@
     ].filter(Boolean).join(' ').replace(' .', '.');
     usuarios.push(u);
     guardarUsuarios();
-    return u;
+    return sinClave(u);
   }
 
   function entrar({ nombre, clave }) {
@@ -364,7 +364,7 @@
       const mismoNombre = nx === n || nx.split(' ')[0] === n.split(' ')[0];
       return mismoNombre && k && (c === k || c.split(' ').includes(k));
     });
-    return u || { error: 'No encontré una cuenta con ese nombre y esa palabra clave.' };
+    return u ? sinClave(u) : { error: 'No encontré una cuenta con ese nombre y esa palabra clave.' };
   }
 
   function buscar({ pregunta = '' }) {
@@ -452,7 +452,9 @@
     }));
   }
 
-  function ensenar({ usuarioId, relato = '' }) {
+  // El backend real identifica a la persona por su token; aquí basta la sesión de la página
+  function ensenar({ relato = '' }, sesion) {
+    const usuarioId = sesion && sesion.id;
     const u = usuarios.find(x => x.id === usuarioId) || { id: usuarioId, nombre: 'Usted', comuna: '', saberes: [] };
     const g = armarGuia(relato, u);
     GUIAS.unshift(g);
@@ -562,6 +564,8 @@
     };
   }
 
+  const leccionesBorrador = new Map();
+
   // ---------- Enrutador ----------
   const RUTAS = {
     'POST /api/registro': registro,
@@ -573,14 +577,41 @@
     'POST /api/agradecer': agradecer,
     'POST /api/certificados': certificados,
     'POST /api/aprendi': aprendi,
+    'POST /api/publicar': ({ id }) => {
+      const g = GUIAS.find(x => x.id === id);
+      return g ? { ok: true, estado: g.estado } : { error: 'No encontré esa guía.' };
+    },
+    'POST /api/descartar': ({ id }) => { descartar(id); return { ok: true }; },
+    'GET /api/gracias': (_, sesion) => GRACIAS.filter(x => sesion && x.autorId === sesion.id),
+    'GET /api/lecciones': () => LECCIONES,
+    'POST /api/lecciones': ({ relato = '' }, sesion) => {
+      if (String(relato).trim().split(/\s+/).length < 4) return { error: 'La historia es muy corta.' };
+      const l = Object.assign(armarLeccion(relato, sesion || {}), { id: 'l-' + Date.now().toString(36) });
+      leccionesBorrador.set(l.id, l);
+      return l;
+    },
+    'POST /api/publicar-leccion': ({ id }) => {
+      const l = leccionesBorrador.get(id);
+      if (!l) return { error: 'No encontré esa lección.' };
+      leccionesBorrador.delete(id);
+      LECCIONES.unshift({ nueva: true, minutos: '3 min', who: l.who, autor: l.autor, edad: l.edad, comuna: l.comuna,
+        titulo: l.titulo, etiqueta: (l.etiquetas || [])[0] || 'Cambié de rumbo', resumen: l.situacion, consejo: l.consejo });
+      return { ok: true };
+    },
     'GET /api/guias': () => GUIAS
   };
 
-  async function api(metodo, url, body) {
+  async function api(metodo, url, body, sesion) {
     await demora();
     const ruta = RUTAS[`${metodo} ${String(url).split('?')[0]}`];
     if (!ruta) return { error: 'Esta función no está disponible en el modo simulado.' };
-    return copia(ruta(body || {}));
+    return copia(ruta(body || {}, sesion));
+  }
+
+  // Igual que el backend real: la palabra clave nunca vuelve al navegador, y sí un token
+  function sinClave(u) {
+    const { palabra_clave, ...resto } = u;
+    return Object.assign(resto, { token: 'simulado-' + u.id });
   }
 
   // Quita una guía recién creada (cuando la persona elige «Cambiar algo»)

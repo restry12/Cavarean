@@ -1,4 +1,33 @@
-# SABERES – Qué falta (vs. [Plan completo Hack4Seniors](docs/plan-completo-saberes.pdf))
+# SABERES – Qué falta
+
+## Diciembre 2026: de demo a uso real en centros
+
+**Estado:** el backend de la hackatón (Supabase) ya no existe. El frontend quedó listo para un backend nuevo (lo hace **Camilo**) que use **solo OpenRouter (IA) y Zavu (WhatsApp)**.
+
+### Para conectar el backend
+- [ ] Construir el backend según [`docs/API.md`](docs/API.md) (reutilizar `supabase/functions/api/ia.js` y `avisos.js`).
+- [ ] Poner su URL en `SABERES_API` (`.env` o variables del hosting) y probar el recorrido: registro → enseñar → publicar → aprender → "gracias" por WhatsApp.
+
+### Ya hecho en el frontend
+- [x] Sesión con token (`Authorization: Bearer`) y aviso si la sesión vence (401).
+- [x] Si el backend falla: aviso "Sin conexión" y reintentar. Ya **no** pasa en silencio al modo simulado.
+- [x] Registro pregunta el WhatsApp de la persona (o "no tengo").
+- [x] La guía queda en borrador hasta que la autora toca "Publicar" (`/api/publicar`); "Cambiar algo" la borra (`/api/descartar`). Antes quedaba publicada aunque dijera "Cambiar algo".
+- [x] Menú de demo solo con `?demo=1`.
+- [x] Voz del navegador por defecto (ya no Mistral).
+- [x] `server.js`: URL del backend configurable, reenvía todas las rutas (antes faltaban `completar`, `agradecer` y `certificados`, así que los certificados no funcionaban), avisa si el puerto está ocupado y agrega cabeceras de seguridad.
+
+### Pendiente para producción
+- [ ] Dominio + hosting con HTTPS (sin HTTPS el micrófono no funciona).
+- [ ] Plantilla de WhatsApp aprobada en Zavu/Meta y llave `zv_live_`.
+- [ ] Revisión de guías "en revisión" (alguien del equipo o una página interna).
+- [ ] Hoja de consentimiento de datos para cada persona.
+- [ ] Probar en los celulares reales del centro (la voz no funciona bien en iPhone/Safari).
+- [ ] Piloto chico: 1 centro, 5–10 personas, 2 semanas.
+
+---
+
+# Historial: pendientes de la hackatón (1 de octubre de 2026)
 
 > Revisado el 1 de octubre de 2026 contra `main` (`4afffd0`). **Actualizado por P2 a las 14:20** (estado de la IA, el backend y Supabase).
 > **El flujo principal está hecho:** enseñar → aprender paso a paso → "gracias" por WhatsApp, más registro por voz, vista de jóvenes y filtro de seguridad.

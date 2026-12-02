@@ -1,5 +1,7 @@
 # P3 – Integraciones: el "gracias" por WhatsApp
 
+> ⚠️ **Documento histórico de la hackatón.** Telegram y Supabase ya no se usan: el aviso sale solo por **Zavu**, y el backend nuevo sigue [`docs/API.md`](docs/API.md) (sección *WhatsApp: Zavu*).
+
 > Estado: **unido a `main`** junto con el backend de P2 (`andy-backend`).
 > Falta cargar los secretos de Zavu en Supabase y volver a desplegar la función (ver checklist).
 

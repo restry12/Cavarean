@@ -2,25 +2,28 @@
 // SABERES · IA (P2)
 // La IA hace solo dos cosas: ORDENAR lo que cuenta una persona
 // mayor en una guía, y EXPLICAR un paso cuando alguien pregunta.
-// Mistral principal, OpenRouter respaldo. Si fallan, lanzan
-// error y index.ts usa su respaldo sin IA.
+// Proveedor: OpenRouter (OPENROUTER_API_KEY). Si falla, lanza
+// error y el backend usa su respaldo sin IA.
+// Para cambiar de modelo basta con OPENROUTER_MODEL; con
+// OPENROUTER_MODEL_RESPALDO se prueba un segundo modelo si el primero falla.
 // Corre en Deno (Edge Function) y en Node (npm run probar-ia).
 // =========================================================
 
-// El frontend corta a los 10 s y pasa a modo simulado: la IA tiene que
-// responder antes, sumando los dos proveedores.
-const PRESUPUESTO_MS = 8500;
+// El frontend espera hasta 25 s y el proxy hasta 30 s: la IA tiene que
+// responder antes, sumando los intentos.
+const PRESUPUESTO_MS = 20000;
 
 const CATEGORIAS = ["cocina", "oficios", "huerto", "hogar", "digital", "historias"];
 const env = (k) => (globalThis.Deno ? Deno.env.get(k) : process.env[k]);
 
+const OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
+
 function proveedores() {
-  return [
-    { nombre: "mistral", url: "https://api.mistral.ai/v1/chat/completions",
-      key: env("MISTRAL_API_KEY"), model: env("MISTRAL_MODEL") || "mistral-medium-2604" },
-    { nombre: "openrouter", url: "https://openrouter.ai/api/v1/chat/completions",
-      key: env("OPENROUTER_API_KEY"), model: env("OPENROUTER_MODEL") || "google/gemini-2.0-flash-001" },
-  ].filter((p) => p.key);
+  const key = env("OPENROUTER_API_KEY");
+  if (!key) return [];
+  const modelos = [env("OPENROUTER_MODEL") || "google/gemini-2.5-flash", env("OPENROUTER_MODEL_RESPALDO")];
+  return [...new Set(modelos.filter(Boolean))]
+    .map((model) => ({ nombre: `openrouter:${model}`, url: OPENROUTER, key, model }));
 }
 
 export const hayIA = () => proveedores().length > 0;

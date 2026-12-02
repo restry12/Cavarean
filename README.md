@@ -60,26 +60,18 @@ Todo se usa **hablando**, incluso el registro.
 ## 🏗️ Arquitectura
 
 ```
-[Vista personas mayores]  ─┐                       Supabase
-  voz + botones gigantes   │              ┌───────────────────────────────┐
-                           ├─ /api/* ──►  │ Edge Function "api"           │ ──► Mistral Medium (IA)
-[Vista jóvenes]           ─┘  (server.js  │  registro · entrar · guias    │      solo ordena y explica
-  buscar, aprender, gracias    reenvía)   │  buscar · ayuda · ensenar     │ ──► OpenRouter (respaldo)
-                                          │  descartar · aprendi          │
-                                          │            │                  │ ──► Zavu: WhatsApp al autor
-                                          │  Postgres: usuarios · guias   │      (Telegram de respaldo)
-                                          └───────────────────────────────┘
+[Navegador]  ──►  server.js (Express)  ──►  Backend (SABERES_API)  ──► OpenRouter (IA: ordenar y explicar)
+ voz + botones     sirve /public y          contrato: docs/API.md   ──► Zavu (WhatsApp de "gracias")
+ gigantes          reenvía /api/*
 ```
 
 | Componente | Tecnología |
 |---|---|
-| Frontend | HTML, CSS y JavaScript; Web Speech API (voz a texto y texto a voz) |
-| Backend | **Supabase Edge Function** (Deno) en `supabase/functions/api` |
-| Datos | **Supabase Postgres**: tablas `usuarios`, `guias` y `certificados`, con RLS (solo la función entra) |
-| IA | **Mistral Medium 3.5** (`mistral-medium-2604`), con respaldo automático en **OpenRouter** |
-| Voz | **Mistral Voxtral TTS** (`voxtral-mini-tts-2603`) con una voz chilena clonada (`/api/voz`); si falla, la del navegador |
-| Mensajería | **Zavu** (WhatsApp) y Telegram como respaldo; solo en hitos (1, 10, 50, 100…) |
-| Servidor local | `server.js` (Express): sirve la página y reenvía `/api/*` a Supabase |
+| Frontend | HTML, CSS y JavaScript; Web Speech API (voz a texto y texto a voz del navegador) |
+| Servidor web | **Vercel** (`vercel.json` + `api/[ruta].js`) en producción; `server.js` (Express) en local. Ambos reenvían `/api/*` con `lib/reenviar.js` |
+| Backend | **En construcción** según [`docs/API.md`](docs/API.md). La versión de la hackatón (Supabase) queda como referencia en `supabase/` |
+| IA | **OpenRouter** (por defecto `google/gemini-2.5-flash`), código en `supabase/functions/api/ia.js` |
+| Mensajería | **Zavu** (WhatsApp), solo en hitos (1, 10, 50, 100…), código en `supabase/functions/api/avisos.js` |
 
 ### La IA hace solo dos cosas
 
@@ -88,7 +80,7 @@ Todo se usa **hablando**, incluso el registro.
 | `/api/ensenar` | **Ordena** el relato (voz o texto) en una guía. Corrige errores del dictado y muletillas sin avisar, no inventa pasos, cantidades ni consejos, y marca los temas delicados para revisión. |
 | `/api/ayuda` | **Explica** un paso cuando alguien dice "no entendí" o pregunta algo, usando **solo** la guía guardada en la base. |
 
-Registro, entrar, buscar y "¡Aprendí!" funcionan sin IA. Si la IA falla, cada ruta tiene un respaldo, y si el backend no responde en 10 s, la página pasa al modo simulado (`mock.js`).
+Registro, entrar, buscar y "¡Aprendí!" funcionan sin IA. Si la IA falla, cada ruta tiene un respaldo. Si el backend no responde, la página avisa *"Sin conexión"* y ofrece reintentar: **nunca** inventa datos ni pasa sola al modo simulado.
 
 ---
 
@@ -104,39 +96,45 @@ Registro, entrar, buscar y "¡Aprendí!" funcionan sin IA. Si la IA falla, cada 
 git clone https://github.com/restry12/Caravean.git
 cd Caravean
 npm install
+cp .env.example .env      # y poner SABERES_API=<url del backend>
 npm start
 ```
 
 Abre **http://localhost:3000** en Chrome y toca "Empezar" (el navegador necesita un clic para permitir el audio).
-El backend ya está en Supabase: **no hace falta configurar llaves para probar**. Cuenta de demo: **Rosa**, palabra clave **clavel**.
+Si el puerto está ocupado: `PORT=3001 npm start`.
 
-> Hay que entrar por `npm start`: si se abre `index.html` directo, la página no llega al backend y usa el modo simulado.
-> Para probar sin backend: **http://localhost:3000/?mock=1**
-
-### Llaves (solo en Supabase)
-
-Las llaves van en **Supabase → Edge Functions → Secrets**, nunca en el repo:
-
-| Secreto | Para qué |
+| Dirección | Para qué |
 |---|---|
-| `MISTRAL_API_KEY` | La IA (ordenar y explicar) |
-| `OPENROUTER_API_KEY` | Respaldo de la IA (opcional) |
-| `ZAVUDEV_API_KEY`, `NUMERO_DEMO` | El WhatsApp de "gracias" |
-| `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | Respaldo del aviso (opcional) |
+| `/` | La app real (necesita backend en `SABERES_API`) |
+| `/?mock=1` | Modo simulado: funciona sin backend, con datos ficticios. Para mostrarla o diseñar. Cuenta de prueba: **Rosa**, palabra clave **copihue** |
+| `/?mock=1&demo=1` | Igual, con el menú de demo (tecla **D**) para saltar entre pantallas |
+| `/?voz=ia` | Usa `/api/voz` del backend (si existe) en vez de la voz del navegador |
+| `/salud` | Dice si el servidor tiene backend configurado |
 
-En local, `.env` (copia de `.env.example`) solo se usa para `npm run probar-ia`.
+### Publicar en Vercel
+
+1. En vercel.com → *Add New → Project* → importar `restry12/Caravean`. No hay que cambiar nada: `vercel.json` ya dice que se publique `public/` y la función `api/[ruta].js`.
+2. *Settings → Environment Variables* → `SABERES_API` = URL del backend → *Redeploy*.
+3. *Settings → Domains* → agregar `saberesdetodos.cl` y `www.saberesdetodos.cl`; en Cloudflare, el registro que Vercel indique, en modo **DNS only** (nube gris).
+
+Cada push a `main` se publica solo.
+
+### Llaves
+
+Van en el **backend** (nunca en el repo ni en el navegador):
+
+| Variable | Para qué |
+|---|---|
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | La IA (ordenar y explicar) |
+| `ZAVUDEV_API_KEY`, `NUMERO_DEMO` | El WhatsApp de "gracias" |
+
+En este repo, `.env` (copia de `.env.example`) se usa para `SABERES_API` y para `npm run probar-ia`.
 
 ### Herramientas para el equipo
 
 ```bash
-npm run probar-ia   # prueba los prompts de la IA contra Mistral real
+npm run probar-ia            # prueba los prompts de la IA contra OpenRouter
 npm run probar-certificado   # genera un PDF de prueba y valida su estructura
-```
-
-Para dejar la demo como al principio, en el SQL Editor de Supabase:
-
-```sql
-select public.reiniciar_demo();
 ```
 
 ---
@@ -145,25 +143,29 @@ select public.reiniciar_demo();
 
 ```
 Caravean/
-├─ server.js                    # sirve la página y reenvía /api/* a Supabase
+├─ server.js                    # desarrollo local: sirve la página y reenvía /api/*
+├─ vercel.json                  # producción: publica public/ y la función api/
+├─ api/[ruta].js                # (Vercel) reenvía /api/<ruta> al backend
+├─ lib/reenviar.js              # lógica común del reenvío (rutas permitidas, SABERES_API)
 ├─ public/
 │  ├─ index.html                # vistas para personas mayores y jóvenes
 │  ├─ estilos.css
 │  ├─ app.js                    # pantallas, voz, registro, guía paso a paso, enseñar
 │  ├─ certificados.js           # generación local del certificado PDF
 │  ├─ dibujos.js                # íconos, retratos e ilustraciones
-│  └─ mock.js                   # modo simulado (respaldo si el backend no responde)
-├─ supabase/
+│  └─ mock.js                   # modo simulado (/?mock=1), imita el contrato de docs/API.md
+├─ supabase/                    # backend de la hackatón, solo como REFERENCIA
 │  ├─ functions/api/
-│  │  ├─ index.ts               # rutas /api/*
-│  │  ├─ ia.js                  # IA: ordenar y explicar (Mistral + OpenRouter)
-│  │  └─ avisos.js              # "gracias" por WhatsApp en hitos (Zavu + Telegram)
+│  │  ├─ index.ts               # rutas /api/* (versión antigua, sin tokens)
+│  │  ├─ ia.js                  # IA: ordenar y explicar (OpenRouter) ← reutilizable
+│  │  └─ avisos.js              # "gracias" por WhatsApp en hitos (Zavu) ← reutilizable
 │  ├─ migrations/               # tablas, funciones y RLS
 │  └─ seed.sql                  # 5 guías precargadas y la cuenta de Rosa
 └─ scripts/
    ├─ probar-ia.js              # pruebas de los prompts
    └─ guias-ejemplo.json
 docs/
+├─ API.md                       # contrato que debe cumplir el backend
 ├─ plan-completo-saberes.pdf
 └─ capturas/                    # pantallas para el README y las slides
 ```
@@ -182,9 +184,10 @@ docs/
 - La IA **no inventa pasos**: ordena lo que la persona dijo. Si un paso trae un número que la persona no dijo, se descarta.
 - Ninguna guía puede llevar **teléfonos ni links** (el formato típico de las estafas), aunque vengan en el relato.
 - Las guías sobre temas delicados (electricidad, gas, salud, remedios) llevan advertencias y quedan **en revisión** antes de publicarse.
-- Registro con nombre y palabra clave en el prototipo; la versión real sumaría verificación por celular.
-- Las palabras clave nunca llegan al navegador por la API pública: las tablas tienen RLS y solo la Edge Function entra.
-- Respaldo automático: si Mistral falla responde OpenRouter; si no hay IA, cada ruta tiene un respaldo; y si el backend no responde, la página usa `mock.js`.
+- Registro con nombre y palabra clave (guardada con hash y con límite de intentos, ver `docs/API.md`); la versión real sumaría verificación por celular.
+- Las palabras clave nunca llegan al navegador.
+- Sesión con token: publicar o borrar una guía exige el token de su autora (nunca un id enviado por el navegador).
+- Si no hay IA, cada ruta tiene un respaldo; si el backend no responde, la página lo dice y ofrece reintentar.
 
 > ⚠️ Prototipo de hackatón con datos y autores ficticios.
 
@@ -220,12 +223,6 @@ docs/
 - [UC – El 32% de los adultos mayores no tiene amigos](https://www.uc.cl/academia-en-los-medios/el-32-de-los-adultos-mayores-en-chile-no-tienen-amigos/)
 - [ASIMET / Cipem – Motivos para trabajar de las personas mayores](https://www.asimet.cl/estudio-27-de-los-adultos-mayores-trabaja-porque-sus-pensiones-son-bajas/)
 - [La Tercera – Inclusión digital de las personas mayores](https://www.latercera.com/tendencias/noticia/como-incluir-a-las-personas-mayores-en-un-estado-cada-vez-mas-digitalizado-el-desafio-que-enfrenta-chile/)
-
-### Créditos de la voz
-
-La voz de SABERES se clonó con Mistral Voxtral a partir de grabaciones del
-[Crowdsourced high-quality Chilean Spanish speech data set](https://www.openslr.org/71/) (OpenSLR 71),
-© Google, Inc., licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Hablante `clf_04310`.
 
 ---
 

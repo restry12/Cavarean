@@ -27,6 +27,7 @@
         </p>
         <div class="solo-app util-usuario"><span id="barra-avatar"></span><p id="barra-hola">Hola</p></div>
         <span id="aviso-mock" class="pill aviso-mock" hidden>Modo simulado</span>
+        <span id="aviso-conexion" class="pill aviso-mock" role="status" hidden>Sin conexión</span>
         <div class="flex1"></div>
         <div class="util-herramientas" role="group" aria-label="Herramientas de accesibilidad">
           <span id="fs-label" class="util-etiqueta">Tamaño de letra</span>
@@ -63,9 +64,9 @@
     <div class="wrap barra-principal" style="min-height: 76px; gap: 14px">
       <button type="button" class="marca" data-ir="jovenes" aria-label="SABERES para aprender, explorar guías"><i data-logo data-s="38"></i><span class="marca-nombre" style="font-size: 22px">SABERES</span><span class="pill" style="background: #E6EEDC; color: #3F5A24; font-size: 14px">para aprender</span></button>
       <nav aria-label="Aprender" class="nav-joven">
-        <button type="button" class="navlink" data-ir="jovenes" data-seccion-joven="explorar" style="min-height: 48px">Explorar guías</button>
+        <button type="button" class="navlink" data-ir="jovenes" data-seccion-joven="explorar" style="min-height: 48px">Explorar<span class="hide-m"> guías</span></button>
         <button type="button" class="navlink" data-ir="experiencia" data-seccion-joven="experiencia" style="min-height: 48px">Por experiencia</button>
-        <button type="button" class="navlink" data-ir="certificados" data-seccion-joven="certificados" style="min-height: 48px">Mis certificados</button>
+        <button type="button" class="navlink" data-ir="certificados" data-seccion-joven="certificados" style="min-height: 48px"><span class="hide-m">Mis certificados</span><span class="solo-m">Certificados</span></button>
       </nav>
       <div class="flex1"></div>
       <button type="button" class="listen" id="btn-escuchar-joven" aria-pressed="false" style="font-size: 17px; min-height: 48px"><i data-icono="speaker" data-s="22"></i><span>Escuchar</span></button>
@@ -501,8 +502,8 @@
         </div>
         <div class="card siguiente-paso">
           <span class="icono-caja" style="width: 80px; height: 80px; border-radius: 22px; background: #F8E0CC; color: #8E3717"><i data-icono="mic" data-s="44"></i></span>
-          <div style="flex-grow: 1; min-width: 260px"><p style="font-weight: 700; color: #8E3717; font-size: .85em">Siguiente paso</p><p style="font-size: 1.25em; font-weight: 700">Grabar una lección de vida</p><p>Su historia puede acompañar a alguien que hoy vive lo mismo.</p></div>
-          <button type="button" class="btn btn-p" data-ir="leccion">Grabar mi lección</button>
+          <div style="flex-grow: 1; min-width: 260px"><p style="font-weight: 700; color: #8E3717; font-size: .85em">Siguiente paso</p><p style="font-size: 1.25em; font-weight: 700" id="f1-sig-titulo">Grabar una lección de vida</p><p>Su historia puede acompañar a alguien que hoy vive lo mismo.</p></div>
+          <button type="button" class="btn btn-p" data-ir="leccion" id="f1-sig-boton">Grabar mi lección</button>
         </div>
       </section>
     </section>
@@ -594,7 +595,7 @@
           <h1 id="j2-titulo" tabindex="-1" style="font-size: 40px; line-height: 1.1"></h1>
           <p class="con-icono" style="gap: 8px; font-weight: 700; color: #8E3717"><i data-icono="heart" data-s="20"></i><span id="j2-cuenta"></span></p>
         </div>
-        <div class="side" style="grid-template-columns: minmax(0, 1fr) 360px; margin-top: 28px">
+        <div class="side side-j2" style="margin-top: 28px">
           <div style="display: flex; flex-direction: column; gap: 22px" id="j2-cuerpo"></div>
           <aside class="card j2-autor" id="j2-autor"></aside>
         </div>

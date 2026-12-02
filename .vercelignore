@@ -1,0 +1,8 @@
+# Vercel publica solo public/ (estático) y api/ (función que reenvía al backend).
+# server.js es solo para desarrollo local.
+server.js
+supabase/
+scripts/
+docs/
+tmp/
+.env

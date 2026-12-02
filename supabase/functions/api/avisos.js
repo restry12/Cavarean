@@ -2,8 +2,8 @@
 // SABERES · Avisos al autor (P3 – Integraciones)
 // El "gracias" llega solo en hitos (la primera persona, 10, 50, 100 y luego
 // cada 100) para no saturar a la persona con un mensaje por cada aprendiz.
-// Se envía por WhatsApp a través de Zavu. Si falla, Telegram de respaldo y,
-// si nada funciona, queda en consola. Nunca lanza errores.
+// Se envía por WhatsApp a través de Zavu. Si falla, queda en consola.
+// Nunca lanza errores.
 // Funciona en Deno (Edge Function) y en Node (pruebas locales).
 // =========================================================
 const env = (k) => (globalThis.Deno ? Deno.env.get(k) : process.env[k]);
@@ -44,23 +44,10 @@ async function enviarZavu(to, texto) {
   return datos.message?.id;
 }
 
-async function enviarTelegram(_to, texto) {
-  const token = env("TELEGRAM_TOKEN"), chat = env("TELEGRAM_CHAT_ID");
-  if (!token || !chat) throw new Error("faltan TELEGRAM_TOKEN o TELEGRAM_CHAT_ID");
-  const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chat, text: texto }),
-    signal: AbortSignal.timeout(TIEMPO_MAXIMO),
-  });
-  const datos = await r.json().catch(() => ({}));
-  if (!datos.ok) throw new Error(`Telegram ${r.status}: ${datos.description || "error"}`);
-  return datos.result?.message_id;
-}
 
-const CANALES = { zavu: enviarZavu, telegram: enviarTelegram };
+const CANALES = { zavu: enviarZavu };
 
-// Modo demo: con AVISAR_SIEMPRE=1 (secreto en Supabase) se avisa en cada
+// Modo demo: con AVISAR_SIEMPRE=1 se avisa en cada
 // "¡Aprendí!", aunque el jurado elija una guía precargada que no está en hito.
 const avisarSiempre = () => env("AVISAR_SIEMPRE") === "1";
 
@@ -75,7 +62,7 @@ export async function avisarGracias({ telefono, autor, titulo, aprendiz, aprendi
   const to = telefono || env("NUMERO_DEMO") || "";
   const errores = [];
 
-  for (const canal of ["zavu", "telegram"]) {
+  for (const canal of ["zavu"]) {
     try {
       const id = await CANALES[canal](to, texto);
       console.info(`[aviso] enviado por ${canal}: ${texto}`);

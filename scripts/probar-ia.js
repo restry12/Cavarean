@@ -1,12 +1,12 @@
-// Prueba los prompts de la IA (ordenar y explicar) contra Mistral real.
-// Uso: npm run probar-ia   (lee MISTRAL_API_KEY de .env)
+// Prueba los prompts de la IA (ordenar y explicar) contra OpenRouter real.
+// Uso: npm run probar-ia   (lee OPENROUTER_API_KEY de .env)
 // Revisa reglas que se pueden medir: no inventar números, riesgo, categoría,
 // una ayuda por paso y que responda a tiempo.
 import "dotenv/config";
 import fs from "fs";
 import { hayIA, ordenarGuia, explicarPaso } from "../supabase/functions/api/ia.js";
 
-if (!hayIA()) { console.error("Falta MISTRAL_API_KEY u OPENROUTER_API_KEY en .env"); process.exit(1); }
+if (!hayIA()) { console.error("Falta OPENROUTER_API_KEY en .env"); process.exit(1); }
 
 const GUIAS = JSON.parse(fs.readFileSync(new URL("guias-ejemplo.json", import.meta.url), "utf8"));
 const LIMITE_MS = 8000;
