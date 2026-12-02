@@ -61,11 +61,15 @@ Se guarda además (sin devolverlo nunca): `palabra_clave` **con hash** (bcrypt/s
   "riesgo": "bajo | alto",
   "estado": "borrador | en revisión | publicada",
   "aprendieron": 34,
-  "resumen_voz": "Muy bien, Rosa. Ordené su guía «Pan amasado» en 6 pasos."
+  "resumen_voz": "Muy bien, Rosa. Ordené su guía «Pan amasado» en 6 pasos.",
+  "media": { "tipo": "audio | video", "url": "/media/… o https://…" },
+  "origen": "web | whatsapp | subida"
 }
 ```
 - `categoria`: `cocina | oficios | huerto | hogar | digital | historias`.
 - `ayudas` tiene el **mismo largo** que `pasos`.
+- `media` (opcional): audio o video de quien enseña (cursos por WhatsApp o subidos). La página lo reproduce si `url` empieza con `/media/` o es `https://`. `origen: "whatsapp"` muestra la insignia «Creado por WhatsApp».
+- Nunca devolver `telefono` ni `relato`/`transcripcion` crudos dentro de una guía.
 - Ciclo de vida: `ensenar` la crea como **borrador** → la autora toca "Publicar" → `publicar` la deja **publicada** (o **en revisión** si `riesgo = "alto"`) → una persona del equipo la aprueba.
   - Mientras es borrador, `estado` puede devolverse como `"en revisión"` cuando `riesgo = "alto"` (la pantalla avisa que será revisada) o `"borrador"`.
   - Borradores no publicados en 24 h se pueden borrar.
@@ -96,6 +100,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `GET /api/lecciones` | — | no |
 | `POST /api/lecciones` | **obligatoria** | **sí** |
 | `POST /api/publicar-leccion` | **obligatoria** | no |
+| `POST /api/subir-curso` | **obligatoria** | **sí** |
 | `POST /api/voz` | — | opcional |
 
 ### `POST /api/registro`
@@ -215,6 +220,25 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
    "etiqueta": "Cambié de rumbo", "resumen": "(= situacion)", "consejo": "…", "minutos": "3 min", "nueva": true }]
 ```
 `nueva: true` en las de los últimos 7 días.
+
+### `POST /api/subir-curso` (sesión obligatoria, IA)
+Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
+`multipart/form-data` con `archivo` (audio/* o video/*), y opcionales `titulo`, `autor`, `comuna` (la cuenta sale del token).
+→ Guía en **borrador** (igual que `ensenar`), con `media`. Después la página llama a `publicar` o `descartar`.
+- **Tamaño:** por Vercel, la página solo deja subir hasta **4 MB**; lo más grande se manda por WhatsApp. Si se quiere subir más, el backend puede entregar una URL firmada de subida directa al almacenamiento.
+- Transcribir con OpenRouter (modelo con audio, `OPENROUTER_MODEL_AUDIO`), luego `estructurarGuia`. Si no se entendió nada, responder `400 { error: "No alcancé a entender la grabación. ¿La intentamos de nuevo?" }`: **no** inventar un relato.
+- Referencia: `crearCurso()` en `backend-referencia/whatsapp/curso.js`.
+
+### Cursos por WhatsApp (webhook de Zavu, no pasa por la página)
+Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webhooks/zavu`, evento `message.inbound`.
+1. La persona manda el **nombre** del curso (texto) → se guarda pendiente para ese teléfono y se le pide el audio o video.
+2. Manda el **audio o video** → se descarga desde Zavu, se transcribe, se ordena y se guarda la guía con `origen: "whatsapp"`, `media` y `telefono` (para el "gracias").
+3. Se le responde con el link `URL_PUBLICA/?guia=<id>`.
+- **Firma obligatoria** en producción: `X-Zavu-Signature` = `t=<unix>,v2=<HMAC-SHA256("t." + cuerpo crudo, ZAVU_WEBHOOK_SECRET)>`, con 5 min de tolerancia (`firmaValida()` en `zavu-entrada.js`).
+- Responder **200 al tiro** y procesar en segundo plano (Zavu corta a los 30 s).
+- Atender cada `messageId` **una sola vez**.
+- Los cursos de temas delicados quedan `en revisión` igual que los de la web.
+- Referencia completa: `backend-referencia/whatsapp/zavu-entrada.js`. La versión de la hackatón revisaba Zavu cada 1,5 s en vez de usar el webhook; en producción, **usar el webhook**.
 
 ### `POST /api/voz` (opcional)
 `{ "texto": "…" }` → audio (`audio/mpeg`). Solo se usa si la página se abre con `?voz=ia`; por defecto se usa la voz del navegador. Si no se implementa, no pasa nada.

@@ -9,7 +9,7 @@ async function leerCuerpo(req) {
   let total = 0;
   for await (const parte of req) {
     total += parte.length;
-    if (total > 1024 * 1024) throw new Error("cuerpo muy grande");
+    if (total > 4.5 * 1024 * 1024) throw new Error("cuerpo muy grande"); // límite de Vercel
     partes.push(parte);
   }
   return Buffer.concat(partes);

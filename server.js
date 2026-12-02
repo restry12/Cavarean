@@ -26,7 +26,8 @@ app.use(express.static("public"));
 
 app.get("/salud", (_req, res) => res.json({ ok: true, backend: Boolean(urlBackend()) }));
 
-app.use("/api", express.raw({ type: "*/*", limit: "1mb" }));
+// 60 MB: /api/subir-curso manda audio o video
+app.use("/api", express.raw({ type: "*/*", limit: "60mb" }));
 app.all("/api/:ruta", async (req, res) => {
   const r = await reenviar({
     ruta: req.params.ruta,

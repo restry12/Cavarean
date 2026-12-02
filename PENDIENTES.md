@@ -17,6 +17,10 @@
 - [x] Voz del navegador por defecto (ya no Mistral).
 - [x] `server.js`: URL del backend configurable, reenvía todas las rutas (antes faltaban `completar`, `agradecer` y `certificados`, así que los certificados no funcionaban), avisa si el puerto está ocupado y agrega cabeceras de seguridad.
 
+### Cursos por WhatsApp (función de la hackatón)
+- [x] Frontend listo: reproductor de audio/video, aviso «¡Nuevo curso!», `/?guia=<id>` y «Subir un audio o video» (hasta 4 MB).
+- [ ] Backend: webhook de Zavu, transcripción con OpenRouter y `/api/subir-curso`. Código de referencia en `backend-referencia/whatsapp/` (con lo que falta para producción en su README).
+
 ### Pendiente para producción
 - [ ] Dominio + hosting con HTTPS (sin HTTPS el micrófono no funciona).
 - [ ] Plantilla de WhatsApp aprobada en Zavu/Meta y llave `zv_live_`.
