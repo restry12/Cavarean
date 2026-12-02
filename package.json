@@ -11,15 +11,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/restry12/Caravean.git"
+    "url": "git+https://github.com/restry12/Cavarean.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/restry12/Caravean/issues"
+    "url": "https://github.com/restry12/Cavarean/issues"
   },
-  "homepage": "https://github.com/restry12/Caravean#readme",
+  "homepage": "https://github.com/restry12/Cavarean#readme",
   "type": "module",
   "engines": {
     "node": ">=20"

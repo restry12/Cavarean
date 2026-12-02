@@ -93,8 +93,8 @@ Registro, entrar, buscar y "¡Aprendí!" funcionan sin IA. Si la IA falla, cada 
 ### Ejecutar
 
 ```bash
-git clone https://github.com/restry12/Caravean.git
-cd Caravean
+git clone https://github.com/restry12/Cavarean.git
+cd Cavarean
 npm install
 cp .env.example .env      # y poner SABERES_API=<url del backend>
 npm start
@@ -113,7 +113,7 @@ Si el puerto está ocupado: `PORT=3001 npm start`.
 
 ### Publicar en Vercel
 
-1. En vercel.com → *Add New → Project* → importar `restry12/Caravean`. No hay que cambiar nada: `vercel.json` ya dice que se publique `public/` y la función `api/[ruta].js`.
+1. En vercel.com → *Add New → Project* → importar `restry12/Cavarean`. No hay que cambiar nada: `vercel.json` ya dice que se publique `public/` y la función `api/[ruta].js`.
 2. *Settings → Environment Variables* → `SABERES_API` = URL del backend → *Redeploy*.
 3. *Settings → Domains* → agregar `saberesdetodos.cl` y `www.saberesdetodos.cl`; en Cloudflare, el registro que Vercel indique, en modo **DNS only** (nube gris).
 
@@ -149,7 +149,7 @@ Una persona mayor crea un curso **solo con WhatsApp**: manda el nombre del curso
 ## 📁 Estructura
 
 ```
-Caravean/
+Cavarean/
 ├─ server.js                    # desarrollo local: sirve la página y reenvía /api/*
 ├─ vercel.json                  # producción: publica public/ y la función api/
 ├─ api/[ruta].js                # (Vercel) reenvía /api/<ruta> al backend
