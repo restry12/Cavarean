@@ -18,6 +18,7 @@ Navegador ──► Vercel (public/ + api/[ruta].js)  ──► SABERES_API + /a
 Los dos usan el mismo código de reenvío (`lib/reenviar.js`): en Vercel lo llama `api/[ruta].js`; en local, `server.js`.
 
 El proxy reenvía tal cual el cuerpo, `Content-Type`, `Authorization` y `X-Forwarded-For` (IP real de la persona), y espera hasta **30 s**. El navegador espera hasta **25 s**: cualquier ruta con IA debe responder antes (con respaldo sin IA si se pasa del tiempo).
+Si existe `SABERES_PROXY_KEY` (la misma llave secreta en Vercel y en el backend), el proxy manda además `X-Saberes-Proxy: <llave>`: así el backend sabe que puede confiar en la IP de `X-Forwarded-For` (quien llame directo al backend no la tiene).
 Como el navegador habla solo con el proxy (mismo dominio), **no hace falta CORS** en el backend (si se agrega, restringirlo al dominio del frontend; nunca `*`).
 
 ## Reglas generales
@@ -121,7 +122,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 ```
 → Usuario + `token`, o `404 { error: "No encontré una cuenta con ese nombre y esa palabra clave." }`.
 - La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → probar cada palabra contra el hash).
-- **Límite de intentos:** ~10 por IP cada 10 min (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
+- **Límite de intentos:** estricto **por nombre** (~20 fallos cada 10 min; los aciertos no cuentan, para que nadie adivine la palabra clave de otra persona) y amplio **por IP** (~100 cada 10 min: en un centro todos comparten el mismo WiFi) (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
 - Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
 
 ### `GET /api/guias`

@@ -31,7 +31,7 @@ BASE=http://localhost:8787 npm run probar
 2. **Render:** *New → Blueprint* → este repo. Usa [`render.yaml`](../render.yaml): instala `backend/`, corre las migraciones antes de cada deploy (`npm run migrar`) y revisa `/salud`. Poner las variables que pide (ver [`.env.example`](.env.example)).
    - La semilla (guías de ejemplo) no se carga sola: una vez, `npm run migrar -- --semilla` con la `DATABASE_URL` de producción.
    - Plan *Starter* o más: el gratis se duerme y la página solo espera 25 s.
-3. **Vercel (frontend):** *Settings → Environment Variables* → `SABERES_API=https://saberes-api.onrender.com` (sin `/api`) → *Redeploy*.
+3. **Vercel (frontend):** *Settings → Environment Variables* → `SABERES_API=https://saberes-api.onrender.com` (sin `/api`) y `SABERES_PROXY_KEY` (la misma llave que en Render; generarla con `openssl rand -hex 32`) → *Redeploy*.
 4. **Zavu:** *Webhooks* → evento `message.inbound` → `https://saberes-api.onrender.com/webhooks/zavu`. Copiar el secreto a `ZAVU_WEBHOOK_SECRET`. Sin secreto, en producción el webhook queda apagado (503).
 
 Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y disco temporal. **No** en funciones serverless de Vercel: `/subir-curso` y el webhook necesitan ffmpeg y procesar en segundo plano.

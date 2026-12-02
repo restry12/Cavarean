@@ -41,3 +41,5 @@ services:
         sync: false
       - key: URL_PUBLICA
         sync: false
+      - key: SABERES_PROXY_KEY
+        sync: false

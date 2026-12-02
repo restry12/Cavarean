@@ -88,7 +88,7 @@ app.listen(PORT, (error) => {
     console.error(`No pude iniciar el backend: ${error.message}`);
     process.exit(1);
   }
-  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA"].filter((k) => !process.env[k]);
+  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA", "SABERES_PROXY_KEY"].filter((k) => !process.env[k]);
   console.log(`SABERES backend en http://localhost:${PORT}`
     + (faltan.length ? ` · sin ${faltan.join(", ")} (funciona con respaldos)` : "")
     + (hayAlmacenamiento() ? "" : " · media en carpeta local (solo desarrollo)"));

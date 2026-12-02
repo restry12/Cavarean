@@ -2,7 +2,7 @@
 import { tipoNombre } from "../../../supabase/functions/api/ia.js";
 import { filas, una } from "../db.js";
 import {
-  claveCorrecta, crearSesion, falla, hashClave, ipDe, limitar, norm, telefonoLimpio, textoCorto,
+  anotarFallo, claveCorrecta, crearSesion, falla, hashClave, ipDe, limitar, norm, revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
@@ -41,18 +41,32 @@ async function buscarCuenta(nombre, clave) {
   return null;
 }
 
+// Límites. En un centro todos comparten el mismo WiFi (la misma IP): el límite por IP es amplio
+// y el estricto va por nombre, para que nadie pueda adivinar la palabra clave de otra persona.
+const POR_IP_REGISTRO = { max: 60, minutos: 60 };
+const POR_IP_ENTRAR = { max: 100, minutos: 10 };
+// Por nombre cuentan solo los fallos (y las palabras repetidas al registrarse): así varias
+// "María" de un mismo centro pueden entrar sin bloquearse entre ellas.
+const POR_NOMBRE = { max: 20, minutos: 10 };
+// Primer nombre: "Rosa" y "Rosa Muñoz" comparten el límite (al entrar basta el primer nombre)
+const claveNombre = (nombre) => `nombre:${norm(nombre).split(" ")[0]}`;
+
 export async function registro(req, res) {
-  await limitar(`registro:${ipDe(req)}`, { max: 5, minutos: 60 });
   const r = req.body?.respuestas || {};
   const nombre = tipoNombre(textoCorto(r.nombre, 80));
   if (!nombre) throw falla(400, "Me faltó su nombre.");
   const clave = palabraClave(r.clave);
   if (!clave) throw falla(400, "Me faltó su palabra clave.");
+  // Revisar si la palabra está usada también es probar una palabra clave: si ya estaba, cuenta como fallo
+  await revisarFallos(claveNombre(nombre), POR_NOMBRE);
   // Si otra persona con el mismo nombre ya usa esa palabra, no se podría saber quién entra
   // (campo: "clave" le permite a la página volver a preguntar solo la palabra clave)
   if (await buscarCuenta(nombre, clave)) {
-    throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Vuelva al inicio y elija otra palabra, por favor."), { campo: "clave" });
+    await anotarFallo(claveNombre(nombre));
+    throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor."), { campo: "clave" });
   }
+  // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
+  await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
   const ensenar = textoCorto(r.ensenar, 120);
   const aprender = textoCorto(r.aprender, 120);
   const u = await una(
@@ -74,9 +88,13 @@ export async function registro(req, res) {
 }
 
 export async function entrar(req, res) {
-  await limitar(`entrar:${ipDe(req)}`, { max: 10, minutos: 10 });
+  await limitar(`entrar:${ipDe(req)}`, POR_IP_ENTRAR);
   const { nombre, clave } = req.body || {};
+  await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE);
   const u = await buscarCuenta(textoCorto(nombre, 80), textoCorto(clave, 120));
-  if (!u) throw falla(404, NO_ENCONTRE);
+  if (!u) {
+    await anotarFallo(claveNombre(textoCorto(nombre, 80)));
+    throw falla(404, NO_ENCONTRE);
+  }
   res.json(await aUsuario(u, { token: await crearSesion(u.id) }));
 }

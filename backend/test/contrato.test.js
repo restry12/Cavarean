@@ -17,7 +17,8 @@ async function api(metodo, ruta, { body, token, ipFija } = {}) {
   return { status: r.status, datos: await r.json() };
 }
 
-const sufijo = randomUUID().slice(0, 6);
+// Solo números: el backend pone en mayúscula cada palabra del nombre ("f9d9af" → "F9d9af")
+const sufijo = String(Date.now()).slice(-6);
 const respuestas = (extra = {}) => ({
   nombre: `ROSA pérez de la ${sufijo}`, comuna: "maipú", oficio: "Costurera", sueno: "Ser profesora",
   ensenar: "pan amasado", telefono: "9 1234 5678", clave: `Clavel${sufijo}`, ...extra,
@@ -47,9 +48,13 @@ test("registro: errores", async () => {
   const dup = await api("POST", "registro", { body: { respuestas: respuestas() } });
   assert.equal(dup.status, 400);
   assert.equal(dup.datos.campo, "clave");
+  assert.match(dup.datos.error, /Diga otra palabra/);
+  // Límite por IP amplio (un centro comparte el WiFi) y solo cuentan las cuentas creadas
   const ipx = `${RED}.250.1`;
   let ultimo;
-  for (let i = 0; i < 6; i++) ultimo = await api("POST", "registro", { ipFija: ipx, body: { respuestas: respuestas({ nombre: `Prueba ${sufijo} ${i}` }) } });
+  for (let i = 0; i < 5; i++) ultimo = await api("POST", "registro", { ipFija: ipx, body: { respuestas: respuestas() } });
+  assert.equal(ultimo.datos.campo, "clave", "las palabras repetidas no cuentan para la IP");
+  for (let i = 0; i < 61; i++) ultimo = await api("POST", "registro", { ipFija: ipx, body: { respuestas: respuestas({ nombre: `P${i}x${sufijo}` }) } });
   assert.equal(ultimo.status, 429);
 });
 
@@ -62,9 +67,15 @@ test("entrar: tolerante (primer nombre, tildes, frase) y con límite", async () 
   assert.equal(completo.datos.id, rosa.id);
   const mal = await api("POST", "entrar", { body: { nombre: `Rosa Perez de la ${sufijo}`, clave: "rosal" } });
   assert.deepEqual(mal, { status: 404, datos: { error: "No encontré una cuenta con ese nombre y esa palabra clave." } });
+  // Por IP: amplio (un taller entero entra desde el mismo WiFi)
   const ipx = `${RED}.250.2`;
   let ultimo;
-  for (let i = 0; i < 11; i++) ultimo = await api("POST", "entrar", { ipFija: ipx, body: { nombre: "nadie", clave: "nada" } });
+  for (let i = 0; i < 30; i++) ultimo = await api("POST", "entrar", { ipFija: ipx, body: { nombre: `n${i}x${sufijo}`, clave: "nada" } });
+  assert.equal(ultimo.status, 404, "30 personas desde la misma IP pueden intentar");
+  for (let i = 0; i < 71; i++) ultimo = await api("POST", "entrar", { ipFija: ipx, body: { nombre: `m${i}x${sufijo}`, clave: "nada" } });
+  assert.equal(ultimo.status, 429);
+  // Por nombre: estricto, aunque cambie de IP (adivinar la palabra de otra persona)
+  for (let i = 0; i < 21; i++) ultimo = await api("POST", "entrar", { body: { nombre: `Adivina${sufijo} Pérez`, clave: `intento${i}` } });
   assert.equal(ultimo.status, 429);
 });
 

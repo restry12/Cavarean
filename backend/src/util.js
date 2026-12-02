@@ -61,10 +61,21 @@ export async function crearSesion(usuarioId) {
   return token;
 }
 
-// IP real de la persona: la primera de X-Forwarded-For (la pone el proxy del frontend)
+// IP real de la persona, para los límites de intentos.
+// El proxy del frontend (Vercel) pone la IP de la persona al principio de X-Forwarded-For y manda
+// X-Saberes-Proxy con SABERES_PROXY_KEY. Si alguien llama directo al backend, podría inventar esa
+// cabecera: sin la llave se usa la última IP (la que agrega el proxy de Render, que no se puede falsear).
+const llaveProxy = () => process.env.SABERES_PROXY_KEY || "";
+function esDelProxy(req) {
+  const llave = Buffer.from(llaveProxy());
+  const recibida = Buffer.from(String(req.get("x-saberes-proxy") || ""));
+  return llave.length > 0 && recibida.length === llave.length && timingSafeEqual(recibida, llave);
+}
 export function ipDe(req) {
-  const xff = String(req.get("x-forwarded-for") || "").split(",")[0].trim();
-  return (xff || req.socket.remoteAddress || "").slice(0, 64);
+  const ips = String(req.get("x-forwarded-for") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  // Sin llave configurada (desarrollo, pruebas) se confía en la primera
+  const ip = !llaveProxy() || esDelProxy(req) ? ips[0] : ips.at(-1);
+  return (ip || req.socket.remoteAddress || "").slice(0, 64);
 }
 
 // ---------- Límite de intentos ----------
@@ -81,6 +92,16 @@ export async function limitar(clave, { max, minutos, mensaje = "Hubo muchos inte
      select n from previos`, [k, minutos, max]);
   if (r.n >= max) throw falla(429, mensaje);
 }
+
+// Para contar solo los fallos: se revisa ANTES de intentar (si no, el intento que acierta
+// pasaría aunque ya hubiera muchos fallos) y se anota solo si falló.
+export async function revisarFallos(clave, { max, minutos, mensaje = "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }) {
+  const r = await una(
+    "select count(*)::int n from public.limites where clave = $1 and creado_en > now() - make_interval(mins => $2)",
+    [hashToken(clave), minutos]);
+  if (r.n >= max) throw falla(429, mensaje);
+}
+export const anotarFallo = (clave) => q("insert into public.limites (clave) values ($1)", [hashToken(clave)]);
 
 // Igual que limitar, pero devuelve true/false en vez de responder 429
 export async function dentroDelLimite(clave, opciones) {
