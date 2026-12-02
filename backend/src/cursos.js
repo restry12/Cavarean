@@ -1,0 +1,63 @@
+// SABERES · Audio o video → curso (lo comparten /api/subir-curso y WhatsApp)
+// archivo → ffmpeg (mp3 mono 16 kHz) → almacenamiento + transcripción (OpenRouter) → estructurarGuia
+// Si no se entendió nada, NO se inventa un relato: se le pide a la persona que lo intente de nuevo.
+import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import ffmpeg from "ffmpeg-static";
+import { transcribirAudio } from "../../supabase/functions/api/ia.js";
+import { borrarMedia, guardarMedia } from "./media.js";
+
+const correr = promisify(execFile);
+export const NO_ENTENDI = "No alcancé a entender la grabación. ¿La intentamos de nuevo?";
+
+const extension = (tipo, mime = "") =>
+  tipo === "video" ? (/webm/.test(mime) ? ".webm" : /quicktime/.test(mime) ? ".mov" : ".mp4")
+    : /mpeg|mp3/.test(mime) ? ".mp3" : /mp4|m4a|aac/.test(mime) ? ".m4a" : /wav/.test(mime) ? ".wav"
+    : /webm/.test(mime) ? ".webm" : ".ogg";
+
+export const tipoDeMime = (mime = "") => (/^video\//.test(mime) ? "video" : /^audio\//.test(mime) ? "audio" : null);
+
+/**
+ * Guarda el archivo y lo transcribe.
+ * @returns {Promise<{ texto: string, media: { tipo: string, url: string } | null }>}
+ *   texto = "" si no se entendió nada (y entonces no se guarda la media).
+ */
+export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 60000 }) {
+  const inicio = Date.now();
+  const nombre = `c-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
+  const carpeta = await mkdtemp(path.join(tmpdir(), "saberes-"));
+  try {
+    const original = path.join(carpeta, "original" + extension(tipo, mime));
+    const mp3 = path.join(carpeta, "audio.mp3");
+    await writeFile(original, datos);
+    await correr(ffmpeg, ["-y", "-loglevel", "error", "-i", original, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", mp3],
+      { timeout: Math.min(60000, presupuestoMs / 2) });
+    const audio = await readFile(mp3);
+
+    // Se sube mientras se transcribe. El audio se sirve en mp3 (los .ogg de WhatsApp no suenan en Safari).
+    const subida = tipo === "video"
+      ? guardarMedia(datos, nombre + extension(tipo, mime), mime || "video/mp4")
+      : guardarMedia(audio, nombre + ".mp3", "audio/mpeg");
+    subida.catch(() => {}); // si la transcripción falla primero, no queda una promesa sin atender
+    let texto = "";
+    try {
+      texto = await transcribirAudio(audio.toString("base64"), {
+        formato: "mp3", presupuestoMs: Math.max(3000, presupuestoMs - (Date.now() - inicio)),
+      });
+    } catch (e) {
+      console.warn("[curso] no se pudo transcribir:", e.message);
+    }
+    const url = await subida.catch((e) => { console.error("[curso] no se guardó el archivo:", e.message); return null; });
+    if (!texto.trim()) {
+      if (url) borrarMedia(url).catch(() => {});
+      return { texto: "", media: null };
+    }
+    return { texto, media: url ? { tipo, url } : null };
+  } finally {
+    rm(carpeta, { recursive: true, force: true }).catch(() => {});
+  }
+}

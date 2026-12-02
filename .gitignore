@@ -5,3 +5,4 @@ data/
 public/media/
 tmp/
 .vercel/
+media-local/

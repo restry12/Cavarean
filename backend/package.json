@@ -1,0 +1,24 @@
+{
+  "name": "saberes-backend",
+  "version": "1.0.0",
+  "description": "SABERES · backend de producción (contrato en docs/API.md)",
+  "private": true,
+  "type": "module",
+  "main": "src/servidor.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/servidor.js",
+    "dev": "node --watch src/servidor.js",
+    "migrar": "node scripts/migrar.js",
+    "probar": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.5",
+    "express": "^5.2.1",
+    "ffmpeg-static": "^5.2.0",
+    "multer": "^2.0.2",
+    "pg": "^8.16.3"
+  }
+}
