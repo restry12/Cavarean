@@ -242,6 +242,7 @@ Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webh
 
 ### `POST /api/voz` (opcional)
 `{ "texto": "…" }` → audio (`audio/mpeg`). Solo se usa si la página se abre con `?voz=ia`; por defecto se usa la voz del navegador. Si no se implementa, no pasa nada.
+Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `ia.js`): `OPENROUTER_MODEL_VOZ` (por defecto `openai/gpt-4o-mini-tts-2025-12-15`) y `OPENROUTER_VOZ` (por defecto `coral`). Máx. 600 caracteres; si falla responde JSON y la página vuelve a la voz del navegador.
 
 ## IA: OpenRouter
 
@@ -261,6 +262,8 @@ Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webh
 
 Las guías `en revisión` necesitan que alguien del equipo las apruebe (pasar a `publicada`) o las rechace (borrar). Mínimo: hacerlo directo en la base; ideal: una página interna protegida.
 
-## Implementación de referencia
+## Implementación
 
-`supabase/functions/api/index.ts` es el backend de la hackatón (Supabase Edge Function, **ya no está desplegado**). Sirve como guía de la lógica (búsqueda, respaldos sin IA, certificados, contador), pero le falta lo nuevo de este contrato: **tokens, `/publicar`, borradores, hash de la palabra clave y límites de intentos**. El esquema de tablas está en `supabase/migrations/` y las 5 guías de ejemplo en `supabase/seed.sql`.
+**`backend/`** es el backend de producción que cumple este contrato (Node + Express + Postgres). Cómo correrlo, probarlo y desplegarlo: [`backend/README.md`](../backend/README.md). El esquema está en `supabase/migrations/` y las 5 guías de ejemplo en `supabase/seed.sql`.
+
+`supabase/functions/api/index.ts` es el backend viejo de la hackatón (Supabase Edge Function, **ya no está desplegado**): se deja solo como referencia.

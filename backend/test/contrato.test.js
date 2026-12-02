@@ -1,0 +1,243 @@
+// Prueba de punta a punta del contrato (docs/API.md) contra un backend corriendo.
+// Uso: BASE=http://localhost:8787 npm run probar   (con la base recién migrada y con semilla)
+// No necesita llaves: sin OPENROUTER_API_KEY se prueban los respaldos sin IA.
+import assert from "node:assert/strict";
+import { createHmac, randomUUID } from "node:crypto";
+import { test } from "node:test";
+
+const BASE = (process.env.BASE || "http://localhost:8787").replace(/\/+$/, "");
+let ip = 0;
+const RED = `10.${Math.floor(Math.random() * 250)}`; // IPs nuevas en cada corrida
+// Cada llamada con una IP distinta (salvo que se pida una), para no chocar con los límites
+async function api(metodo, ruta, { body, token, ipFija } = {}) {
+  const headers = { "X-Forwarded-For": ipFija || `${RED}.${Math.floor(++ip / 250)}.${ip % 250}` };
+  if (body) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const r = await fetch(`${BASE}/api/${ruta}`, { method: metodo, headers, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, datos: await r.json() };
+}
+
+const sufijo = randomUUID().slice(0, 6);
+const respuestas = (extra = {}) => ({
+  nombre: `ROSA pérez de la ${sufijo}`, comuna: "maipú", oficio: "Costurera", sueno: "Ser profesora",
+  ensenar: "pan amasado", telefono: "9 1234 5678", clave: `Clavel${sufijo}`, ...extra,
+});
+
+let rosa, otra;
+
+test("registro: perfil, token, bienvenida, sin clave", async () => {
+  const { status, datos } = await api("POST", "registro", { body: { respuestas: respuestas() } });
+  assert.equal(status, 200);
+  assert.equal(datos.nombre, `Rosa Pérez de la ${sufijo}`);
+  assert.equal(datos.comuna, "Maipú");
+  assert.equal(datos.telefono, "+56912345678");
+  assert.equal(datos.ensenados, 0);
+  assert.equal(datos.leccion, false);
+  assert.ok(datos.token?.length >= 40);
+  assert.match(datos.bienvenida, /^Así quedó su perfil: Rosa Pérez de la .*, de Maipú\. Se dedicó a costurera y soñaba con ser profesora\. Puede enseñar pan amasado\. ¿Está todo bien\?$/);
+  assert.ok(!("palabra_clave" in datos) && !("clave_hash" in datos));
+  rosa = datos;
+  otra = (await api("POST", "registro", { body: { respuestas: respuestas({ nombre: `Luis ${sufijo}`, clave: `copihue${sufijo}`, telefono: "ninguno" }) } })).datos;
+  assert.equal(otra.telefono, "");
+});
+
+test("registro: errores", async () => {
+  assert.deepEqual((await api("POST", "registro", { body: { respuestas: { clave: "x" } } })).datos, { error: "Me faltó su nombre." });
+  // Mismo nombre y misma palabra: no se podría saber quién entra
+  const dup = await api("POST", "registro", { body: { respuestas: respuestas() } });
+  assert.equal(dup.status, 400);
+  assert.equal(dup.datos.campo, "clave");
+  const ipx = `${RED}.250.1`;
+  let ultimo;
+  for (let i = 0; i < 6; i++) ultimo = await api("POST", "registro", { ipFija: ipx, body: { respuestas: respuestas({ nombre: `Prueba ${sufijo} ${i}` }) } });
+  assert.equal(ultimo.status, 429);
+});
+
+test("entrar: tolerante (primer nombre, tildes, frase) y con límite", async () => {
+  const ok = await api("POST", "entrar", { body: { nombre: `rósa`, clave: `es CLAVEL${sufijo}` } });
+  // Puede haber otras "Rosa" de corridas anteriores; si entra, tiene que ser una cuenta con esa clave
+  assert.equal(ok.status, 200);
+  assert.ok(ok.datos.token && !ok.datos.bienvenida);
+  const completo = await api("POST", "entrar", { body: { nombre: `Rosa Perez de la ${sufijo}`, clave: `clavel${sufijo}` } });
+  assert.equal(completo.datos.id, rosa.id);
+  const mal = await api("POST", "entrar", { body: { nombre: `Rosa Perez de la ${sufijo}`, clave: "rosal" } });
+  assert.deepEqual(mal, { status: 404, datos: { error: "No encontré una cuenta con ese nombre y esa palabra clave." } });
+  const ipx = `${RED}.250.2`;
+  let ultimo;
+  for (let i = 0; i < 11; i++) ultimo = await api("POST", "entrar", { ipFija: ipx, body: { nombre: "nadie", clave: "nada" } });
+  assert.equal(ultimo.status, 429);
+});
+
+test("token inválido → 401; rutas con sesión obligatoria sin token → 401", async () => {
+  assert.equal((await api("GET", "guias", { token: "inventado" })).status, 401);
+  assert.equal((await api("GET", "gracias")).status, 401);
+  assert.equal((await api("POST", "ensenar", { body: { relato: "a b c d e" } })).status, 401);
+});
+
+let guia;
+test("ensenar → borrador (sin IA: respaldo), solo visible para su autora", async () => {
+  assert.deepEqual((await api("POST", "ensenar", { token: rosa.token, body: { relato: "corto" } })).datos, { error: "El relato es muy corto." });
+  const { status, datos } = await api("POST", "ensenar", { token: rosa.token, body: {
+    relato: "Ya, mijo, mire: primero se pone la harina en el mesón. Después se le echa la manteca derretida. Luego se amasa harto rato.",
+    usuarioId: otra.id, // se ignora: manda el token
+  } });
+  assert.equal(status, 200);
+  assert.equal(datos.estado, "borrador");
+  assert.equal(datos.autorId, rosa.id);
+  assert.equal(datos.ayudas.length, datos.pasos.length);
+  assert.ok(datos.resumen_voz);
+  for (const k of ["telefono", "relato", "transcripcion", "autor_id"]) assert.ok(!(k in datos), k);
+  guia = datos;
+  const deRosa = (await api("GET", "guias", { token: rosa.token })).datos;
+  assert.ok(deRosa.some((g) => g.id === guia.id));
+  const deOtra = (await api("GET", "guias", { token: otra.token })).datos;
+  assert.ok(!deOtra.some((g) => g.id === guia.id));
+  const publico = (await api("GET", "guias")).datos;
+  assert.ok(!publico.some((g) => g.id === guia.id));
+  assert.ok(publico.every((g) => ["publicada", "en revisión"].includes(g.estado)));
+});
+
+test("tema delicado → en revisión al publicar", async () => {
+  const { datos } = await api("POST", "ensenar", { token: rosa.token, body: {
+    relato: "Para cambiar el enchufe primero corte la electricidad en el tablero. Después saque los tornillos con cuidado.",
+  } });
+  assert.equal(datos.riesgo, "alto");
+  assert.equal(datos.estado, "en revisión");
+  assert.ok(datos.advertencias.length);
+  assert.deepEqual((await api("POST", "publicar", { token: rosa.token, body: { id: datos.id } })).datos, { ok: true, estado: "en revisión" });
+});
+
+test("publicar: solo la autora, solo borradores; suma ensenados", async () => {
+  assert.equal((await api("POST", "publicar", { token: otra.token, body: { id: guia.id } })).status, 404);
+  assert.deepEqual((await api("POST", "publicar", { token: rosa.token, body: { id: guia.id } })).datos, { ok: true, estado: "publicada" });
+  assert.equal((await api("POST", "publicar", { token: rosa.token, body: { id: guia.id } })).status, 404);
+  const yo = await api("POST", "entrar", { body: { nombre: `Rosa Perez de la ${sufijo}`, clave: `clavel${sufijo}` } });
+  assert.equal(yo.datos.ensenados, 2);
+  assert.ok((await api("GET", "guias")).datos.some((g) => g.id === guia.id));
+});
+
+test("buscar", async () => {
+  assert.equal((await api("POST", "buscar", { body: { pregunta: "quiero aprender a hacer pan" } })).datos.id, "g-pan-amasado");
+  assert.deepEqual((await api("POST", "buscar", { body: { pregunta: "astronauta" } })).datos, { error: "Todavía no tengo una guía sobre eso." });
+});
+
+test("ayuda: usa la guía de la base y responde aunque no haya IA", async () => {
+  const pan = (await api("GET", "guias")).datos.find((g) => g.id === "g-pan-amasado");
+  const r = await api("POST", "ayuda", { body: { guia: { id: pan.id, pasos: ["inventado"] }, paso: pan.pasos[0], duda: "No entendí" } });
+  assert.equal(r.status, 200);
+  assert.ok(r.datos.texto.length > 10);
+  const p = await api("POST", "ayuda", { body: { guia: { id: pan.id }, paso: "", duda: "¿Cómo coso un botón?" } });
+  assert.ok(p.datos.texto);
+});
+
+let certificado;
+test("completar: certificado, contador 1 vez por IP, gracias y nombre de la cuenta", async () => {
+  const nav = `navegador:${randomUUID()}`;
+  const ipx = `${RED}.250.3`;
+  const r1 = await api("POST", "completar", { ipFija: ipx, body: { guiaId: guia.id, aprendiz: "Tomás", propietarioClave: nav, mensaje: "¡Me quedó rico! llame al 912345678", agradecer: true } });
+  assert.equal(r1.status, 200);
+  assert.equal(r1.datos.aprendieron, 1);
+  assert.equal(r1.datos.yaEmitido, false);
+  assert.match(r1.datos.certificado.codigo, /^SAB-[0-9A-F]{8}$/);
+  assert.equal(r1.datos.certificado.aprendiz, "Tomás");
+  certificado = r1.datos.certificado;
+  // Mismo dueño → mismo certificado, no suma
+  const r2 = await api("POST", "completar", { ipFija: ipx, body: { guiaId: guia.id, aprendiz: "Tomás", propietarioClave: nav } });
+  assert.equal(r2.datos.yaEmitido, true);
+  assert.equal(r2.datos.certificado.codigo, certificado.codigo);
+  // Otro navegador, misma IP antes de 10 min → certificado nuevo, pero no suma
+  const r3 = await api("POST", "completar", { ipFija: ipx, body: { guiaId: guia.id, aprendiz: "Pedro", propietarioClave: `navegador:${randomUUID()}` } });
+  assert.equal(r3.datos.yaEmitido, false);
+  assert.equal(r3.datos.aprendieron, 1);
+  // Con sesión: el nombre sale de la cuenta
+  const r4 = await api("POST", "completar", { token: otra.token, body: { guiaId: guia.id, aprendiz: "Falso", propietarioClave: `usuario:${otra.id}` } });
+  assert.equal(r4.datos.certificado.aprendiz, otra.nombre);
+  assert.equal(r4.datos.aprendieron, 2);
+  // No se pueden emitir certificados a nombre de otra cuenta
+  assert.equal((await api("POST", "completar", { body: { guiaId: guia.id, propietarioClave: `usuario:${otra.id}` } })).status, 403);
+  // Borradores no se completan
+  assert.equal((await api("POST", "completar", { body: { guiaId: "g-no-existe", propietarioClave: nav } })).status, 404);
+});
+
+test("certificados: navegador público, usuario solo con su token", async () => {
+  const c = await api("POST", "certificados", { token: otra.token, body: { propietarioClave: `usuario:${otra.id}` } });
+  assert.equal(c.datos.length, 1);
+  assert.equal(c.datos[0].guiaId, guia.id);
+  assert.equal((await api("POST", "certificados", { body: { propietarioClave: `usuario:${otra.id}` } })).status, 403);
+  assert.equal((await api("POST", "certificados", { token: rosa.token, body: { propietarioClave: `usuario:${otra.id}` } })).status, 403);
+});
+
+test("agradecer y gracias (filtra links y teléfonos)", async () => {
+  const ipx = `${RED}.250.4`;
+  assert.deepEqual((await api("POST", "agradecer", { ipFija: ipx, body: { guiaId: guia.id, aprendiz: "Ana", mensaje: "¡Gracias por enseñarme!" } })).datos, { ok: true });
+  assert.equal((await api("POST", "agradecer", { ipFija: ipx, body: { guiaId: guia.id, aprendiz: "Ana", mensaje: "otra vez" } })).status, 429);
+  const g = (await api("GET", "gracias", { token: rosa.token })).datos;
+  assert.equal(g.length, 2);
+  assert.deepEqual(Object.keys(g[0]).sort(), ["comuna", "cuando", "edad", "guia", "mensaje", "nombre"]);
+  assert.equal(g[0].nombre, "Ana");
+  assert.equal(g[1].nombre, "Tomás");
+  assert.equal(g[1].mensaje, "¡Gracias por enseñarme!"); // traía un teléfono: no pasa
+  assert.ok(!Number.isNaN(Date.parse(g[0].cuando)));
+  assert.deepEqual((await api("GET", "gracias", { token: otra.token })).datos, []);
+});
+
+test("descartar: solo propia y sin aprendices", async () => {
+  assert.equal((await api("POST", "descartar", { token: rosa.token, body: { id: guia.id } })).status, 404); // ya tiene aprendices
+  const b = (await api("POST", "ensenar", { token: rosa.token, body: { relato: "Se riegan los tomates en la mañana temprano, nunca a pleno sol." } })).datos;
+  assert.equal((await api("POST", "descartar", { token: otra.token, body: { id: b.id } })).status, 404);
+  assert.deepEqual((await api("POST", "descartar", { token: rosa.token, body: { id: b.id } })).datos, { ok: true });
+});
+
+test("lecciones: borrador → publicar → listado; leccion = true", async () => {
+  assert.equal((await api("POST", "lecciones", { token: rosa.token, body: { relato: "muy corto" } })).status, 400);
+  const { datos: l } = await api("POST", "lecciones", { token: rosa.token, body: {
+    relato: "Cuando tenía cuarenta años me quedé sin trabajo. Volví a estudiar de noche en el liceo. Aprendí que nunca es tarde. No te rindas aunque vayas lento.",
+  } });
+  assert.match(l.id, /^l-/);
+  for (const k of ["titulo", "situacion", "hice", "aprendi", "consejo"]) assert.ok(l[k], k);
+  assert.ok(["Estudio y trabajo", "Primera generación", "Cambié de rumbo", "Cuidé a mi familia"].includes(l.etiquetas[0]));
+  assert.ok(!(await api("GET", "lecciones")).datos.some((x) => x.id === l.id));
+  assert.equal((await api("POST", "publicar-leccion", { token: otra.token, body: { id: l.id } })).status, 404);
+  assert.deepEqual((await api("POST", "publicar-leccion", { token: rosa.token, body: { id: l.id } })).datos, { ok: true });
+  const pub = (await api("GET", "lecciones")).datos[0];
+  assert.equal(pub.id, l.id);
+  assert.equal(pub.resumen, l.situacion);
+  assert.equal(pub.nueva, true);
+  assert.match(pub.minutos, /^\d+ min$/);
+  const yo = await api("POST", "entrar", { body: { nombre: `Rosa Perez de la ${sufijo}`, clave: `clavel${sufijo}` } });
+  assert.equal(yo.datos.leccion, true);
+});
+
+test("subir-curso: pide sesión y archivo de audio o video", async () => {
+  const f = new FormData();
+  f.append("archivo", new Blob(["hola"], { type: "text/plain" }), "nota.txt");
+  const sin = await fetch(`${BASE}/api/subir-curso`, { method: "POST", body: f });
+  assert.equal(sin.status, 401);
+  const con = await fetch(`${BASE}/api/subir-curso`, { method: "POST", body: f, headers: { Authorization: `Bearer ${rosa.token}` } });
+  assert.equal(con.status, 400);
+  assert.match((await con.json()).error, /no es un audio ni un video/);
+});
+
+test("webhook de Zavu: firma", async () => {
+  const cuerpo = JSON.stringify({ type: "otro", data: {} });
+  const secreto = process.env.ZAVU_WEBHOOK_SECRET;
+  if (!secreto) return; // sin secreto (desarrollo) acepta todo
+  const t = Math.floor(Date.now() / 1000);
+  const firma = createHmac("sha256", secreto).update(`${t}.${cuerpo}`).digest("hex");
+  const mala = await fetch(`${BASE}/webhooks/zavu`, { method: "POST", body: cuerpo, headers: { "X-Zavu-Signature": `t=${t},v2=00` } });
+  assert.equal(mala.status, 401);
+  const buena = await fetch(`${BASE}/webhooks/zavu`, { method: "POST", body: cuerpo, headers: { "X-Zavu-Signature": `t=${t},v2=${firma}` } });
+  assert.equal(buena.status, 200);
+});
+
+test("ruta desconocida → 404 JSON", async () => {
+  assert.deepEqual(await api("GET", "nada"), { status: 404, datos: { error: "Ruta no encontrada." } });
+});
+
+test("voz: sin texto → 400; sin llave o con falla → JSON (la página usa la voz del navegador)", async () => {
+  assert.equal((await api("POST", "voz", { body: { texto: "" } })).status, 400);
+  assert.equal((await api("POST", "voz", { body: { texto: "x".repeat(601) } })).status, 400);
+  const r = await fetch(`${BASE}/api/voz`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: "Hola, Rosa." }) });
+  if (r.ok) assert.equal(r.headers.get("content-type"), "audio/mpeg"); // hay llave: llega el MP3
+  else assert.match(r.headers.get("content-type"), /^application\/json/);
+});

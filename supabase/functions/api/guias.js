@@ -12,9 +12,9 @@ export const norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replac
 const mayus = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 // Temas delicados: se revisan siempre, aunque la IA diga "bajo"
-const DELICADO = /\b(gas|electric\w*|enchufe\w*|cable\w*|corriente|remedio\w*|medicament\w*|pastilla\w*|dosis|fiebre|escalera\w*|cloro|veneno\w*|insulina|soldar|taladro)\b/;
+export const DELICADO = /\b(gas|electric\w*|enchufe\w*|cable\w*|corriente|remedio\w*|medicament\w*|pastilla\w*|dosis|fiebre|escalera\w*|cloro|veneno\w*|insulina|soldar|taladro)\b/;
 
-function guiaSinIA(relato, autor) {
+export function guiaSinIA(relato, autor) {
   const frases = relato.split(/(?<=[.!?;])\s+|\s+(?:después|luego|entonces)\s+/i)
     .map((f) => f.trim()).filter((f) => f.split(" ").length >= 3);
   const pasos = (frases.length ? frases : [relato]).slice(0, 10).map((f) => mayus(f.replace(/[.;]*$/, ".")));
@@ -27,12 +27,13 @@ function guiaSinIA(relato, autor) {
 
 // Devuelve la guía lista para guardar (sin id: lo pone la base).
 // Si viene titulo (por ejemplo, el que mandó por WhatsApp), se respeta.
-export async function estructurarGuia({ texto, titulo = "", autor = "", telefono = "", comuna = "" }) {
+// presupuestoMs (opcional): tiempo máximo para la IA; si se pasa, se ordena sin IA.
+export async function estructurarGuia({ texto, titulo = "", autor = "", telefono = "", comuna = "", presupuestoMs }) {
   const relato = String(texto ?? "").trim().slice(0, 6000);
   const nombre = String(autor ?? "").trim() || "Una persona de SABERES";
   let g;
   try {
-    g = await ordenarGuia(relato, nombre);
+    g = await ordenarGuia(relato, nombre, { presupuestoMs });
   } catch (e) {
     console.warn("[guía] sin IA:", e.message);
     g = guiaSinIA(relato, nombre);

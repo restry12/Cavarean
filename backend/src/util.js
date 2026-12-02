@@ -1,0 +1,88 @@
+// SABERES · Utilidades compartidas por las rutas
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { q, una } from "./db.js";
+
+const scryptAsync = promisify(scrypt);
+
+// Error que se le lee a la persona: corto, amable y en "usted"
+export class ErrorAmable extends Error {
+  constructor(status, mensaje) {
+    super(mensaje);
+    this.status = status;
+  }
+}
+export const falla = (status, mensaje) => new ErrorAmable(status, mensaje);
+
+export const norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .replace(/[^a-z0-9ñ\s]/g, " ").replace(/\s+/g, " ").trim();
+export const mayus = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+export const primerNombre = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+export const textoCorto = (x, max) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+// "9 1234 5678", "569…", "+569…" → "+569XXXXXXXX". "ninguno" o vacío → ""
+export function telefonoLimpio(t) {
+  if (/^\s*(ninguno|no tengo|no)\s*$/i.test(String(t ?? ""))) return "";
+  const d = String(t ?? "").replace(/[^\d+]/g, "");
+  const n = d.replace(/^\+/, "");
+  if (/^9\d{8}$/.test(n)) return "+56" + n;
+  if (/^569\d{8}$/.test(n)) return "+" + n;
+  if (n.length >= 8 && n.length <= 15) return "+" + n;
+  return "";
+}
+
+// Links y teléfonos: nunca van en mensajes ni guías (es el formato de las estafas)
+export const CONTACTO = /https?:\/\/|www\.|\b[\w-]+\.(?:cl|com|net|org|ly)\b|(?:\d[\s.-]?){7,}/i;
+export function notaSegura(mensaje) {
+  const nota = textoCorto(mensaje, 200);
+  return nota && !CONTACTO.test(nota) ? nota : "";
+}
+
+// ---------- Palabra clave (scrypt) ----------
+const N = 16384, R = 8, P = 1, LARGO = 32;
+export async function hashClave(clave) {
+  const sal = randomBytes(16);
+  const h = await scryptAsync(clave, sal, LARGO, { N, r: R, p: P });
+  return `scrypt$${N}$${R}$${P}$${sal.toString("base64")}$${h.toString("base64")}`;
+}
+export async function claveCorrecta(clave, guardado) {
+  const [tipo, n, r, p, sal, h] = String(guardado || "").split("$");
+  if (tipo !== "scrypt" || !h) return false;
+  const esperado = Buffer.from(h, "base64");
+  const calculado = await scryptAsync(clave, Buffer.from(sal, "base64"), esperado.length, { N: +n, r: +r, p: +p });
+  return timingSafeEqual(calculado, esperado);
+}
+
+// ---------- Tokens de sesión: al navegador va el token; a la base, su hash ----------
+export const hashToken = (t) => createHash("sha256").update(String(t)).digest("hex");
+export async function crearSesion(usuarioId) {
+  const token = randomBytes(32).toString("base64url");
+  await q("insert into public.sesiones (token_hash, usuario_id) values ($1, $2)", [hashToken(token), usuarioId]);
+  return token;
+}
+
+// IP real de la persona: la primera de X-Forwarded-For (la pone el proxy del frontend)
+export function ipDe(req) {
+  const xff = String(req.get("x-forwarded-for") || "").split(",")[0].trim();
+  return (xff || req.socket.remoteAddress || "").slice(0, 64);
+}
+
+// ---------- Límite de intentos ----------
+// Cuenta los intentos de `clave` en la ventana; si llegó al máximo, responde 429.
+// Se guarda el hash de la clave (que suele incluir la IP), no la IP.
+export async function limitar(clave, { max, minutos, mensaje = "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }) {
+  const k = hashToken(clave);
+  const r = await una(
+    `with previos as (
+       select count(*)::int n from public.limites where clave = $1 and creado_en > now() - make_interval(mins => $2)
+     ), nuevo as (
+       insert into public.limites (clave) select $1 from previos where n < $3 returning 1
+     )
+     select n from previos`, [k, minutos, max]);
+  if (r.n >= max) throw falla(429, mensaje);
+}
+
+// Igual que limitar, pero devuelve true/false en vez de responder 429
+export async function dentroDelLimite(clave, opciones) {
+  try { await limitar(clave, opciones); return true; } catch (e) { if (e.status === 429) return false; throw e; }
+}

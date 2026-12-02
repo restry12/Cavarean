@@ -6,3 +6,6 @@ scripts/
 docs/
 tmp/
 .env
+# El backend se despliega aparte (Render): ver backend/README.md
+backend/
+render.yaml

@@ -1,0 +1,43 @@
+# SABERES · Backend en Render (Blueprint). Ver backend/README.md.
+# Render → New → Blueprint → este repo. Las llaves se ponen en el panel (sync: false), nunca aquí.
+services:
+  - type: web
+    name: saberes-api
+    runtime: node
+    # El plan gratis se duerme y tarda ~50 s en despertar: la página espera solo 25 s
+    plan: starter
+    region: oregon
+    # Raíz del repo (el backend usa supabase/functions/api/ y supabase/migrations/)
+    buildCommand: npm ci --prefix backend
+    preDeployCommand: npm run migrar --prefix backend
+    startCommand: npm start --prefix backend
+    healthCheckPath: /salud
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        value: google/gemini-2.5-flash
+      - key: OPENROUTER_MODEL_AUDIO
+        value: google/gemini-2.5-flash
+      - key: OPENROUTER_MODEL_VOZ
+        value: openai/gpt-4o-mini-tts-2025-12-15
+      - key: OPENROUTER_VOZ
+        value: coral
+      - key: ZAVUDEV_API_KEY
+        sync: false
+      - key: ZAVU_WEBHOOK_SECRET
+        sync: false
+      - key: NUMERO_DEMO
+        sync: false
+      - key: URL_PUBLICA
+        sync: false

@@ -1,5 +1,7 @@
 # Cursos por WhatsApp y subida de archivos (referencia para el backend)
 
+> ✅ Ya está integrado en el backend de producción: `backend/src/zavu.js`, `backend/src/cursos.js` y `backend/src/rutas/subir.js`, con todo lo de «Antes de producción» resuelto. Esta carpeta queda solo como referencia.
+
 Código de la hackatón, listo para reutilizar en el backend nuevo. **No lo usa la página**: la página solo llama a las rutas de [`docs/API.md`](../../docs/API.md).
 
 | Archivo | Qué hace |
