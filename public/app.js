@@ -77,6 +77,25 @@ const textoAprendieron = (n) => `${Number(n) || 0} aprendieron`;
 // Nueva: nadie ha aprendido con ella todavía (la de Rosa en la demo parte en 0)
 const esNueva = (g) => !!g.nueva || !Number(g.aprendieron);
 
+// Cuando el botón que la persona tocó desaparece (se cambian los botones de respuesta), el foco
+// quedaba en <body>: con teclado o lector de pantalla había que volver a recorrer toda la página.
+function focoPerdido() {
+  const a = document.activeElement;
+  return !a || a === document.body || !a.isConnected || !visible(a);
+}
+function cuidarFoco(destino) {
+  if (destino && focoPerdido()) destino.focus({ preventScroll: true });
+}
+const tituloVisible = () => document.querySelector('.pantalla:not([hidden]) h1[tabindex="-1"]');
+
+// Avisa a los lectores de pantalla sin mover el foco
+function anunciar(texto) {
+  const r = $('#anuncios');
+  if (!r) return;
+  r.textContent = '';
+  setTimeout(() => { r.textContent = texto; }, 60);
+}
+
 function leerLocal(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function guardarLocal(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
 
@@ -163,11 +182,15 @@ function setEstado(tipo, texto) {
     $('#btn-escuchar-pagina').classList.remove('on');
     $('#btn-escuchar-pagina').setAttribute('aria-pressed', 'false');
     $('#btn-escuchar-joven').classList.remove('on');
+    $('#btn-escuchar-joven').setAttribute('aria-pressed', 'false');
   }
   // Si la pantalla ya tiene su barra de micrófono, la de voz solo aparece mientras SABERES habla:
   // así no se apilan dos barras abajo diciendo lo mismo
   const conBarraVoz = estado !== 'hablando' && [...document.querySelectorAll('.pantalla:not([hidden]) .barra-voz')].some(visible);
-  barra.hidden = lecturaCerrada || conBarraVoz || (!ultimoTexto && estado === 'reposo');
+  // En reposo, si lo que SABERES dijo ya está escrito en la pantalla (en el globo), no se repite abajo:
+  // la barra aparece mientras habla, escucha o piensa, o cuando el mensaje no se ve en otro lado
+  const repetido = estado === 'reposo' && yaSeVe(ultimoTexto);
+  barra.hidden = lecturaCerrada || conBarraVoz || repetido || (!ultimoTexto && estado === 'reposo');
   barra.dataset.estado = estado;
   sp.className = 'speaker ' + (estado === 'hablando' || estado === 'reposo' ? '' : estado);
   sp.innerHTML = estado === 'hablando' ? '<span class="eq"><i></i><i></i><i></i></span>'
@@ -178,6 +201,12 @@ function setEstado(tipo, texto) {
   $('#btn-otra-vez').hidden = estado === 'hablando' || !ultimoTexto;
   // Las barras fijas de abajo suben para no quedar tapadas
   document.documentElement.style.setProperty('--alto-lectura', (barra.hidden ? 0 : barra.offsetHeight) + 'px');
+}
+
+function yaSeVe(texto) {
+  const t = normal(texto);
+  const sec = document.querySelector('.pantalla:not([hidden])');
+  return !!t && !!sec && normal(sec.innerText).includes(t);
 }
 
 function mostrarSubtitulo(texto) {
@@ -547,6 +576,7 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
       const v = campo.value.trim();
       if (v) fin(v, true); else campo.focus();
     };
+    cuidarFoco(tituloVisible());
     // Medio segundo antes de escuchar: así no se cuela un «sí» de la pregunta anterior
     if (micOk && VOZ_AUTO) pausa(500).then(oir);
   });
@@ -655,6 +685,7 @@ function elegir(opciones, { clasificar = null } = {}) {
         caja.append(formularioRespuesta('O escriba su respuesta', 'Enviar', alEnviar, alEscribir));
       }
       mostrarControles(caja);
+      cuidarFoco(caja.querySelector('button'));
     }
     (async () => {
       while (!hecho && g === generacion && micOk) {
@@ -724,6 +755,7 @@ function esperarOrden() {
       (t) => fin({ tipo: clasificarOrden(t), texto: t }),
       () => { escribiendo = true; detenerEscucha(); }));
     mostrarControles(caja);
+    cuidarFoco(caja.querySelector('button'));
 
     (async () => {
       while (!hecho && g === generacion && micOk) {
@@ -914,7 +946,7 @@ const PANTALLAS = {
   registro: { barra: 'simple', angosta: true },
   perfil: { barra: 'simple' },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true },
-  inicio: { barra: 'app', seccion: 'inicio' },
+  inicio: { barra: 'app', seccion: 'inicio', volver: false },
   aprender: { barra: 'app', seccion: 'aprender' },
   guia: { barra: 'app', seccion: 'aprender' },
   logro: { barra: 'app', seccion: 'aprender' },
@@ -953,6 +985,7 @@ function irA(idPantalla) {
   volver.classList.toggle('focus', !!cfg.angosta);
   volver.classList.toggle('wrap', !cfg.angosta);
   window.scrollTo({ top: 0, behavior: 'instant' });
+  alCambiarPantalla();
   const titulo = document.querySelector(`#${idPantalla} [tabindex="-1"]`);
   if (titulo) titulo.focus({ preventScroll: true });
 }
@@ -1186,7 +1219,8 @@ function anunciarNuevas(nuevas) {
   nuevas.forEach(n => document.querySelectorAll(`[data-id="${CSS.escape(n.id)}"]`).forEach(t => t.classList.add('recien')));
   const n = nuevas[0];
   document.querySelector('.aviso-nuevo')?.remove();
-  const aviso = el(`<button type="button" class="aviso-nuevo" role="status"><span class="aviso-nuevo-tit">¡Nuevo curso!</span><span>${esc(n.titulo)} · de ${esc(n.autor)}</span></button>`);
+  anunciar(`Nuevo curso: ${n.titulo}, de ${n.autor}.`);
+  const aviso = el(`<button type="button" class="aviso-nuevo"><span class="aviso-nuevo-tit">¡Nuevo curso!</span><span>${esc(n.titulo)} · de ${esc(n.autor)}</span></button>`);
   aviso.addEventListener('click', () => { aviso.remove(); abrir('guia-joven', { guia: n }); });
   $('#app').append(aviso);
   setTimeout(() => aviso.remove(), 8000);
@@ -1314,7 +1348,14 @@ async function preguntarRegistro(i, intro = '') {
   while (true) {
     const r = await pedirRespuesta({ etiqueta: 'O escriba su respuesta' });
     const valor = limpiarRespuesta(p.clave, r.texto);
-    if (!valor) { await hablar('Disculpe, no alcancé a entender. Vamos de nuevo.'); continue; }
+    if (!valor) {
+      const otraVez = p.clave === 'telefono'
+        ? 'Ese número no me cuadra. Diga o escriba los 9 números, empezando por el 9. Si no quiere dejarlo, diga «no tengo».'
+        : 'Disculpe, no alcancé a entender. Vamos de nuevo.';
+      $('#reg-ayuda').textContent = otraVez;
+      await hablar(otraVez);
+      continue;
+    }
     if (r.escrito) { estadoRegistro.respuestas[p.clave] = valor; return; }
     const z = zonaActiva();
     if (z) mostrarOido(z, 'Usted dijo:', valor, false);
@@ -1658,7 +1699,7 @@ function pintarBurbuja(texto, titulo = 'SABERES le dice', alternativa = false) {
 function pintarMateriales(guia) {
   const mats = guia.materiales || [];
   const adv = guia.advertencias || [];
-  $('#g-num').textContent = 'Antes de empezar';
+  $('#g-num').textContent = '';
   pintarPuntos($('#g-puntos'), (guia.pasos || []).length, -1);
   $('#g-puntos').setAttribute('aria-label', `Antes de empezar: 0 de ${(guia.pasos || []).length} pasos`);
   $('#g-paso').innerHTML = `<span class="paso-num" style="background: #A9461F">${icono('check', 34)}</span>
@@ -2091,6 +2132,7 @@ async function flujoLeccion(g) {
   $('#f2-resultado').hidden = false;
   pintarLeccion(leccion);
   window.scrollTo(0, 0);
+  $('#f2-titulo').focus({ preventScroll: true });
   await hablar(`Así quedó su lección. Le puse el título con sus propias palabras: «${leccion.titulo}».`);
   const v = await elegir([
     { texto: 'Compartir con quienes viven lo mismo', clase: 'btn-p', icono: 'users', valor: 'compartir', voz: ['compart', 'si', 'dale'] },
@@ -2251,11 +2293,26 @@ function pintarListaJovenes() {
       guardarLocal('saberes-ocultas', JSON.stringify([...ocultas]));
       pintarFiltrosJovenes();
       pintarListaJovenes();
+      anunciar(`Quité «${guia.titulo}» de la lista.`);
+      cuidarFoco($('#lista-jovenes .tile') || $('#buscador'));
     });
     caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }), true), quitar);
     lista.append(caja);
   });
   if (!visibles.length) lista.append(el('<p class="card" style="padding: 28px; grid-column: 1 / -1">No hay guías con esa búsqueda todavía. Pruebe con otra palabra o categoría.</p>'));
+  // Antes no había cómo recuperar una guía quitada por error
+  const quitadas = guiasJovenes.filter(x => ocultas.has(x.id)).length;
+  if (quitadas) {
+    const caja = el(`<div class="restaurar-ocultas"><button type="button" class="btn btn-s btn-md">${icono('repeat', 24)}<span>Volver a mostrar ${quitadas === 1 ? 'la guía quitada' : `las ${quitadas} guías quitadas`}</span></button></div>`);
+    caja.querySelector('button').addEventListener('click', () => {
+      guardarLocal('saberes-ocultas', '[]');
+      pintarFiltrosJovenes();
+      pintarListaJovenes();
+      anunciar('Volví a mostrar todas las guías.');
+      cuidarFoco($('#lista-jovenes .tile'));
+    });
+    lista.append(caja);
+  }
 }
 
 function pintarJovenUsuario() {
@@ -2299,7 +2356,11 @@ async function flujoGuiaJoven(g, { guia }) {
   $('#j2-cuenta').textContent = `${Number(guia.aprendieron) || 0} personas aprendieron con esta guía`;
 
   const cuerpo = $('#j2-cuerpo');
-  const gracias = `<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; background: #FFFDF8" id="j2-resulto">
+  // Su propia guía: la autora la ve como quienes aprenden, pero no se agradece ni se certifica a sí misma
+  const propia = esMia(guia);
+  const gracias = propia ? `<div class="card" style="padding: 24px 28px; background: #EEF3E6; border-color: #B9CBA0" id="j2-resulto">
+      <p style="font-size: 20px; font-weight: 700; color: #2F451A">Esta es su guía. Así la ven quienes aprenden con usted.</p>
+    </div>` : `<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; background: #FFFDF8" id="j2-resulto">
       <p style="font-size: 22px; font-weight: 700">${guia.leccion ? '¿Le sirvió?' : '¿Le resultó?'}</p>
       <button type="button" class="btn btn-p" id="j2-gracias" style="font-size: 21px" ${guia.leccion ? '' : 'disabled'}>${icono(guia.leccion ? 'heart' : 'check', 26)}<span>${guia.leccion ? `¡Aprendí! Darle las gracias ${esc(aQuien(pn))}` : `Complete los ${(guia.pasos || []).length} pasos para recibir su certificado`}</span></button>
     </div>`;
@@ -2334,6 +2395,7 @@ async function flujoGuiaJoven(g, { guia }) {
         pintarAvanceJoven(pasos.length, hechos.size);
         const completo = pasos.length > 0 && hechos.size === pasos.length;
         const botonFinal = $('#j2-gracias');
+        if (!botonFinal) return;
         botonFinal.disabled = !completo;
         botonFinal.querySelector('span').textContent = completo
           ? `¡Curso completado! Recibir certificado y dar las gracias ${aQuien(pn)}`
@@ -2345,7 +2407,7 @@ async function flujoGuiaJoven(g, { guia }) {
     pintarAvanceJoven(pasos.length, 0);
   }
   cuerpo.insertAdjacentHTML('afterbegin', bloqueMedia(guia));
-  $('#j2-gracias').addEventListener('click', () => abrir('gracias-joven', { guia }));
+  $('#j2-gracias')?.addEventListener('click', () => abrir('gracias-joven', { guia }));
 
   // Ficha de la autora o autor, con la guía leída en voz alta
   $('#j2-autor').innerHTML = `${avatar(guia, 104)}
@@ -2494,6 +2556,8 @@ async function flujoGraciasJoven(g, { guia }) {
     <p style="font-weight: 700; margin-top: 8px">${esc(aprendiz)} aprendió su ${esc(guia.titulo.toLowerCase())} gracias a usted.</p>
     <p style="margin-top: 4px">«${esc(mensaje)}»</p>`;
   pintarCertificadoEntregado($('#j3-certificado'), r.certificado);
+  $('#j3-ok').focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: 'instant' });
   await hablar(`Le enviamos su agradecimiento a ${guia.autor}. Su certificado ya está guardado en la plataforma y puede descargarlo cuando quiera.`);
 }
 
@@ -2581,6 +2645,22 @@ function alternarLectura() {
   btn.setAttribute('aria-pressed', 'true');
 }
 
+/* Herramientas de letra: abiertas al principio para que se descubran; se pliegan (y se recuerda)
+   cuando la persona toca «Listo», cuando cambió la letra y siguió a otra pantalla, o después de
+   recorrer 3 pantallas sin tocarlas. Plegadas queda solo «Aa Letra» para volver a abrirlas. */
+let letraTocada = false, pantallasSinTocar = 0;
+function plegarHerramientas(plegar, { recordar = true, enfocar = false } = {}) {
+  $('#app').classList.toggle('herramientas-plegadas', plegar);
+  $('#btn-letra').setAttribute('aria-expanded', String(!plegar));
+  if (recordar) guardarLocal('saberes-herramientas', plegar ? 'plegadas' : 'abiertas');
+  if (enfocar) (plegar ? $('#btn-letra') : $('.fsbtn.on'))?.focus();
+  document.documentElement.style.setProperty('--alto-lectura', ($('#subtitulos').hidden ? 0 : $('#subtitulos').offsetHeight) + 'px');
+}
+function alCambiarPantalla() {
+  if ($('#app').classList.contains('herramientas-plegadas')) return;
+  if (letraTocada || ++pantallasSinTocar > 3) plegarHerramientas(true);
+}
+
 function ponerTamano(i) {
   $('#app').style.fontSize = `calc(var(--base) * ${ESCALAS[i] || 1})`;
   document.querySelectorAll('[data-fs]').forEach(b => {
@@ -2594,7 +2674,7 @@ function ponerTamano(i) {
 // Barra espaciadora = tocar el micrófono visible
 function teclado(e) {
   const tag = (e.target && e.target.tagName) || '';
-  if (e.key === 'Escape' && !$('#demo').hidden) { $('#demo').hidden = true; return; }
+  if (e.key === 'Escape' && !$('#demo').hidden) { cerrarDemo(); return; }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
   if (MODO_DEMO && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); alternarDemo(); return; }
   if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A') {
@@ -2639,6 +2719,8 @@ const RECORRIDO_DEMO = [['bienvenida', 'Portada'], ['registro', 'Registro'], ['p
 
 async function irDemo(id) {
   $('#demo').hidden = true;
+  $('#demo-fab').setAttribute('aria-expanded', 'false');
+  focoAntesDemo = null;
   const necesitaUsuario = !['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia'].includes(id);
   if (necesitaUsuario && !usuario) { usuario = window.MOCK.usuarioDemo(); pintarBarraUsuario(); }
   if (id === 'registro') estadoRegistro = { paso: 0, respuestas: {} };
@@ -2652,10 +2734,20 @@ async function irDemo(id) {
   abrir(id, args);
 }
 
+let focoAntesDemo = null;
+function cerrarDemo() {
+  $('#demo').hidden = true;
+  $('#demo-fab').setAttribute('aria-expanded', 'false');
+  if (focoAntesDemo && focoAntesDemo.isConnected && visible(focoAntesDemo)) focoAntesDemo.focus();
+  focoAntesDemo = null;
+}
+
 function alternarDemo() {
   const d = $('#demo');
-  d.hidden = !d.hidden;
-  if (d.hidden) return;
+  if (!d.hidden) return cerrarDemo();
+  focoAntesDemo = document.activeElement;
+  d.hidden = false;
+  $('#demo-fab').setAttribute('aria-expanded', 'true');
   const actual = pantallaActual && pantallaActual.id;
   $('#demo-recorrido').innerHTML = '';
   RECORRIDO_DEMO.forEach(([id, l], i) => {
@@ -2712,17 +2804,20 @@ function init() {
     const b = $('#btn-escuchar-joven');
     if (b.classList.contains('on')) { callar(); setEstado(null); return; }
     const t = textoDePantalla();
-    if (t) { hablar(t, { forzar: true }).catch(() => {}); b.classList.add('on'); }
+    if (t) { hablar(t, { forzar: true }).catch(() => {}); b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
   });
   hacerParlantesTocables();
-  document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => ponerTamano(Number(b.dataset.fs))));
+  document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => { letraTocada = true; ponerTamano(Number(b.dataset.fs)); }));
+  $('#btn-letra').addEventListener('click', () => { letraTocada = false; pantallasSinTocar = 0; plegarHerramientas(false, { enfocar: true }); });
+  $('#btn-letra-listo').addEventListener('click', () => plegarHerramientas(true, { enfocar: true }));
+  if (leerLocal('saberes-herramientas') === 'plegadas') plegarHerramientas(true, { recordar: false });
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
   $('#demo-fab').hidden = !MODO_DEMO;
   $('#demo-fab').addEventListener('click', alternarDemo);
   $('#e1-archivo').addEventListener('change', subirCurso);
-  $('#demo-cerrar').addEventListener('click', () => { $('#demo').hidden = true; });
-  $('#demo').addEventListener('click', (e) => { if (e.target.id === 'demo') $('#demo').hidden = true; });
+  $('#demo-cerrar').addEventListener('click', cerrarDemo);
+  $('#demo').addEventListener('click', (e) => { if (e.target.id === 'demo') cerrarDemo(); });
   document.addEventListener('keydown', teclado);
 
   pantallaActual = { id: 'bienvenida', args: {} };

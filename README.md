@@ -182,10 +182,12 @@ docs/
 
 ## ♿ Accesibilidad
 
-- Letra de 28 px o más y botones de 84 px en la vista para personas mayores.
+- Letra base de 28 px en computador (24 px en celular), ajustable con A / A+ / A++, y botones de 84 px en la vista para personas mayores.
 - Voz y texto siempre juntos: todo lo que la app dice aparece como subtítulo.
 - Un paso a la vez, sin límites de tiempo que apuren.
 - Si el micrófono falla, siempre aparece un campo para escribir.
+- Todo se usa con teclado: el foco nunca se pierde cuando cambian los botones y va al título de cada pantalla nueva.
+- Sin desplazamiento horizontal en celular (probado a 390 px), áreas de toque de 44 px o más y contraste AA en todo el texto.
 
 ## 🔒 Seguridad
 
