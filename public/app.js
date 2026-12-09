@@ -988,29 +988,29 @@ const PANTALLAS = {
   perfil: { barra: 'simple' },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true },
   inicio: { barra: 'app', seccion: 'inicio', volver: false },
-  aprender: { barra: 'app', seccion: 'aprender' },
+  aprender: { barra: 'app', seccion: 'aprender', volver: false },
   guia: { barra: 'app', seccion: 'aprender' },
   logro: { barra: 'app', seccion: 'aprender' },
-  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true },
+  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true, volver: false },
   ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sinHistorial: true },
   'guia-creada': { barra: 'app', seccion: 'ensenar' },
   publicada: { barra: 'app', seccion: 'ensenar' },
-  'mi-historia': { barra: 'app', seccion: 'mi-historia' },
+  'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false },
   leccion: { barra: 'app', seccion: 'mi-historia' },
   'mis-guias': { barra: 'app', seccion: 'inicio' },
-  'mis-cursos': { barra: 'app', seccion: 'mis-cursos' },
-  certificados: { barra: 'joven', joven: 'certificados' },
-  jovenes: { barra: 'joven', joven: 'explorar' },
+  'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false },
+  certificados: { barra: 'joven', joven: 'certificados', volver: false },
+  jovenes: { barra: 'joven', joven: 'explorar', volver: false },
   'guia-joven': { barra: 'joven', joven: 'explorar' },
   'gracias-joven': { barra: 'joven', joven: 'explorar' },
-  experiencia: { barra: 'joven', joven: 'experiencia' }
+  experiencia: { barra: 'joven', joven: 'experiencia', volver: false }
 };
 
 let pantallaPrevia = null;
 function irA(idPantalla) {
   const base = PANTALLAS[idPantalla] || {};
   const cfg = idPantalla === 'certificados' && usuario
-    ? Object.assign({}, base, { barra: 'app', seccion: 'mis-cursos', joven: null })
+    ? Object.assign({}, base, { barra: 'app', seccion: 'mis-cursos', joven: null, volver: true })   // con sesión se abre desde Mis cursos: es interior
     : base;
   document.querySelectorAll('.pantalla').forEach(s => { s.hidden = s.id !== idPantalla; });
   const eraJoven = document.body.dataset.barra === 'joven';
@@ -1025,6 +1025,7 @@ function irA(idPantalla) {
   document.querySelectorAll('[data-seccion-joven]').forEach(b => b.classList.toggle('on', b.dataset.seccionJoven === cfg.joven));
   const volver = $('#fila-volver');
   volver.hidden = cfg.volver === false;
+  medirVolver();
   // Pantalla nueva: la barra de abajo no repite lo que se dijo en la anterior
   if (idPantalla !== pantallaPrevia) { ultimoTexto = ''; setEstado(null); }
   pantallaPrevia = idPantalla;
@@ -1035,6 +1036,12 @@ function irA(idPantalla) {
 }
 
 // Cambia de pantalla dentro de un flujo y la anota en el historial
+// Alto de la fila «Volver»: los encabezados con fondo suben por detrás de ella (sin corte entre fondos)
+function medirVolver() {
+  const volver = $('#fila-volver');
+  document.documentElement.style.setProperty('--alto-volver', (volver.hidden ? 0 : volver.offsetHeight) + 'px');
+}
+
 function irAPantalla(id, args = {}) {
   if (pantallaActual && pantallaActual.id !== id && !PANTALLAS[pantallaActual.id].sinHistorial) {
     historial.push(pantallaActual);
@@ -3141,6 +3148,7 @@ function ponerTamano(i) {
     b.setAttribute('aria-pressed', String(on));
   });
   guardarLocal('saberes-letra', String(i));
+  medirVolver();
 }
 
 // Barra espaciadora = tocar el micrófono visible

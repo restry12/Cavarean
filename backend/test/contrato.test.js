@@ -17,8 +17,11 @@ async function api(metodo, ruta, { body, token, ipFija } = {}) {
   return { status: r.status, datos: await r.json() };
 }
 
-// Solo números: el backend pone en mayúscula cada palabra del nombre ("f9d9af" → "F9d9af")
-const sufijo = String(Date.now()).slice(-6);
+// Solo letras (el registro no acepta números en el nombre ni en la palabra clave): "123456" → "bcdefg".
+// El backend pone en mayúscula cada palabra del nombre ("bcdefg" → "Bcdefg")
+const letras = (n) => String(n).replace(/\d/g, (d) => "abcdefghij"[d]);
+const sufijo = letras(String(Date.now()).slice(-6));
+const Sufijo = sufijo[0].toUpperCase() + sufijo.slice(1);
 const respuestas = (extra = {}) => ({
   nombre: `ROSA pérez de la ${sufijo}`, comuna: "maipú", oficio: "Costurera", sueno: "Ser profesora",
   ensenar: "pan amasado", telefono: "9 1234 5678", clave: `Clavel${sufijo}`, ...extra,
@@ -29,7 +32,7 @@ let rosa, otra;
 test("registro: perfil, token, bienvenida, sin clave", async () => {
   const { status, datos } = await api("POST", "registro", { body: { respuestas: respuestas() } });
   assert.equal(status, 200);
-  assert.equal(datos.nombre, `Rosa Pérez de la ${sufijo}`);
+  assert.equal(datos.nombre, `Rosa Pérez de la ${Sufijo}`);
   assert.equal(datos.comuna, "Maipú");
   assert.equal(datos.telefono, "+56912345678");
   assert.equal(datos.ensenados, 0);
@@ -43,7 +46,9 @@ test("registro: perfil, token, bienvenida, sin clave", async () => {
 });
 
 test("registro: errores", async () => {
-  assert.deepEqual((await api("POST", "registro", { body: { respuestas: { clave: "x" } } })).datos, { error: "Me faltó su nombre." });
+  assert.deepEqual((await api("POST", "registro", { body: { respuestas: { clave: "x" } } })).datos, { error: "Me faltó su nombre. Dígalo con letras, por favor.", campo: "nombre" });
+  // Un nombre sin letras tampoco sirve
+  assert.equal((await api("POST", "registro", { body: { respuestas: { nombre: "123", clave: "rosa" } } })).datos.campo, "nombre");
   // Mismo nombre y misma palabra: no se podría saber quién entra
   const dup = await api("POST", "registro", { body: { respuestas: respuestas() } });
   assert.equal(dup.status, 400);
@@ -54,7 +59,7 @@ test("registro: errores", async () => {
   let ultimo;
   for (let i = 0; i < 5; i++) ultimo = await api("POST", "registro", { ipFija: ipx, body: { respuestas: respuestas() } });
   assert.equal(ultimo.datos.campo, "clave", "las palabras repetidas no cuentan para la IP");
-  for (let i = 0; i < 61; i++) ultimo = await api("POST", "registro", { ipFija: ipx, body: { respuestas: respuestas({ nombre: `P${i}x${sufijo}` }) } });
+  for (let i = 0; i < 61; i++) ultimo = await api("POST", "registro", { ipFija: ipx, body: { respuestas: respuestas({ nombre: `P${letras(i)}x${sufijo}` }) } });
   assert.equal(ultimo.status, 429);
 });
 
@@ -195,7 +200,9 @@ test("agradecer y gracias (filtra links y teléfonos)", async () => {
 });
 
 test("descartar: solo propia y sin aprendices", async () => {
-  assert.equal((await api("POST", "descartar", { token: rosa.token, body: { id: guia.id } })).status, 404); // ya tiene aprendices
+  const conAprendices = await api("POST", "descartar", { token: rosa.token, body: { id: guia.id } });
+  assert.equal(conAprendices.status, 409); // ya tiene aprendices: se explica por qué no se borra
+  assert.match(conAprendices.datos.error, /ya ayudó a alguien/);
   const b = (await api("POST", "ensenar", { token: rosa.token, body: { relato: "Se riegan los tomates en la mañana temprano, nunca a pleno sol." } })).datos;
   assert.equal((await api("POST", "descartar", { token: otra.token, body: { id: b.id } })).status, 404);
   assert.deepEqual((await api("POST", "descartar", { token: rosa.token, body: { id: b.id } })).datos, { ok: true });

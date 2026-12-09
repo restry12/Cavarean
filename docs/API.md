@@ -110,6 +110,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
                   "ensenar": "pan amasado", "telefono": "+56912345678 | ninguno", "clave": "clavel" } }
 ```
 → Usuario + `token` + `bienvenida`. Reglas:
+- Nombre, comuna, oficio, sueño, lo que enseña y palabra clave: **solo letras** (se quitan números y símbolos). Un nombre con menos de 2 letras → `400 { error, campo: "nombre" }`.
 - `nombre` obligatorio (`400 { error: "Me faltó su nombre." }`). Nombre y comuna con mayúscula inicial ("de", "la", "y" en minúscula).
 - `telefono`: `"ninguno"` = no dejó número → guardar vacío. Aceptar `9XXXXXXXX`, `569…`, `+569…` y normalizar a `+569XXXXXXXX`.
 - `clave`: una palabra, minúsculas, sin puntuación. Guardar **solo el hash**.
@@ -167,7 +168,7 @@ Dos usos:
 ```json
 { "id": "g-…" }
 ```
-→ `{ "ok": true }`. Borra la guía solo si es de esa persona y nadie ha aprendido con ella (`aprendieron = 0`). Se llama cuando la autora elige "Cambiar algo".
+→ `{ "ok": true }`. Borra la guía solo si es de esa persona y nadie ha aprendido con ella (`aprendieron = 0`). Si es suya pero ya tiene aprendices → `409 { error: "Esa guía ya ayudó a alguien a aprender, por eso no se puede borrar." }`; si no es suya o no existe → `404`. Se llama cuando la autora elige "Cambiar algo".
 
 ### `POST /api/completar`
 ```json

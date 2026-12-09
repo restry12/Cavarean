@@ -1229,3 +1229,12 @@ body[data-barra="app"] .nav-app { padding: 5px; gap: 2px; }
   .util-herramientas .util-etiqueta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .util-herramientas, .panel-letra { gap: 8px; }
 }
+
+/* Fila «Volver» sobre un encabezado con fondo: el fondo sube por detrás de la flecha,
+   así no se ve un corte entre el color de la página y el del encabezado */
+.fila-volver { position: relative; z-index: 2; }
+#fila-volver:not([hidden]) ~ main .j-hero {
+  margin-top: calc(-1 * var(--alto-volver, 0px));
+  border-top: var(--alto-volver, 0px) solid transparent;
+  background-origin: border-box;
+}
