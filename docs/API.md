@@ -242,13 +242,13 @@ Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webh
 - Referencia completa: `backend-referencia/whatsapp/zavu-entrada.js`. La versión de la hackatón revisaba Zavu cada 1,5 s en vez de usar el webhook; en producción, **usar el webhook**.
 
 ### `POST /api/voz` (opcional)
-`{ "texto": "…" }` → audio (`audio/mpeg`). Solo se usa si la página se abre con `?voz=ia`; por defecto se usa la voz del navegador. Si no se implementa, no pasa nada.
+`{ "texto": "…" }` → audio (`audio/mpeg`). La página la usa **por defecto**; si responde error dos veces seguidas (o con `?voz=navegador`) usa la voz del navegador.
 Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `ia.js`): `OPENROUTER_MODEL_VOZ` (por defecto `openai/gpt-4o-mini-tts-2025-12-15`) y `OPENROUTER_VOZ` (por defecto `coral`). Máx. 600 caracteres; si falla responde JSON y la página vuelve a la voz del navegador.
 
 ## IA: OpenRouter
 
 - Código listo para usar: `supabase/functions/api/ia.js` (funciona en Node y Deno). Exporta `ordenarGuia`, `explicarPaso`, `responderPregunta`, `hayIA`, `tipoNombre`.
-- Variables: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (por defecto `google/gemini-2.5-flash`), `OPENROUTER_MODEL_RESPALDO` (opcional).
+- Variables: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (por defecto `google/gemini-3.8-flash`), `OPENROUTER_MODEL_RESPALDO` (opcional).
 - Probar los prompts: `npm run probar-ia` (lee `.env`).
 
 ## WhatsApp: Zavu

@@ -7,7 +7,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { estructurarGuia } from "../../supabase/functions/api/guias.js";
-import { NO_ENTENDI, procesarArchivo } from "./cursos.js";
+import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
 import { primerNombre, textoCorto } from "./util.js";
@@ -109,7 +109,8 @@ async function procesar(evento) {
       const cuenta = await una("select id, nombre, edad, comuna from public.usuarios where telefono = $1 order by creado_en limit 1", [tel]);
 
       const { datos, mime } = await bajarArchivo(d.messageId);
-      const { texto, media } = await procesarArchivo({ datos, tipo, mime: d.content?.mimeType || mime, presupuestoMs: 120000 });
+      const { texto, media, iaCaida } = await procesarArchivo({ datos, tipo, mime: d.content?.mimeType || mime, presupuestoMs: 120000 });
+      if (!texto && iaCaida) return decir(`${SIN_IA_GRABACION.replace("o cuénteme escribiendo", "mándemelo otra vez")} 🙏`);
       if (!texto) return decir(`${NO_ENTENDI} 🙏 Mándeme el ${tipo} otra vez, hablando cerquita del celular.`);
 
       const g = await estructurarGuia({
@@ -126,8 +127,9 @@ async function procesar(evento) {
         return nueva;
       });
       const n = guia.pasos?.length || 0;
-      const revision = estado === "en revisión"
-        ? " Es un tema delicado: una persona del equipo lo revisará antes de mostrarlo a todos." : "";
+      const revision = estado !== "en revisión" ? ""
+        : g.sinIA ? " Ahora no pude ordenarlo bien: una persona del equipo lo va a ordenar y revisar antes de mostrarlo a todos."
+        : " Es un tema delicado: una persona del equipo lo revisará antes de mostrarlo a todos.";
       return decir(`✅ ¡Listo! Se creó el curso "${guia.titulo}" con ${n} ${n === 1 ? "paso" : "pasos"} en SABERES. Véalo aquí: ${urlCurso(guia.id)}${revision} 💛`);
     }
 

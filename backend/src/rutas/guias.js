@@ -125,7 +125,12 @@ export async function descartar(req, res) {
     }
     return g;
   });
-  if (!g) throw falla(404, "No encontré esa guía.");
+  if (!g) {
+    // Si es suya pero ya alguien aprendió con ella, se explica por qué no se borra
+    const ajena = await una("select aprendieron from public.guias where id = $1 and autor_id = $2", [String(req.body?.id ?? ""), u.id]);
+    if (ajena && ajena.aprendieron > 0) throw falla(409, "Esa guía ya ayudó a alguien a aprender, por eso no se puede borrar.");
+    throw falla(404, "No encontré esa guía.");
+  }
   if (g.media?.url) borrarMedia(g.media.url).catch((e) => console.warn("[media] no se borró:", e.message));
   res.json({ ok: true });
 }

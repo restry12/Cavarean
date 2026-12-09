@@ -1,7 +1,7 @@
 // SABERES · POST /api/subir-curso (sesión obligatoria, IA): plan B de "Enseñar" con un audio o video ya grabado
 import multer from "multer";
 import { estructurarGuia } from "../../../supabase/functions/api/guias.js";
-import { NO_ENTENDI, procesarArchivo, tipoDeMime } from "../cursos.js";
+import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo, tipoDeMime } from "../cursos.js";
 import { guardarGuia } from "../guias.js";
 import { falla, limitar, textoCorto } from "../util.js";
 
@@ -25,10 +25,10 @@ export async function subirCurso(req, res) {
   await limitar(`ensenar:${u.id}`, { max: 10, minutos: 60,
     mensaje: "Ya ordenó muchas guías en esta hora. Descanse un ratito y vuelva a intentarlo." });
 
-  const { texto, media } = await procesarArchivo({
+  const { texto, media, iaCaida } = await procesarArchivo({
     datos: f.buffer, tipo, mime: f.mimetype, presupuestoMs: 15000,
   });
-  if (!texto) throw falla(400, NO_ENTENDI);
+  if (!texto) throw falla(iaCaida ? 503 : 400, iaCaida ? SIN_IA_GRABACION : NO_ENTENDI);
 
   const g = await estructurarGuia({
     texto, titulo: textoCorto(req.body?.titulo, 80), autor: u.nombre, comuna: u.comuna,

@@ -7,6 +7,27 @@
 (function () {
   'use strict';
 
+  // Igual que aUsted() de app.js y del backend (util.js)
+  // Pasa a "usted" lo que la persona dijo de sí misma, para que SABERES se lo diga a ella:
+  // "tener mi propio restaurante" → "tener su propio restaurante"; "dedicarme a pintar" → "dedicarse a pintar".
+  // Sin IA: funciona igual aunque la IA no responda. Las citas textuales («Usted nos contó: …») no se pasan.
+  // «me» suelto no se toca: «que me vieran» sería «que la/lo vieran» y no sabemos cuál
+  const A_USTED = { mi: 'su', mis: 'sus', 'mí': 'usted', irme: 'irse', conmigo: 'consigo', 'mío': 'suyo', 'mía': 'suya', 'míos': 'suyos', 'mías': 'suyas' };
+  // Terminan como «dedicarme» pero no son un verbo + «me»
+  const NO_ENCLITICO = new Set(['duerme', 'firme', 'afirme', 'confirme', 'enferme', 'informe', 'conforme', 'enorme', 'uniforme']);
+  function aUsted(texto) {
+    return String(texto ?? '').replace(/(^|[^\p{L}])(\p{L}+)(?=[^\p{L}]|$)/gu, (todo, antes, palabra) => {
+      const p = palabra.toLowerCase();
+      let nueva = A_USTED[p];
+      // dedicarme → dedicarse, jubilándome → jubilándose
+      if (!nueva && !NO_ENCLITICO.has(p)) nueva = p.match(/^(\p{L}{2,}(?:ar|er|ir|ír|ndo))me$/u)?.[1]?.concat('se');
+      if (!nueva) return todo;
+      if (palabra[0] !== palabra[0].toLowerCase()) nueva = nueva[0].toUpperCase() + nueva.slice(1);
+      return antes + nueva;
+    });
+  }
+
+
   // ---------- Guías de ejemplo ----------
   // Campos del contrato + extras opcionales que la interfaz aprovecha:
   // who (retrato), titulos/dichos/ayudas (por paso), pantallas (celular), logro, bio, nivel, duracion
@@ -352,8 +373,8 @@
     };
     u.bienvenida = [
       `Así quedó su perfil: ${u.nombre}${u.comuna ? ', de ' + u.comuna : ''}.`,
-      u.oficio && `Se dedicó a ${u.oficio.toLowerCase()}`,
-      u.sueno ? `${u.oficio ? 'y' : 'Usted'} soñaba con ${u.sueno.toLowerCase()}.` : (u.oficio ? '.' : ''),
+      u.oficio && `Se dedicó a ${aUsted(u.oficio.toLowerCase())}`,
+      u.sueno ? `${u.oficio ? 'y' : 'Usted'} soñaba con ${aUsted(u.sueno.toLowerCase())}.` : (u.oficio ? '.' : ''),
       r.ensenar && `Puede enseñar ${r.ensenar}.`,
       '¿Está todo bien?'
     ].filter(Boolean).join(' ').replace(' .', '.');

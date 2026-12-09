@@ -1,15 +1,20 @@
-// SABERES · POST /api/voz (opcional): { texto } → audio/mpeg
-// Solo se usa con ?voz=ia. Cualquier error responde JSON y la página vuelve a la voz del navegador.
-import { createHash } from "node:crypto";
+// SABERES · POST /api/voz: { texto } → audio/mpeg (ElevenLabs; OpenRouter si no hay llave de ElevenLabs)
+// La página la usa por defecto. Cualquier error responde JSON y la página vuelve a la voz del navegador.
+//
+// Cada frase se genera UNA sola vez para todos: queda guardada (Supabase Storage o media-local)
+// y la escuchan desde ahí todas las personas, aunque el servidor se reinicie.
+// Orden: memoria → archivo guardado → generar (y guardar).
+import { createHmac } from "node:crypto";
 import { MAX_CARACTERES_VOZ, hayVoz, sintetizarVoz } from "../../../supabase/functions/api/ia.js";
+import { guardarMedia, leerMedia } from "../media.js";
 import { falla, ipDe, limitar } from "../util.js";
 
-// Las mismas frases se repiten mucho ("¿Está todo bien?"): se guardan en memoria para no pagar dos veces
+// Las mismas frases se repiten mucho ("¿Está todo bien?"): las más usadas quedan también en memoria
 const CACHE_MAX_BYTES = 50 * 1024 * 1024;
-const cache = new Map(); // hash del texto → Buffer
+const cache = new Map(); // nombre del archivo → Buffer
 let bytesEnCache = 0;
 
-function guardar(clave, audio) {
+function recordar(clave, audio) {
   cache.set(clave, audio);
   bytesEnCache += audio.length;
   for (const [k, v] of cache) {
@@ -19,19 +24,35 @@ function guardar(clave, audio) {
   }
 }
 
+// El nombre cambia si cambia la voz, el modelo o la velocidad (así no se oye una voz vieja).
+// Va firmado con un secreto del servidor: el bucket es público y algunas frases llevan el nombre
+// de la persona ("Buenos días, Marta"); sin el secreto no se puede adivinar qué archivo es cuál.
+export function nombreAudio(texto) {
+  const e = process.env;
+  const voz = e.ELEVENLABS_API_KEY
+    ? `eleven|${e.ELEVENLABS_VOZ || ""}|${e.ELEVENLABS_MODELO || ""}|${e.ELEVENLABS_VELOCIDAD || ""}`
+    : `openrouter|${e.OPENROUTER_MODEL_VOZ || ""}|${e.OPENROUTER_VOZ || ""}`;
+  const secreto = e.VOZ_SECRETO || e.SUPABASE_SERVICE_ROLE_KEY || e.SABERES_PROXY_KEY || "saberes-local";
+  return `voz-${createHmac("sha256", secreto).update(`${voz}\n${texto}`).digest("hex").slice(0, 40)}.mp3`;
+}
+
 export async function voz(req, res) {
   const texto = String(req.body?.texto ?? "").replace(/\s+/g, " ").trim();
   if (!texto) throw falla(400, "No me llegó el texto.");
   if (texto.length > MAX_CARACTERES_VOZ) throw falla(400, "El texto es muy largo.");
   if (!hayVoz()) throw falla(404, "La voz no está disponible.");
 
-  const clave = createHash("sha256").update(texto).digest("hex");
+  const clave = nombreAudio(texto);
   let audio = cache.get(clave);
+  let origen = "memoria";
   if (audio) {
     cache.delete(clave); // al final: es el más reciente
     cache.set(clave, audio);
+  } else if ((audio = await leerMedia(clave))?.length) {
+    origen = "guardado";
+    recordar(clave, audio);
   } else {
-    // La página parte cada texto en frases: el límite es generoso, pero la voz cuesta
+    // Solo lo nuevo cuesta: el límite cuenta las frases generadas, no las ya guardadas
     await limitar(`voz:${ipDe(req)}`, { max: 400, minutos: 60, mensaje: "La voz descansa un ratito." });
     try {
       audio = Buffer.from(await sintetizarVoz(texto));
@@ -39,7 +60,10 @@ export async function voz(req, res) {
       console.warn("[voz]", e.message);
       return res.status(503).json({ error: "La voz no está disponible ahora." });
     }
-    guardar(clave, audio);
+    origen = "nuevo";
+    recordar(clave, audio);
+    // Se guarda sin hacer esperar a la persona; si falla, se generará de nuevo la próxima vez
+    guardarMedia(audio, clave, "audio/mpeg").catch((e) => console.warn("[voz] no se pudo guardar:", e.message));
   }
-  res.type("audio/mpeg").set("Content-Length", String(audio.length)).send(audio);
+  res.type("audio/mpeg").set({ "Content-Length": String(audio.length), "X-Voz-Origen": origen }).send(audio);
 }

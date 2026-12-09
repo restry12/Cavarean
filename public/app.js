@@ -179,17 +179,16 @@ function setEstado(tipo, texto) {
   if (tipo === 'hablando' && texto) { ultimoTexto = texto; lecturaCerrada = false; }
   const estado = tipo || 'reposo';
   if (!tipo) {
-    $('#btn-escuchar-pagina').classList.remove('on');
-    $('#btn-escuchar-pagina').setAttribute('aria-pressed', 'false');
+    document.querySelectorAll('[data-escuchar-pagina]').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
     $('#btn-escuchar-joven').classList.remove('on');
     $('#btn-escuchar-joven').setAttribute('aria-pressed', 'false');
   }
   // Si la pantalla ya tiene su barra de micrófono, la de voz solo aparece mientras SABERES habla:
   // así no se apilan dos barras abajo diciendo lo mismo
-  const conBarraVoz = estado !== 'hablando' && [...document.querySelectorAll('.pantalla:not([hidden]) .barra-voz')].some(visible);
-  // En reposo, si lo que SABERES dijo ya está escrito en la pantalla (en el globo), no se repite abajo:
+  const conBarraVoz = estado !== 'hablando' && [...document.querySelectorAll('.pantalla:not([hidden]) .barra-voz, .pantalla:not([hidden]) .barra-acciones')].some(visible);
+  // En reposo, si lo que SABERES dijo ya está escrito en la pantalla (globo, título o en cualquier parte), no se repite abajo:
   // la barra aparece mientras habla, escucha o piensa, o cuando el mensaje no se ve en otro lado
-  const repetido = estado === 'reposo' && yaSeVe(ultimoTexto);
+  const repetido = estado === 'reposo' && (yaEnPantalla(ultimoTexto) || yaSeVe(ultimoTexto));
   barra.hidden = lecturaCerrada || conBarraVoz || repetido || (!ultimoTexto && estado === 'reposo');
   barra.dataset.estado = estado;
   sp.className = 'speaker ' + (estado === 'hablando' || estado === 'reposo' ? '' : estado);
@@ -207,6 +206,30 @@ function yaSeVe(texto) {
   const t = normal(texto);
   const sec = document.querySelector('.pantalla:not([hidden])');
   return !!t && !!sec && normal(sec.innerText).includes(t);
+}
+
+// ¿Lo que dijo SABERES ya se lee en un globo «SABERES le dice/pregunta» visible?
+function yaEnPantalla(texto) {
+  const dicho = normal(texto);
+  // Un título grande que ya dice lo mismo («Carmen, nunca es tarde para…»)
+  if ([...document.querySelectorAll('.pantalla:not([hidden]) h1')].filter(visible).some(h => {
+    const escrito = normal(h.textContent);
+    return escrito.length > 20 && dicho.startsWith(escrito);
+  })) return true;
+  return [...document.querySelectorAll('.pantalla:not([hidden]) .dice .bubble')].filter(visible).some(b => {
+    const escrito = normal([...b.querySelectorAll('h1, p:not(.bubble-titulo)')].map(e => e.textContent).join(' '));
+    return escrito.length > 10 && dicho.includes(escrito);
+  }) || [...document.querySelectorAll('.pantalla:not([hidden]) .zona-voz [data-campo]')].filter(visible).some(c => {
+    // «Escuché: Vicente Rodríguez. ¿Está bien?» con «Vicente Rodríguez» ya escrito en el campo
+    const escrito = normal(c.value);
+    return escrito.length > 1 && dicho.includes(escrito) && dicho.length - escrito.length < 30;
+  });
+}
+
+// Si la barra cambia de alto (letra más grande, texto largo, pantalla girada), la página se acomoda
+function seguirAltoLectura() {
+  const barra = $('#subtitulos');
+  new ResizeObserver(() => document.documentElement.style.setProperty('--alto-lectura', (barra.hidden ? 0 : barra.offsetHeight) + 'px')).observe(barra);
 }
 
 function mostrarSubtitulo(texto) {
@@ -265,9 +288,9 @@ function decirNavegador(trozo) {
   });
 }
 
-/* Voz: por defecto la del navegador. Con ?voz=ia se pide el audio a /api/voz
-   (opcional en el backend); si falla, se vuelve a la del navegador. */
-let vozIA = PARAMS.get('voz') === 'ia';
+/* Voz: por defecto la de SABERES (ElevenLabs, vía /api/voz). Si el backend no la tiene
+   o falla dos veces seguidas, se usa la del navegador. Con ?voz=navegador se fuerza la del navegador. */
+let vozIA = PARAMS.get('voz') !== 'navegador';
 let fallasVozIA = 0;
 let audioActual = null;    // { audio, fin }
 const cacheVoz = new Map(); // texto -> Promise<url del MP3>
@@ -385,6 +408,10 @@ document.addEventListener('click', (e) => {
   ultimoToqueMic = Date.now();
   if (esperandoToqueMic) { const seguir = esperandoToqueMic; esperandoToqueMic = null; seguir(); }
 }, true);
+// Cuando una escucha termina (se respondió con un botón o escribiendo), su espera de toque
+// se suelta: si no, se quedaba con el siguiente toque del micrófono y había que tocar dos veces
+function soltarEsperaMic() { esperandoToqueMic = null; }
+
 function esperarToqueMic() {
   if (VOZ_AUTO || Date.now() - ultimoToqueMic < 1500) { ultimoToqueMic = 0; return Promise.resolve(); }
   return new Promise((res) => { esperandoToqueMic = () => { ultimoToqueMic = 0; res(); }; });
@@ -432,7 +459,8 @@ function escucharAhora({ onParcial = null, continuo = false } = {}) {
 }
 
 /* =========================================================
-   Zona de voz: micrófono grande + «Usted dijo» + «Prefiero escribir»
+   Zona de voz: micrófono grande + un solo campo. Lo que la persona dice se escribe en ese
+   mismo campo: ahí lo ve, lo corrige o lo escribe desde cero (no hay dos cuadros)
    ========================================================= */
 const MIC_ARIA = {
   idle: 'Hablar. Toque el micrófono o presione la barra espaciadora',
@@ -452,7 +480,6 @@ function construirZona(contenedor, i) {
       <p class="mic-etiqueta" data-mic-etiqueta>Toque el micrófono para hablar</p>
       <p class="mic-ayuda">o presione la barra espaciadora</p>
     </div>
-    <div class="card oido fade" data-oido role="status" hidden><p class="oido-titulo" data-oido-titulo></p><p class="oido-texto">«<span data-oido-texto></span>»<span class="caret" data-caret hidden></span></p></div>
     <form class="escribir" data-escribir>
       <label for="${id}" style="font-weight: 700" data-escribir-etiqueta>O escriba su respuesta</label>
       <div class="escribir-fila${multilinea ? ' escribir-fila-larga' : ''}">
@@ -476,26 +503,17 @@ function micEstado(boton, estado, etiqueta) {
   if (z && etiqueta) z.querySelector('[data-mic-etiqueta]').textContent = etiqueta;
 }
 
-function mostrarOido(z, titulo, texto, escuchando) {
-  const caja = z.querySelector('[data-oido]');
-  // Escuchando sin nada todavía: el micrófono ya dice «La escucho…», no hace falta un recuadro vacío
-  caja.hidden = escuchando && !String(texto).trim();
-  if (caja.hidden) return;
-  caja.querySelector('[data-oido-titulo]').textContent = titulo;
-  caja.querySelector('[data-oido-texto]').textContent = texto;
-  caja.querySelector('[data-caret]').hidden = !escuchando;
+// Lo que se va oyendo se escribe en el campo de la zona (role=status en la etiqueta lo anuncia)
+function oirEnCampo(z, etiqueta, texto) {
+  z.querySelector('[data-escribir-etiqueta]').textContent = etiqueta;
+  z.querySelector('[data-campo]').value = texto;
 }
 
-function ocultarOido(z) {
-  z.querySelector('[data-oido]').hidden = true;
-}
-
-// Deja la zona de voz como nueva: sin «Usted dijo», micrófono en reposo y campo vacío.
+// Deja la zona de voz como nueva: micrófono en reposo y campo vacío.
 // Se usa al pasar a otra pregunta, para que no quede a la vista la respuesta anterior.
 function limpiarZona(z) {
   if (!z) return;
   detenerEscucha();
-  ocultarOido(z);
   const mic = z.querySelector('[data-mic]');
   if (mic) micEstado(mic, 'idle', micOk ? 'Toque el micrófono para hablar' : 'El micrófono no está disponible. Puede escribir aquí abajo.');
   const campo = z.querySelector('[data-campo]');
@@ -509,15 +527,15 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
   const z = zonaActiva();
   const g = generacion;
   return cancelable((resolver) => {
-    let hecho = false, intento = 0, reintentos = 0;
+    let hecho = false, intento = 0, reintentos = 0, detenido = false;
     const mic = z.querySelector('[data-mic]');
     const form = z.querySelector('[data-escribir]');
     const campo = form.querySelector('[data-campo]');
     z.querySelector('[data-escribir-etiqueta]').textContent = etiqueta;
     z.querySelector('[data-enviar]').textContent = boton;
+    form.querySelector('button[type="submit"]').hidden = false;
     z.querySelector('[data-controles]').innerHTML = '';
     campo.value = '';
-    ocultarOido(z);
     micEstado(mic, 'idle', micOk ? 'Toque el micrófono para hablar' : 'El micrófono no está disponible. Puede escribir aquí abajo.');
     z.querySelector('[data-mic-caja]').classList.toggle('sin-mic', !micOk);
 
@@ -525,7 +543,7 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
       if (hecho) return;
       hecho = true;
       intento++;
-      detenerEscucha();
+      soltarEsperaMic(); detenerEscucha();
       mic.onclick = form.onsubmit = campo.onfocus = campo.oninput = null;
       resolver({ texto, escrito });
     };
@@ -534,26 +552,29 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
       if (!mic.classList.contains('listening')) return;
       intento++;
       detenerEscucha();
-      ocultarOido(z);
-      micEstado(mic, 'idle', 'Escriba con calma y toque «Enviar». O toque el micrófono para hablar.');
+      // Lo que alcanzó a oír queda en el campo para que lo corrija
+      z.querySelector('[data-escribir-etiqueta]').textContent = etiqueta;
+      micEstado(mic, 'idle', `Escriba con calma y toque «${boton}». O toque el micrófono para hablar.`);
     };
     const oir = async () => {
       if (hecho || g !== generacion || !micOk) return;
       const yo = ++intento;
       micEstado(mic, 'listening', continuo ? 'La escucho… Toque el micrófono cuando termine.' : 'La escucho…');
-      mostrarOido(z, 'Escuchando…', '', true);
+      oirEnCampo(z, 'Lo que diga aparece aquí:', '');
       try {
-        const t = await escuchar({ continuo, onParcial: p => { if (yo === intento) mostrarOido(z, 'Escuchando…', p, true); } });
+        const t = await escuchar({ continuo, onParcial: p => { if (yo === intento) oirEnCampo(z, 'Lo que diga aparece aquí:', p); } });
         if (hecho || yo !== intento || g !== generacion) return;
         micEstado(mic, 'processing', 'Un momento…');
-        mostrarOido(z, 'Usted dijo:', t, false);
+        oirEnCampo(z, 'Usted dijo:', t);
         await pausa(350);
         if (hecho || yo !== intento) return;
         micEstado(mic, 'done', 'Listo. ¿Está bien así?');
         fin(t, false);
       } catch (e) {
         if (hecho || yo !== intento || g !== generacion) return;
-        ocultarOido(z);
+        oirEnCampo(z, etiqueta, '');
+        // La persona lo detuvo antes de decir algo: queda en reposo, sin volver a escuchar sola
+        if (detenido) { detenido = false; micEstado(mic, 'idle', 'Toque el micrófono para hablar'); return; }
         if (!micOk) { micEstado(mic, 'idle', 'El micrófono no está disponible. Puede escribir aquí abajo.'); z.querySelector('[data-mic-caja]').classList.add('sin-mic'); campo.focus(); return; }
         if (reintentos++ < 1) return oir();
         micEstado(mic, 'idle', 'No le escuché bien. Toque el micrófono o escriba aquí abajo.');
@@ -562,10 +583,13 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
 
     mic.onclick = () => {
       if (mic.classList.contains('listening')) {
-        // En un relato largo, tocar el micrófono termina
-        if (continuo && reconActual) reconActual.stop();
+        // Tocarlo de nuevo lo detiene: si alcanzó a oír algo, eso queda como respuesta
+        detenido = true;
+        if (reconActual) reconActual.stop();
+        else { intento++; soltarEsperaMic(); oirEnCampo(z, etiqueta, ''); micEstado(mic, 'idle', 'Toque el micrófono para hablar'); detenido = false; }
         return;
       }
+      detenido = false;
       reintentos = 0;
       oir();
     };
@@ -643,7 +667,10 @@ function formularioRespuesta(etiqueta, textoBoton, alEnviar, alEscribir) {
 }
 
 // Muestra opciones y espera un toque, una palabra dicha o escrita. Resuelve el valor elegido
-function elegir(opciones, { clasificar = null } = {}) {
+// prellenar: el campo de la zona muestra ese texto para corregirlo; Enter (o «Sí») lo confirma
+// Con botones, la casilla «O escriba su respuesta» no aporta (y confunde): por defecto no se muestra.
+// sinCampo: false la muestra (se puede responder escribiendo «sí», «no»…)
+function elegir(opciones, { clasificar = null, prellenar = null, sinCampo = true } = {}) {
   const g = generacion;
   return cancelable((resolver) => {
     let hecho = false, escribiendo = false;
@@ -651,9 +678,14 @@ function elegir(opciones, { clasificar = null } = {}) {
     const fin = (v) => {
       if (hecho) return;
       hecho = true;
-      detenerEscucha();
+      soltarEsperaMic(); detenerEscucha();
       if (caja) caja.innerHTML = '';
-      if (zona) { const f = zona.querySelector('[data-escribir]'); f.onsubmit = null; f.querySelector('[data-campo]').onfocus = f.querySelector('[data-campo]').oninput = null; }
+      if (zona) {
+        const f = zona.querySelector('[data-escribir]');
+        f.onsubmit = null;
+        f.querySelector('[data-campo]').onfocus = f.querySelector('[data-campo]').oninput = null;
+        f.querySelector('button[type="submit"]').hidden = false;
+      }
       resolver(v);
     };
     // Interpreta lo dicho o escrito
@@ -677,11 +709,19 @@ function elegir(opciones, { clasificar = null } = {}) {
         // En las pantallas con micrófono, el campo de la zona sirve para responder
         const f = zona.querySelector('[data-escribir]');
         const campo = f.querySelector('[data-campo]');
-        campo.value = '';
-        zona.querySelector('[data-escribir-etiqueta]').textContent = 'O escriba su respuesta';
         campo.onfocus = campo.oninput = alEscribir;
-        f.onsubmit = (e) => { e.preventDefault(); const v = campo.value.trim(); if (v) alEnviar(v, campo); };
-      } else {
+        if (prellenar !== null) {
+          // Un solo campo: lo escuchado queda ahí para corregirlo; los botones de abajo lo confirman
+          campo.value = prellenar;
+          zona.querySelector('[data-escribir-etiqueta]').textContent = 'Usted dijo (si algo está mal, corríjalo aquí):';
+          f.querySelector('button[type="submit"]').hidden = true;
+          f.onsubmit = (e) => { e.preventDefault(); if (campo.value.trim()) fin(opciones[0].valor); };
+        } else {
+          campo.value = '';
+          zona.querySelector('[data-escribir-etiqueta]').textContent = 'O escriba su respuesta';
+          f.onsubmit = (e) => { e.preventDefault(); const v = campo.value.trim(); if (v) alEnviar(v, campo); };
+        }
+      } else if (!sinCampo) {
         caja.append(formularioRespuesta('O escriba su respuesta', 'Enviar', alEnviar, alEscribir));
       }
       mostrarControles(caja);
@@ -709,11 +749,11 @@ function clasificarSiNo(t) {
   return null;
 }
 
-function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat', vozSi = [], vozNo = [] } = {}) {
+function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat', vozSi = [], vozNo = [], prellenar = null } = {}) {
   return elegir([
     { texto: si, clase: 'btn-p', icono: iconoSi, valor: true, voz: vozSi },
     { texto: no, clase: 'btn-s', icono: iconoNo, valor: false, voz: vozNo }
-  ], { clasificar: clasificarSiNo });
+  ], { clasificar: clasificarSiNo, prellenar });
 }
 
 /* ---------- Esperar una orden: Listo, Repita, Más lento, No entendí ---------- */
@@ -744,7 +784,7 @@ function esperarOrden() {
     const fin = (orden) => {
       if (hecho) return;
       hecho = true;
-      detenerEscucha();
+      soltarEsperaMic(); detenerEscucha();
       caja.innerHTML = '';
       resolver(orden);
     };
@@ -940,6 +980,7 @@ async function traerGuias() {
 /* =========================================================
    Navegación
    ========================================================= */
+// «Volver» solo en pantallas internas: las que tienen su pestaña arriba no lo necesitan
 const PANTALLAS = {
   bienvenida: { barra: 'landing', volver: false },
   entrar: { barra: 'simple', angosta: true },
@@ -957,6 +998,7 @@ const PANTALLAS = {
   'mi-historia': { barra: 'app', seccion: 'mi-historia' },
   leccion: { barra: 'app', seccion: 'mi-historia' },
   'mis-guias': { barra: 'app', seccion: 'inicio' },
+  'mis-cursos': { barra: 'app', seccion: 'mis-cursos' },
   certificados: { barra: 'joven', joven: 'certificados' },
   jovenes: { barra: 'joven', joven: 'explorar' },
   'guia-joven': { barra: 'joven', joven: 'explorar' },
@@ -964,10 +1006,11 @@ const PANTALLAS = {
   experiencia: { barra: 'joven', joven: 'experiencia' }
 };
 
+let pantallaPrevia = null;
 function irA(idPantalla) {
   const base = PANTALLAS[idPantalla] || {};
   const cfg = idPantalla === 'certificados' && usuario
-    ? Object.assign({}, base, { barra: 'app', seccion: 'certificados', joven: null })
+    ? Object.assign({}, base, { barra: 'app', seccion: 'mis-cursos', joven: null })
     : base;
   document.querySelectorAll('.pantalla').forEach(s => { s.hidden = s.id !== idPantalla; });
   const eraJoven = document.body.dataset.barra === 'joven';
@@ -982,8 +1025,9 @@ function irA(idPantalla) {
   document.querySelectorAll('[data-seccion-joven]').forEach(b => b.classList.toggle('on', b.dataset.seccionJoven === cfg.joven));
   const volver = $('#fila-volver');
   volver.hidden = cfg.volver === false;
-  volver.classList.toggle('focus', !!cfg.angosta);
-  volver.classList.toggle('wrap', !cfg.angosta);
+  // Pantalla nueva: la barra de abajo no repite lo que se dijo en la anterior
+  if (idPantalla !== pantallaPrevia) { ultimoTexto = ''; setEstado(null); }
+  pantallaPrevia = idPantalla;
   window.scrollTo({ top: 0, behavior: 'instant' });
   alCambiarPantalla();
   const titulo = document.querySelector(`#${idPantalla} [tabindex="-1"]`);
@@ -1003,6 +1047,7 @@ function irAPantalla(id, args = {}) {
 // Detiene voz, micrófono y esperas pendientes
 function cancelarTodo() {
   generacion++;
+  soltarEsperaMic();
   grabando = false;
   clearInterval(relojGrabacion);
   callar();
@@ -1043,6 +1088,7 @@ const ENTRADAS = {
   leccion: (g) => flujoLeccion(g),
   'mis-guias': (g) => flujoMisGuias(g),
   certificados: (g) => flujoCertificados(g),
+  'mis-cursos': (g) => flujoMisCursos(g),
   jovenes: (g, a) => flujoJovenes(g, a),
   'guia-joven': (g, a) => flujoGuiaJoven(g, a),
   'gracias-joven': (g, a) => flujoGraciasJoven(g, a),
@@ -1064,7 +1110,50 @@ function volver() {
   }
   const prev = historial.pop();
   if (prev) return abrir(prev.id, prev.args, { desdeVolver: true });
-  return abrir(pantallaInicio(), {}, { desdeVolver: true });
+  // Sin historial: al inicio que corresponda (y si ya está ahí, a la portada o a su Inicio)
+  let destino = pantallaInicio();
+  if (pantallaActual && destino === pantallaActual.id) destino = usuario ? 'inicio' : 'bienvenida';
+  return abrir(destino, {}, { desdeVolver: true });
+}
+
+/* =========================================================
+   Aviso suave antes de entrar o crear la cuenta
+   ========================================================= */
+const AVISOS_ANTES = {
+  registro: {
+    titulo: 'Antes de empezar',
+    texto: 'Le haremos unas pocas preguntas, una por una, para armar su perfil. Toma unos 3 minutos.',
+    lista: ['Su nombre y su comuna', 'A qué se dedicó y qué le gustaría aprender', 'Qué sabe hacer que podría enseñar', 'Su WhatsApp, si quiere', 'Una palabra clave para volver a entrar'],
+    si: 'Comenzar', otro: '¿Ya tiene cuenta? Entrar', destino: 'entrar'
+  },
+  entrar: {
+    titulo: 'Qué gusto verle de nuevo',
+    texto: 'Para entrar solo le pediremos dos cosas:',
+    lista: ['Su nombre', 'Su palabra clave'],
+    si: 'Entrar', otro: '¿Es su primera vez? Crear mi cuenta', destino: 'registro'
+  }
+};
+
+function irDirecto(accion) {
+  if (accion === 'registro') { estadoRegistro = { paso: 0, respuestas: {} }; usuario = null; }
+  abrir(accion);
+}
+
+function avisarAntes(accion) {
+  const d = $('#antes');
+  const cfg = AVISOS_ANTES[accion];
+  if (!d || !cfg || typeof d.showModal !== 'function') return irDirecto(accion);
+  $('#antes-t').textContent = cfg.titulo;
+  $('#antes-texto').textContent = cfg.texto;
+  const lista = $('#antes-lista');
+  lista.innerHTML = '';
+  cfg.lista.forEach(t => { const li = document.createElement('li'); li.textContent = t; lista.append(li); });
+  $('#antes-si').textContent = cfg.si;
+  $('#antes-si').onclick = () => { d.close(); irDirecto(accion); };
+  $('#antes-otro').textContent = cfg.otro;
+  $('#antes-otro').onclick = () => { d.close(); avisarAntes(cfg.destino); };
+  if (!d.open) d.showModal();
+  $('#antes-si').focus();
 }
 
 function pantallaInicio() {
@@ -1080,7 +1169,9 @@ function manejarError(e) {
   const caja = ponerControles(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
   if (!caja) {
     const sec = document.querySelector('.pantalla:not([hidden])');
-    if (sec) sec.append(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
+    const cajaError = el('<div class="wrap aviso-error-caja"></div>');
+    cajaError.append(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
+    if (sec) sec.append(cajaError);
   }
   hablar('Disculpe, algo no funcionó. No es su culpa. Puede volver al inicio cuando quiera.').catch(() => {});
 }
@@ -1095,7 +1186,48 @@ function requiereUsuario() {
 function pintarBarraUsuario() {
   if (!usuario) return;
   $('#barra-avatar').innerHTML = avatar(usuario, 40);
-  $('#barra-hola').textContent = `Hola, ${primerNombre(usuario.nombre)}`;
+  $('#barra-hola').textContent = primerNombre(usuario.nombre);
+  $('#btn-perfil').setAttribute('aria-label', `Menú de ${primerNombre(usuario.nombre)}: perfil, certificados y salir`);
+}
+
+// Menús de la barra (tamaño de letra y perfil): se abren con un toque y se cierran al tocar fuera o con Esc
+function cerrarMenusBarra(salvo) {
+  document.querySelectorAll('.herr-menu > [aria-expanded]').forEach(b => {
+    if (b === salvo) return;
+    b.setAttribute('aria-expanded', 'false');
+    document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+  });
+}
+
+function prepararMenusBarra() {
+  document.querySelectorAll('.herr-menu > [aria-expanded]').forEach(b => {
+    b.addEventListener('click', () => {
+      const abrirlo = b.getAttribute('aria-expanded') !== 'true';
+      cerrarMenusBarra(b);
+      b.setAttribute('aria-expanded', String(abrirlo));
+      const menu = document.getElementById(b.getAttribute('aria-controls'));
+      menu.hidden = !abrirlo;
+      if (abrirlo) { const primero = menu.querySelector('button'); if (primero) primero.focus(); }
+    });
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.herr-menu')) cerrarMenusBarra(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const abierto = document.querySelector('.herr-menu > [aria-expanded="true"]');
+    if (abierto) { cerrarMenusBarra(); abierto.focus(); }
+  });
+  document.querySelectorAll('[data-perfil]').forEach(b => b.addEventListener('click', () => {
+    cerrarMenusBarra();
+    const que = b.dataset.perfil;
+    if (que === 'salir') {
+      usuario = null;
+      estadoRegistro = { paso: 0, respuestas: {} };
+      historial = [];
+      return abrir('bienvenida');
+    }
+    if (que === 'perfil') estadoRegistro = { paso: 0, respuestas: {} };
+    abrir(que);
+  }));
 }
 
 /* =========================================================
@@ -1185,7 +1317,8 @@ function tarjetaGuia(g, alTocar, joven = false) {
 // Audio o video con la voz de quien enseña (cursos creados por WhatsApp o subidos)
 function bloqueMedia(guia) {
   const m = guia.media;
-  if (!m || !/^(\/media\/|blob:)/.test(m.url || '')) return '';
+  // https:// (Supabase Storage en producción), /media/ o blob: (vista previa); http://localhost solo en desarrollo
+  if (!m || !/^(https:\/\/|\/media\/|blob:|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/)/.test(m.url || '')) return '';
   const reproductor = m.tipo === 'video'
     ? `<video controls playsinline preload="metadata" src="${esc(m.url)}"></video>`
     : `<audio controls preload="metadata" src="${esc(m.url)}"></audio>`;
@@ -1236,7 +1369,26 @@ async function flujoBienvenida(g) {
     const orden = lista.slice().sort((a, b) => esNueva(b) - esNueva(a) || (b.aprendieron || 0) - (a.aprendieron || 0));
     const caja = $('#destacadas');
     caja.innerHTML = '';
-    orden.slice(0, 4).forEach(guia => caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }))));
+    // Sin guías (por ejemplo, sin conexión) no se muestra «Hay 0 guías»
+    caja.closest('section').hidden = !lista.length;
+    const enlaceGuias = document.querySelector('.nav-landing a[href="#guias"]');
+    if (enlaceGuias) enlaceGuias.style.display = lista.length ? '' : 'none';
+    orden.slice(0, 5).forEach(guia => caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }))));
+    const mas = el(`<div class="lp-mas">
+        <p class="lp-mas-t">¿Quiere ver más guías?</p>
+        <p>Hay ${lista.length === 1 ? '1 guía' : lista.length + ' guías'} contadas por personas mayores. Cualquier persona puede aprender.</p>
+      </div>`);
+    mas.append(boton('Explorar guías', 'btn-p btn-md', () => abrir('jovenes'), 'next', true));
+    caja.append(mas);
+    window.EFECTOS?.observar(caja.parentElement);
+
+    // La cifra de la portada sale de las guías reales, no de números inventados
+    const cifra = $('#lp-cifra');
+    cifra.hidden = !lista.length;
+    const aprendieron = lista.reduce((t, x) => t + (Number(x.aprendieron) || 0), 0);
+    cifra.innerHTML = `<strong><span data-contar="${lista.length}">${lista.length}</span> ${lista.length === 1 ? 'guía' : 'guías'}</strong> contadas por personas mayores` +
+      (aprendieron ? `<br>y <strong><span data-contar="${aprendieron}">${aprendieron.toLocaleString('es-CL')}</span> ${aprendieron === 1 ? 'vez' : 'veces'}</strong> que alguien aprendió con ellas.` : '.');
+    window.EFECTOS?.observar(cifra);
   };
   pintar(guias);
   vigilarGuiasNuevas(g, guias, (nuevas, todas) => { pintar(todas); anunciarNuevas(nuevas); });
@@ -1327,7 +1479,84 @@ function limpiarRespuesta(clave, texto) {
   if (clave === 'oficio' || clave === 'sueno') t = mayus(t);
   if (clave === 'clave') t = normal(t).split(' ')[0] || '';
   if (clave === 'telefono') t = telefonoDicho(t);
+  // Nombre, comuna, oficio, sueño, lo que enseña y la palabra clave: solo letras
+  if (CAMPOS_SOLO_LETRAS.includes(clave)) t = soloLetras(t, clave).trim();
+  if (clave === 'nombre' && t.replace(/[^\p{L}]/gu, '').length < 2) t = '';
   return t;
+}
+
+// Campos que solo aceptan texto: letras (con tildes y ñ), espacios y algunos signos simples
+const CAMPOS_SOLO_LETRAS = ['nombre', 'comuna', 'oficio', 'sueno', 'ensenar', 'clave'];
+function soloLetras(texto, clave) {
+  const fuera = clave === 'clave' ? /[^\p{L}]/gu : /[^\p{L}\s.,'-]/gu;
+  return String(texto).replace(fuera, '').replace(/\s{2,}/g, ' ');
+}
+
+// Mientras se escribe: lo que no es letra no entra, y se avisa con calma
+function filtrarAlEscribir(e) {
+  const campo = e.target;
+  const clave = campo && campo.dataset && campo.dataset.soloLetras;
+  if (!clave) return;
+  const limpio = soloLetras(campo.value, clave);
+  if (limpio === campo.value) return;
+  const pos = Math.max(0, (campo.selectionStart || 0) - (campo.value.length - limpio.length));
+  campo.value = limpio;
+  try { campo.setSelectionRange(pos, pos); } catch (err) { /* algunos campos no tienen cursor */ }
+  let aviso = campo.parentElement.querySelector('.aviso-letras');
+  if (!aviso) {
+    aviso = el('<p class="aviso-letras" role="status"></p>');
+    campo.insertAdjacentElement('afterend', aviso);
+  }
+  aviso.textContent = clave === 'clave' ? 'La palabra clave lleva solo letras, sin números ni espacios.' : 'Aquí solo se pueden escribir letras.';
+  aviso.hidden = false;
+  clearTimeout(aviso._reloj);
+  aviso._reloj = setTimeout(() => { aviso.hidden = true; }, 3500);
+}
+
+/* ---------- Comunas de Chile (lista en comunas.js) ---------- */
+const normalComuna = (t) => normal(t).replace(/['’\-]/g, ' ').replace(/\s+/g, ' ').trim();
+const NOMBRES_COMUNA = window.COMUNAS_CHILE
+  ? [...COMUNAS_CHILE.lista.map(c => [normalComuna(c), c]), ...Object.entries(COMUNAS_CHILE.otrosNombres).map(([o, c]) => [normalComuna(o), c])]
+  : [];
+
+function distancia(a, b) {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let previo = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, previo + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previo = t;
+    }
+  }
+  return d[b.length];
+}
+
+// «maipu» → Maipú, «viña» → Viña del Mar, «vivo en puente alto» → Puente Alto, «maipo» → Maipú.
+// Si no se parece a ninguna comuna, null
+function buscarComuna(texto) {
+  const n = normalComuna(texto);
+  if (!n || !NOMBRES_COMUNA.length) return null;
+  const exacta = NOMBRES_COMUNA.find(([k]) => k === n);
+  if (exacta) return exacta[1];
+  const dentro = NOMBRES_COMUNA.filter(([k]) => (' ' + n + ' ').includes(' ' + k + ' ')).sort((a, b) => b[0].length - a[0].length)[0];
+  if (dentro) return dentro[1];
+  let mejor = null, menor = Infinity;
+  for (const [k, c] of NOMBRES_COMUNA) {
+    const d = distancia(n, k);
+    if (d < menor) { menor = d; mejor = c; }
+  }
+  return menor <= Math.max(1, Math.floor(n.length / 4)) ? mejor : null;
+}
+
+// Al escribir la comuna, el navegador sugiere las de la lista
+function listaComunas() {
+  if (!NOMBRES_COMUNA.length || $('#lista-comunas')) return;
+  const dl = document.createElement('datalist');
+  dl.id = 'lista-comunas';
+  dl.innerHTML = COMUNAS_CHILE.lista.map(c => `<option value="${esc(c)}"></option>`).join('');
+  document.body.append(dl);
 }
 
 function pintarPregunta(i) {
@@ -1344,10 +1573,15 @@ async function preguntarRegistro(i, intro = '') {
   const p = PREGUNTAS_REGISTRO[i];
   pintarPregunta(i);
   limpiarZona(zonaActiva());
+  // En la comuna, al escribir aparece la lista de comunas de Chile
+  const campoZona = zonaActiva()?.querySelector('[data-campo]');
+  if (campoZona) p.clave === 'comuna' ? campoZona.setAttribute('list', 'lista-comunas') : campoZona.removeAttribute('list');
+  if (campoZona) CAMPOS_SOLO_LETRAS.includes(p.clave) ? campoZona.dataset.soloLetras = p.clave : delete campoZona.dataset.soloLetras;
   await hablar(intro + `${p.q} ${p.h}`);
+  let comunaRara = 0;
   while (true) {
     const r = await pedirRespuesta({ etiqueta: 'O escriba su respuesta' });
-    const valor = limpiarRespuesta(p.clave, r.texto);
+    let valor = limpiarRespuesta(p.clave, r.texto);
     if (!valor) {
       const otraVez = p.clave === 'telefono'
         ? 'Ese número no me cuadra. Diga o escriba los 9 números, empezando por el 9. Si no quiere dejarlo, diga «no tengo».'
@@ -1356,14 +1590,29 @@ async function preguntarRegistro(i, intro = '') {
       await hablar(otraVez);
       continue;
     }
+    if (p.clave === 'comuna') {
+      const c = buscarComuna(valor);
+      if (c) valor = c;
+      // Una vez se pide de nuevo; si a la segunda tampoco está en la lista, se anota como la dijo
+      else if (!comunaRara++) {
+        limpiarZona(zonaActiva());
+        await hablar(`No encontré la comuna «${valor}». ¿Me la puede decir de nuevo? Si la escribe, le muestro la lista.`);
+        continue;
+      }
+    }
     if (r.escrito) { estadoRegistro.respuestas[p.clave] = valor; return; }
     const z = zonaActiva();
-    if (z) mostrarOido(z, 'Usted dijo:', valor, false);
     const leido = p.clave === 'telefono'
       ? (valor === 'ninguno' ? 'Entendí que no quiere dejar un número.' : `Anoté el número ${valor.slice(3).split('').join(' ')}.`)
       : `Escuché: ${valor}.`;
     await hablar(p.clave === 'clave' ? 'Anoté su palabra clave. ¿Está bien?' : `${leido} ¿Está bien?`);
-    if (await confirmar({ si: 'Sí, está bien', no: 'Repetir' })) { estadoRegistro.respuestas[p.clave] = valor; return; }
+    // Lo escuchado queda en el campo: si la persona lo corrige, vale lo corregido
+    if (await confirmar({ si: 'Sí, está bien', no: 'Repetir', prellenar: valor })) {
+      let corregido = z && limpiarRespuesta(p.clave, z.querySelector('[data-campo]').value);
+      if (corregido && p.clave === 'comuna') corregido = buscarComuna(corregido) || corregido;
+      estadoRegistro.respuestas[p.clave] = corregido || valor;
+      return;
+    }
     limpiarZona(zonaActiva());
     await hablar(`Bueno, de nuevo. ${p.q}`);
   }
@@ -1373,34 +1622,7 @@ async function flujoRegistro(g) {
   for (let i = estadoRegistro.paso; i < PREGUNTAS_REGISTRO.length; i++) {
     await preguntarRegistro(i, i === 0 ? 'Le doy la bienvenida a SABERES. ' : '');
   }
-  const armando = () => {
-    $('#reg-pregunta').textContent = 'Un momento, estoy armando su perfil…';
-    $('#reg-ayuda').textContent = '';
-  };
-  armando();
-  let datos;
-  while (true) {
-    datos = await pensar(post('/api/registro', { respuestas: estadoRegistro.respuestas }));
-    vigente(g);
-    if (datos && !datos.error) break;
-    // El servidor rechazó una respuesta (p. ej. palabra clave repetida): se vuelve a preguntar solo esa
-    const i = PREGUNTAS_REGISTRO.findIndex(p => p.clave === datos?.campo);
-    if (i >= 0) {
-      delete estadoRegistro.respuestas[datos.campo];
-      await preguntarRegistro(i, `${datos.error} `);
-      vigente(g);
-      armando();
-      continue;
-    }
-    // Sus respuestas quedan guardadas: no tiene que contestar todo de nuevo
-    $('#reg-pregunta').textContent = datos?.error || 'No pude crear su perfil.';
-    await hablar(`${$('#reg-pregunta').textContent} Sus respuestas quedaron anotadas.`);
-    const otraVez = await confirmar({ si: 'Intentar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozSi: ['intent', 'de nuevo', 'otra vez'], vozNo: ['volver', 'inicio'] });
-    if (!otraVez) return abrir('bienvenida');
-    armando();
-  }
-  usuario = Object.assign({ oficio: estadoRegistro.respuestas.oficio, sueno: estadoRegistro.respuestas.sueno }, datos);
-  pintarBarraUsuario();
+  // La cuenta se crea recién cuando la persona confirma su perfil: así puede corregir ahí mismo
   irAPantalla('perfil');
   await flujoPerfil(g);
 }
@@ -1408,21 +1630,140 @@ async function flujoRegistro(g) {
 /* =========================================================
    B2 · Su perfil
    ========================================================= */
+// Lo mismo que lee el backend al crear la cuenta (y mock.js)
+function textoPerfil(r) {
+  return [
+    `Así quedó su perfil: ${r.nombre}${r.comuna ? ', de ' + r.comuna : ''}.`,
+    r.oficio && `Se dedicó a ${aUsted(r.oficio.toLowerCase())}`,
+    r.sueno ? `${r.oficio ? 'y' : 'Usted'} soñaba con ${aUsted(r.sueno.toLowerCase())}.` : (r.oficio ? '.' : ''),
+    r.ensenar && `Puede enseñar ${aUsted(r.ensenar)}.`,
+    '¿Está todo bien? Si algo está mal, toque «Cambiar» al lado.'
+  ].filter(Boolean).join(' ').replace(' .', '.');
+}
+
+const DATOS_PERFIL = {
+  nombre: { id: 'perfil-nombre', nombre: 'su nombre', ver: (v) => v },
+  comuna: { id: 'perfil-comuna', nombre: 'su comuna', ver: (v) => v },
+  oficio: { id: 'perfil-oficio', nombre: 'a qué se dedicó', ver: (v) => aUsted(v) },
+  sueno: { id: 'perfil-sueno', nombre: 'su sueño', ver: (v) => aUsted(v) },
+  ensenar: { id: 'perfil-ensena', nombre: 'lo que puede enseñar', ver: (v) => aUsted(mayus(v)) }
+};
+
+function pintarPerfil(r) {
+  $('#perfil-retrato').innerHTML = avatar({ nombre: r.nombre }, 180);
+  for (const [clave, d] of Object.entries(DATOS_PERFIL)) {
+    const caja = document.querySelector(`#perfil [data-dato="${clave}"]`);
+    caja.querySelector('.editar-dato')?.remove();
+    const valor = $('#' + d.id);
+    valor.hidden = false;
+    caja.querySelector('[data-editar]').hidden = false;
+    valor.textContent = d.ver(r[clave] || '') || '—';
+  }
+}
+
+// «Cambiar»: el dato se vuelve un campo ahí mismo, con «Guardar» y «Cancelar»
+function editarDatoPerfil(r, clave) {
+  const d = DATOS_PERFIL[clave];
+  const caja = document.querySelector(`#perfil [data-dato="${clave}"]`);
+  if (!d || !caja || caja.querySelector('.editar-dato')) return;
+  pintarPerfil(r);   // solo un dato a la vez
+  const valor = $('#' + d.id);
+  const botonCambiar = caja.querySelector('[data-editar]');
+  valor.hidden = true;
+  botonCambiar.hidden = true;
+  const id = 'editar-' + clave;
+  const f = el(`<form class="editar-dato">
+    <label for="${id}" style="font-weight: 700; font-size: .85em">Escriba ${esc(d.nombre)}:</label>
+    <input id="${id}" class="field" type="text" autocomplete="off" ${clave === 'comuna' ? 'list="lista-comunas"' : ''} ${CAMPOS_SOLO_LETRAS.includes(clave) ? `data-solo-letras="${clave}"` : ''}>
+    <p class="aviso" role="alert" hidden></p>
+    <div class="fila-botones">
+      <button type="submit" class="btn btn-p btn-md">${icono('check', 24)}<span>Guardar</span></button>
+      <button type="button" class="btn btn-s btn-md" data-cancelar>${icono('x', 24)}<span>Cancelar</span></button>
+    </div></form>`);
+  const campo = f.querySelector('input');
+  const aviso = f.querySelector('.aviso');
+  campo.value = r[clave] || '';
+  const cerrar = () => { pintarPerfil(r); botonCambiar.focus(); };
+  f.querySelector('[data-cancelar]').addEventListener('click', cerrar);
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let v = limpiarRespuesta(clave, campo.value);
+    if (!v) { aviso.hidden = false; aviso.textContent = clave === 'nombre' ? 'Escriba su nombre con letras, por favor, o toque «Cancelar».' : 'Escriba algo, por favor, o toque «Cancelar».'; campo.focus(); return; }
+    if (clave === 'comuna') {
+      const c = buscarComuna(v);
+      if (!c) { aviso.hidden = false; aviso.textContent = `No encontré la comuna «${v}». Elija una de la lista que aparece al escribir.`; campo.focus(); return; }
+      v = c;
+    }
+    r[clave] = v;
+    cerrar();
+    hablar(`Listo, cambié ${d.nombre}: ${d.ver(v)}.`);
+  });
+  caja.insertBefore(f, botonCambiar);
+  campo.focus();
+  campo.select();
+}
+
+// «Cambiar la comuna», «corregir mi nombre»… por voz
+function datoDicho(t) {
+  const n = normal(t);
+  if (!/\b(cambi|corregi|corrij|arregl|esta mal|no es)/.test(n)) return null;
+  if (/\bnombre|llamo\b/.test(n)) return 'editar:nombre';
+  if (/\bcomuna|vivo\b/.test(n)) return 'editar:comuna';
+  if (/\b(dedic|oficio|trabaj)/.test(n)) return 'editar:oficio';
+  if (/\bsue(n|ñ)o/.test(n)) return 'editar:sueno';
+  if (/\bensen/.test(n)) return 'editar:ensenar';
+  return 'editar:';
+}
+
 async function flujoPerfil(g) {
-  if (!requiereUsuario()) return;
-  const u = usuario;
-  $('#perfil-retrato').innerHTML = avatar(u, 180);
-  $('#perfil-nombre').textContent = u.nombre;
-  $('#perfil-comuna').textContent = u.comuna || '—';
-  $('#perfil-oficio').textContent = u.oficio || '—';
-  $('#perfil-sueno').textContent = u.sueno || '—';
-  $('#perfil-ensena').textContent = mayus((u.saberes || []).join(', ')) || '—';
-  await hablar(u.bienvenida || `Así quedó su perfil: ${u.nombre}${u.comuna ? ', de ' + u.comuna : ''}. ¿Está todo bien?`);
-  const ok = await confirmar({ si: 'Todo correcto', no: 'Corregir', iconoNo: 'edit', vozSi: ['correcto', 'todo bien'], vozNo: ['corregir', 'cambiar'] });
-  if (!ok) {
-    estadoRegistro.paso = 0;
-    irAPantalla('registro');
-    return flujoRegistro(g);
+  const r = estadoRegistro.respuestas;
+  // Sin respuestas (menú de demo o una cuenta que ya existe): se muestra la cuenta
+  const yaCreada = !r.nombre;
+  if (yaCreada) {
+    if (!requiereUsuario()) return;
+    Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
+  }
+  listaComunas();
+  pintarPerfil(r);
+  document.querySelectorAll('#perfil [data-editar]').forEach(b => { b.onclick = () => editarDatoPerfil(r, b.dataset.editar); });
+  await hablar(textoPerfil(r));
+  while (true) {
+    // Solo «Todo correcto» (sin campo para escribir: aquí no aporta). Corregir es con «Cambiar» en cada dato
+    const v = await elegir([{ texto: 'Todo correcto', clase: 'btn-p', icono: 'check', valor: true, voz: ['correcto', 'todo bien', 'esta bien'] }],
+      { clasificar: (t) => datoDicho(t) || (clasificarSiNo(t) === true ? true : null), sinCampo: true });
+    vigente(g);
+    if (typeof v === 'string') {
+      const clave = v.slice('editar:'.length);
+      if (clave) editarDatoPerfil(r, clave);
+      else await hablar('Toque «Cambiar» al lado de lo que quiere corregir.');
+      continue;
+    }
+    // Si quedó un dato a medio cambiar, vale lo que ya está guardado
+    pintarPerfil(r);
+    if (yaCreada) break;
+    const datos = await pensar(post('/api/registro', { respuestas: r }));
+    vigente(g);
+    if (datos && !datos.error) {
+      usuario = Object.assign({ oficio: r.oficio, sueno: r.sueno }, datos);
+      pintarBarraUsuario();
+      break;
+    }
+    // El servidor rechazó una respuesta (p. ej. palabra clave repetida): se vuelve a preguntar solo esa
+    const campoMalo = datos?.campo
+      || (/nombre/i.test(datos?.error || '') && 'nombre')
+      || (/palabra clave/i.test(datos?.error || '') && 'clave');
+    const i = PREGUNTAS_REGISTRO.findIndex(p => p.clave === campoMalo);
+    if (i >= 0) {
+      delete r[campoMalo];
+      irAPantalla('registro');
+      await preguntarRegistro(i, `${datos.error} `);
+      vigente(g);
+      irAPantalla('perfil');
+      pintarPerfil(r);
+      continue;
+    }
+    // Sus respuestas quedan guardadas: no tiene que contestar todo de nuevo
+    await hablar(`${datos?.error || 'No pude crear su perfil.'} Sus respuestas quedaron anotadas. Toque «Todo correcto» para intentarlo de nuevo.`);
   }
   irAPantalla('transicion');
   await flujoTransicion(g);
@@ -1431,6 +1772,25 @@ async function flujoPerfil(g) {
 /* =========================================================
    Transición emotiva
    ========================================================= */
+// Pasa a "usted" lo que la persona dijo de sí misma, para que SABERES se lo diga a ella:
+// "tener mi propio restaurante" → "tener su propio restaurante"; "dedicarme a pintar" → "dedicarse a pintar".
+// Sin IA: funciona igual aunque la IA no responda. Las citas textuales («Usted nos contó: …») no se pasan.
+// «me» suelto no se toca: «que me vieran» sería «que la/lo vieran» y no sabemos cuál
+const A_USTED = { mi: 'su', mis: 'sus', 'mí': 'usted', irme: 'irse', conmigo: 'consigo', 'mío': 'suyo', 'mía': 'suya', 'míos': 'suyos', 'mías': 'suyas' };
+// Terminan como «dedicarme» pero no son un verbo + «me»
+const NO_ENCLITICO = new Set(['duerme', 'firme', 'afirme', 'confirme', 'enferme', 'informe', 'conforme', 'enorme', 'uniforme']);
+function aUsted(texto) {
+  return String(texto ?? '').replace(/(^|[^\p{L}])(\p{L}+)(?=[^\p{L}]|$)/gu, (todo, antes, palabra) => {
+    const p = palabra.toLowerCase();
+    let nueva = A_USTED[p];
+    // dedicarme → dedicarse, jubilándome → jubilándose
+    if (!nueva && !NO_ENCLITICO.has(p)) nueva = p.match(/^(\p{L}{2,}(?:ar|er|ir|ír|ndo))me$/u)?.[1]?.concat('se');
+    if (!nueva) return todo;
+    if (palabra[0] !== palabra[0].toLowerCase()) nueva = nueva[0].toUpperCase() + nueva.slice(1);
+    return antes + nueva;
+  });
+}
+
 function fraseSueno(s) {
   const t = String(s || '').trim();
   if (!t) return '';
@@ -1452,13 +1812,18 @@ function temaPizarra() {
 async function flujoTransicion(g) {
   if (!requiereUsuario()) return;
   const sec = $('#transicion');
-  const verbo = fraseSueno(usuario.sueno);
-  const titulo = `${primerNombre(usuario.nombre)}, nunca es tarde para ${verbo || 'cumplir un sueño'}.`;
-  $('#bt-titulo').textContent = titulo;
+  const verbo = aUsted(fraseSueno(usuario.sueno));
+  const sueno = verbo || 'cumplir un sueño';
+  const titulo = `${primerNombre(usuario.nombre)}, nunca es tarde para ${sueno}.`;
+  // El sueño, en otro color
+  $('#bt-titulo').innerHTML = `${esc(primerNombre(usuario.nombre))}, nunca es tarde para <span class="bt-sueno">${esc(sueno)}</span>.`;
   $('#bt-ilus').innerHTML = ilustracion('pizarra', temaPizarra());
   lanzarConfeti(sec);
+  // La cuenta ya existe: el registro queda cerrado
+  estadoRegistro = { paso: 0, respuestas: {} };
   await hablar(`${titulo} Aquí puede enseñar desde hoy.`);
-  await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-w', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }]);
+  // Solo el botón (y la voz): escribir aquí no aporta
+  await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-w', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }], { sinCampo: true });
   irAPantalla('inicio');
   await flujoInicio(g);
 }
@@ -1501,6 +1866,7 @@ function interpretarMenu(t) {
   const n = normal(t);
   if (/ensen/.test(n)) return { id: 'ensenar' };
   if (/certific|diploma/.test(n)) return { id: 'certificados' };
+  if (/(mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
   if (/(suen|histori|leccion|camino)/.test(n)) return { id: 'mi-historia' };
   if (/(gracias|mis guias)/.test(n)) return { id: 'mis-guias' };
   if (/(aprend|como se|quiero (ver|hacer|saber|usar|pagar))/.test(n)) {
@@ -1516,7 +1882,7 @@ function escucharBarraInicio() {
   const mic = $('#c-mic'), linea = $('#c-voz-linea'), form = $('#c-escribir'), campo = $('#c-in');
   return cancelable((resolver) => {
     let hecho = false, intento = 0;
-    const fin = (t) => { if (hecho) return; hecho = true; intento++; detenerEscucha(); mic.onclick = form.onsubmit = campo.onfocus = campo.oninput = null; resolver(t); };
+    const fin = (t) => { if (hecho) return; hecho = true; intento++; soltarEsperaMic(); detenerEscucha(); mic.onclick = form.onsubmit = campo.onfocus = campo.oninput = null; resolver(t); };
     const pausarVoz = () => {
       if (!mic.classList.contains('listening')) return;
       intento++;
@@ -1528,25 +1894,33 @@ function escucharBarraInicio() {
       if (hecho || g !== generacion || !micOk) return;
       const yo = ++intento;
       micEstado(mic, 'listening');
-      linea.textContent = 'La escucho…';
+      linea.textContent = 'La escucho… (toque el micrófono para terminar)';
+      campo.value = '';
       try {
-        const t = await escuchar({ onParcial: p => { if (yo === intento) linea.textContent = `La escucho… «${p}»`; } });
+        const t = await escuchar({ onParcial: p => { if (yo === intento) campo.value = p; } });
         if (hecho || yo !== intento) return;
         micEstado(mic, 'done');
-        linea.textContent = `«${t}». ¡Vamos!`;
+        campo.value = t;
+        linea.textContent = '¡Vamos!';
         fin(t);
       } catch (e) {
         if (hecho || yo !== intento) return;
         micEstado(mic, 'idle');
-        linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí abajo.';
+        campo.value = '';
+        linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí.';
       }
     };
-    mic.onclick = () => { if (!mic.classList.contains('listening')) oir(); };
+    // Tocarlo mientras escucha lo detiene (si alcanzó a oír algo, eso vale)
+    mic.onclick = () => {
+      if (!mic.classList.contains('listening')) return oir();
+      if (reconActual) reconActual.stop();
+      else { intento++; soltarEsperaMic(); micEstado(mic, 'idle'); linea.textContent = 'O dígame qué quiere hacer'; }
+    };
     campo.onfocus = campo.oninput = pausarVoz;
     form.onsubmit = (e) => { e.preventDefault(); const v = campo.value.trim(); if (v) fin(v); else campo.focus(); };
     campo.value = '';
     micEstado(mic, 'idle');
-    linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí abajo.';
+    linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí.';
     if (micOk && VOZ_AUTO) oir();
   });
 }
@@ -1573,20 +1947,19 @@ async function flujoInicio(g) {
   $('#c-gracias').innerHTML = gracias.map(x => `<li class="gracias-item">${avatar(x, 56)}<div><p style="font-weight: 700">${esc(x.nombre)}${x.edad ? ', ' + x.edad : ''}</p><p>«${esc(x.mensaje)}»</p></div></li>`).join('');
 
   // Su sueño
-  const sueno = fraseSueno(usuario.sueno) || (usuario.sueno ? usuario.sueno.toLowerCase() : '');
+  const sueno = aUsted(fraseSueno(usuario.sueno) || (usuario.sueno ? usuario.sueno.toLowerCase() : ''));
   $('#c-sueno-titulo').textContent = sueno ? `Su sueño: ${sueno}` : 'Su camino';
-  $('#c-sueno-sub').textContent = sueno ? `Su camino para ${fraseSueno(usuario.sueno) || 'cumplirlo'}.` : 'Su camino en SABERES.';
   $('#c-sueno-pasos').textContent = `${logrados} de 5 pasos logrados`;
   $('#c-sueno-barra').style.width = (logrados / 5 * 100) + '%';
   $('#c-sueno-barra-caja').setAttribute('aria-label', `Progreso: ${logrados} de 5 pasos`);
   $('#c-sueno-sig').textContent = siguiente ? `Siguiente: ${siguiente.t.charAt(0).toLowerCase() + siguiente.t.slice(1)}.` : '¡Completó su camino!';
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis certificados o mis gracias.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias.`);
   while (true) {
     const t = await escucharBarraInicio();
     const destino = interpretarMenu(t);
     if (destino) return abrir(destino.id, destino.args || {});
-    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, mi sueño, mis certificados o mis gracias. También puede tocar una opción.');
+    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias. También puede tocar una opción.');
   }
 }
 
@@ -1602,8 +1975,8 @@ async function flujoAprender(g, args = {}) {
   sug.innerHTML = '';
   guias.slice().sort((a, b) => (b.aprendieron || 0) - (a.aprendieron || 0)).slice(0, 4).forEach(guia => {
     const c = cat(guia);
-    const b = el(`<button type="button" class="tile" style="flex-direction: column; gap: 14px; padding: 22px; min-height: 190px; box-shadow: none">
-        <span class="icono-caja" style="width: 72px; height: 72px; border-radius: 20px; background: ${c.bg}; color: ${c.fg}">${icono(iconoGuia(guia), 40)}</span>
+    const b = el(`<button type="button" class="tile" style="flex-direction: column; gap: 14px; padding: 22px; min-height: 0">
+        <span class="icono-caja" style="width: 64px; height: 64px; border-radius: 18px; background: ${c.bg}; color: ${c.fg}">${icono(iconoGuia(guia), 36)}</span>
         <span style="font-weight: 700; font-size: 1em; line-height: 1.2">${esc(guia.titulo)}</span>
       </button>`);
     b.addEventListener('click', () => abrir('guia', { guia }));
@@ -1813,16 +2186,17 @@ async function flujoLogro(g, guia) {
 /* =========================================================
    E1 · Enseñar (grabar)
    ========================================================= */
-async function flujoEnsenar(g) {
+// trasFalla: se vuelve aquí después de una subida que falló (sin repetir la introducción ni borrar lo escrito)
+async function flujoEnsenar(g, { trasFalla = false } = {}) {
   if (!requiereUsuario()) return;
-  const tema = (usuario.saberes || [])[0];
-  $('#e1-tema').textContent = tema ? `Enseñar · ${mayus(tema)}` : 'Enseñar';
+  // Puede enseñar lo que quiera: no se da por hecho el tema que dijo al registrarse
+  $('#e1-tema').textContent = 'Enseñar lo que usted sabe';
   $('#e1-tiempo').textContent = '00:00';
   $('#e1-estado').textContent = 'Listo para grabar';
-  $('#transcripcion').value = '';
-  $('#btn-terminar').disabled = true;
+  if (!trasFalla) $('#transcripcion').value = '';
+  $('#btn-terminar').disabled = !normal($('#transcripcion').value);
   micEstado($('#e1-mic'), 'idle');
-  await hablar('Cuénteme cómo lo hace, como si se lo explicara a un nieto. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
+  if (!trasFalla) await hablar('Cuénteme qué quiere enseñar y cómo se hace, como si se lo explicara a un nieto. Puede ser cualquier cosa que sepa hacer. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
   const relato = await grabarHastaQueToque();
   if (normal(relato).split(' ').filter(Boolean).length < 4) {
     await hablar('No alcancé a escuchar lo suficiente. Probemos otra vez, con calma.');
@@ -1864,6 +2238,7 @@ function subirCurso() {
   ejecutar(async (g) => {
     const btn = $('#btn-subir'), estado = $('#e1-subida-estado');
     const pintar = (t) => { btn.querySelector('span').textContent = t || 'Subir un audio o video'; estado.textContent = t; };
+    let fallo = false;
     btn.classList.add('ocupado');
     input.disabled = true;
     try {
@@ -1886,19 +2261,24 @@ function subirCurso() {
         });
       }
       vigente(g);
-      if (!guia || guia.error || !Array.isArray(guia.pasos)) throw new Error(guia && guia.error || 'sin guía');
+      // El backend ya escribe sus errores para la persona («No alcancé a entender…», «Ahora no pude escuchar…»)
+      if (!guia || guia.error || !Array.isArray(guia.pasos)) throw Object.assign(new Error(guia?.error || 'sin guía'), { paraPersona: guia?.error });
       irAPantalla('guia-creada', { guia, nueva: true });
       await flujoGuiaCreada(g, { guia, nueva: true });
     } catch (e) {
       if (e === CANCELADO) throw e;
       console.warn('[SABERES] subir curso:', e.message);
-      estado.textContent = 'No pude armar su curso con ese archivo. No es su culpa. Probemos de nuevo.';
-      await hablar('Disculpe, no pude armar su curso con ese archivo. No es su culpa. Probemos de nuevo.');
+      fallo = true;
+      const aviso = e.paraPersona || 'Disculpe, no pude armar su curso con ese archivo. No es su culpa. Probemos de nuevo.';
+      estado.textContent = aviso;
+      await hablar(aviso);
     } finally {
       btn.classList.remove('ocupado');
       btn.querySelector('span').textContent = 'Subir un audio o video';
       input.disabled = false;
     }
+    // La subida reemplazó al flujo de «Enseñar»: si falló, se retoma para que pueda grabar o escribir
+    if (fallo && g === generacion) ejecutar((g2) => flujoEnsenar(g2, { trasFalla: true }));
   });
 }
 
@@ -1999,7 +2379,8 @@ async function flujoGuiaCreada(g, { guia, nueva }) {
   if (!requiereUsuario()) return;
   pintarGuiaCreada(guia);
   await hablar(guia.resumen_voz || `Esta es su guía: ${guia.titulo}.`);
-  if (guia.estado === 'en revisión') {
+  // Si quedó en revisión porque la IA no respondió, resumen_voz ya lo explica (no es un tema delicado)
+  if (guia.estado === 'en revisión' && !/revisar/i.test(guia.resumen_voz || '')) {
     await hablar('Como su guía habla de un tema delicado, una persona del equipo la va a revisar antes de publicarla. Es solo para cuidar a quienes la lean. Muchas gracias por su paciencia.');
   }
   await hablar('¿La publico así? Si está bien, toque «Publicar mi guía».');
@@ -2073,9 +2454,10 @@ async function flujoMiHistoria(g) {
   const mias = guias.filter(esMia);
   const { hitos, logrados } = calcularHitos(mias);
   const sueno = usuario.sueno || '';
-  const verbo = fraseSueno(sueno);
+  const verbo = aUsted(fraseSueno(sueno));
+  // El título se lo dice SABERES (en «usted»); la cita de abajo («Usted nos contó: …») queda con sus palabras
   $('#f1-titulo').innerHTML = sueno
-    ? `${verbo ? `Usted quería ${esc(verbo)}.` : `Usted soñaba con: ${esc(sueno.toLowerCase())}.`} <span style="color: #8E3717">Nunca es tarde.</span>`
+    ? `${verbo ? `Usted quería ${esc(verbo)}.` : `Usted soñaba con: ${esc(aUsted(sueno.toLowerCase()))}.`} <span style="color: #8E3717">Nunca es tarde.</span>`
     : 'Su historia también enseña. <span style="color: #8E3717">Nunca es tarde.</span>';
   $('#f1-cita').innerHTML = sueno
     ? `Usted nos contó: <strong>«${esc(sueno)}.»</strong> ${mias.length ? 'Ya está enseñando. ' : ''}Este es su camino.`
@@ -2093,7 +2475,7 @@ async function flujoMiHistoria(g) {
   // Si ya grabó una lección, no se le pide «grabar una lección» como si faltara
   $('#f1-sig-titulo').textContent = usuario.leccion ? 'Grabar otra lección de vida' : 'Grabar una lección de vida';
   $('#f1-sig-boton').textContent = usuario.leccion ? 'Grabar otra lección' : 'Grabar mi lección';
-  await hablar(`${$('#f1-titulo').textContent} Ya logró ${logrados} de 5 pasos.`);
+  await hablar(`${$('#f1-titulo').textContent} ${logrados ? `Ya logró ${logrados} de 5 pasos.` : 'Su camino empieza con el primer paso.'}`);
 }
 
 /* =========================================================
@@ -2211,7 +2593,7 @@ async function flujoMisGuias(g) {
     lista.append(el(`<li class="card mi-guia">
         <span class="icono-caja" style="width: 64px; height: 64px; border-radius: 18px; background: ${c.bg}; color: ${c.fg}">${icono(iconoGuia(guia), 36)}</span>
         <div style="flex-grow: 1; min-width: 200px"><p style="font-weight: 700; font-size: 1.1em">${esc(guia.titulo)}</p><p style="font-size: .85em">${esc(fecha)}</p></div>
-        <p class="mi-guia-num"><span style="font-size: 1.6em">${Number(guia.aprendieron) || 0}</span><br><span style="font-size: .85em">${leccion ? 'personas la guardaron' : 'personas aprendieron'}</span></p>
+        <p class="mi-guia-num"><span style="font-size: 1.6em">${Number(guia.aprendieron) || 0}</span><br><span style="font-size: .85em">${Number(guia.aprendieron) === 1 ? (leccion ? 'persona la guardó' : 'persona aprendió') : (leccion ? 'personas la guardaron' : 'personas aprendieron')}</span></p>
       </li>`));
   });
 
@@ -2229,6 +2611,80 @@ async function flujoMisGuias(g) {
 }
 
 /* =========================================================
+   Mis cursos: los que completó (con su certificado) y las guías que subió
+   ========================================================= */
+async function flujoMisCursos(g) {
+  if (!requiereUsuario()) return;
+  const [datos, guias] = await pensar(Promise.all([
+    post('/api/certificados', { propietarioClave: claveCertificados() }),
+    traerGuias()
+  ]));
+  vigente(g);
+  const certificados = Array.isArray(datos) ? datos : [];
+  const porId = new Map(guias.map(x => [x.id, x]));
+  const mias = guias.filter(esMia);
+  const nC = certificados.length, nS = mias.length;
+  $('#mc-n-completados').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
+  $('#mc-t-completados').textContent = nC === 1 ? 'curso completado' : 'cursos completados';
+  $('#mc-n-subidos').innerHTML = `<span data-contar="${nS}">${nS}</span>`;
+  window.EFECTOS?.observar($('#mis-cursos'));
+  $('#mc-t-subidos').textContent = nS === 1 ? 'guía que subió' : 'guías que subió';
+  $('#mc-n-cert').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
+  $('#mc-t-cert').textContent = nC === 1 ? 'certificado' : 'certificados';
+  document.querySelectorAll('#mis-cursos [data-ir-a]').forEach(b => {
+    b.onclick = () => document.getElementById(b.dataset.irA).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  const fila = (guia, titulo, meta, extra = '') => {
+    const c = guia ? cat(guia) : { bg: '#F6EBDA', fg: '#2B1D14' };
+    return el(`<li class="card mc-item">
+        <span class="icono-caja mc-item-ico" style="background: ${c.bg}; color: ${c.fg}">${icono(guia ? iconoGuia(guia) : 'book', 36)}</span>
+        <div class="mc-item-texto"><p class="mc-item-titulo">${esc(titulo)}</p><p class="mc-item-meta">${meta}</p></div>
+        ${extra}
+        <div class="mc-item-acciones"></div>
+      </li>`);
+  };
+
+  const listaC = $('#mc-lista-completados');
+  listaC.innerHTML = '';
+  if (!nC) {
+    listaC.append(el('<li class="card mc-vacio"><p>Todavía no completa ningún curso. Cuando termine uno, aparece aquí con su certificado.</p></li>'));
+    listaC.lastElementChild.append(boton('Elegir algo para aprender', 'btn-p btn-md', () => abrir('aprender'), 'book'));
+  }
+  certificados.forEach(cert => {
+    const guia = porId.get(cert.guiaId);
+    const fecha = window.SABERES_CERTIFICADOS?.fechaLarga(cert.emitidoEn) || '';
+    const li = fila(guia, cert.cursoTitulo || guia?.titulo || 'Curso',
+      `Enseñado por <strong>${esc(cert.autor || guia?.autor || '')}</strong>${fecha ? ` · Completado el ${esc(fecha)}` : ''}`,
+      '<span class="pill mc-estado" style="background: #E6EEDC; color: #2F451A">' + icono('check', 18) + 'Completado</span>');
+    const acc = li.querySelector('.mc-item-acciones');
+    if (guia) acc.append(boton('Repasar', 'btn-s btn-sm', () => abrir('guia', { guia }), 'repeat'));
+    acc.append(boton('Certificado', 'btn-p btn-sm', () => descargarCertificado(cert), 'download'));
+    listaC.append(li);
+  });
+
+  const listaS = $('#mc-lista-subidos');
+  listaS.innerHTML = '';
+  if (!nS) {
+    listaS.append(el('<li class="card mc-vacio"><p>Todavía no sube guías. Lo que usted sabe le puede servir a mucha gente.</p></li>'));
+    listaS.lastElementChild.append(boton('Quiero enseñar', 'btn-p btn-md', () => abrir('ensenar'), 'board'));
+  }
+  mias.forEach(guia => {
+    const enRevision = guia.estado === 'en revisión';
+    const fecha = enRevision ? 'En revisión' : guia.publicada ? `Publicada el ${esc(guia.publicada)}` : 'Publicada hoy';
+    const n = Number(guia.aprendieron) || 0;
+    const li = fila(guia, guia.titulo, `${esc(cat(guia).nombre)} · ${fecha}`,
+      `<p class="mc-num"><strong>${n}</strong><span>${guia.categoria === 'historias' ? (n === 1 ? 'la guardó' : 'la guardaron') : (n === 1 ? 'aprendió' : 'aprendieron')}</span></p>`);
+    li.querySelector('.mc-item-acciones').append(boton('Ver guía', 'btn-s btn-sm', () => abrir('guia', { guia }), 'play'));
+    listaS.append(li);
+  });
+
+  const dicho = (nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}` : 'Todavía no completa cursos')
+    + (nS ? ` y subió ${nS} ${nS === 1 ? 'guía' : 'guías'}.` : ' y todavía no sube guías.');
+  await hablar(dicho + ' Puede repasar un curso, ver sus certificados o ver sus guías.');
+}
+
+/* =========================================================
    Mis certificados
    ========================================================= */
 async function flujoCertificados(g) {
@@ -2240,13 +2696,18 @@ async function flujoCertificados(g) {
   lista.innerHTML = '';
   $('#certificados-resumen').textContent = certificados.length
     ? `${certificados.length === 1 ? 'Tiene 1 certificado' : `Tiene ${certificados.length} certificados`}. Puede descargarlos cuando quiera.`
-    : 'Aquí aparecerán automáticamente los cursos que complete.';
+    : 'Cada guía que termine le da un certificado con su nombre.';
 
   if (!certificados.length) {
-    const vacio = el(`<div class="card" style="grid-column: 1 / -1; padding: 36px; display: flex; gap: 22px; align-items: center; flex-wrap: wrap">
-        <span class="icono-caja" style="background: #E6EEDC; color: #3F5A24">${icono('book', 48)}</span>
-        <div style="flex: 1 1 300px"><h2 style="font-size: 1.35em">Todavía no tiene certificados</h2><p style="margin-top: 6px">Complete todos los pasos de una guía y su certificado quedará guardado aquí.</p></div>
-        <button type="button" class="btn btn-p btn-md">Explorar cursos</button>
+    const vacio = el(`<div class="card cert-vacio">
+        <span class="cert-vacio-ico" aria-hidden="true">${icono('award', 64)}</span>
+        <h2>Todavía no tiene certificados</h2>
+        <ol class="cert-vacio-pasos">
+          <li><span>1</span>Elija algo que quiera aprender.</li>
+          <li><span>2</span>Siga los pasos hasta el final.</li>
+          <li><span>3</span>Su certificado aparece aquí, listo para guardar o imprimir.</li>
+        </ol>
+        <button type="button" class="btn btn-p">${icono('book', 28)}<span>Elegir algo para aprender</span></button>
       </div>`);
     vacio.querySelector('button').addEventListener('click', () => abrir(usuario ? 'aprender' : 'jovenes'));
     lista.append(vacio);
@@ -2272,14 +2733,19 @@ function pintarFiltrosJovenes() {
   });
 }
 
+// Palabras que no sirven para buscar («quiero aprender a hacer pan» → «pan»). Igual que VACIAS del backend.
+const PALABRAS_VACIAS = new Set(['quiero', 'aprender', 'como', 'hacer', 'para', 'una', 'uno', 'unos', 'unas', 'las', 'los', 'del',
+  'que', 'por', 'favor', 'gustaria', 'saber', 'ensename', 'ensenar', 'necesito', 'algo', 'sobre', 'mas', 'menos', 'mis', 'con']);
+
 function pintarListaJovenes() {
-  const palabras = normal($('#buscador').value).split(' ').filter(Boolean);
+  const palabras = normal($('#buscador').value).split(' ').filter(p => p.length > 2 && !PALABRAS_VACIAS.has(p));
   const ocultas = new Set(JSON.parse(leerLocal('saberes-ocultas') || '[]'));
   const visibles = guiasJovenes.filter(guia => {
     if (ocultas.has(guia.id)) return false;
     if (filtroCategoria !== 'todas' && guia.categoria !== filtroCategoria) return false;
     const texto = normal([guia.titulo, cat(guia).nombre, guia.autor, guia.comuna, ...(guia.materiales || []), ...(guia.claves || [])].join(' '));
-    return palabras.every(p => texto.includes(p));
+    // «sopaipilla» también encuentra «sopaipillas» (y al revés)
+    return palabras.every(p => texto.includes(p) || (p.length > 4 && texto.includes(p.slice(0, -1))));
   }).sort((a, b) => esNueva(b) - esNueva(a) || (b.aprendieron || 0) - (a.aprendieron || 0));
   $('#j-cuenta').textContent = `${visibles.length === 1 ? '1 guía' : visibles.length + ' guías'} · las nuevas y las más agradecidas primero`;
   const lista = $('#lista-jovenes');
@@ -2287,7 +2753,7 @@ function pintarListaJovenes() {
   visibles.forEach(guia => {
     // Solo visual (demo): «Quitar» esconde la tarjeta en este navegador; no borra nada de la base
     const caja = el('<div class="tarjeta-ocultable"></div>');
-    const quitar = el(`<button type="button" class="btn-ocultar" aria-label="Quitar «${esc(guia.titulo)}» de la lista">Quitar</button>`);
+    const quitar = el(`<button type="button" class="btn-ocultar" aria-label="Quitar «${esc(guia.titulo)}» de la lista" title="Quitar de la lista">${icono('x', 18)}</button>`);
     quitar.addEventListener('click', () => {
       ocultas.add(guia.id);
       guardarLocal('saberes-ocultas', JSON.stringify([...ocultas]));
@@ -2353,7 +2819,8 @@ async function flujoGuiaJoven(g, { guia }) {
   $('#j2-pills').innerHTML = `<span class="pill" style="background: #F6EBDA; font-size: 15px">${esc(c.nombre)}</span>`
     + (guia.categoria !== 'historias' ? `<span class="pill" style="background: #E6EEDC; color: #2F451A; font-size: 15px">${esc(guia.nivel || 'Principiante')}${guia.duracion ? ' · ' + esc(guia.duracion) : ''}</span>` : '');
   $('#j2-titulo').textContent = guia.titulo;
-  $('#j2-cuenta').textContent = `${Number(guia.aprendieron) || 0} personas aprendieron con esta guía`;
+  const nAprendieron = Number(guia.aprendieron) || 0;
+  $('#j2-cuenta').textContent = `${nAprendieron} ${nAprendieron === 1 ? 'persona aprendió' : 'personas aprendieron'} con esta guía`;
 
   const cuerpo = $('#j2-cuerpo');
   // Su propia guía: la autora la ve como quienes aprenden, pero no se agradece ni se certifica a sí misma
@@ -2442,13 +2909,17 @@ async function flujoGuiaJoven(g, { guia }) {
 }
 
 // Bloque «Preguntas» bajo la ficha de la guía: la persona escribe o dice su duda
-// (ej. «¿cómo me conecto al wifi?») y SABERES responde con la guía y la enciclopedia
+// sobre ESTA guía y SABERES responde con la guía y la enciclopedia (otros temas: mensaje fijo del backend)
+// El ejemplo es de la misma guía, para no invitar a preguntar otras cosas
+const EJEMPLO_PREGUNTA = { cocina: '¿con qué puedo reemplazar un ingrediente?', digital: '¿qué hago si no me aparece ese botón?',
+  huerto: '¿cada cuánto lo riego?', oficios: '¿qué hago si no tengo esa herramienta?' };
 function pintarPreguntas(guia) {
+  const ejemplo = EJEMPLO_PREGUNTA[guia.categoria] || 'no entendí uno de los pasos';
   $('#j2-autor').insertAdjacentHTML('beforeend', `
     <form id="j2-preguntas" class="preguntas" novalidate>
       <h2 class="con-icono" style="font-size: 20px; gap: 8px">${icono('chat', 24)}Preguntas</h2>
-      <p style="font-size: 16px">¿Tiene una duda sobre esta guía? Escríbala o dígala con el micrófono.</p>
-      <textarea id="j2-pregunta" rows="3" aria-label="Escriba su pregunta" placeholder="Por ejemplo: ¿cómo me conecto al wifi?"></textarea>
+      <p style="font-size: 16px">¿Tiene una duda sobre «${esc(guia.titulo)}»? Escríbala o dígala con el micrófono.</p>
+      <textarea id="j2-pregunta" rows="3" aria-label="Escriba su pregunta" placeholder="Por ejemplo: ${esc(ejemplo)}"></textarea>
       <div class="preguntas-botones">
         <button type="button" class="btn btn-w btn-md" id="j2-hablar" data-hablar>${icono('mic', 24)}<span>Hablar</span></button>
         <button type="submit" class="btn btn-p btn-md">${icono('send', 24)}<span>Preguntar</span></button>
@@ -2570,7 +3041,7 @@ function pintarExperiencia() {
   const filtros = $('#j4-filtros');
   filtros.innerHTML = '';
   EXPERIENCIAS.forEach(x => {
-    const b = el(`<button type="button" class="chip ${filtroExperiencia === x ? 'on' : ''}" aria-pressed="${filtroExperiencia === x}" style="font-size: 17px">${esc(x)}</button>`);
+    const b = el(`<button type="button" class="j4-filtro ${filtroExperiencia === x ? 'on' : ''}" aria-pressed="${filtroExperiencia === x}">${esc(x)}</button>`);
     b.addEventListener('click', () => { filtroExperiencia = x; pintarExperiencia(); });
     filtros.append(b);
   });
@@ -2578,17 +3049,19 @@ function pintarExperiencia() {
   const lista = $('#j4-lista');
   lista.innerHTML = '';
   lecciones.forEach(l => {
-    const card = el(`<article class="card leccion-card">
-        <div style="display: flex; gap: 14px; align-items: center">
-          ${avatar(l, 64)}
-          <div><p style="font-weight: 700">${esc(l.autor)}${l.edad ? ', ' + l.edad : ''}</p><p style="font-size: 16px">${esc(l.comuna || '')}</p></div>
-          ${l.nueva ? '<span class="pill" style="margin-left: auto; background: #2B1D14; color: #FFF8EE; font-size: 13px">Nueva</span>' : ''}
+    const card = el(`<article class="leccion-card">
+        <div class="leccion-arriba">
+          <span class="leccion-etiqueta">${esc(l.etiqueta)}</span>
+          ${l.nueva ? '<span class="leccion-nueva">Nueva</span>' : ''}
         </div>
-        <span class="pill" style="align-self: flex-start; background: #E6EEDC; color: #2F451A; font-size: 14px">${esc(l.etiqueta)}</span>
-        <h2 style="font-size: 22px; line-height: 1.2">«${esc(l.titulo)}»</h2>
-        <p style="font-size: 17px">${esc(l.resumen)}</p>
-        <p style="font-size: 17px; background: #FFF8EE; border-radius: 12px; padding: 12px 14px"><strong>Su consejo:</strong> ${esc(l.consejo)}</p>
-        <button type="button" class="btn btn-s btn-sm" style="align-self: flex-start; margin-top: auto">${icono('play', 18)}<span>Escuchar · ${esc(l.minutos || '3 min')}</span></button>
+        <h2 class="leccion-titulo">«${esc(l.titulo)}»</h2>
+        <p class="leccion-resumen">${esc(l.resumen)}</p>
+        <p class="leccion-consejo"><span class="leccion-consejo-t">${icono('bulb', 18)}Su consejo</span>${esc(l.consejo)}</p>
+        <div class="leccion-pie">
+          ${avatar(l, 52)}
+          <div class="leccion-autor"><p>${esc(l.autor)}${l.edad ? ', ' + l.edad : ''}</p><p>${esc(l.comuna || '')}</p></div>
+          <button type="button" class="leccion-play" aria-label="Escuchar la historia de ${esc(l.autor)}, ${esc(l.minutos || '3 min')}">${icono('play', 18)}<span>${esc(l.minutos || '3 min')}</span></button>
+        </div>
       </article>`);
     card.querySelector('button').addEventListener('click', () => hablar(`${l.titulo}. ${l.autor} cuenta: ${l.resumen} Su consejo: ${l.consejo}`, { forzar: true }).catch(() => {}));
     lista.append(card);
@@ -2636,13 +3109,12 @@ function textoDePantalla() {
 }
 
 function alternarLectura() {
-  const btn = $('#btn-escuchar-pagina');
-  if (btn.classList.contains('on')) { callar(); setEstado(null); return; }
+  const btns = document.querySelectorAll('[data-escuchar-pagina]');
+  if (btns[0].classList.contains('on')) { callar(); setEstado(null); return; }
   const texto = textoDePantalla();
   if (!texto) return;
   hablar(texto, { forzar: true }).catch(() => {});
-  btn.classList.add('on');
-  btn.setAttribute('aria-pressed', 'true');
+  btns.forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); });
 }
 
 /* Herramientas de letra: abiertas al principio para que se descubran; se pliegan (y se recuerda)
@@ -2777,7 +3249,6 @@ function init() {
   $('#e1-onda').innerHTML = Array.from({ length: 52 }, (_, i) => `<i style="height:${28 + (i * 53) % 72}%;animation-delay:${((i * 0.093) % 1.2).toFixed(2)}s"></i>`).join('');
   micEstado($('#e1-mic'), 'idle');
   micEstado($('#c-mic'), 'idle');
-  if (modoMock) $('#aviso-mock').hidden = false;
   ponerTamano(Number(leerLocal('saberes-letra')) || 0);
 
   // Ningún formulario recarga la página: si alguien aprieta Enter antes de que la app
@@ -2789,14 +3260,25 @@ function init() {
     const ir = e.target.closest('[data-ir]');
     if (ir) { e.preventDefault(); return abrir(ir.dataset.ir); }
     const acc = e.target.closest('[data-accion]');
-    if (acc && acc.dataset.accion === 'registro') { estadoRegistro = { paso: 0, respuestas: {} }; usuario = null; return abrir('registro'); }
-    if (acc && acc.dataset.accion === 'entrar') return abrir('entrar');
+    if (acc && (acc.dataset.accion === 'registro' || acc.dataset.accion === 'entrar')) return avisarAntes(acc.dataset.accion);
     if (e.target.closest('[data-volver]')) return volver();
   });
   $('#btn-volver').addEventListener('click', volver);
-  $('#btn-marca').addEventListener('click', () => abrir(usuario && document.body.dataset.barra === 'app' ? 'inicio' : 'bienvenida'));
+  $('#antes').addEventListener('click', (e) => { if (e.target.id === 'antes') $('#antes').close(); });
+  // Apretar SABERES siempre lleva al comienzo de la portada
+  const irAPortada = () => {
+    if (pantallaActual && pantallaActual.id === 'bienvenida') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    abrir('bienvenida');
+  };
+  $('#btn-marca').addEventListener('click', irAPortada);
+  $('#btn-marca-joven').addEventListener('click', irAPortada);
   $('#btn-soy-mayor').addEventListener('click', () => abrir(usuario ? 'inicio' : 'bienvenida'));
-  $('#btn-escuchar-pagina').addEventListener('click', alternarLectura);
+  document.querySelectorAll('[data-escuchar-pagina]').forEach(b => b.addEventListener('click', alternarLectura));
+  prepararMenusBarra();
+  document.addEventListener('input', filtrarAlEscribir, true);
   $('#btn-detener').addEventListener('click', () => { callar(); setEstado(null); });
   $('#btn-cerrar-lectura').addEventListener('click', () => { lecturaCerrada = true; callar(); setEstado(null); });
   $('#btn-otra-vez').addEventListener('click', () => { if (ultimoTexto) hablar(ultimoTexto, { forzar: true }).catch(() => {}); });
@@ -2807,12 +3289,21 @@ function init() {
     if (t) { hablar(t, { forzar: true }).catch(() => {}); b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
   });
   hacerParlantesTocables();
+  seguirAltoLectura();
   document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => { letraTocada = true; ponerTamano(Number(b.dataset.fs)); }));
   $('#btn-letra').addEventListener('click', () => { letraTocada = false; pantallasSinTocar = 0; plegarHerramientas(false, { enfocar: true }); });
   $('#btn-letra-listo').addEventListener('click', () => plegarHerramientas(true, { enfocar: true }));
   if (leerLocal('saberes-herramientas') === 'plegadas') plegarHerramientas(true, { recordar: false });
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
+  // Sugerencias rápidas: rellenan el buscador
+  document.querySelectorAll('[data-buscar]').forEach(b => b.addEventListener('click', () => {
+    $('#buscador').value = b.dataset.buscar;
+    filtroCategoria = 'todas';
+    pintarFiltrosJovenes();
+    pintarListaJovenes();
+    document.getElementById('lista-jovenes').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   $('#demo-fab').hidden = !MODO_DEMO;
   $('#demo-fab').addEventListener('click', alternarDemo);
   $('#e1-archivo').addEventListener('change', subirCurso);

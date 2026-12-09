@@ -13,6 +13,8 @@ import { borrarMedia, guardarMedia } from "./media.js";
 
 const correr = promisify(execFile);
 export const NO_ENTENDI = "No alcancé a entender la grabación. ¿La intentamos de nuevo?";
+// Cuando la que falló fue la IA (no la grabación)
+export const SIN_IA_GRABACION = "Ahora no pude escuchar su grabación: estoy con problemas por un ratito. Inténtelo de nuevo en unos minutos, o cuénteme escribiendo.";
 
 const extension = (tipo, mime = "") =>
   tipo === "video" ? (/webm/.test(mime) ? ".webm" : /quicktime/.test(mime) ? ".mov" : ".mp4")
@@ -44,17 +46,19 @@ export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 
       : guardarMedia(audio, nombre + ".mp3", "audio/mpeg");
     subida.catch(() => {}); // si la transcripción falla primero, no queda una promesa sin atender
     let texto = "";
+    let iaCaida = false;
     try {
       texto = await transcribirAudio(audio.toString("base64"), {
         formato: "mp3", presupuestoMs: Math.max(3000, presupuestoMs - (Date.now() - inicio)),
       });
     } catch (e) {
       console.warn("[curso] no se pudo transcribir:", e.message);
+      iaCaida = true;
     }
     const url = await subida.catch((e) => { console.error("[curso] no se guardó el archivo:", e.message); return null; });
     if (!texto.trim()) {
       if (url) borrarMedia(url).catch(() => {});
-      return { texto: "", media: null };
+      return { texto: "", media: null, iaCaida };
     }
     return { texto, media: url ? { tipo, url } : null };
   } finally {

@@ -128,7 +128,9 @@ test("publicar: solo la autora, solo borradores; suma ensenados", async () => {
 });
 
 test("buscar", async () => {
-  assert.equal((await api("POST", "buscar", { body: { pregunta: "quiero aprender a hacer pan" } })).datos.id, "g-pan-amasado");
+  // Con IA, la guía de pan que crea "ensenar" (más arriba) también calza: vale cualquiera de pan
+  const pan = (await api("POST", "buscar", { body: { pregunta: "quiero aprender a hacer pan" } })).datos;
+  assert.match(`${pan.titulo} ${(pan.claves || []).join(" ")}`, /\bpan\b|amas/i);
   assert.deepEqual((await api("POST", "buscar", { body: { pregunta: "astronauta" } })).datos, { error: "Todavía no tengo una guía sobre eso." });
 });
 

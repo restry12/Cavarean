@@ -26,13 +26,19 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false
       - key: OPENROUTER_MODEL
-        value: google/gemini-2.5-flash
+        value: google/gemini-3.8-flash
       - key: OPENROUTER_MODEL_AUDIO
-        value: google/gemini-2.5-flash
+        value: google/gemini-3.8-flash
       - key: OPENROUTER_MODEL_VOZ
         value: openai/gpt-4o-mini-tts-2025-12-15
       - key: OPENROUTER_VOZ
         value: coral
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ELEVENLABS_VOZ
+        value: PFIHlfMr2oOjR5RKVg2N
+      - key: ELEVENLABS_MODELO
+        value: eleven_multilingual_v2
       - key: ZAVUDEV_API_KEY
         sync: false
       - key: ZAVU_WEBHOOK_SECRET

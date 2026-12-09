@@ -224,6 +224,11 @@ const ICONOS = {
 };
 
 // Ícono de línea (24×24). n = nombre, s = tamaño en px
+// Íconos de la barra: abrir menú, persona y salir
+ICONOS.down = { f: 'none', d: '<path d="M6 9l6 6 6-6"></path>' };
+ICONOS.user = { f: 'none', d: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path>' };
+ICONOS.salir = { f: 'none', d: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5M21 12H9"></path>' };
+
 function icono(n, s = 24, grosor = 2) {
   const i = ICONOS[n] || ICONOS.mic;
   return `<svg class="ico" viewBox="0 0 24 24" width="${s}" height="${s}" fill="${i.f}" stroke="currentColor" stroke-width="${grosor}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${i.d}</svg>`;

@@ -2,7 +2,7 @@
 // Producción: Supabase Storage (bucket público MEDIA_BUCKET, por defecto "media").
 // Desarrollo (sin SUPABASE_URL): carpeta local servida por el backend en /media.
 // La página reproduce la media solo si la URL es https:// (o /media/ en su mismo dominio).
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const supabase = () => (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
@@ -30,6 +30,18 @@ export async function guardarMedia(datos, nombre, tipoContenido) {
   await writeFile(path.join(CARPETA_LOCAL, archivo), datos);
   const base = (process.env.URL_BACKEND || `http://localhost:${process.env.PORT || 8787}`).replace(/\/+$/, "");
   return `${base}/media/${archivo}`;
+}
+
+// Lee un archivo guardado con guardarMedia(). null si no existe (o si Storage no responde).
+export async function leerMedia(nombre) {
+  const archivo = String(nombre).replace(/[^\w.-]/g, "");
+  if (hayAlmacenamiento()) {
+    try {
+      const r = await fetch(`${supabase()}/storage/v1/object/public/${bucket()}/${archivo}`, { signal: AbortSignal.timeout(5000) });
+      return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+    } catch { return null; }
+  }
+  return readFile(path.join(CARPETA_LOCAL, archivo)).catch(() => null);
 }
 
 export async function borrarMedia(url) {
