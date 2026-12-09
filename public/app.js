@@ -160,8 +160,7 @@ function setEstado(tipo, texto) {
   if (tipo === 'hablando' && texto) { ultimoTexto = texto; lecturaCerrada = false; }
   const estado = tipo || 'reposo';
   if (!tipo) {
-    $('#btn-escuchar-pagina').classList.remove('on');
-    $('#btn-escuchar-pagina').setAttribute('aria-pressed', 'false');
+    document.querySelectorAll('[data-escuchar-pagina]').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
     $('#btn-escuchar-joven').classList.remove('on');
   }
   // Si la pantalla ya tiene su barra de micrófono, la de voz solo aparece mientras SABERES habla:
@@ -959,22 +958,22 @@ const PANTALLAS = {
   perfil: { barra: 'simple' },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true },
   inicio: { barra: 'app', seccion: 'inicio', volver: false },
-  aprender: { barra: 'app', seccion: 'aprender', volver: false },
+  aprender: { barra: 'app', seccion: 'aprender' },
   guia: { barra: 'app', seccion: 'aprender' },
   logro: { barra: 'app', seccion: 'aprender' },
-  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true, volver: false },
+  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true },
   ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sinHistorial: true },
   'guia-creada': { barra: 'app', seccion: 'ensenar' },
   publicada: { barra: 'app', seccion: 'ensenar' },
-  'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false },
+  'mi-historia': { barra: 'app', seccion: 'mi-historia' },
   leccion: { barra: 'app', seccion: 'mi-historia' },
   'mis-guias': { barra: 'app', seccion: 'inicio' },
-  'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false },
-  certificados: { barra: 'joven', joven: 'certificados', volver: false },
-  jovenes: { barra: 'joven', joven: 'explorar', volver: false },
+  'mis-cursos': { barra: 'app', seccion: 'mis-cursos' },
+  certificados: { barra: 'joven', joven: 'certificados' },
+  jovenes: { barra: 'joven', joven: 'explorar' },
   'guia-joven': { barra: 'joven', joven: 'explorar' },
   'gracias-joven': { barra: 'joven', joven: 'explorar' },
-  experiencia: { barra: 'joven', joven: 'experiencia', volver: false }
+  experiencia: { barra: 'joven', joven: 'experiencia' }
 };
 
 let pantallaPrevia = null;
@@ -1080,7 +1079,10 @@ function volver() {
   }
   const prev = historial.pop();
   if (prev) return abrir(prev.id, prev.args, { desdeVolver: true });
-  return abrir(pantallaInicio(), {}, { desdeVolver: true });
+  // Sin historial: al inicio que corresponda (y si ya está ahí, a la portada o a su Inicio)
+  let destino = pantallaInicio();
+  if (pantallaActual && destino === pantallaActual.id) destino = usuario ? 'inicio' : 'bienvenida';
+  return abrir(destino, {}, { desdeVolver: true });
 }
 
 /* =========================================================
@@ -1153,7 +1155,48 @@ function requiereUsuario() {
 function pintarBarraUsuario() {
   if (!usuario) return;
   $('#barra-avatar').innerHTML = avatar(usuario, 40);
-  $('#barra-hola').textContent = `Hola, ${primerNombre(usuario.nombre)}`;
+  $('#barra-hola').textContent = primerNombre(usuario.nombre);
+  $('#btn-perfil').setAttribute('aria-label', `Menú de ${primerNombre(usuario.nombre)}: perfil, certificados y salir`);
+}
+
+// Menús de la barra (tamaño de letra y perfil): se abren con un toque y se cierran al tocar fuera o con Esc
+function cerrarMenusBarra(salvo) {
+  document.querySelectorAll('.herr-menu > [aria-expanded]').forEach(b => {
+    if (b === salvo) return;
+    b.setAttribute('aria-expanded', 'false');
+    document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+  });
+}
+
+function prepararMenusBarra() {
+  document.querySelectorAll('.herr-menu > [aria-expanded]').forEach(b => {
+    b.addEventListener('click', () => {
+      const abrirlo = b.getAttribute('aria-expanded') !== 'true';
+      cerrarMenusBarra(b);
+      b.setAttribute('aria-expanded', String(abrirlo));
+      const menu = document.getElementById(b.getAttribute('aria-controls'));
+      menu.hidden = !abrirlo;
+      if (abrirlo) { const primero = menu.querySelector('button'); if (primero) primero.focus(); }
+    });
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.herr-menu')) cerrarMenusBarra(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const abierto = document.querySelector('.herr-menu > [aria-expanded="true"]');
+    if (abierto) { cerrarMenusBarra(); abierto.focus(); }
+  });
+  document.querySelectorAll('[data-perfil]').forEach(b => b.addEventListener('click', () => {
+    cerrarMenusBarra();
+    const que = b.dataset.perfil;
+    if (que === 'salir') {
+      usuario = null;
+      estadoRegistro = { paso: 0, respuestas: {} };
+      historial = [];
+      return abrir('bienvenida');
+    }
+    if (que === 'perfil') estadoRegistro = { paso: 0, respuestas: {} };
+    abrir(que);
+  }));
 }
 
 /* =========================================================
@@ -1404,7 +1447,38 @@ function limpiarRespuesta(clave, texto) {
   if (clave === 'oficio' || clave === 'sueno') t = mayus(t);
   if (clave === 'clave') t = normal(t).split(' ')[0] || '';
   if (clave === 'telefono') t = telefonoDicho(t);
+  // Nombre, comuna, oficio, sueño, lo que enseña y la palabra clave: solo letras
+  if (CAMPOS_SOLO_LETRAS.includes(clave)) t = soloLetras(t, clave).trim();
+  if (clave === 'nombre' && t.replace(/[^\p{L}]/gu, '').length < 2) t = '';
   return t;
+}
+
+// Campos que solo aceptan texto: letras (con tildes y ñ), espacios y algunos signos simples
+const CAMPOS_SOLO_LETRAS = ['nombre', 'comuna', 'oficio', 'sueno', 'ensenar', 'clave'];
+function soloLetras(texto, clave) {
+  const fuera = clave === 'clave' ? /[^\p{L}]/gu : /[^\p{L}\s.,'-]/gu;
+  return String(texto).replace(fuera, '').replace(/\s{2,}/g, ' ');
+}
+
+// Mientras se escribe: lo que no es letra no entra, y se avisa con calma
+function filtrarAlEscribir(e) {
+  const campo = e.target;
+  const clave = campo && campo.dataset && campo.dataset.soloLetras;
+  if (!clave) return;
+  const limpio = soloLetras(campo.value, clave);
+  if (limpio === campo.value) return;
+  const pos = Math.max(0, (campo.selectionStart || 0) - (campo.value.length - limpio.length));
+  campo.value = limpio;
+  try { campo.setSelectionRange(pos, pos); } catch (err) { /* algunos campos no tienen cursor */ }
+  let aviso = campo.parentElement.querySelector('.aviso-letras');
+  if (!aviso) {
+    aviso = el('<p class="aviso-letras" role="status"></p>');
+    campo.insertAdjacentElement('afterend', aviso);
+  }
+  aviso.textContent = clave === 'clave' ? 'La palabra clave lleva solo letras, sin números ni espacios.' : 'Aquí solo se pueden escribir letras.';
+  aviso.hidden = false;
+  clearTimeout(aviso._reloj);
+  aviso._reloj = setTimeout(() => { aviso.hidden = true; }, 3500);
 }
 
 /* ---------- Comunas de Chile (lista en comunas.js) ---------- */
@@ -1470,6 +1544,7 @@ async function preguntarRegistro(i, intro = '') {
   // En la comuna, al escribir aparece la lista de comunas de Chile
   const campoZona = zonaActiva()?.querySelector('[data-campo]');
   if (campoZona) p.clave === 'comuna' ? campoZona.setAttribute('list', 'lista-comunas') : campoZona.removeAttribute('list');
+  if (campoZona) CAMPOS_SOLO_LETRAS.includes(p.clave) ? campoZona.dataset.soloLetras = p.clave : delete campoZona.dataset.soloLetras;
   await hablar(intro + `${p.q} ${p.h}`);
   let comunaRara = 0;
   while (true) {
@@ -1560,7 +1635,7 @@ function editarDatoPerfil(r, clave) {
   const id = 'editar-' + clave;
   const f = el(`<form class="editar-dato">
     <label for="${id}" style="font-weight: 700; font-size: .85em">Escriba ${esc(d.nombre)}:</label>
-    <input id="${id}" class="field" type="text" autocomplete="off" ${clave === 'comuna' ? 'list="lista-comunas"' : ''}>
+    <input id="${id}" class="field" type="text" autocomplete="off" ${clave === 'comuna' ? 'list="lista-comunas"' : ''} ${CAMPOS_SOLO_LETRAS.includes(clave) ? `data-solo-letras="${clave}"` : ''}>
     <p class="aviso" role="alert" hidden></p>
     <div class="fila-botones">
       <button type="submit" class="btn btn-p btn-md">${icono('check', 24)}<span>Guardar</span></button>
@@ -1574,7 +1649,7 @@ function editarDatoPerfil(r, clave) {
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     let v = limpiarRespuesta(clave, campo.value);
-    if (!v) { aviso.hidden = false; aviso.textContent = 'Escriba algo, por favor, o toque «Cancelar».'; campo.focus(); return; }
+    if (!v) { aviso.hidden = false; aviso.textContent = clave === 'nombre' ? 'Escriba su nombre con letras, por favor, o toque «Cancelar».' : 'Escriba algo, por favor, o toque «Cancelar».'; campo.focus(); return; }
     if (clave === 'comuna') {
       const c = buscarComuna(v);
       if (!c) { aviso.hidden = false; aviso.textContent = `No encontré la comuna «${v}». Elija una de la lista que aparece al escribir.`; campo.focus(); return; }
@@ -1635,9 +1710,12 @@ async function flujoPerfil(g) {
       break;
     }
     // El servidor rechazó una respuesta (p. ej. palabra clave repetida): se vuelve a preguntar solo esa
-    const i = PREGUNTAS_REGISTRO.findIndex(p => p.clave === datos?.campo);
+    const campoMalo = datos?.campo
+      || (/nombre/i.test(datos?.error || '') && 'nombre')
+      || (/palabra clave/i.test(datos?.error || '') && 'clave');
+    const i = PREGUNTAS_REGISTRO.findIndex(p => p.clave === campoMalo);
     if (i >= 0) {
-      delete r[datos.campo];
+      delete r[campoMalo];
       irAPantalla('registro');
       await preguntarRegistro(i, `${datos.error} `);
       vigente(g);
@@ -2475,7 +2553,7 @@ async function flujoMisGuias(g) {
     lista.append(el(`<li class="card mi-guia">
         <span class="icono-caja" style="width: 64px; height: 64px; border-radius: 18px; background: ${c.bg}; color: ${c.fg}">${icono(iconoGuia(guia), 36)}</span>
         <div style="flex-grow: 1; min-width: 200px"><p style="font-weight: 700; font-size: 1.1em">${esc(guia.titulo)}</p><p style="font-size: .85em">${esc(fecha)}</p></div>
-        <p class="mi-guia-num"><span style="font-size: 1.6em">${Number(guia.aprendieron) || 0}</span><br><span style="font-size: .85em">${leccion ? 'personas la guardaron' : 'personas aprendieron'}</span></p>
+        <p class="mi-guia-num"><span style="font-size: 1.6em">${Number(guia.aprendieron) || 0}</span><br><span style="font-size: .85em">${Number(guia.aprendieron) === 1 ? (leccion ? 'persona la guardó' : 'persona aprendió') : (leccion ? 'personas la guardaron' : 'personas aprendieron')}</span></p>
       </li>`));
   });
 
@@ -2511,6 +2589,8 @@ async function flujoMisCursos(g) {
   $('#mc-n-subidos').innerHTML = `<span data-contar="${nS}">${nS}</span>`;
   window.EFECTOS?.observar($('#mis-cursos'));
   $('#mc-t-subidos').textContent = nS === 1 ? 'guía que subió' : 'guías que subió';
+  $('#mc-n-cert').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
+  $('#mc-t-cert').textContent = nC === 1 ? 'certificado' : 'certificados';
   document.querySelectorAll('#mis-cursos [data-ir-a]').forEach(b => {
     b.onclick = () => document.getElementById(b.dataset.irA).scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -2561,7 +2641,7 @@ async function flujoMisCursos(g) {
 
   const dicho = (nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}` : 'Todavía no completa cursos')
     + (nS ? ` y subió ${nS} ${nS === 1 ? 'guía' : 'guías'}.` : ' y todavía no sube guías.');
-  await hablar(dicho + ' Puede repasar un curso, descargar su certificado o ver sus guías.');
+  await hablar(dicho + ' Puede repasar un curso, ver sus certificados o ver sus guías.');
 }
 
 /* =========================================================
@@ -2684,7 +2764,8 @@ async function flujoGuiaJoven(g, { guia }) {
   $('#j2-pills').innerHTML = `<span class="pill" style="background: #F6EBDA; font-size: 15px">${esc(c.nombre)}</span>`
     + (guia.categoria !== 'historias' ? `<span class="pill" style="background: #E6EEDC; color: #2F451A; font-size: 15px">${esc(guia.nivel || 'Principiante')}${guia.duracion ? ' · ' + esc(guia.duracion) : ''}</span>` : '');
   $('#j2-titulo').textContent = guia.titulo;
-  $('#j2-cuenta').textContent = `${Number(guia.aprendieron) || 0} personas aprendieron con esta guía`;
+  const nAprendieron = Number(guia.aprendieron) || 0;
+  $('#j2-cuenta').textContent = `${nAprendieron} ${nAprendieron === 1 ? 'persona aprendió' : 'personas aprendieron'} con esta guía`;
 
   const cuerpo = $('#j2-cuerpo');
   const gracias = `<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; background: #FFFDF8" id="j2-resulto">
@@ -2966,13 +3047,12 @@ function textoDePantalla() {
 }
 
 function alternarLectura() {
-  const btn = $('#btn-escuchar-pagina');
-  if (btn.classList.contains('on')) { callar(); setEstado(null); return; }
+  const btns = document.querySelectorAll('[data-escuchar-pagina]');
+  if (btns[0].classList.contains('on')) { callar(); setEstado(null); return; }
   const texto = textoDePantalla();
   if (!texto) return;
   hablar(texto, { forzar: true }).catch(() => {});
-  btn.classList.add('on');
-  btn.setAttribute('aria-pressed', 'true');
+  btns.forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); });
 }
 
 function ponerTamano(i) {
@@ -3106,7 +3186,9 @@ function init() {
   $('#btn-marca').addEventListener('click', irAPortada);
   $('#btn-marca-joven').addEventListener('click', irAPortada);
   $('#btn-soy-mayor').addEventListener('click', () => abrir(usuario ? 'inicio' : 'bienvenida'));
-  $('#btn-escuchar-pagina').addEventListener('click', alternarLectura);
+  document.querySelectorAll('[data-escuchar-pagina]').forEach(b => b.addEventListener('click', alternarLectura));
+  prepararMenusBarra();
+  document.addEventListener('input', filtrarAlEscribir, true);
   $('#btn-detener').addEventListener('click', () => { callar(); setEstado(null); });
   $('#btn-cerrar-lectura').addEventListener('click', () => { lecturaCerrada = true; callar(); setEstado(null); });
   $('#btn-otra-vez').addEventListener('click', () => { if (ultimoTexto) hablar(ultimoTexto, { forzar: true }).catch(() => {}); });

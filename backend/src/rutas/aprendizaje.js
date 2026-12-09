@@ -119,6 +119,8 @@ export async function gracias(req, res) {
 
 // ---------- POST /api/aprendi (compatibilidad: completar + agradecer en una llamada) ----------
 export function aprendi(req, res) {
-  req.body = { ...req.body, propietarioClave: req.body?.propietarioClave || `legado:${randomUUID()}`, agradecer: true };
+  // Con sesión, la clave es la de la cuenta: repetir la llamada no emite otro certificado
+  const clave = req.body?.propietarioClave || (req.usuario ? `usuario:${req.usuario.id}` : `legado:${randomUUID()}`);
+  req.body = { ...req.body, propietarioClave: clave, agradecer: true };
   return completar(req, res);
 }

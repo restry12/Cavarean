@@ -1089,3 +1089,99 @@ html.con-intro.efectos [data-efecto="palabras"].ef-visto .ef-palabra { opacity: 
 .sb .antes-botones .btn { min-height: 60px; min-width: 0; flex: 1 1 180px; padding: 0 24px; font-size: 20px; border-radius: 16px; }
 .sb .antes-otro { align-self: center; background: none; border: none; font: inherit; font-size: .85em; color: #8E3717; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px; }
 @media (prefers-reduced-motion: reduce) { .sb .antes[open], .sb .antes[open]::backdrop { animation: none; } }
+
+/* =========================================================
+   Barra única con sesión: letra, escuchar y menú de la persona
+   ========================================================= */
+body[data-barra="app"] .topbar-util { display: none; }
+.herr-app { display: flex; align-items: center; gap: 8px; flex: none; }
+.herr-menu { position: relative; }
+.sb .herr-btn, .sb .herr-perfil {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 16px;
+  border-radius: 999px; border: 2px solid #EBD6BA; background: #FFFFFF; color: #2B1D14;
+  font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  transition: background-color 200ms, border-color 200ms, box-shadow 200ms;
+}
+.sb .herr-btn:hover, .sb .herr-perfil:hover { background: #FCEBD9; border-color: #E3C9A6; }
+.sb .herr-btn[aria-expanded="true"], .sb .herr-perfil[aria-expanded="true"] { border-color: #A9461F; box-shadow: 0 0 0 3px rgba(169, 70, 31, .15); }
+.herr-aa { font-size: 22px; line-height: 1; letter-spacing: -.02em; }
+.herr-aa small { font-size: 15px; }
+.sb .herr-escuchar { background: #E3A72F; border-color: #E3A72F; }
+.sb .herr-escuchar:hover { background: #F0BC52; border-color: #F0BC52; }
+.sb .herr-escuchar.on { background: #2B1D14; border-color: #2B1D14; color: #FFF8EE; }
+.sb .herr-perfil { padding: 0 12px 0 6px; }
+.herr-perfil #barra-avatar { display: inline-flex; }
+.herr-perfil > .ico { transition: transform 200ms; }
+.herr-perfil[aria-expanded="true"] > .ico { transform: rotate(180deg); }
+
+.herr-pop {
+  position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; min-width: 240px;
+  padding: 16px; border-radius: 20px; background: #FFF8EE; border: 1px solid #EBD6BA;
+  box-shadow: 0 24px 50px -18px rgba(43, 29, 20, .45);
+  animation: herr-pop 200ms cubic-bezier(.2, .8, .2, 1);
+}
+.herr-pop[hidden] { display: none; }
+@keyframes herr-pop { from { opacity: 0; transform: translateY(-6px); } }
+.herr-pop-t { margin: 0 0 10px; font-size: 18px; font-weight: 700; }
+.herr-pop .fsbox { display: flex; }
+.herr-pop .fsbtn { flex: 1; min-height: 56px; }
+.herr-pop-perfil { padding: 8px; display: grid; gap: 2px; min-width: 260px; }
+.sb .herr-item {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 0 16px;
+  border: none; border-radius: 14px; background: none; color: #2B1D14;
+  font: inherit; font-size: 19px; font-weight: 700; text-align: left; cursor: pointer;
+}
+.sb .herr-item:hover, .sb .herr-item:focus-visible { background: #F5E7D4; }
+.sb .herr-salir { color: #8E3717; border-top: 1px solid #EBD6BA; border-radius: 0 0 14px 14px; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .herr-pop { animation: none; } }
+
+/* Con sesión la barra usa más ancho para que todo quepa en una fila */
+body[data-barra="app"] #barra-mayor .barra-principal { max-width: 1600px; flex-wrap: nowrap; gap: 10px; }
+body[data-barra="app"] .nav-app { margin-left: 8px; flex-wrap: nowrap; }
+.sb .nav-app .navlink { white-space: nowrap; }
+/* Si falta espacio se quita, en orden: íconos del menú, textos de Letra y Escuchar, nombre junto al logo */
+@media (max-width: 1480px) {
+  body[data-barra="app"] .nav-app .navlink > .ico { display: none; }
+}
+@media (max-width: 1340px) {
+  .herr-btn .herr-txt { display: none; }
+}
+@media (max-width: 1210px) {
+  body[data-barra="app"] #barra-mayor .marca-nombre { display: none; }
+}
+@media (max-width: 1060px) {
+  body[data-barra="app"] #barra-mayor .barra-principal { flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  .herr-perfil .herr-txt, .herr-perfil > .ico { display: none; }
+  .sb .herr-btn, .sb .herr-perfil { min-height: 52px; }
+  .sb .herr-perfil { padding: 0 6px; }
+  .herr-app { gap: 6px; }
+}
+
+/* La barra siempre queda por encima del contenido, aunque no esté fija:
+   así los menús que se despliegan no quedan tapados */
+@media (max-width: 760px), (min-width: 761px) and (max-height: 1100px) {
+  .topbar { position: relative; }
+}
+#barra-mayor { z-index: 50; }
+
+/* Barra con sesión más liviana: menos ancho por dentro, más aire entre grupos */
+body[data-barra="app"] #barra-mayor .barra-principal { gap: 20px; }
+body[data-barra="app"] .nav-app { padding: 5px; gap: 2px; }
+.sb .nav-app .navlink { font-size: 19px; padding: 0 14px; min-height: 50px; gap: 8px; }
+.sb .nav-app .navlink > .ico { width: 22px; height: 22px; }
+.herr-app { gap: 6px; }
+.sb .herr-btn, .sb .herr-perfil { min-height: 50px; font-size: 17px; padding: 0 14px; }
+.sb .herr-perfil { padding: 0 10px 0 5px; }
+.herr-perfil #barra-avatar svg, .herr-perfil #barra-avatar > * { width: 38px; height: 38px; }
+
+/* Aviso suave cuando se escribe algo que no es letra */
+.aviso-letras { margin: 8px 0 0; font-size: .8em; font-weight: 700; color: #8E3717; }
+.aviso-letras[hidden] { display: none; }
+
+/* Mis cursos: los certificados como tarjeta grande y destacada */
+.sb .mc-cifra-cert { background: linear-gradient(135deg, #FFF6E0 0%, #FCE7B8 100%); border-color: #E3B866; }
+.sb .mc-cifra-cert:hover { border-color: #B8860B; }
+.mc-cifra-ver { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: .75em; font-weight: 700; color: #8E3717; }
+.mc-cifra .mc-cifra-ver { color: #8E3717; }

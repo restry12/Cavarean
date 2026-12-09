@@ -51,12 +51,18 @@ const POR_NOMBRE = { max: 20, minutos: 10 };
 // Primer nombre: "Rosa" y "Rosa Muñoz" comparten el límite (al entrar basta el primer nombre)
 const claveNombre = (nombre) => `nombre:${norm(nombre).split(" ")[0]}`;
 
+// Nombre, comuna, oficio, sueño y lo que enseña: solo letras (con tildes y ñ), espacios y signos simples.
+// La página ya lo filtra, pero el backend no confía en lo que llega.
+const soloLetras = (t) => String(t ?? "").replace(/[^\p{L}\s.,'-]/gu, "").replace(/\s{2,}/g, " ").trim();
+
 export async function registro(req, res) {
   const r = req.body?.respuestas || {};
-  const nombre = tipoNombre(textoCorto(r.nombre, 80));
-  if (!nombre) throw falla(400, "Me faltó su nombre.");
-  const clave = palabraClave(r.clave);
-  if (!clave) throw falla(400, "Me faltó su palabra clave.");
+  const nombre = tipoNombre(textoCorto(soloLetras(r.nombre), 80));
+  if (!nombre || nombre.replace(/[^\p{L}]/gu, "").length < 2) {
+    throw Object.assign(falla(400, "Me faltó su nombre. Dígalo con letras, por favor."), { campo: "nombre" });
+  }
+  const clave = palabraClave(soloLetras(r.clave));
+  if (!clave) throw Object.assign(falla(400, "Me faltó su palabra clave."), { campo: "clave" });
   // Revisar si la palabra está usada también es probar una palabra clave: si ya estaba, cuenta como fallo
   await revisarFallos(claveNombre(nombre), POR_NOMBRE);
   // Si otra persona con el mismo nombre ya usa esa palabra, no se podría saber quién entra
@@ -67,12 +73,12 @@ export async function registro(req, res) {
   }
   // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
   await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
-  const ensenar = textoCorto(r.ensenar, 120);
-  const aprender = textoCorto(r.aprender, 120);
+  const ensenar = textoCorto(soloLetras(r.ensenar), 120);
+  const aprender = textoCorto(soloLetras(r.aprender), 120);
   const u = await una(
     `insert into public.usuarios (nombre, nombre_busqueda, comuna, oficio, sueno, intereses, saberes, clave_hash, telefono)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
-    [nombre, norm(nombre), tipoNombre(textoCorto(r.comuna, 60)), textoCorto(r.oficio, 120), textoCorto(r.sueno, 160),
+    [nombre, norm(nombre), tipoNombre(textoCorto(soloLetras(r.comuna), 60)), textoCorto(soloLetras(r.oficio), 120), textoCorto(soloLetras(r.sueno), 160),
       aprender ? [aprender] : [], ensenar ? [ensenar] : [], await hashClave(clave), telefonoLimpio(r.telefono)]);
 
   // Mismo texto que mock.js: la pantalla de perfil lo lee y pregunta si está bien

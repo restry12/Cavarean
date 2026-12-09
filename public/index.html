@@ -55,7 +55,6 @@
           <span class="util-punto hide-m" aria-hidden="true"></span>
           <span class="hide-m">para personas de <span class="util-50" aria-hidden="true">50+</span><span class="sr-only">50 años y más</span></span>
         </p>
-        <div class="solo-app util-usuario"><span id="barra-avatar"></span><p id="barra-hola">Hola</p></div>
         <div class="flex1"></div>
         <div class="util-herramientas" role="group" aria-label="Herramientas de accesibilidad">
           <span id="fs-label" class="util-etiqueta">Tamaño de letra</span>
@@ -64,7 +63,7 @@
             <button type="button" class="fsbtn" data-fs="1" aria-pressed="false" aria-label="Letra grande" style="font-size: 21px">A+</button>
             <button type="button" class="fsbtn" data-fs="2" aria-pressed="false" aria-label="Letra muy grande" style="font-size: 25px">A++</button>
           </div>
-          <button type="button" class="listen listen-oro" id="btn-escuchar-pagina" aria-pressed="false"><i data-icono="speaker" data-s="24"></i><span>Escuchar <span class="hide-m">esta página</span></span></button>
+          <button type="button" class="listen listen-oro" id="btn-escuchar-pagina" data-escuchar-pagina aria-pressed="false"><i data-icono="speaker" data-s="24"></i><span>Escuchar <span class="hide-m">esta página</span></span></button>
         </div>
       </div>
     </div>
@@ -77,6 +76,29 @@
         <button type="button" class="navlink" data-ir="mi-historia" data-seccion="mi-historia"><i data-icono="sprout" data-s="28"></i><span>Mi historia</span></button>
         <button type="button" class="navlink" data-ir="mis-cursos" data-seccion="mis-cursos"><i data-icono="cap" data-s="28"></i><span>Mis cursos</span></button>
       </nav>
+      <div class="flex1 solo-app"></div>
+      <div class="solo-app herr-app" role="group" aria-label="Herramientas">
+        <div class="herr-menu">
+          <button type="button" class="herr-btn" id="btn-letra" aria-expanded="false" aria-controls="menu-letra" aria-label="Tamaño de letra"><span class="herr-aa" aria-hidden="true">A<small>A</small></span><span class="herr-txt">Letra</span></button>
+          <div class="herr-pop" id="menu-letra" hidden>
+            <p class="herr-pop-t" id="letra-t">Tamaño de letra</p>
+            <div class="fsbox" role="group" aria-labelledby="letra-t">
+              <button type="button" class="fsbtn on" data-fs="0" aria-pressed="true" aria-label="Letra normal" style="font-size: 18px">A</button>
+              <button type="button" class="fsbtn" data-fs="1" aria-pressed="false" aria-label="Letra grande" style="font-size: 23px">A+</button>
+              <button type="button" class="fsbtn" data-fs="2" aria-pressed="false" aria-label="Letra muy grande" style="font-size: 28px">A++</button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="herr-btn herr-escuchar" data-escuchar-pagina aria-pressed="false" aria-label="Escuchar esta página"><i data-icono="speaker" data-s="24"></i><span class="herr-txt">Escuchar</span></button>
+        <div class="herr-menu">
+          <button type="button" class="herr-perfil" id="btn-perfil" aria-expanded="false" aria-controls="menu-perfil"><span id="barra-avatar"></span><span id="barra-hola" class="herr-txt">Hola</span><i data-icono="down" data-s="20"></i></button>
+          <div class="herr-pop herr-pop-perfil" id="menu-perfil" hidden>
+            <button type="button" class="herr-item" data-perfil="perfil"><i data-icono="user" data-s="24"></i>Mi perfil</button>
+            <button type="button" class="herr-item" data-perfil="certificados"><i data-icono="award" data-s="24"></i>Mis certificados</button>
+            <button type="button" class="herr-item herr-salir" data-perfil="salir"><i data-icono="salir" data-s="24"></i>Salir</button>
+          </div>
+        </div>
+      </div>
       <nav class="solo-landing hide-t nav-landing" aria-label="Principal">
         <a class="navlink" href="#maneras">Qué puede hacer</a>
         <a class="navlink" href="#por-que">Por qué</a>
@@ -789,7 +811,7 @@
           <h1 tabindex="-1" style="font-size: 2.3em; line-height: 1.08">Mis cursos</h1>
           <p style="margin-top: 8px">Todo lo que aprendió y todo lo que enseñó, en un solo lugar.</p>
         </header>
-        <div class="g2 mc-cifras">
+        <div class="g3 mc-cifras">
           <button type="button" class="card mc-cifra" data-ir-a="mc-completados">
             <span class="icono-caja" style="background: #E6EEDC; color: #3F5A24"><i data-icono="check" data-s="40"></i></span>
             <span><strong id="mc-n-completados">0</strong><span id="mc-t-completados">cursos completados</span></span>
@@ -798,11 +820,14 @@
             <span class="icono-caja" style="background: #F8E0CC; color: #8E3717"><i data-icono="board" data-s="40"></i></span>
             <span><strong id="mc-n-subidos">0</strong><span id="mc-t-subidos">guías que subió</span></span>
           </button>
+          <button type="button" class="card mc-cifra mc-cifra-cert" data-ir="certificados">
+            <span class="icono-caja" style="background: #E3A72F; color: #2B1D14"><i data-icono="award" data-s="40"></i></span>
+            <span><strong id="mc-n-cert">0</strong><span id="mc-t-cert">certificados</span><span class="mc-cifra-ver">Ver y descargar<i data-icono="next" data-s="18"></i></span></span>
+          </button>
         </div>
         <section id="mc-completados" aria-labelledby="mc-t1">
           <div class="titulo-con-accion" style="align-items: center">
             <h2 id="mc-t1" style="font-size: 1.4em">Cursos que completó</h2>
-            <button type="button" class="btn-pildora" data-ir="certificados"><i data-icono="award" data-s="20"></i>Ver mis certificados</button>
           </div>
           <ul id="mc-lista-completados" class="mc-lista"></ul>
         </section>
