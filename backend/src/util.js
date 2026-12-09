@@ -18,6 +18,25 @@ export const norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replac
   .replace(/[^a-z0-9ñ\s]/g, " ").replace(/\s+/g, " ").trim();
 export const mayus = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 export const primerNombre = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+// Pasa a "usted" lo que la persona dijo de sí misma, para que SABERES se lo diga a ella:
+// "tener mi propio restaurante" → "tener su propio restaurante"; "dedicarme a pintar" → "dedicarse a pintar".
+// Sin IA: funciona igual aunque la IA no responda. Las citas textuales («Usted nos contó: …») no se pasan.
+// «me» suelto no se toca: «que me vieran» sería «que la/lo vieran» y no sabemos cuál
+const A_USTED = { mi: "su", mis: "sus", "mí": "usted", irme: "irse", conmigo: "consigo", "mío": "suyo", "mía": "suya", "míos": "suyos", "mías": "suyas" };
+// Terminan como «dedicarme» pero no son un verbo + «me»
+const NO_ENCLITICO = new Set(["duerme", "firme", "afirme", "confirme", "enferme", "informe", "conforme", "enorme", "uniforme"]);
+export function aUsted(texto) {
+  return String(texto ?? "").replace(/(^|[^\p{L}])(\p{L}+)(?=[^\p{L}]|$)/gu, (todo, antes, palabra) => {
+    const p = palabra.toLowerCase();
+    let nueva = A_USTED[p];
+    // dedicarme → dedicarse, jubilándome → jubilándose
+    if (!nueva && !NO_ENCLITICO.has(p)) nueva = p.match(/^(\p{L}{2,}(?:ar|er|ir|ír|ndo))me$/u)?.[1]?.concat("se");
+    if (!nueva) return todo;
+    if (palabra[0] !== palabra[0].toLowerCase()) nueva = nueva[0].toUpperCase() + nueva.slice(1);
+    return antes + nueva;
+  });
+}
+
 export const textoCorto = (x, max) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 // "9 1234 5678", "569…", "+569…" → "+569XXXXXXXX". "ninguno" o vacío → ""

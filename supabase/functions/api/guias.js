@@ -14,14 +14,21 @@ const mayus = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 // Temas delicados: se revisan siempre, aunque la IA diga "bajo"
 export const DELICADO = /\b(gas|electric\w*|enchufe\w*|cable\w*|corriente|remedio\w*|medicament\w*|pastilla\w*|dosis|fiebre|escalera\w*|cloro|veneno\w*|insulina|soldar|taladro)\b/;
 
+// Si la IA no responde, la guía NO se publica tal cual: queda guardada con las palabras de la persona
+// y pasa a revisión ("riesgo alto" = la revisa alguien del equipo antes de mostrarla).
+const MULETILLAS = /(^|[\s,.])(eh+|em+|este|ya bueno|bueno mire|o sea|ya)(?=[\s,.]|$)/gi;
+export const RESUMEN_SIN_IA = (autor) => `Gracias, ${autor}. Guardé su guía con sus mismas palabras. Ahora no pude ordenarla, así que una persona del equipo la va a ordenar y revisar antes de publicarla.`;
+
 export function guiaSinIA(relato, autor) {
-  const frases = relato.split(/(?<=[.!?;])\s+|\s+(?:después|luego|entonces)\s+/i)
+  relato = relato.replace(MULETILLAS, "$1").replace(/\s+([,.])/g, "$1").replace(/([,.])(\s*,)+/g, "$1")
+    .replace(/^[\s,.]+/, "").replace(/\s+/g, " ").trim();
+  const frases = relato.split(/(?<=[.!?;])\s+|,?\s+(?:después|despues|luego|entonces)\s+/i)
     .map((f) => f.trim()).filter((f) => f.split(" ").length >= 3);
   const pasos = (frases.length ? frases : [relato]).slice(0, 10).map((f) => mayus(f.replace(/[.;]*$/, ".")));
   return {
     titulo: `Lo que sabe ${autor}`, categoria: "hogar", materiales: [], pasos, ayudas: pasos,
-    consejos: ["Hágalo con calma: la práctica hace al maestro."], advertencias: [], claves: [],
-    riesgo: "bajo", resumen_voz: `Muy bien, ${autor}. Ordené su guía en ${pasos.length} pasos.`,
+    consejos: [], advertencias: [], claves: [],
+    riesgo: "alto", sinIA: true, resumen_voz: RESUMEN_SIN_IA(autor),
   };
 }
 
@@ -41,7 +48,8 @@ export async function estructurarGuia({ texto, titulo = "", autor = "", telefono
   const propio = String(titulo ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (propio) g.titulo = mayus(propio);
   if (DELICADO.test(norm(relato + " " + g.titulo))) g.riesgo = "alto";
-  if (g.riesgo === "alto" && !g.advertencias.length) {
+  // La advertencia es para temas delicados, no para las guías que quedaron en revisión porque falló la IA
+  if (g.riesgo === "alto" && !g.advertencias.length && (!g.sinIA || DELICADO.test(norm(relato)))) {
     g.advertencias.push("Es un tema delicado: hágalo con cuidado y, ante cualquier duda, pida ayuda a alguien con experiencia.");
   }
   return {

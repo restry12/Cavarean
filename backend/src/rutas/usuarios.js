@@ -2,7 +2,7 @@
 import { tipoNombre } from "../../../supabase/functions/api/ia.js";
 import { filas, una } from "../db.js";
 import {
-  anotarFallo, claveCorrecta, crearSesion, falla, hashClave, ipDe, limitar, norm, revisarFallos, telefonoLimpio, textoCorto,
+  aUsted, anotarFallo, claveCorrecta, crearSesion, falla, hashClave, ipDe, limitar, norm, revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
@@ -78,9 +78,9 @@ export async function registro(req, res) {
   // Mismo texto que mock.js: la pantalla de perfil lo lee y pregunta si está bien
   const bienvenida = [
     `Así quedó su perfil: ${u.nombre}${u.comuna ? ", de " + u.comuna : ""}.`,
-    u.oficio && `Se dedicó a ${u.oficio.toLowerCase()}`,
-    u.sueno ? `${u.oficio ? "y" : "Usted"} soñaba con ${u.sueno.toLowerCase()}.` : (u.oficio ? "." : ""),
-    ensenar && `Puede enseñar ${ensenar}.`,
+    u.oficio && `Se dedicó a ${aUsted(u.oficio.toLowerCase())}`,
+    u.sueno ? `${u.oficio ? "y" : "Usted"} soñaba con ${aUsted(u.sueno.toLowerCase())}.` : (u.oficio ? "." : ""),
+    ensenar && `Puede enseñar ${aUsted(ensenar)}.`,
     "¿Está todo bien?",
   ].filter(Boolean).join(" ").replace(" .", ".");
 

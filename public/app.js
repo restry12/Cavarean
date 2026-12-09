@@ -236,9 +236,9 @@ function decirNavegador(trozo) {
   });
 }
 
-/* Voz: por defecto la del navegador. Con ?voz=ia se pide el audio a /api/voz
-   (opcional en el backend); si falla, se vuelve a la del navegador. */
-let vozIA = PARAMS.get('voz') === 'ia';
+/* Voz: por defecto la de SABERES (ElevenLabs, vía /api/voz). Si el backend no la tiene
+   o falla dos veces seguidas, se usa la del navegador. Con ?voz=navegador se fuerza la del navegador. */
+let vozIA = PARAMS.get('voz') !== 'navegador';
 let fallasVozIA = 0;
 let audioActual = null;    // { audio, fin }
 const cacheVoz = new Map(); // texto -> Promise<url del MP3>
@@ -1152,7 +1152,8 @@ function tarjetaGuia(g, alTocar, joven = false) {
 // Audio o video con la voz de quien enseña (cursos creados por WhatsApp o subidos)
 function bloqueMedia(guia) {
   const m = guia.media;
-  if (!m || !/^(\/media\/|blob:)/.test(m.url || '')) return '';
+  // https:// (Supabase Storage en producción), /media/ o blob: (vista previa); http://localhost solo en desarrollo
+  if (!m || !/^(https:\/\/|\/media\/|blob:|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/)/.test(m.url || '')) return '';
   const reproductor = m.tipo === 'video'
     ? `<video controls playsinline preload="metadata" src="${esc(m.url)}"></video>`
     : `<audio controls preload="metadata" src="${esc(m.url)}"></audio>`;
@@ -1373,9 +1374,10 @@ async function flujoPerfil(g) {
   $('#perfil-retrato').innerHTML = avatar(u, 180);
   $('#perfil-nombre').textContent = u.nombre;
   $('#perfil-comuna').textContent = u.comuna || '—';
-  $('#perfil-oficio').textContent = u.oficio || '—';
-  $('#perfil-sueno').textContent = u.sueno || '—';
-  $('#perfil-ensena').textContent = mayus((u.saberes || []).join(', ')) || '—';
+  // Bajo «Se dedicó a» y «Su sueño»: en «usted» («Tener su propio restaurante»)
+  $('#perfil-oficio').textContent = aUsted(u.oficio) || '—';
+  $('#perfil-sueno').textContent = aUsted(u.sueno) || '—';
+  $('#perfil-ensena').textContent = aUsted(mayus((u.saberes || []).join(', '))) || '—';
   await hablar(u.bienvenida || `Así quedó su perfil: ${u.nombre}${u.comuna ? ', de ' + u.comuna : ''}. ¿Está todo bien?`);
   const ok = await confirmar({ si: 'Todo correcto', no: 'Corregir', iconoNo: 'edit', vozSi: ['correcto', 'todo bien'], vozNo: ['corregir', 'cambiar'] });
   if (!ok) {
@@ -1390,6 +1392,25 @@ async function flujoPerfil(g) {
 /* =========================================================
    Transición emotiva
    ========================================================= */
+// Pasa a "usted" lo que la persona dijo de sí misma, para que SABERES se lo diga a ella:
+// "tener mi propio restaurante" → "tener su propio restaurante"; "dedicarme a pintar" → "dedicarse a pintar".
+// Sin IA: funciona igual aunque la IA no responda. Las citas textuales («Usted nos contó: …») no se pasan.
+// «me» suelto no se toca: «que me vieran» sería «que la/lo vieran» y no sabemos cuál
+const A_USTED = { mi: 'su', mis: 'sus', 'mí': 'usted', irme: 'irse', conmigo: 'consigo', 'mío': 'suyo', 'mía': 'suya', 'míos': 'suyos', 'mías': 'suyas' };
+// Terminan como «dedicarme» pero no son un verbo + «me»
+const NO_ENCLITICO = new Set(['duerme', 'firme', 'afirme', 'confirme', 'enferme', 'informe', 'conforme', 'enorme', 'uniforme']);
+function aUsted(texto) {
+  return String(texto ?? '').replace(/(^|[^\p{L}])(\p{L}+)(?=[^\p{L}]|$)/gu, (todo, antes, palabra) => {
+    const p = palabra.toLowerCase();
+    let nueva = A_USTED[p];
+    // dedicarme → dedicarse, jubilándome → jubilándose
+    if (!nueva && !NO_ENCLITICO.has(p)) nueva = p.match(/^(\p{L}{2,}(?:ar|er|ir|ír|ndo))me$/u)?.[1]?.concat('se');
+    if (!nueva) return todo;
+    if (palabra[0] !== palabra[0].toLowerCase()) nueva = nueva[0].toUpperCase() + nueva.slice(1);
+    return antes + nueva;
+  });
+}
+
 function fraseSueno(s) {
   const t = String(s || '').trim();
   if (!t) return '';
@@ -1411,7 +1432,7 @@ function temaPizarra() {
 async function flujoTransicion(g) {
   if (!requiereUsuario()) return;
   const sec = $('#transicion');
-  const verbo = fraseSueno(usuario.sueno);
+  const verbo = aUsted(fraseSueno(usuario.sueno));
   const titulo = `${primerNombre(usuario.nombre)}, nunca es tarde para ${verbo || 'cumplir un sueño'}.`;
   $('#bt-titulo').textContent = titulo;
   $('#bt-ilus').innerHTML = ilustracion('pizarra', temaPizarra());
@@ -1532,9 +1553,9 @@ async function flujoInicio(g) {
   $('#c-gracias').innerHTML = gracias.map(x => `<li class="gracias-item">${avatar(x, 56)}<div><p style="font-weight: 700">${esc(x.nombre)}${x.edad ? ', ' + x.edad : ''}</p><p>«${esc(x.mensaje)}»</p></div></li>`).join('');
 
   // Su sueño
-  const sueno = fraseSueno(usuario.sueno) || (usuario.sueno ? usuario.sueno.toLowerCase() : '');
+  const sueno = aUsted(fraseSueno(usuario.sueno) || (usuario.sueno ? usuario.sueno.toLowerCase() : ''));
   $('#c-sueno-titulo').textContent = sueno ? `Su sueño: ${sueno}` : 'Su camino';
-  $('#c-sueno-sub').textContent = sueno ? `Su camino para ${fraseSueno(usuario.sueno) || 'cumplirlo'}.` : 'Su camino en SABERES.';
+  $('#c-sueno-sub').textContent = sueno ? `Su camino para ${aUsted(fraseSueno(usuario.sueno)) || 'cumplirlo'}.` : 'Su camino en SABERES.';
   $('#c-sueno-pasos').textContent = `${logrados} de 5 pasos logrados`;
   $('#c-sueno-barra').style.width = (logrados / 5 * 100) + '%';
   $('#c-sueno-barra-caja').setAttribute('aria-label', `Progreso: ${logrados} de 5 pasos`);
@@ -1772,16 +1793,17 @@ async function flujoLogro(g, guia) {
 /* =========================================================
    E1 · Enseñar (grabar)
    ========================================================= */
-async function flujoEnsenar(g) {
+// trasFalla: se vuelve aquí después de una subida que falló (sin repetir la introducción ni borrar lo escrito)
+async function flujoEnsenar(g, { trasFalla = false } = {}) {
   if (!requiereUsuario()) return;
   const tema = (usuario.saberes || [])[0];
   $('#e1-tema').textContent = tema ? `Enseñar · ${mayus(tema)}` : 'Enseñar';
   $('#e1-tiempo').textContent = '00:00';
   $('#e1-estado').textContent = 'Listo para grabar';
-  $('#transcripcion').value = '';
-  $('#btn-terminar').disabled = true;
+  if (!trasFalla) $('#transcripcion').value = '';
+  $('#btn-terminar').disabled = !normal($('#transcripcion').value);
   micEstado($('#e1-mic'), 'idle');
-  await hablar('Cuénteme cómo lo hace, como si se lo explicara a un nieto. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
+  if (!trasFalla) await hablar('Cuénteme cómo lo hace, como si se lo explicara a un nieto. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
   const relato = await grabarHastaQueToque();
   if (normal(relato).split(' ').filter(Boolean).length < 4) {
     await hablar('No alcancé a escuchar lo suficiente. Probemos otra vez, con calma.');
@@ -1823,6 +1845,7 @@ function subirCurso() {
   ejecutar(async (g) => {
     const btn = $('#btn-subir'), estado = $('#e1-subida-estado');
     const pintar = (t) => { btn.querySelector('span').textContent = t || 'Subir un audio o video'; estado.textContent = t; };
+    let fallo = false;
     btn.classList.add('ocupado');
     input.disabled = true;
     try {
@@ -1845,19 +1868,24 @@ function subirCurso() {
         });
       }
       vigente(g);
-      if (!guia || guia.error || !Array.isArray(guia.pasos)) throw new Error(guia && guia.error || 'sin guía');
+      // El backend ya escribe sus errores para la persona («No alcancé a entender…», «Ahora no pude escuchar…»)
+      if (!guia || guia.error || !Array.isArray(guia.pasos)) throw Object.assign(new Error(guia?.error || 'sin guía'), { paraPersona: guia?.error });
       irAPantalla('guia-creada', { guia, nueva: true });
       await flujoGuiaCreada(g, { guia, nueva: true });
     } catch (e) {
       if (e === CANCELADO) throw e;
       console.warn('[SABERES] subir curso:', e.message);
-      estado.textContent = 'No pude armar su curso con ese archivo. No es su culpa. Probemos de nuevo.';
-      await hablar('Disculpe, no pude armar su curso con ese archivo. No es su culpa. Probemos de nuevo.');
+      fallo = true;
+      const aviso = e.paraPersona || 'Disculpe, no pude armar su curso con ese archivo. No es su culpa. Probemos de nuevo.';
+      estado.textContent = aviso;
+      await hablar(aviso);
     } finally {
       btn.classList.remove('ocupado');
       btn.querySelector('span').textContent = 'Subir un audio o video';
       input.disabled = false;
     }
+    // La subida reemplazó al flujo de «Enseñar»: si falló, se retoma para que pueda grabar o escribir
+    if (fallo && g === generacion) ejecutar((g2) => flujoEnsenar(g2, { trasFalla: true }));
   });
 }
 
@@ -1958,7 +1986,8 @@ async function flujoGuiaCreada(g, { guia, nueva }) {
   if (!requiereUsuario()) return;
   pintarGuiaCreada(guia);
   await hablar(guia.resumen_voz || `Esta es su guía: ${guia.titulo}.`);
-  if (guia.estado === 'en revisión') {
+  // Si quedó en revisión porque la IA no respondió, resumen_voz ya lo explica (no es un tema delicado)
+  if (guia.estado === 'en revisión' && !/revisar/i.test(guia.resumen_voz || '')) {
     await hablar('Como su guía habla de un tema delicado, una persona del equipo la va a revisar antes de publicarla. Es solo para cuidar a quienes la lean. Muchas gracias por su paciencia.');
   }
   await hablar('¿La publico así? Si está bien, toque «Publicar mi guía».');
@@ -2032,9 +2061,10 @@ async function flujoMiHistoria(g) {
   const mias = guias.filter(esMia);
   const { hitos, logrados } = calcularHitos(mias);
   const sueno = usuario.sueno || '';
-  const verbo = fraseSueno(sueno);
+  const verbo = aUsted(fraseSueno(sueno));
+  // El título se lo dice SABERES (en «usted»); la cita de abajo («Usted nos contó: …») queda con sus palabras
   $('#f1-titulo').innerHTML = sueno
-    ? `${verbo ? `Usted quería ${esc(verbo)}.` : `Usted soñaba con: ${esc(sueno.toLowerCase())}.`} <span style="color: #8E3717">Nunca es tarde.</span>`
+    ? `${verbo ? `Usted quería ${esc(verbo)}.` : `Usted soñaba con: ${esc(aUsted(sueno.toLowerCase()))}.`} <span style="color: #8E3717">Nunca es tarde.</span>`
     : 'Su historia también enseña. <span style="color: #8E3717">Nunca es tarde.</span>';
   $('#f1-cita').innerHTML = sueno
     ? `Usted nos contó: <strong>«${esc(sueno)}.»</strong> ${mias.length ? 'Ya está enseñando. ' : ''}Este es su camino.`
@@ -2230,14 +2260,19 @@ function pintarFiltrosJovenes() {
   });
 }
 
+// Palabras que no sirven para buscar («quiero aprender a hacer pan» → «pan»). Igual que VACIAS del backend.
+const PALABRAS_VACIAS = new Set(['quiero', 'aprender', 'como', 'hacer', 'para', 'una', 'uno', 'unos', 'unas', 'las', 'los', 'del',
+  'que', 'por', 'favor', 'gustaria', 'saber', 'ensename', 'ensenar', 'necesito', 'algo', 'sobre', 'mas', 'menos', 'mis', 'con']);
+
 function pintarListaJovenes() {
-  const palabras = normal($('#buscador').value).split(' ').filter(Boolean);
+  const palabras = normal($('#buscador').value).split(' ').filter(p => p.length > 2 && !PALABRAS_VACIAS.has(p));
   const ocultas = new Set(JSON.parse(leerLocal('saberes-ocultas') || '[]'));
   const visibles = guiasJovenes.filter(guia => {
     if (ocultas.has(guia.id)) return false;
     if (filtroCategoria !== 'todas' && guia.categoria !== filtroCategoria) return false;
     const texto = normal([guia.titulo, cat(guia).nombre, guia.autor, guia.comuna, ...(guia.materiales || []), ...(guia.claves || [])].join(' '));
-    return palabras.every(p => texto.includes(p));
+    // «sopaipilla» también encuentra «sopaipillas» (y al revés)
+    return palabras.every(p => texto.includes(p) || (p.length > 4 && texto.includes(p.slice(0, -1))));
   }).sort((a, b) => esNueva(b) - esNueva(a) || (b.aprendieron || 0) - (a.aprendieron || 0));
   $('#j-cuenta').textContent = `${visibles.length === 1 ? '1 guía' : visibles.length + ' guías'} · las nuevas y las más agradecidas primero`;
   const lista = $('#lista-jovenes');
@@ -2380,13 +2415,17 @@ async function flujoGuiaJoven(g, { guia }) {
 }
 
 // Bloque «Preguntas» bajo la ficha de la guía: la persona escribe o dice su duda
-// (ej. «¿cómo me conecto al wifi?») y SABERES responde con la guía y la enciclopedia
+// sobre ESTA guía y SABERES responde con la guía y la enciclopedia (otros temas: mensaje fijo del backend)
+// El ejemplo es de la misma guía, para no invitar a preguntar otras cosas
+const EJEMPLO_PREGUNTA = { cocina: '¿con qué puedo reemplazar un ingrediente?', digital: '¿qué hago si no me aparece ese botón?',
+  huerto: '¿cada cuánto lo riego?', oficios: '¿qué hago si no tengo esa herramienta?' };
 function pintarPreguntas(guia) {
+  const ejemplo = EJEMPLO_PREGUNTA[guia.categoria] || 'no entendí uno de los pasos';
   $('#j2-autor').insertAdjacentHTML('beforeend', `
     <form id="j2-preguntas" class="preguntas" novalidate>
       <h2 class="con-icono" style="font-size: 20px; gap: 8px">${icono('chat', 24)}Preguntas</h2>
-      <p style="font-size: 16px">¿Tiene una duda sobre esta guía? Escríbala o dígala con el micrófono.</p>
-      <textarea id="j2-pregunta" rows="3" aria-label="Escriba su pregunta" placeholder="Por ejemplo: ¿cómo me conecto al wifi?"></textarea>
+      <p style="font-size: 16px">¿Tiene una duda sobre «${esc(guia.titulo)}»? Escríbala o dígala con el micrófono.</p>
+      <textarea id="j2-pregunta" rows="3" aria-label="Escriba su pregunta" placeholder="Por ejemplo: ${esc(ejemplo)}"></textarea>
       <div class="preguntas-botones">
         <button type="button" class="btn btn-w btn-md" id="j2-hablar" data-hablar>${icono('mic', 24)}<span>Hablar</span></button>
         <button type="submit" class="btn btn-p btn-md">${icono('send', 24)}<span>Preguntar</span></button>

@@ -51,7 +51,7 @@ export async function transcribir(rutaMp3, { mock = false } = {}) {
     method: "POST",
     headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: process.env.OPENROUTER_MODEL_AUDIO || "google/gemini-2.5-flash",
+      model: process.env.OPENROUTER_MODEL_AUDIO || "google/gemini-3.8-flash",
       temperature: 0,
       messages: [{
         role: "user",

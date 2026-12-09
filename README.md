@@ -70,7 +70,7 @@ Todo se usa **hablando**, incluso el registro.
 | Frontend | HTML, CSS y JavaScript; Web Speech API (voz a texto y texto a voz del navegador) |
 | Servidor web | **Vercel** (`vercel.json` + `api/[ruta].js`) en producción; `server.js` (Express) en local. Ambos reenvían `/api/*` con `lib/reenviar.js` |
 | Backend | **En construcción** según [`docs/API.md`](docs/API.md). La versión de la hackatón (Supabase) queda como referencia en `supabase/` |
-| IA | **OpenRouter** (por defecto `google/gemini-2.5-flash`), código en `supabase/functions/api/ia.js` |
+| IA | **OpenRouter** (por defecto `google/gemini-3.8-flash`), código en `supabase/functions/api/ia.js` |
 | Mensajería | **Zavu** (WhatsApp), solo en hitos (1, 10, 50, 100…), código en `supabase/functions/api/avisos.js` |
 
 ### La IA hace solo dos cosas
@@ -108,7 +108,7 @@ Si el puerto está ocupado: `PORT=3001 npm start`.
 | `/` | La app real (necesita backend en `SABERES_API`) |
 | `/?mock=1` | Modo simulado: funciona sin backend, con datos ficticios. Para mostrarla o diseñar. Cuenta de prueba: **Rosa**, palabra clave **copihue** |
 | `/?mock=1&demo=1` | Igual, con el menú de demo (tecla **D**) para saltar entre pantallas |
-| `/?voz=ia` | Usa `/api/voz` del backend (si existe) en vez de la voz del navegador |
+| `/?voz=navegador` | Usa la voz del navegador en vez de la de SABERES (ElevenLabs, vía `/api/voz`) |
 | `/salud` | Dice si el servidor tiene backend configurado |
 
 ### Publicar en Vercel
