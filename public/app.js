@@ -969,6 +969,7 @@ const PANTALLAS = {
   'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false },
   leccion: { barra: 'app', seccion: 'mi-historia' },
   'mis-guias': { barra: 'app', seccion: 'inicio' },
+  'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false },
   certificados: { barra: 'joven', joven: 'certificados', volver: false },
   jovenes: { barra: 'joven', joven: 'explorar', volver: false },
   'guia-joven': { barra: 'joven', joven: 'explorar' },
@@ -980,7 +981,7 @@ let pantallaPrevia = null;
 function irA(idPantalla) {
   const base = PANTALLAS[idPantalla] || {};
   const cfg = idPantalla === 'certificados' && usuario
-    ? Object.assign({}, base, { barra: 'app', seccion: 'certificados', joven: null })
+    ? Object.assign({}, base, { barra: 'app', seccion: 'mis-cursos', joven: null })
     : base;
   document.querySelectorAll('.pantalla').forEach(s => { s.hidden = s.id !== idPantalla; });
   const eraJoven = document.body.dataset.barra === 'joven';
@@ -1057,6 +1058,7 @@ const ENTRADAS = {
   leccion: (g) => flujoLeccion(g),
   'mis-guias': (g) => flujoMisGuias(g),
   certificados: (g) => flujoCertificados(g),
+  'mis-cursos': (g) => flujoMisCursos(g),
   jovenes: (g, a) => flujoJovenes(g, a),
   'guia-joven': (g, a) => flujoGuiaJoven(g, a),
   'gracias-joven': (g, a) => flujoGraciasJoven(g, a),
@@ -1079,6 +1081,46 @@ function volver() {
   const prev = historial.pop();
   if (prev) return abrir(prev.id, prev.args, { desdeVolver: true });
   return abrir(pantallaInicio(), {}, { desdeVolver: true });
+}
+
+/* =========================================================
+   Aviso suave antes de entrar o crear la cuenta
+   ========================================================= */
+const AVISOS_ANTES = {
+  registro: {
+    titulo: 'Antes de empezar',
+    texto: 'Le haremos unas pocas preguntas, una por una, para armar su perfil. Toma unos 3 minutos.',
+    lista: ['Su nombre y su comuna', 'A qué se dedicó y qué le gustaría aprender', 'Qué sabe hacer que podría enseñar', 'Su WhatsApp, si quiere', 'Una palabra clave para volver a entrar'],
+    si: 'Comenzar', otro: '¿Ya tiene cuenta? Entrar', destino: 'entrar'
+  },
+  entrar: {
+    titulo: 'Qué gusto verle de nuevo',
+    texto: 'Para entrar solo le pediremos dos cosas:',
+    lista: ['Su nombre', 'Su palabra clave'],
+    si: 'Entrar', otro: '¿Es su primera vez? Crear mi cuenta', destino: 'registro'
+  }
+};
+
+function irDirecto(accion) {
+  if (accion === 'registro') { estadoRegistro = { paso: 0, respuestas: {} }; usuario = null; }
+  abrir(accion);
+}
+
+function avisarAntes(accion) {
+  const d = $('#antes');
+  const cfg = AVISOS_ANTES[accion];
+  if (!d || !cfg || typeof d.showModal !== 'function') return irDirecto(accion);
+  $('#antes-t').textContent = cfg.titulo;
+  $('#antes-texto').textContent = cfg.texto;
+  const lista = $('#antes-lista');
+  lista.innerHTML = '';
+  cfg.lista.forEach(t => { const li = document.createElement('li'); li.textContent = t; lista.append(li); });
+  $('#antes-si').textContent = cfg.si;
+  $('#antes-si').onclick = () => { d.close(); irDirecto(accion); };
+  $('#antes-otro').textContent = cfg.otro;
+  $('#antes-otro').onclick = () => { d.close(); avisarAntes(cfg.destino); };
+  if (!d.open) d.showModal();
+  $('#antes-si').focus();
 }
 
 function pantallaInicio() {
@@ -1252,7 +1294,26 @@ async function flujoBienvenida(g) {
     const orden = lista.slice().sort((a, b) => esNueva(b) - esNueva(a) || (b.aprendieron || 0) - (a.aprendieron || 0));
     const caja = $('#destacadas');
     caja.innerHTML = '';
-    orden.slice(0, 4).forEach(guia => caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }))));
+    // Sin guías (por ejemplo, sin conexión) no se muestra «Hay 0 guías»
+    caja.closest('section').hidden = !lista.length;
+    const enlaceGuias = document.querySelector('.nav-landing a[href="#guias"]');
+    if (enlaceGuias) enlaceGuias.style.display = lista.length ? '' : 'none';
+    orden.slice(0, 5).forEach(guia => caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }))));
+    const mas = el(`<div class="lp-mas">
+        <p class="lp-mas-t">¿Quiere ver más guías?</p>
+        <p>Hay ${lista.length === 1 ? '1 guía' : lista.length + ' guías'} contadas por personas mayores. Cualquier persona puede aprender.</p>
+      </div>`);
+    mas.append(boton('Explorar guías', 'btn-p btn-md', () => abrir('jovenes'), 'next', true));
+    caja.append(mas);
+    window.EFECTOS?.observar(caja.parentElement);
+
+    // La cifra de la portada sale de las guías reales, no de números inventados
+    const cifra = $('#lp-cifra');
+    cifra.hidden = !lista.length;
+    const aprendieron = lista.reduce((t, x) => t + (Number(x.aprendieron) || 0), 0);
+    cifra.innerHTML = `<strong><span data-contar="${lista.length}">${lista.length}</span> ${lista.length === 1 ? 'guía' : 'guías'}</strong> contadas por personas mayores` +
+      (aprendieron ? `<br>y <strong><span data-contar="${aprendieron}">${aprendieron.toLocaleString('es-CL')}</span> ${aprendieron === 1 ? 'vez' : 'veces'}</strong> que alguien aprendió con ellas.` : '.');
+    window.EFECTOS?.observar(cifra);
   };
   pintar(guias);
   vigilarGuiasNuevas(g, guias, (nuevas, todas) => { pintar(todas); anunciarNuevas(nuevas); });
@@ -1688,6 +1749,7 @@ function interpretarMenu(t) {
   const n = normal(t);
   if (/ensen/.test(n)) return { id: 'ensenar' };
   if (/certific|diploma/.test(n)) return { id: 'certificados' };
+  if (/(mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
   if (/(suen|histori|leccion|camino)/.test(n)) return { id: 'mi-historia' };
   if (/(gracias|mis guias)/.test(n)) return { id: 'mis-guias' };
   if (/(aprend|como se|quiero (ver|hacer|saber|usar|pagar))/.test(n)) {
@@ -1775,12 +1837,12 @@ async function flujoInicio(g) {
   $('#c-sueno-barra-caja').setAttribute('aria-label', `Progreso: ${logrados} de 5 pasos`);
   $('#c-sueno-sig').textContent = siguiente ? `Siguiente: ${siguiente.t.charAt(0).toLowerCase() + siguiente.t.slice(1)}.` : '¡Completó su camino!';
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis certificados o mis gracias.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias.`);
   while (true) {
     const t = await escucharBarraInicio();
     const destino = interpretarMenu(t);
     if (destino) return abrir(destino.id, destino.args || {});
-    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, mi sueño, mis certificados o mis gracias. También puede tocar una opción.');
+    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias. También puede tocar una opción.');
   }
 }
 
@@ -2431,6 +2493,78 @@ async function flujoMisGuias(g) {
 }
 
 /* =========================================================
+   Mis cursos: los que completó (con su certificado) y las guías que subió
+   ========================================================= */
+async function flujoMisCursos(g) {
+  if (!requiereUsuario()) return;
+  const [datos, guias] = await pensar(Promise.all([
+    post('/api/certificados', { propietarioClave: claveCertificados() }),
+    traerGuias()
+  ]));
+  vigente(g);
+  const certificados = Array.isArray(datos) ? datos : [];
+  const porId = new Map(guias.map(x => [x.id, x]));
+  const mias = guias.filter(esMia);
+  const nC = certificados.length, nS = mias.length;
+  $('#mc-n-completados').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
+  $('#mc-t-completados').textContent = nC === 1 ? 'curso completado' : 'cursos completados';
+  $('#mc-n-subidos').innerHTML = `<span data-contar="${nS}">${nS}</span>`;
+  window.EFECTOS?.observar($('#mis-cursos'));
+  $('#mc-t-subidos').textContent = nS === 1 ? 'guía que subió' : 'guías que subió';
+  document.querySelectorAll('#mis-cursos [data-ir-a]').forEach(b => {
+    b.onclick = () => document.getElementById(b.dataset.irA).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  const fila = (guia, titulo, meta, extra = '') => {
+    const c = guia ? cat(guia) : { bg: '#F6EBDA', fg: '#2B1D14' };
+    return el(`<li class="card mc-item">
+        <span class="icono-caja mc-item-ico" style="background: ${c.bg}; color: ${c.fg}">${icono(guia ? iconoGuia(guia) : 'book', 36)}</span>
+        <div class="mc-item-texto"><p class="mc-item-titulo">${esc(titulo)}</p><p class="mc-item-meta">${meta}</p></div>
+        ${extra}
+        <div class="mc-item-acciones"></div>
+      </li>`);
+  };
+
+  const listaC = $('#mc-lista-completados');
+  listaC.innerHTML = '';
+  if (!nC) {
+    listaC.append(el('<li class="card mc-vacio"><p>Todavía no completa ningún curso. Cuando termine uno, aparece aquí con su certificado.</p></li>'));
+    listaC.lastElementChild.append(boton('Elegir algo para aprender', 'btn-p btn-md', () => abrir('aprender'), 'book'));
+  }
+  certificados.forEach(cert => {
+    const guia = porId.get(cert.guiaId);
+    const fecha = window.SABERES_CERTIFICADOS?.fechaLarga(cert.emitidoEn) || '';
+    const li = fila(guia, cert.cursoTitulo || guia?.titulo || 'Curso',
+      `Enseñado por <strong>${esc(cert.autor || guia?.autor || '')}</strong>${fecha ? ` · Completado el ${esc(fecha)}` : ''}`,
+      '<span class="pill mc-estado" style="background: #E6EEDC; color: #2F451A">' + icono('check', 18) + 'Completado</span>');
+    const acc = li.querySelector('.mc-item-acciones');
+    if (guia) acc.append(boton('Repasar', 'btn-s btn-sm', () => abrir('guia', { guia }), 'repeat'));
+    acc.append(boton('Certificado', 'btn-p btn-sm', () => descargarCertificado(cert), 'download'));
+    listaC.append(li);
+  });
+
+  const listaS = $('#mc-lista-subidos');
+  listaS.innerHTML = '';
+  if (!nS) {
+    listaS.append(el('<li class="card mc-vacio"><p>Todavía no sube guías. Lo que usted sabe le puede servir a mucha gente.</p></li>'));
+    listaS.lastElementChild.append(boton('Quiero enseñar', 'btn-p btn-md', () => abrir('ensenar'), 'board'));
+  }
+  mias.forEach(guia => {
+    const enRevision = guia.estado === 'en revisión';
+    const fecha = enRevision ? 'En revisión' : guia.publicada ? `Publicada el ${esc(guia.publicada)}` : 'Publicada hoy';
+    const n = Number(guia.aprendieron) || 0;
+    const li = fila(guia, guia.titulo, `${esc(cat(guia).nombre)} · ${fecha}`,
+      `<p class="mc-num"><strong>${n}</strong><span>${guia.categoria === 'historias' ? (n === 1 ? 'la guardó' : 'la guardaron') : (n === 1 ? 'aprendió' : 'aprendieron')}</span></p>`);
+    li.querySelector('.mc-item-acciones').append(boton('Ver guía', 'btn-s btn-sm', () => abrir('guia', { guia }), 'play'));
+    listaS.append(li);
+  });
+
+  const dicho = (nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}` : 'Todavía no completa cursos')
+    + (nS ? ` y subió ${nS} ${nS === 1 ? 'guía' : 'guías'}.` : ' y todavía no sube guías.');
+  await hablar(dicho + ' Puede repasar un curso, descargar su certificado o ver sus guías.');
+}
+
+/* =========================================================
    Mis certificados
    ========================================================= */
 async function flujoCertificados(g) {
@@ -2499,7 +2633,7 @@ function pintarListaJovenes() {
   visibles.forEach(guia => {
     // Solo visual (demo): «Quitar» esconde la tarjeta en este navegador; no borra nada de la base
     const caja = el('<div class="tarjeta-ocultable"></div>');
-    const quitar = el(`<button type="button" class="btn-ocultar" aria-label="Quitar «${esc(guia.titulo)}» de la lista">Quitar</button>`);
+    const quitar = el(`<button type="button" class="btn-ocultar" aria-label="Quitar «${esc(guia.titulo)}» de la lista" title="Quitar de la lista">${icono('x', 18)}</button>`);
     quitar.addEventListener('click', () => {
       ocultas.add(guia.id);
       guardarLocal('saberes-ocultas', JSON.stringify([...ocultas]));
@@ -2764,7 +2898,7 @@ function pintarExperiencia() {
   const filtros = $('#j4-filtros');
   filtros.innerHTML = '';
   EXPERIENCIAS.forEach(x => {
-    const b = el(`<button type="button" class="chip ${filtroExperiencia === x ? 'on' : ''}" aria-pressed="${filtroExperiencia === x}" style="font-size: 17px">${esc(x)}</button>`);
+    const b = el(`<button type="button" class="j4-filtro ${filtroExperiencia === x ? 'on' : ''}" aria-pressed="${filtroExperiencia === x}">${esc(x)}</button>`);
     b.addEventListener('click', () => { filtroExperiencia = x; pintarExperiencia(); });
     filtros.append(b);
   });
@@ -2772,17 +2906,19 @@ function pintarExperiencia() {
   const lista = $('#j4-lista');
   lista.innerHTML = '';
   lecciones.forEach(l => {
-    const card = el(`<article class="card leccion-card">
-        <div style="display: flex; gap: 14px; align-items: center">
-          ${avatar(l, 64)}
-          <div><p style="font-weight: 700">${esc(l.autor)}${l.edad ? ', ' + l.edad : ''}</p><p style="font-size: 16px">${esc(l.comuna || '')}</p></div>
-          ${l.nueva ? '<span class="pill" style="margin-left: auto; background: #2B1D14; color: #FFF8EE; font-size: 13px">Nueva</span>' : ''}
+    const card = el(`<article class="leccion-card">
+        <div class="leccion-arriba">
+          <span class="leccion-etiqueta">${esc(l.etiqueta)}</span>
+          ${l.nueva ? '<span class="leccion-nueva">Nueva</span>' : ''}
         </div>
-        <span class="pill" style="align-self: flex-start; background: #E6EEDC; color: #2F451A; font-size: 14px">${esc(l.etiqueta)}</span>
-        <h2 style="font-size: 22px; line-height: 1.2">«${esc(l.titulo)}»</h2>
-        <p style="font-size: 17px">${esc(l.resumen)}</p>
-        <p style="font-size: 17px; background: #FFF8EE; border-radius: 12px; padding: 12px 14px"><strong>Su consejo:</strong> ${esc(l.consejo)}</p>
-        <button type="button" class="btn btn-s btn-sm" style="align-self: flex-start; margin-top: auto">${icono('play', 18)}<span>Escuchar · ${esc(l.minutos || '3 min')}</span></button>
+        <h2 class="leccion-titulo">«${esc(l.titulo)}»</h2>
+        <p class="leccion-resumen">${esc(l.resumen)}</p>
+        <p class="leccion-consejo"><span class="leccion-consejo-t">${icono('bulb', 18)}Su consejo</span>${esc(l.consejo)}</p>
+        <div class="leccion-pie">
+          ${avatar(l, 52)}
+          <div class="leccion-autor"><p>${esc(l.autor)}${l.edad ? ', ' + l.edad : ''}</p><p>${esc(l.comuna || '')}</p></div>
+          <button type="button" class="leccion-play" aria-label="Escuchar la historia de ${esc(l.autor)}, ${esc(l.minutos || '3 min')}">${icono('play', 18)}<span>${esc(l.minutos || '3 min')}</span></button>
+        </div>
       </article>`);
     card.querySelector('button').addEventListener('click', () => hablar(`${l.titulo}. ${l.autor} cuenta: ${l.resumen} Su consejo: ${l.consejo}`, { forzar: true }).catch(() => {}));
     lista.append(card);
@@ -2943,7 +3079,6 @@ function init() {
   $('#e1-onda').innerHTML = Array.from({ length: 52 }, (_, i) => `<i style="height:${28 + (i * 53) % 72}%;animation-delay:${((i * 0.093) % 1.2).toFixed(2)}s"></i>`).join('');
   micEstado($('#e1-mic'), 'idle');
   micEstado($('#c-mic'), 'idle');
-  if (modoMock) $('#aviso-mock').hidden = false;
   ponerTamano(Number(leerLocal('saberes-letra')) || 0);
 
   // Ningún formulario recarga la página: si alguien aprieta Enter antes de que la app
@@ -2955,12 +3090,21 @@ function init() {
     const ir = e.target.closest('[data-ir]');
     if (ir) { e.preventDefault(); return abrir(ir.dataset.ir); }
     const acc = e.target.closest('[data-accion]');
-    if (acc && acc.dataset.accion === 'registro') { estadoRegistro = { paso: 0, respuestas: {} }; usuario = null; return abrir('registro'); }
-    if (acc && acc.dataset.accion === 'entrar') return abrir('entrar');
+    if (acc && (acc.dataset.accion === 'registro' || acc.dataset.accion === 'entrar')) return avisarAntes(acc.dataset.accion);
     if (e.target.closest('[data-volver]')) return volver();
   });
   $('#btn-volver').addEventListener('click', volver);
-  $('#btn-marca').addEventListener('click', () => abrir(usuario && document.body.dataset.barra === 'app' ? 'inicio' : 'bienvenida'));
+  $('#antes').addEventListener('click', (e) => { if (e.target.id === 'antes') $('#antes').close(); });
+  // Apretar SABERES siempre lleva al comienzo de la portada
+  const irAPortada = () => {
+    if (pantallaActual && pantallaActual.id === 'bienvenida') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    abrir('bienvenida');
+  };
+  $('#btn-marca').addEventListener('click', irAPortada);
+  $('#btn-marca-joven').addEventListener('click', irAPortada);
   $('#btn-soy-mayor').addEventListener('click', () => abrir(usuario ? 'inicio' : 'bienvenida'));
   $('#btn-escuchar-pagina').addEventListener('click', alternarLectura);
   $('#btn-detener').addEventListener('click', () => { callar(); setEstado(null); });
@@ -2977,6 +3121,14 @@ function init() {
   document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => ponerTamano(Number(b.dataset.fs))));
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
+  // Sugerencias rápidas: rellenan el buscador
+  document.querySelectorAll('[data-buscar]').forEach(b => b.addEventListener('click', () => {
+    $('#buscador').value = b.dataset.buscar;
+    filtroCategoria = 'todas';
+    pintarFiltrosJovenes();
+    pintarListaJovenes();
+    document.getElementById('lista-jovenes').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   $('#demo-fab').hidden = !MODO_DEMO;
   $('#demo-fab').addEventListener('click', alternarDemo);
   $('#e1-archivo').addEventListener('change', subirCurso);
