@@ -691,9 +691,6 @@ body[data-barra="joven"] .lectura { font-size: 20px; }
 .sb .btn-ocultar:hover { color: #8E3717; }
 .restaurar-ocultas { grid-column: 1 / -1; display: flex; justify-content: center; }
 
-/* «¿Ya tiene cuenta? Entrar» en la portada (en celular no hay menú arriba) */
-.ya-tengo-cuenta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 700; }
-.sb .ya-tengo-cuenta .btn { width: auto; padding: 0 12px; }
 
 /* Herramientas de letra plegables: abiertas hasta que la persona queda conforme; después, solo «Aa Letra» */
 .panel-letra { display: flex; align-items: center; gap: 12px; }
@@ -1237,4 +1234,10 @@ body[data-barra="app"] .nav-app { padding: 5px; gap: 2px; }
   margin-top: calc(-1 * var(--alto-volver, 0px));
   border-top: var(--alto-volver, 0px) solid transparent;
   background-origin: border-box;
+}
+
+/* Barra «Aprender»: misma marca que la portada (logo 48 px, «SABERES» 28 px) y el menú en una sola fila */
+@media (min-width: 761px) {
+  .sb .nav-joven { flex-wrap: nowrap; }
+  .sb .nav-joven .navlink { white-space: nowrap; }
 }
