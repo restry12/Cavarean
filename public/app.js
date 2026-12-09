@@ -166,8 +166,10 @@ function setEstado(tipo, texto) {
   }
   // Si la pantalla ya tiene su barra de micrófono, la de voz solo aparece mientras SABERES habla:
   // así no se apilan dos barras abajo diciendo lo mismo
-  const conBarraVoz = estado !== 'hablando' && [...document.querySelectorAll('.pantalla:not([hidden]) .barra-voz')].some(visible);
-  barra.hidden = lecturaCerrada || conBarraVoz || (!ultimoTexto && estado === 'reposo');
+  const conBarraVoz = estado !== 'hablando' && [...document.querySelectorAll('.pantalla:not([hidden]) .barra-voz, .pantalla:not([hidden]) .barra-acciones')].some(visible);
+  // Cuando SABERES termina de hablar y lo que dijo ya está escrito en grande en el globo de la
+  // pantalla, la barra sobra: se esconde para no tapar nada (el parlante del globo lo repite)
+  barra.hidden = lecturaCerrada || conBarraVoz || (estado === 'reposo' && (!ultimoTexto || yaEnPantalla(ultimoTexto)));
   barra.dataset.estado = estado;
   sp.className = 'speaker ' + (estado === 'hablando' || estado === 'reposo' ? '' : estado);
   sp.innerHTML = estado === 'hablando' ? '<span class="eq"><i></i><i></i><i></i></span>'
@@ -178,6 +180,30 @@ function setEstado(tipo, texto) {
   $('#btn-otra-vez').hidden = estado === 'hablando' || !ultimoTexto;
   // Las barras fijas de abajo suben para no quedar tapadas
   document.documentElement.style.setProperty('--alto-lectura', (barra.hidden ? 0 : barra.offsetHeight) + 'px');
+}
+
+// ¿Lo que dijo SABERES ya se lee en un globo «SABERES le dice/pregunta» visible?
+function yaEnPantalla(texto) {
+  const dicho = normal(texto);
+  // Un título grande que ya dice lo mismo («Carmen, nunca es tarde para…»)
+  if ([...document.querySelectorAll('.pantalla:not([hidden]) h1')].filter(visible).some(h => {
+    const escrito = normal(h.textContent);
+    return escrito.length > 20 && dicho.startsWith(escrito);
+  })) return true;
+  return [...document.querySelectorAll('.pantalla:not([hidden]) .dice .bubble')].filter(visible).some(b => {
+    const escrito = normal([...b.querySelectorAll('h1, p:not(.bubble-titulo)')].map(e => e.textContent).join(' '));
+    return escrito.length > 10 && dicho.includes(escrito);
+  }) || [...document.querySelectorAll('.pantalla:not([hidden]) .zona-voz [data-campo]')].filter(visible).some(c => {
+    // «Escuché: Vicente Rodríguez. ¿Está bien?» con «Vicente Rodríguez» ya escrito en el campo
+    const escrito = normal(c.value);
+    return escrito.length > 1 && dicho.includes(escrito) && dicho.length - escrito.length < 30;
+  });
+}
+
+// Si la barra cambia de alto (letra más grande, texto largo, pantalla girada), la página se acomoda
+function seguirAltoLectura() {
+  const barra = $('#subtitulos');
+  new ResizeObserver(() => document.documentElement.style.setProperty('--alto-lectura', (barra.hidden ? 0 : barra.offsetHeight) + 'px')).observe(barra);
 }
 
 function mostrarSubtitulo(texto) {
@@ -356,6 +382,10 @@ document.addEventListener('click', (e) => {
   ultimoToqueMic = Date.now();
   if (esperandoToqueMic) { const seguir = esperandoToqueMic; esperandoToqueMic = null; seguir(); }
 }, true);
+// Cuando una escucha termina (se respondió con un botón o escribiendo), su espera de toque
+// se suelta: si no, se quedaba con el siguiente toque del micrófono y había que tocar dos veces
+function soltarEsperaMic() { esperandoToqueMic = null; }
+
 function esperarToqueMic() {
   if (VOZ_AUTO || Date.now() - ultimoToqueMic < 1500) { ultimoToqueMic = 0; return Promise.resolve(); }
   return new Promise((res) => { esperandoToqueMic = () => { ultimoToqueMic = 0; res(); }; });
@@ -403,7 +433,8 @@ function escucharAhora({ onParcial = null, continuo = false } = {}) {
 }
 
 /* =========================================================
-   Zona de voz: micrófono grande + «Usted dijo» + «Prefiero escribir»
+   Zona de voz: micrófono grande + un solo campo. Lo que la persona dice se escribe en ese
+   mismo campo: ahí lo ve, lo corrige o lo escribe desde cero (no hay dos cuadros)
    ========================================================= */
 const MIC_ARIA = {
   idle: 'Hablar. Toque el micrófono o presione la barra espaciadora',
@@ -423,7 +454,6 @@ function construirZona(contenedor, i) {
       <p class="mic-etiqueta" data-mic-etiqueta>Toque el micrófono para hablar</p>
       <p class="mic-ayuda">o presione la barra espaciadora</p>
     </div>
-    <div class="card oido fade" data-oido role="status" hidden><p class="oido-titulo" data-oido-titulo></p><p class="oido-texto">«<span data-oido-texto></span>»<span class="caret" data-caret hidden></span></p></div>
     <form class="escribir" data-escribir>
       <label for="${id}" style="font-weight: 700" data-escribir-etiqueta>O escriba su respuesta</label>
       <div class="escribir-fila${multilinea ? ' escribir-fila-larga' : ''}">
@@ -447,26 +477,17 @@ function micEstado(boton, estado, etiqueta) {
   if (z && etiqueta) z.querySelector('[data-mic-etiqueta]').textContent = etiqueta;
 }
 
-function mostrarOido(z, titulo, texto, escuchando) {
-  const caja = z.querySelector('[data-oido]');
-  // Escuchando sin nada todavía: el micrófono ya dice «La escucho…», no hace falta un recuadro vacío
-  caja.hidden = escuchando && !String(texto).trim();
-  if (caja.hidden) return;
-  caja.querySelector('[data-oido-titulo]').textContent = titulo;
-  caja.querySelector('[data-oido-texto]').textContent = texto;
-  caja.querySelector('[data-caret]').hidden = !escuchando;
+// Lo que se va oyendo se escribe en el campo de la zona (role=status en la etiqueta lo anuncia)
+function oirEnCampo(z, etiqueta, texto) {
+  z.querySelector('[data-escribir-etiqueta]').textContent = etiqueta;
+  z.querySelector('[data-campo]').value = texto;
 }
 
-function ocultarOido(z) {
-  z.querySelector('[data-oido]').hidden = true;
-}
-
-// Deja la zona de voz como nueva: sin «Usted dijo», micrófono en reposo y campo vacío.
+// Deja la zona de voz como nueva: micrófono en reposo y campo vacío.
 // Se usa al pasar a otra pregunta, para que no quede a la vista la respuesta anterior.
 function limpiarZona(z) {
   if (!z) return;
   detenerEscucha();
-  ocultarOido(z);
   const mic = z.querySelector('[data-mic]');
   if (mic) micEstado(mic, 'idle', micOk ? 'Toque el micrófono para hablar' : 'El micrófono no está disponible. Puede escribir aquí abajo.');
   const campo = z.querySelector('[data-campo]');
@@ -480,15 +501,15 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
   const z = zonaActiva();
   const g = generacion;
   return cancelable((resolver) => {
-    let hecho = false, intento = 0, reintentos = 0;
+    let hecho = false, intento = 0, reintentos = 0, detenido = false;
     const mic = z.querySelector('[data-mic]');
     const form = z.querySelector('[data-escribir]');
     const campo = form.querySelector('[data-campo]');
     z.querySelector('[data-escribir-etiqueta]').textContent = etiqueta;
     z.querySelector('[data-enviar]').textContent = boton;
+    form.querySelector('button[type="submit"]').hidden = false;
     z.querySelector('[data-controles]').innerHTML = '';
     campo.value = '';
-    ocultarOido(z);
     micEstado(mic, 'idle', micOk ? 'Toque el micrófono para hablar' : 'El micrófono no está disponible. Puede escribir aquí abajo.');
     z.querySelector('[data-mic-caja]').classList.toggle('sin-mic', !micOk);
 
@@ -496,7 +517,7 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
       if (hecho) return;
       hecho = true;
       intento++;
-      detenerEscucha();
+      soltarEsperaMic(); detenerEscucha();
       mic.onclick = form.onsubmit = campo.onfocus = campo.oninput = null;
       resolver({ texto, escrito });
     };
@@ -505,26 +526,29 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
       if (!mic.classList.contains('listening')) return;
       intento++;
       detenerEscucha();
-      ocultarOido(z);
-      micEstado(mic, 'idle', 'Escriba con calma y toque «Enviar». O toque el micrófono para hablar.');
+      // Lo que alcanzó a oír queda en el campo para que lo corrija
+      z.querySelector('[data-escribir-etiqueta]').textContent = etiqueta;
+      micEstado(mic, 'idle', `Escriba con calma y toque «${boton}». O toque el micrófono para hablar.`);
     };
     const oir = async () => {
       if (hecho || g !== generacion || !micOk) return;
       const yo = ++intento;
       micEstado(mic, 'listening', continuo ? 'La escucho… Toque el micrófono cuando termine.' : 'La escucho…');
-      mostrarOido(z, 'Escuchando…', '', true);
+      oirEnCampo(z, 'Lo que diga aparece aquí:', '');
       try {
-        const t = await escuchar({ continuo, onParcial: p => { if (yo === intento) mostrarOido(z, 'Escuchando…', p, true); } });
+        const t = await escuchar({ continuo, onParcial: p => { if (yo === intento) oirEnCampo(z, 'Lo que diga aparece aquí:', p); } });
         if (hecho || yo !== intento || g !== generacion) return;
         micEstado(mic, 'processing', 'Un momento…');
-        mostrarOido(z, 'Usted dijo:', t, false);
+        oirEnCampo(z, 'Usted dijo:', t);
         await pausa(350);
         if (hecho || yo !== intento) return;
         micEstado(mic, 'done', 'Listo. ¿Está bien así?');
         fin(t, false);
       } catch (e) {
         if (hecho || yo !== intento || g !== generacion) return;
-        ocultarOido(z);
+        oirEnCampo(z, etiqueta, '');
+        // La persona lo detuvo antes de decir algo: queda en reposo, sin volver a escuchar sola
+        if (detenido) { detenido = false; micEstado(mic, 'idle', 'Toque el micrófono para hablar'); return; }
         if (!micOk) { micEstado(mic, 'idle', 'El micrófono no está disponible. Puede escribir aquí abajo.'); z.querySelector('[data-mic-caja]').classList.add('sin-mic'); campo.focus(); return; }
         if (reintentos++ < 1) return oir();
         micEstado(mic, 'idle', 'No le escuché bien. Toque el micrófono o escriba aquí abajo.');
@@ -533,10 +557,13 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
 
     mic.onclick = () => {
       if (mic.classList.contains('listening')) {
-        // En un relato largo, tocar el micrófono termina
-        if (continuo && reconActual) reconActual.stop();
+        // Tocarlo de nuevo lo detiene: si alcanzó a oír algo, eso queda como respuesta
+        detenido = true;
+        if (reconActual) reconActual.stop();
+        else { intento++; soltarEsperaMic(); oirEnCampo(z, etiqueta, ''); micEstado(mic, 'idle', 'Toque el micrófono para hablar'); detenido = false; }
         return;
       }
+      detenido = false;
       reintentos = 0;
       oir();
     };
@@ -613,7 +640,10 @@ function formularioRespuesta(etiqueta, textoBoton, alEnviar, alEscribir) {
 }
 
 // Muestra opciones y espera un toque, una palabra dicha o escrita. Resuelve el valor elegido
-function elegir(opciones, { clasificar = null } = {}) {
+// prellenar: el campo de la zona muestra ese texto para corregirlo; Enter (o «Sí») lo confirma
+// Con botones, la casilla «O escriba su respuesta» no aporta (y confunde): por defecto no se muestra.
+// sinCampo: false la muestra (se puede responder escribiendo «sí», «no»…)
+function elegir(opciones, { clasificar = null, prellenar = null, sinCampo = true } = {}) {
   const g = generacion;
   return cancelable((resolver) => {
     let hecho = false, escribiendo = false;
@@ -621,9 +651,14 @@ function elegir(opciones, { clasificar = null } = {}) {
     const fin = (v) => {
       if (hecho) return;
       hecho = true;
-      detenerEscucha();
+      soltarEsperaMic(); detenerEscucha();
       if (caja) caja.innerHTML = '';
-      if (zona) { const f = zona.querySelector('[data-escribir]'); f.onsubmit = null; f.querySelector('[data-campo]').onfocus = f.querySelector('[data-campo]').oninput = null; }
+      if (zona) {
+        const f = zona.querySelector('[data-escribir]');
+        f.onsubmit = null;
+        f.querySelector('[data-campo]').onfocus = f.querySelector('[data-campo]').oninput = null;
+        f.querySelector('button[type="submit"]').hidden = false;
+      }
       resolver(v);
     };
     // Interpreta lo dicho o escrito
@@ -647,11 +682,19 @@ function elegir(opciones, { clasificar = null } = {}) {
         // En las pantallas con micrófono, el campo de la zona sirve para responder
         const f = zona.querySelector('[data-escribir]');
         const campo = f.querySelector('[data-campo]');
-        campo.value = '';
-        zona.querySelector('[data-escribir-etiqueta]').textContent = 'O escriba su respuesta';
         campo.onfocus = campo.oninput = alEscribir;
-        f.onsubmit = (e) => { e.preventDefault(); const v = campo.value.trim(); if (v) alEnviar(v, campo); };
-      } else {
+        if (prellenar !== null) {
+          // Un solo campo: lo escuchado queda ahí para corregirlo; los botones de abajo lo confirman
+          campo.value = prellenar;
+          zona.querySelector('[data-escribir-etiqueta]').textContent = 'Usted dijo (si algo está mal, corríjalo aquí):';
+          f.querySelector('button[type="submit"]').hidden = true;
+          f.onsubmit = (e) => { e.preventDefault(); if (campo.value.trim()) fin(opciones[0].valor); };
+        } else {
+          campo.value = '';
+          zona.querySelector('[data-escribir-etiqueta]').textContent = 'O escriba su respuesta';
+          f.onsubmit = (e) => { e.preventDefault(); const v = campo.value.trim(); if (v) alEnviar(v, campo); };
+        }
+      } else if (!sinCampo) {
         caja.append(formularioRespuesta('O escriba su respuesta', 'Enviar', alEnviar, alEscribir));
       }
       mostrarControles(caja);
@@ -678,11 +721,11 @@ function clasificarSiNo(t) {
   return null;
 }
 
-function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat', vozSi = [], vozNo = [] } = {}) {
+function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat', vozSi = [], vozNo = [], prellenar = null } = {}) {
   return elegir([
     { texto: si, clase: 'btn-p', icono: iconoSi, valor: true, voz: vozSi },
     { texto: no, clase: 'btn-s', icono: iconoNo, valor: false, voz: vozNo }
-  ], { clasificar: clasificarSiNo });
+  ], { clasificar: clasificarSiNo, prellenar });
 }
 
 /* ---------- Esperar una orden: Listo, Repita, Más lento, No entendí ---------- */
@@ -713,7 +756,7 @@ function esperarOrden() {
     const fin = (orden) => {
       if (hecho) return;
       hecho = true;
-      detenerEscucha();
+      soltarEsperaMic(); detenerEscucha();
       caja.innerHTML = '';
       resolver(orden);
     };
@@ -908,30 +951,32 @@ async function traerGuias() {
 /* =========================================================
    Navegación
    ========================================================= */
+// «Volver» solo en pantallas internas: las que tienen su pestaña arriba no lo necesitan
 const PANTALLAS = {
   bienvenida: { barra: 'landing', volver: false },
   entrar: { barra: 'simple', angosta: true },
   registro: { barra: 'simple', angosta: true },
   perfil: { barra: 'simple' },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true },
-  inicio: { barra: 'app', seccion: 'inicio' },
-  aprender: { barra: 'app', seccion: 'aprender' },
+  inicio: { barra: 'app', seccion: 'inicio', volver: false },
+  aprender: { barra: 'app', seccion: 'aprender', volver: false },
   guia: { barra: 'app', seccion: 'aprender' },
   logro: { barra: 'app', seccion: 'aprender' },
-  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true },
+  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true, volver: false },
   ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sinHistorial: true },
   'guia-creada': { barra: 'app', seccion: 'ensenar' },
   publicada: { barra: 'app', seccion: 'ensenar' },
-  'mi-historia': { barra: 'app', seccion: 'mi-historia' },
+  'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false },
   leccion: { barra: 'app', seccion: 'mi-historia' },
   'mis-guias': { barra: 'app', seccion: 'inicio' },
-  certificados: { barra: 'joven', joven: 'certificados' },
-  jovenes: { barra: 'joven', joven: 'explorar' },
+  certificados: { barra: 'joven', joven: 'certificados', volver: false },
+  jovenes: { barra: 'joven', joven: 'explorar', volver: false },
   'guia-joven': { barra: 'joven', joven: 'explorar' },
   'gracias-joven': { barra: 'joven', joven: 'explorar' },
-  experiencia: { barra: 'joven', joven: 'experiencia' }
+  experiencia: { barra: 'joven', joven: 'experiencia', volver: false }
 };
 
+let pantallaPrevia = null;
 function irA(idPantalla) {
   const base = PANTALLAS[idPantalla] || {};
   const cfg = idPantalla === 'certificados' && usuario
@@ -950,8 +995,9 @@ function irA(idPantalla) {
   document.querySelectorAll('[data-seccion-joven]').forEach(b => b.classList.toggle('on', b.dataset.seccionJoven === cfg.joven));
   const volver = $('#fila-volver');
   volver.hidden = cfg.volver === false;
-  volver.classList.toggle('focus', !!cfg.angosta);
-  volver.classList.toggle('wrap', !cfg.angosta);
+  // Pantalla nueva: la barra de abajo no repite lo que se dijo en la anterior
+  if (idPantalla !== pantallaPrevia) { ultimoTexto = ''; setEstado(null); }
+  pantallaPrevia = idPantalla;
   window.scrollTo({ top: 0, behavior: 'instant' });
   const titulo = document.querySelector(`#${idPantalla} [tabindex="-1"]`);
   if (titulo) titulo.focus({ preventScroll: true });
@@ -970,6 +1016,7 @@ function irAPantalla(id, args = {}) {
 // Detiene voz, micrófono y esperas pendientes
 function cancelarTodo() {
   generacion++;
+  soltarEsperaMic();
   grabando = false;
   clearInterval(relojGrabacion);
   callar();
@@ -1047,7 +1094,9 @@ function manejarError(e) {
   const caja = ponerControles(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
   if (!caja) {
     const sec = document.querySelector('.pantalla:not([hidden])');
-    if (sec) sec.append(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
+    const cajaError = el('<div class="wrap aviso-error-caja"></div>');
+    cajaError.append(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
+    if (sec) sec.append(cajaError);
   }
   hablar('Disculpe, algo no funcionó. No es su culpa. Puede volver al inicio cuando quiera.').catch(() => {});
 }
@@ -1297,6 +1346,52 @@ function limpiarRespuesta(clave, texto) {
   return t;
 }
 
+/* ---------- Comunas de Chile (lista en comunas.js) ---------- */
+const normalComuna = (t) => normal(t).replace(/['’\-]/g, ' ').replace(/\s+/g, ' ').trim();
+const NOMBRES_COMUNA = window.COMUNAS_CHILE
+  ? [...COMUNAS_CHILE.lista.map(c => [normalComuna(c), c]), ...Object.entries(COMUNAS_CHILE.otrosNombres).map(([o, c]) => [normalComuna(o), c])]
+  : [];
+
+function distancia(a, b) {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let previo = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, previo + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previo = t;
+    }
+  }
+  return d[b.length];
+}
+
+// «maipu» → Maipú, «viña» → Viña del Mar, «vivo en puente alto» → Puente Alto, «maipo» → Maipú.
+// Si no se parece a ninguna comuna, null
+function buscarComuna(texto) {
+  const n = normalComuna(texto);
+  if (!n || !NOMBRES_COMUNA.length) return null;
+  const exacta = NOMBRES_COMUNA.find(([k]) => k === n);
+  if (exacta) return exacta[1];
+  const dentro = NOMBRES_COMUNA.filter(([k]) => (' ' + n + ' ').includes(' ' + k + ' ')).sort((a, b) => b[0].length - a[0].length)[0];
+  if (dentro) return dentro[1];
+  let mejor = null, menor = Infinity;
+  for (const [k, c] of NOMBRES_COMUNA) {
+    const d = distancia(n, k);
+    if (d < menor) { menor = d; mejor = c; }
+  }
+  return menor <= Math.max(1, Math.floor(n.length / 4)) ? mejor : null;
+}
+
+// Al escribir la comuna, el navegador sugiere las de la lista
+function listaComunas() {
+  if (!NOMBRES_COMUNA.length || $('#lista-comunas')) return;
+  const dl = document.createElement('datalist');
+  dl.id = 'lista-comunas';
+  dl.innerHTML = COMUNAS_CHILE.lista.map(c => `<option value="${esc(c)}"></option>`).join('');
+  document.body.append(dl);
+}
+
 function pintarPregunta(i) {
   const p = PREGUNTAS_REGISTRO[i];
   $('#reg-num').textContent = `Pregunta ${i + 1} de ${PREGUNTAS_REGISTRO.length}`;
@@ -1311,19 +1406,38 @@ async function preguntarRegistro(i, intro = '') {
   const p = PREGUNTAS_REGISTRO[i];
   pintarPregunta(i);
   limpiarZona(zonaActiva());
+  // En la comuna, al escribir aparece la lista de comunas de Chile
+  const campoZona = zonaActiva()?.querySelector('[data-campo]');
+  if (campoZona) p.clave === 'comuna' ? campoZona.setAttribute('list', 'lista-comunas') : campoZona.removeAttribute('list');
   await hablar(intro + `${p.q} ${p.h}`);
+  let comunaRara = 0;
   while (true) {
     const r = await pedirRespuesta({ etiqueta: 'O escriba su respuesta' });
-    const valor = limpiarRespuesta(p.clave, r.texto);
+    let valor = limpiarRespuesta(p.clave, r.texto);
     if (!valor) { await hablar('Disculpe, no alcancé a entender. Vamos de nuevo.'); continue; }
+    if (p.clave === 'comuna') {
+      const c = buscarComuna(valor);
+      if (c) valor = c;
+      // Una vez se pide de nuevo; si a la segunda tampoco está en la lista, se anota como la dijo
+      else if (!comunaRara++) {
+        limpiarZona(zonaActiva());
+        await hablar(`No encontré la comuna «${valor}». ¿Me la puede decir de nuevo? Si la escribe, le muestro la lista.`);
+        continue;
+      }
+    }
     if (r.escrito) { estadoRegistro.respuestas[p.clave] = valor; return; }
     const z = zonaActiva();
-    if (z) mostrarOido(z, 'Usted dijo:', valor, false);
     const leido = p.clave === 'telefono'
       ? (valor === 'ninguno' ? 'Entendí que no quiere dejar un número.' : `Anoté el número ${valor.slice(3).split('').join(' ')}.`)
       : `Escuché: ${valor}.`;
     await hablar(p.clave === 'clave' ? 'Anoté su palabra clave. ¿Está bien?' : `${leido} ¿Está bien?`);
-    if (await confirmar({ si: 'Sí, está bien', no: 'Repetir' })) { estadoRegistro.respuestas[p.clave] = valor; return; }
+    // Lo escuchado queda en el campo: si la persona lo corrige, vale lo corregido
+    if (await confirmar({ si: 'Sí, está bien', no: 'Repetir', prellenar: valor })) {
+      let corregido = z && limpiarRespuesta(p.clave, z.querySelector('[data-campo]').value);
+      if (corregido && p.clave === 'comuna') corregido = buscarComuna(corregido) || corregido;
+      estadoRegistro.respuestas[p.clave] = corregido || valor;
+      return;
+    }
     limpiarZona(zonaActiva());
     await hablar(`Bueno, de nuevo. ${p.q}`);
   }
@@ -1333,34 +1447,7 @@ async function flujoRegistro(g) {
   for (let i = estadoRegistro.paso; i < PREGUNTAS_REGISTRO.length; i++) {
     await preguntarRegistro(i, i === 0 ? 'Le doy la bienvenida a SABERES. ' : '');
   }
-  const armando = () => {
-    $('#reg-pregunta').textContent = 'Un momento, estoy armando su perfil…';
-    $('#reg-ayuda').textContent = '';
-  };
-  armando();
-  let datos;
-  while (true) {
-    datos = await pensar(post('/api/registro', { respuestas: estadoRegistro.respuestas }));
-    vigente(g);
-    if (datos && !datos.error) break;
-    // El servidor rechazó una respuesta (p. ej. palabra clave repetida): se vuelve a preguntar solo esa
-    const i = PREGUNTAS_REGISTRO.findIndex(p => p.clave === datos?.campo);
-    if (i >= 0) {
-      delete estadoRegistro.respuestas[datos.campo];
-      await preguntarRegistro(i, `${datos.error} `);
-      vigente(g);
-      armando();
-      continue;
-    }
-    // Sus respuestas quedan guardadas: no tiene que contestar todo de nuevo
-    $('#reg-pregunta').textContent = datos?.error || 'No pude crear su perfil.';
-    await hablar(`${$('#reg-pregunta').textContent} Sus respuestas quedaron anotadas.`);
-    const otraVez = await confirmar({ si: 'Intentar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozSi: ['intent', 'de nuevo', 'otra vez'], vozNo: ['volver', 'inicio'] });
-    if (!otraVez) return abrir('bienvenida');
-    armando();
-  }
-  usuario = Object.assign({ oficio: estadoRegistro.respuestas.oficio, sueno: estadoRegistro.respuestas.sueno }, datos);
-  pintarBarraUsuario();
+  // La cuenta se crea recién cuando la persona confirma su perfil: así puede corregir ahí mismo
   irAPantalla('perfil');
   await flujoPerfil(g);
 }
@@ -1368,22 +1455,137 @@ async function flujoRegistro(g) {
 /* =========================================================
    B2 · Su perfil
    ========================================================= */
+// Lo mismo que lee el backend al crear la cuenta (y mock.js)
+function textoPerfil(r) {
+  return [
+    `Así quedó su perfil: ${r.nombre}${r.comuna ? ', de ' + r.comuna : ''}.`,
+    r.oficio && `Se dedicó a ${aUsted(r.oficio.toLowerCase())}`,
+    r.sueno ? `${r.oficio ? 'y' : 'Usted'} soñaba con ${aUsted(r.sueno.toLowerCase())}.` : (r.oficio ? '.' : ''),
+    r.ensenar && `Puede enseñar ${aUsted(r.ensenar)}.`,
+    '¿Está todo bien? Si algo está mal, toque «Cambiar» al lado.'
+  ].filter(Boolean).join(' ').replace(' .', '.');
+}
+
+const DATOS_PERFIL = {
+  nombre: { id: 'perfil-nombre', nombre: 'su nombre', ver: (v) => v },
+  comuna: { id: 'perfil-comuna', nombre: 'su comuna', ver: (v) => v },
+  oficio: { id: 'perfil-oficio', nombre: 'a qué se dedicó', ver: (v) => aUsted(v) },
+  sueno: { id: 'perfil-sueno', nombre: 'su sueño', ver: (v) => aUsted(v) },
+  ensenar: { id: 'perfil-ensena', nombre: 'lo que puede enseñar', ver: (v) => aUsted(mayus(v)) }
+};
+
+function pintarPerfil(r) {
+  $('#perfil-retrato').innerHTML = avatar({ nombre: r.nombre }, 180);
+  for (const [clave, d] of Object.entries(DATOS_PERFIL)) {
+    const caja = document.querySelector(`#perfil [data-dato="${clave}"]`);
+    caja.querySelector('.editar-dato')?.remove();
+    const valor = $('#' + d.id);
+    valor.hidden = false;
+    caja.querySelector('[data-editar]').hidden = false;
+    valor.textContent = d.ver(r[clave] || '') || '—';
+  }
+}
+
+// «Cambiar»: el dato se vuelve un campo ahí mismo, con «Guardar» y «Cancelar»
+function editarDatoPerfil(r, clave) {
+  const d = DATOS_PERFIL[clave];
+  const caja = document.querySelector(`#perfil [data-dato="${clave}"]`);
+  if (!d || !caja || caja.querySelector('.editar-dato')) return;
+  pintarPerfil(r);   // solo un dato a la vez
+  const valor = $('#' + d.id);
+  const botonCambiar = caja.querySelector('[data-editar]');
+  valor.hidden = true;
+  botonCambiar.hidden = true;
+  const id = 'editar-' + clave;
+  const f = el(`<form class="editar-dato">
+    <label for="${id}" style="font-weight: 700; font-size: .85em">Escriba ${esc(d.nombre)}:</label>
+    <input id="${id}" class="field" type="text" autocomplete="off" ${clave === 'comuna' ? 'list="lista-comunas"' : ''}>
+    <p class="aviso" role="alert" hidden></p>
+    <div class="fila-botones">
+      <button type="submit" class="btn btn-p btn-md">${icono('check', 24)}<span>Guardar</span></button>
+      <button type="button" class="btn btn-s btn-md" data-cancelar>${icono('x', 24)}<span>Cancelar</span></button>
+    </div></form>`);
+  const campo = f.querySelector('input');
+  const aviso = f.querySelector('.aviso');
+  campo.value = r[clave] || '';
+  const cerrar = () => { pintarPerfil(r); botonCambiar.focus(); };
+  f.querySelector('[data-cancelar]').addEventListener('click', cerrar);
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let v = limpiarRespuesta(clave, campo.value);
+    if (!v) { aviso.hidden = false; aviso.textContent = 'Escriba algo, por favor, o toque «Cancelar».'; campo.focus(); return; }
+    if (clave === 'comuna') {
+      const c = buscarComuna(v);
+      if (!c) { aviso.hidden = false; aviso.textContent = `No encontré la comuna «${v}». Elija una de la lista que aparece al escribir.`; campo.focus(); return; }
+      v = c;
+    }
+    r[clave] = v;
+    cerrar();
+    hablar(`Listo, cambié ${d.nombre}: ${d.ver(v)}.`);
+  });
+  caja.insertBefore(f, botonCambiar);
+  campo.focus();
+  campo.select();
+}
+
+// «Cambiar la comuna», «corregir mi nombre»… por voz
+function datoDicho(t) {
+  const n = normal(t);
+  if (!/\b(cambi|corregi|corrij|arregl|esta mal|no es)/.test(n)) return null;
+  if (/\bnombre|llamo\b/.test(n)) return 'editar:nombre';
+  if (/\bcomuna|vivo\b/.test(n)) return 'editar:comuna';
+  if (/\b(dedic|oficio|trabaj)/.test(n)) return 'editar:oficio';
+  if (/\bsue(n|ñ)o/.test(n)) return 'editar:sueno';
+  if (/\bensen/.test(n)) return 'editar:ensenar';
+  return 'editar:';
+}
+
 async function flujoPerfil(g) {
-  if (!requiereUsuario()) return;
-  const u = usuario;
-  $('#perfil-retrato').innerHTML = avatar(u, 180);
-  $('#perfil-nombre').textContent = u.nombre;
-  $('#perfil-comuna').textContent = u.comuna || '—';
-  // Bajo «Se dedicó a» y «Su sueño»: en «usted» («Tener su propio restaurante»)
-  $('#perfil-oficio').textContent = aUsted(u.oficio) || '—';
-  $('#perfil-sueno').textContent = aUsted(u.sueno) || '—';
-  $('#perfil-ensena').textContent = aUsted(mayus((u.saberes || []).join(', '))) || '—';
-  await hablar(u.bienvenida || `Así quedó su perfil: ${u.nombre}${u.comuna ? ', de ' + u.comuna : ''}. ¿Está todo bien?`);
-  const ok = await confirmar({ si: 'Todo correcto', no: 'Corregir', iconoNo: 'edit', vozSi: ['correcto', 'todo bien'], vozNo: ['corregir', 'cambiar'] });
-  if (!ok) {
-    estadoRegistro.paso = 0;
-    irAPantalla('registro');
-    return flujoRegistro(g);
+  const r = estadoRegistro.respuestas;
+  // Sin respuestas (menú de demo o una cuenta que ya existe): se muestra la cuenta
+  const yaCreada = !r.nombre;
+  if (yaCreada) {
+    if (!requiereUsuario()) return;
+    Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
+  }
+  listaComunas();
+  pintarPerfil(r);
+  document.querySelectorAll('#perfil [data-editar]').forEach(b => { b.onclick = () => editarDatoPerfil(r, b.dataset.editar); });
+  await hablar(textoPerfil(r));
+  while (true) {
+    // Solo «Todo correcto» (sin campo para escribir: aquí no aporta). Corregir es con «Cambiar» en cada dato
+    const v = await elegir([{ texto: 'Todo correcto', clase: 'btn-p', icono: 'check', valor: true, voz: ['correcto', 'todo bien', 'esta bien'] }],
+      { clasificar: (t) => datoDicho(t) || (clasificarSiNo(t) === true ? true : null), sinCampo: true });
+    vigente(g);
+    if (typeof v === 'string') {
+      const clave = v.slice('editar:'.length);
+      if (clave) editarDatoPerfil(r, clave);
+      else await hablar('Toque «Cambiar» al lado de lo que quiere corregir.');
+      continue;
+    }
+    // Si quedó un dato a medio cambiar, vale lo que ya está guardado
+    pintarPerfil(r);
+    if (yaCreada) break;
+    const datos = await pensar(post('/api/registro', { respuestas: r }));
+    vigente(g);
+    if (datos && !datos.error) {
+      usuario = Object.assign({ oficio: r.oficio, sueno: r.sueno }, datos);
+      pintarBarraUsuario();
+      break;
+    }
+    // El servidor rechazó una respuesta (p. ej. palabra clave repetida): se vuelve a preguntar solo esa
+    const i = PREGUNTAS_REGISTRO.findIndex(p => p.clave === datos?.campo);
+    if (i >= 0) {
+      delete r[datos.campo];
+      irAPantalla('registro');
+      await preguntarRegistro(i, `${datos.error} `);
+      vigente(g);
+      irAPantalla('perfil');
+      pintarPerfil(r);
+      continue;
+    }
+    // Sus respuestas quedan guardadas: no tiene que contestar todo de nuevo
+    await hablar(`${datos?.error || 'No pude crear su perfil.'} Sus respuestas quedaron anotadas. Toque «Todo correcto» para intentarlo de nuevo.`);
   }
   irAPantalla('transicion');
   await flujoTransicion(g);
@@ -1433,12 +1635,17 @@ async function flujoTransicion(g) {
   if (!requiereUsuario()) return;
   const sec = $('#transicion');
   const verbo = aUsted(fraseSueno(usuario.sueno));
-  const titulo = `${primerNombre(usuario.nombre)}, nunca es tarde para ${verbo || 'cumplir un sueño'}.`;
-  $('#bt-titulo').textContent = titulo;
+  const sueno = verbo || 'cumplir un sueño';
+  const titulo = `${primerNombre(usuario.nombre)}, nunca es tarde para ${sueno}.`;
+  // El sueño, en otro color
+  $('#bt-titulo').innerHTML = `${esc(primerNombre(usuario.nombre))}, nunca es tarde para <span class="bt-sueno">${esc(sueno)}</span>.`;
   $('#bt-ilus').innerHTML = ilustracion('pizarra', temaPizarra());
   lanzarConfeti(sec);
+  // La cuenta ya existe: el registro queda cerrado
+  estadoRegistro = { paso: 0, respuestas: {} };
   await hablar(`${titulo} Aquí puede enseñar desde hoy.`);
-  await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-w', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }]);
+  // Solo el botón (y la voz): escribir aquí no aporta
+  await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-w', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }], { sinCampo: true });
   irAPantalla('inicio');
   await flujoInicio(g);
 }
@@ -1496,7 +1703,7 @@ function escucharBarraInicio() {
   const mic = $('#c-mic'), linea = $('#c-voz-linea'), form = $('#c-escribir'), campo = $('#c-in');
   return cancelable((resolver) => {
     let hecho = false, intento = 0;
-    const fin = (t) => { if (hecho) return; hecho = true; intento++; detenerEscucha(); mic.onclick = form.onsubmit = campo.onfocus = campo.oninput = null; resolver(t); };
+    const fin = (t) => { if (hecho) return; hecho = true; intento++; soltarEsperaMic(); detenerEscucha(); mic.onclick = form.onsubmit = campo.onfocus = campo.oninput = null; resolver(t); };
     const pausarVoz = () => {
       if (!mic.classList.contains('listening')) return;
       intento++;
@@ -1508,25 +1715,33 @@ function escucharBarraInicio() {
       if (hecho || g !== generacion || !micOk) return;
       const yo = ++intento;
       micEstado(mic, 'listening');
-      linea.textContent = 'La escucho…';
+      linea.textContent = 'La escucho… (toque el micrófono para terminar)';
+      campo.value = '';
       try {
-        const t = await escuchar({ onParcial: p => { if (yo === intento) linea.textContent = `La escucho… «${p}»`; } });
+        const t = await escuchar({ onParcial: p => { if (yo === intento) campo.value = p; } });
         if (hecho || yo !== intento) return;
         micEstado(mic, 'done');
-        linea.textContent = `«${t}». ¡Vamos!`;
+        campo.value = t;
+        linea.textContent = '¡Vamos!';
         fin(t);
       } catch (e) {
         if (hecho || yo !== intento) return;
         micEstado(mic, 'idle');
-        linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí abajo.';
+        campo.value = '';
+        linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí.';
       }
     };
-    mic.onclick = () => { if (!mic.classList.contains('listening')) oir(); };
+    // Tocarlo mientras escucha lo detiene (si alcanzó a oír algo, eso vale)
+    mic.onclick = () => {
+      if (!mic.classList.contains('listening')) return oir();
+      if (reconActual) reconActual.stop();
+      else { intento++; soltarEsperaMic(); micEstado(mic, 'idle'); linea.textContent = 'O dígame qué quiere hacer'; }
+    };
     campo.onfocus = campo.oninput = pausarVoz;
     form.onsubmit = (e) => { e.preventDefault(); const v = campo.value.trim(); if (v) fin(v); else campo.focus(); };
     campo.value = '';
     micEstado(mic, 'idle');
-    linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí abajo.';
+    linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí.';
     if (micOk && VOZ_AUTO) oir();
   });
 }
@@ -1555,7 +1770,6 @@ async function flujoInicio(g) {
   // Su sueño
   const sueno = aUsted(fraseSueno(usuario.sueno) || (usuario.sueno ? usuario.sueno.toLowerCase() : ''));
   $('#c-sueno-titulo').textContent = sueno ? `Su sueño: ${sueno}` : 'Su camino';
-  $('#c-sueno-sub').textContent = sueno ? `Su camino para ${aUsted(fraseSueno(usuario.sueno)) || 'cumplirlo'}.` : 'Su camino en SABERES.';
   $('#c-sueno-pasos').textContent = `${logrados} de 5 pasos logrados`;
   $('#c-sueno-barra').style.width = (logrados / 5 * 100) + '%';
   $('#c-sueno-barra-caja').setAttribute('aria-label', `Progreso: ${logrados} de 5 pasos`);
@@ -1582,8 +1796,8 @@ async function flujoAprender(g, args = {}) {
   sug.innerHTML = '';
   guias.slice().sort((a, b) => (b.aprendieron || 0) - (a.aprendieron || 0)).slice(0, 4).forEach(guia => {
     const c = cat(guia);
-    const b = el(`<button type="button" class="tile" style="flex-direction: column; gap: 14px; padding: 22px; min-height: 190px; box-shadow: none">
-        <span class="icono-caja" style="width: 72px; height: 72px; border-radius: 20px; background: ${c.bg}; color: ${c.fg}">${icono(iconoGuia(guia), 40)}</span>
+    const b = el(`<button type="button" class="tile" style="flex-direction: column; gap: 14px; padding: 22px; min-height: 0">
+        <span class="icono-caja" style="width: 64px; height: 64px; border-radius: 18px; background: ${c.bg}; color: ${c.fg}">${icono(iconoGuia(guia), 36)}</span>
         <span style="font-weight: 700; font-size: 1em; line-height: 1.2">${esc(guia.titulo)}</span>
       </button>`);
     b.addEventListener('click', () => abrir('guia', { guia }));
@@ -1796,14 +2010,14 @@ async function flujoLogro(g, guia) {
 // trasFalla: se vuelve aquí después de una subida que falló (sin repetir la introducción ni borrar lo escrito)
 async function flujoEnsenar(g, { trasFalla = false } = {}) {
   if (!requiereUsuario()) return;
-  const tema = (usuario.saberes || [])[0];
-  $('#e1-tema').textContent = tema ? `Enseñar · ${mayus(tema)}` : 'Enseñar';
+  // Puede enseñar lo que quiera: no se da por hecho el tema que dijo al registrarse
+  $('#e1-tema').textContent = 'Enseñar lo que usted sabe';
   $('#e1-tiempo').textContent = '00:00';
   $('#e1-estado').textContent = 'Listo para grabar';
   if (!trasFalla) $('#transcripcion').value = '';
   $('#btn-terminar').disabled = !normal($('#transcripcion').value);
   micEstado($('#e1-mic'), 'idle');
-  if (!trasFalla) await hablar('Cuénteme cómo lo hace, como si se lo explicara a un nieto. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
+  if (!trasFalla) await hablar('Cuénteme qué quiere enseñar y cómo se hace, como si se lo explicara a un nieto. Puede ser cualquier cosa que sepa hacer. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
   const relato = await grabarHastaQueToque();
   if (normal(relato).split(' ').filter(Boolean).length < 4) {
     await hablar('No alcancé a escuchar lo suficiente. Probemos otra vez, con calma.');
@@ -2082,7 +2296,7 @@ async function flujoMiHistoria(g) {
   // Si ya grabó una lección, no se le pide «grabar una lección» como si faltara
   $('#f1-sig-titulo').textContent = usuario.leccion ? 'Grabar otra lección de vida' : 'Grabar una lección de vida';
   $('#f1-sig-boton').textContent = usuario.leccion ? 'Grabar otra lección' : 'Grabar mi lección';
-  await hablar(`${$('#f1-titulo').textContent} Ya logró ${logrados} de 5 pasos.`);
+  await hablar(`${$('#f1-titulo').textContent} ${logrados ? `Ya logró ${logrados} de 5 pasos.` : 'Su camino empieza con el primer paso.'}`);
 }
 
 /* =========================================================
@@ -2228,13 +2442,18 @@ async function flujoCertificados(g) {
   lista.innerHTML = '';
   $('#certificados-resumen').textContent = certificados.length
     ? `${certificados.length === 1 ? 'Tiene 1 certificado' : `Tiene ${certificados.length} certificados`}. Puede descargarlos cuando quiera.`
-    : 'Aquí aparecerán automáticamente los cursos que complete.';
+    : 'Cada guía que termine le da un certificado con su nombre.';
 
   if (!certificados.length) {
-    const vacio = el(`<div class="card" style="grid-column: 1 / -1; padding: 36px; display: flex; gap: 22px; align-items: center; flex-wrap: wrap">
-        <span class="icono-caja" style="background: #E6EEDC; color: #3F5A24">${icono('book', 48)}</span>
-        <div style="flex: 1 1 300px"><h2 style="font-size: 1.35em">Todavía no tiene certificados</h2><p style="margin-top: 6px">Complete todos los pasos de una guía y su certificado quedará guardado aquí.</p></div>
-        <button type="button" class="btn btn-p btn-md">Explorar cursos</button>
+    const vacio = el(`<div class="card cert-vacio">
+        <span class="cert-vacio-ico" aria-hidden="true">${icono('award', 64)}</span>
+        <h2>Todavía no tiene certificados</h2>
+        <ol class="cert-vacio-pasos">
+          <li><span>1</span>Elija algo que quiera aprender.</li>
+          <li><span>2</span>Siga los pasos hasta el final.</li>
+          <li><span>3</span>Su certificado aparece aquí, listo para guardar o imprimir.</li>
+        </ol>
+        <button type="button" class="btn btn-p">${icono('book', 28)}<span>Elegir algo para aprender</span></button>
       </div>`);
     vacio.querySelector('button').addEventListener('click', () => abrir(usuario ? 'aprender' : 'jovenes'));
     lista.append(vacio);
@@ -2754,6 +2973,7 @@ function init() {
     if (t) { hablar(t, { forzar: true }).catch(() => {}); b.classList.add('on'); }
   });
   hacerParlantesTocables();
+  seguirAltoLectura();
   document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => ponerTamano(Number(b.dataset.fs))));
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
