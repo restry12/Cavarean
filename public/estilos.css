@@ -1241,3 +1241,26 @@ body[data-barra="app"] .nav-app { padding: 5px; gap: 2px; }
   .sb .nav-joven { flex-wrap: nowrap; }
   .sb .nav-joven .navlink { white-space: nowrap; }
 }
+
+/* ---------- Recorrido automático («Ver cómo funciona», replay.js) ---------- */
+.recorrido { position: fixed; z-index: 95; right: 20px; top: calc(var(--alto-barra, 150px) + 16px); width: min(440px, calc(100vw - 40px)); background: #FFF8EE; color: #2B1D14; border: 3px solid #2B1D14; border-radius: 22px; padding: 18px 22px 20px; box-shadow: 0 24px 50px -20px rgba(43, 29, 20, .55); font-size: 18px; }
+.recorrido-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.recorrido-cuenta { font-weight: 700; font-size: 16px; color: #8E3717; }
+.sb .recorrido-x { min-height: 44px; padding: 0 14px; border-radius: 12px; background: transparent; border: 2px solid #D9C3A5; color: #2B1D14; font-weight: 700; font-size: 16px; font-family: inherit; cursor: pointer; }
+.sb .recorrido-x:hover { background: #FCEBD9; }
+.recorrido-barra { height: 6px; border-radius: 3px; background: #EFDCC2; overflow: hidden; margin: 12px 0 14px; }
+.recorrido-barra i { display: block; height: 100%; width: 0; background: #A9461F; border-radius: 3px; }
+.recorrido-titulo { font-weight: 700; font-size: 24px; line-height: 1.2; }
+.recorrido-texto { font-size: 18px; line-height: 1.4; margin-top: 6px; color: #4A382B; }
+.recorrido-botones { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.recorrido.fin { border-color: #A9461F; }
+.lp-recorrido { margin-top: 6px; }
+@media (max-width: 700px) {
+  .recorrido { top: auto; right: 10px; left: 10px; width: auto; bottom: calc(var(--alto-lectura, 0px) + 10px); padding: 14px 16px 16px; }
+  .recorrido-titulo { font-size: 20px; }
+  .recorrido-texto { font-size: 16px; }
+}
+.recorrido.abajo { top: auto; right: auto; left: 20px; bottom: calc(var(--alto-lectura, 0px) + 20px); }
+@media (max-width: 700px) { .recorrido.abajo { left: 10px; right: 10px; bottom: calc(var(--alto-lectura, 0px) + 10px); } }
+.sb .recorrido-botones .btn { flex: 1 1 0; width: auto; min-width: 0; min-height: 48px; }
+.sb .lp-recorrido { width: auto; }

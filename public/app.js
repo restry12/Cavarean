@@ -16,7 +16,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const ERRORES_MIC = ['not-allowed', 'service-not-allowed', 'audio-capture', 'network'];
 let micOk = !!SR;
 const PARAMS = new URLSearchParams(location.search);
-let modoMock = PARAMS.get('mock') === '1';
+let modoMock = PARAMS.get('mock') === '1' || PARAMS.get('recorrido') === '1';   // el recorrido siempre es simulado
 // Menú de demo (tecla D): solo con ?demo=1, para que nadie lo abra por accidente en un centro
 const MODO_DEMO = PARAMS.get('demo') === '1';
 let generacion = 0;        // sube cada vez que se cancela todo
@@ -3273,6 +3273,9 @@ function init() {
   });
   $('#btn-volver').addEventListener('click', volver);
   $('#antes').addEventListener('click', (e) => { if (e.target.id === 'antes') $('#antes').close(); });
+  // «Ahora no» cierra el aviso. Antes era un submit del <form method="dialog">, pero el
+  // preventDefault de todos los submit (arriba) impedía que el diálogo se cerrara.
+  $('#antes-no').addEventListener('click', () => $('#antes').close());
   // Apretar SABERES siempre lleva al comienzo de la portada
   const irAPortada = () => {
     if (pantallaActual && pantallaActual.id === 'bienvenida') {
