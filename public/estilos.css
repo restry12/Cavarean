@@ -1264,3 +1264,67 @@ body[data-barra="app"] .nav-app { padding: 5px; gap: 2px; }
 @media (max-width: 700px) { .recorrido.abajo { left: 10px; right: 10px; bottom: calc(var(--alto-lectura, 0px) + 10px); } }
 .sb .recorrido-botones .btn { flex: 1 1 0; width: auto; min-width: 0; min-height: 48px; }
 .sb .lp-recorrido { width: auto; }
+
+/* Foco del recorrido: oscurece todo menos lo importante, y un dedo muestra qué se toca */
+.rec-foco { position: fixed; z-index: 90; pointer-events: none; border-radius: 22px; border: 4px solid #E3A72F; box-shadow: 0 0 0 200vmax rgba(43, 29, 20, .42); }
+.rec-foco::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 4px solid #E3A72F; animation: rec-latido 1.6s ease-out infinite; }
+.rec-foco-llega { animation: rec-llega .45s ease-out; }
+@keyframes rec-llega { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+@keyframes rec-latido { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.06); } }
+.rec-dedo { position: fixed; z-index: 92; pointer-events: none; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255, 248, 238, .55); border: 4px solid #FFF8EE; box-shadow: 0 6px 18px rgba(43, 29, 20, .45), inset 0 0 0 3px #A9461F; transition: left .6s cubic-bezier(.3, .7, .3, 1), top .6s cubic-bezier(.3, .7, .3, 1); }
+.rec-dedo.toca { animation: rec-toca .45s ease-out; }
+.rec-dedo.toca::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid #E3A72F; animation: rec-onda .6s ease-out forwards; }
+@keyframes rec-toca { 40% { transform: scale(.78); } 100% { transform: scale(1); } }
+@keyframes rec-onda { from { opacity: 1; transform: scale(.8); } to { opacity: 0; transform: scale(2.1); } }
+.rec-tocado { transform: scale(.97); transition: transform .15s; }
+.recorrido-textos.rec-entra { animation: rec-texto .4s ease-out; }
+@keyframes rec-texto { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.recorrido { transition: top .35s, bottom .35s, left .35s, right .35s; }
+@media (prefers-reduced-motion: reduce) {
+  .rec-foco::after, .rec-foco-llega, .rec-dedo.toca, .rec-dedo.toca::after, .recorrido-textos.rec-entra { animation: none; }
+  .rec-dedo, .recorrido { transition: none; }
+}
+
+/* Recorrido en el celular y en pantallas chicas */
+/* La tarjeta del recorrido ya explica cada paso: los subtítulos sobran y tapaban media pantalla */
+body.en-recorrido .lectura { display: none !important; }
+body.en-recorrido { --alto-lectura: 0px; }
+body.en-recorrido #app { padding-bottom: var(--alto-recorrido, 0px); }
+@media (max-width: 700px) {
+  .recorrido { padding: 12px 14px 14px; border-radius: 18px; }
+  .recorrido-cuenta { font-size: 15px; }
+  .sb .recorrido-x { min-height: 40px; padding: 0 12px; font-size: 15px; }
+  .recorrido-barra { margin: 8px 0 10px; }
+  .recorrido-titulo { font-size: 19px; }
+  .recorrido-texto { font-size: 15px; margin-top: 4px; }
+  .recorrido-botones { margin-top: 12px; gap: 8px; }
+  .sb .recorrido-botones .btn { min-height: 46px; }
+  .recorrido.arriba-movil { top: 10px; bottom: auto; }
+}
+/* Pantallas bajas (celular de lado): la tarjeta pasa a ser una franja abajo, sin la descripción */
+@media (max-height: 560px) {
+  .recorrido, .recorrido.abajo { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; padding: 8px 12px 10px; border-radius: 14px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cabeza botones" "textos botones" "barra barra"; column-gap: 14px; align-items: center; }
+  .recorrido.arriba-movil { top: 8px; bottom: auto; }
+  .recorrido-cabeza { grid-area: cabeza; }
+  .recorrido-textos { grid-area: textos; }
+  .recorrido-barra { grid-area: barra; margin: 6px 0 0; }
+  .recorrido-botones { grid-area: botones; margin: 0; flex-wrap: nowrap; }
+  .recorrido-cuenta { font-size: 14px; }
+  .recorrido-titulo { font-size: 17px; }
+  .recorrido-texto { display: none; }
+  .sb .recorrido-x { min-height: 36px; padding: 0 10px; font-size: 14px; }
+  .sb .recorrido-botones .btn { flex: none; min-height: 44px; padding: 0 16px; }
+}
+
+/* Barra «Aprender» en tablet (761–1100 px): en una sola fila no cabía y «Escuchar» y «Quiero enseñar»
+   quedaban fuera de la pantalla. El menú baja a una segunda línea, igual que en el celular. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  #barra-joven .barra-principal { flex-wrap: wrap; }
+  .sb .nav-joven { order: 5; margin-left: 0; }
+}
+/* Tablet vertical: la tarjeta del recorrido abajo y centrada (en una esquina tapaba el buscador y los botones anchos) */
+@media (min-width: 701px) and (max-width: 1100px) and (orientation: portrait) and (min-height: 561px) {
+  .recorrido, .recorrido.abajo { top: auto; left: 0; right: 0; margin: 0 auto; width: min(560px, calc(100% - 32px)); bottom: calc(var(--alto-lectura, 0px) + 16px); }
+  .recorrido.arriba-movil { top: 16px; bottom: auto; }
+}

@@ -343,7 +343,9 @@
 
   // ---------- Utilidades ----------
   const copia = (x) => JSON.parse(JSON.stringify(x));
-  const demora = () => new Promise(r => setTimeout(r, 500 + Math.random() * 500));
+  // El recorrido automático pone `rapido`: ahí la espera solo haría que cada paso se viera trabado
+  let rapido = false;
+  const demora = () => (rapido ? Promise.resolve() : new Promise(r => setTimeout(r, 500 + Math.random() * 500)));
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   const mayus = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -648,6 +650,7 @@
 
   window.MOCK = {
     api, descartar, armarLeccion,
+    sinDemora: (si = true) => { rapido = !!si; },
     lecciones: () => copia(LECCIONES),
     agregarLeccion: (l) => LECCIONES.unshift(Object.assign({ nueva: true, minutos: '3 min' }, l)),
     gracias: (autorId) => copia(GRACIAS.filter(g => g.autorId === autorId)),
