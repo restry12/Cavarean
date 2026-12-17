@@ -681,7 +681,8 @@ function formularioRespuesta(etiqueta, textoBoton, alEnviar, alEscribir) {
 // prellenar: el campo de la zona muestra ese texto para corregirlo; Enter (o «Sí») lo confirma
 // Con botones, la casilla «O escriba su respuesta» no aporta (y confunde): por defecto no se muestra.
 // sinCampo: false la muestra (se puede responder escribiendo «sí», «no»…)
-function elegir(opciones, { clasificar = null, prellenar = null, sinCampo = true } = {}) {
+// aviso: un error que queda escrito sobre los botones (no solo dicho en voz alta)
+function elegir(opciones, { clasificar = null, prellenar = null, sinCampo = true, aviso = '' } = {}) {
   const g = generacion;
   return cancelable((resolver) => {
     let hecho = false, escribiendo = false;
@@ -715,6 +716,7 @@ function elegir(opciones, { clasificar = null, prellenar = null, sinCampo = true
     const zona = caja && caja.closest('.zona-voz');
     if (caja) {
       caja.innerHTML = '';
+      if (aviso) caja.append(el(`<div class="aviso-error" role="alert"><p>${esc(aviso)}</p></div>`));
       opciones.forEach(o => caja.append(boton(o.texto, o.clase, () => fin(o.valor), o.icono, o.despues)));
       if (zona) {
         // En las pantallas con micrófono, el campo de la zona sirve para responder
@@ -760,11 +762,11 @@ function clasificarSiNo(t) {
   return null;
 }
 
-function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat', vozSi = [], vozNo = [], prellenar = null } = {}) {
+function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat', vozSi = [], vozNo = [], prellenar = null, aviso = '' } = {}) {
   return elegir([
     { texto: si, clase: 'btn-p', icono: iconoSi, valor: true, voz: vozSi },
     { texto: no, clase: 'btn-s', icono: iconoNo, valor: false, voz: vozNo }
-  ], { clasificar: clasificarSiNo, prellenar });
+  ], { clasificar: clasificarSiNo, prellenar, aviso });
 }
 
 /* ---------- Esperar una orden: Listo, Repita, Más lento, No entendí ---------- */
@@ -904,9 +906,9 @@ function grabarHastaQueToque() {
       resolver(t);
     };
 
-    caja.value = '';
+    // Lo que ya estaba escrito se conserva (flujoEnsenar decide si parte en blanco)
     caja.readOnly = false;
-    btnT.disabled = true;
+    btnT.disabled = !caja.value.trim();
     $('#ensenar-aviso-mic').hidden = micOk;
     pintarTiempo();
     pintarEstado();
@@ -1138,7 +1140,7 @@ const ENTRADAS = {
   aprender: (g, a) => flujoAprender(g, a),
   guia: (g, a) => correrGuia(g, a.guia),
   logro: (g, a) => flujoLogro(g, a.guia),
-  ensenar: (g) => flujoEnsenar(g),
+  ensenar: (g, a) => flujoEnsenar(g, a),
   ordenando: (g, a) => flujoOrdenando(g, a),
   'guia-creada': (g, a) => flujoGuiaCreada(g, a),
   publicada: (g, a) => flujoPublicada(g, a),
@@ -2333,20 +2335,26 @@ async function flujoLogro(g, guia) {
    E1 · Enseñar (grabar)
    ========================================================= */
 // trasFalla: se vuelve aquí después de una subida que falló (sin repetir la introducción ni borrar lo escrito)
-async function flujoEnsenar(g, { trasFalla = false } = {}) {
+// relato: lo que ya contó (para corregirlo o grabar de nuevo sin perderlo) · aviso: queda escrito arriba del botón
+async function flujoEnsenar(g, { trasFalla = false, relato: previo = null, aviso = '' } = {}) {
   if (!requiereUsuario()) return;
   // Puede enseñar lo que quiera: no se da por hecho el tema que dijo al registrarse
   $('#e1-tema').textContent = 'Enseñar lo que usted sabe';
   $('#e1-tiempo').textContent = '00:00';
   $('#e1-estado').textContent = 'Listo para grabar';
-  if (!trasFalla) $('#transcripcion').value = '';
+  if (previo !== null) $('#transcripcion').value = previo;
+  else if (!trasFalla) $('#transcripcion').value = '';
   $('#btn-terminar').disabled = !normal($('#transcripcion').value);
+  $('#e1-aviso').hidden = !aviso;
+  $('#e1-aviso').textContent = aviso;
   micEstado($('#e1-mic'), 'idle');
-  if (!trasFalla) await hablar('Cuénteme qué quiere enseñar y cómo se hace, como si se lo explicara a un nieto. Puede ser cualquier cosa que sepa hacer. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
+  if (aviso) await hablar(aviso);
+  else if (!trasFalla && previo === null) await hablar('Cuénteme qué quiere enseñar y cómo se hace, como si se lo explicara a un nieto. Puede ser cualquier cosa que sepa hacer. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
   const relato = await grabarHastaQueToque();
+  $('#e1-aviso').hidden = true;
   if (normal(relato).split(' ').filter(Boolean).length < 4) {
-    await hablar('No alcancé a escuchar lo suficiente. Probemos otra vez, con calma.');
-    return flujoEnsenar(g);
+    // Lo escrito se conserva: solo falta contar un poco más
+    return flujoEnsenar(g, { relato, aviso: 'No alcancé a escuchar lo suficiente. Cuente un poco más (cómo se hace, paso a paso) y toque «Terminé».' });
   }
   irAPantalla('ordenando', { relato });
   await flujoOrdenando(g, { relato });
@@ -2453,12 +2461,14 @@ async function flujoOrdenando(g, { relato }) {
   await pausa(500);
   vigente(g);
   if (!guia || guia.error || !Array.isArray(guia.pasos)) {
-    await hablar('Disculpe, no pude ordenar su guía esta vez. No es su culpa. ¿Probamos de nuevo?');
-    const otraVez = await confirmar({ si: 'Sí, grabar de nuevo', no: volverA('inicio'), iconoNo: 'home', vozNo: ['volver', 'inicio'] });
-    return abrir(otraVez ? 'ensenar' : 'inicio');
+    const aviso = `${guia?.error || 'No pude ordenar su guía esta vez.'} No es su culpa: lo que contó no se perdió.`;
+    await hablar(`Disculpe. ${aviso} ¿Probamos de nuevo?`);
+    const otraVez = await confirmar({ si: 'Sí, grabar de nuevo', no: volverA('inicio'), iconoNo: 'home', vozNo: ['volver', 'inicio'], aviso });
+    // «Grabar de nuevo» vuelve con lo que contó: puede seguir, corregir o mandarlo otra vez
+    return otraVez ? abrir('ensenar', { relato }) : abrir('inicio');
   }
-  irAPantalla('guia-creada', { guia, nueva: true });
-  await flujoGuiaCreada(g, { guia, nueva: true });
+  irAPantalla('guia-creada', { guia, nueva: true, relato });
+  await flujoGuiaCreada(g, { guia, nueva: true, relato });
 }
 
 /* =========================================================
@@ -2521,7 +2531,8 @@ function textoGuiaCompleta(guia) {
     + (guia.pasos || []).map((p, i) => `Paso ${i + 1}: ${p}`).join(' ');
 }
 
-async function flujoGuiaCreada(g, { guia, nueva }) {
+// relato: lo que contó la persona, para «Corregir lo que dije» sin empezar de cero
+async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
   if (!requiereUsuario()) return;
   pintarGuiaCreada(guia);
   await hablar(guia.resumen_voz || `Esta es su guía: ${guia.titulo}.`);
@@ -2530,24 +2541,29 @@ async function flujoGuiaCreada(g, { guia, nueva }) {
     await hablar('Como su guía habla de un tema delicado, una persona del equipo la va a revisar antes de publicarla. Es solo para cuidar a quienes la lean. Muchas gracias por su paciencia.');
   }
   await hablar('¿La publico así? Si está bien, toque «Publicar mi guía».');
+  let aviso = '';
   while (true) {
     const v = await elegir([
       { texto: 'Publicar mi guía', clase: 'btn-p', icono: 'send', valor: 'publicar', voz: ['publica', 'si', 'esta bien', 'asi esta bien', 'dale'] },
       { texto: 'Escucharla', clase: 'btn-s', icono: 'speaker', valor: 'escuchar', voz: ['escuch', 'leer', 'leela'] },
-      { texto: 'Cambiar algo', clase: 'btn-s', icono: 'edit', valor: 'cambiar', voz: ['cambi', 'corrig', 'no'] }
-    ]);
+      // Un «no» suelto no borra la guía: hay que pedir corregir
+      { texto: 'Corregir lo que dije', clase: 'btn-s', icono: 'edit', valor: 'corregir', voz: ['corregir', 'corrig', 'cambiar algo', 'cambiar lo que'] }
+    ], { aviso });
+    aviso = '';
     if (v === 'escuchar') { await hablar(textoGuiaCompleta(guia)); continue; }
-    if (v === 'cambiar') {
+    if (v === 'corregir') {
       if (nueva) await post('/api/descartar', { id: guia.id });
       vigente(g);
-      await hablar('Bueno, grabemos de nuevo. Tómese su tiempo.');
-      return abrir('ensenar');
+      return abrir('ensenar', relato
+        ? { relato, aviso: 'Aquí está lo que me contó. Corrija o agregue lo que quiera y toque «Terminé».' }
+        : { aviso: 'Cuénteme de nuevo, con calma, y toque «Terminé» cuando acabe.' });
     }
     if (nueva) {
       const r = await pensar(post('/api/publicar', { id: guia.id }));
       vigente(g);
       if (!r || r.error) {
-        await hablar(`${r?.error || 'No pude publicar su guía.'} Su guía no se perdió: probemos de nuevo.`);
+        aviso = `${r?.error || 'No pude publicar su guía.'} Su guía no se perdió: toque «Publicar mi guía» para intentarlo de nuevo.`;
+        await hablar(aviso);
         continue;
       }
       if (r.estado) guia.estado = r.estado;
@@ -2651,8 +2667,9 @@ async function flujoLeccion(g) {
   const leccion = await pensar(post('/api/lecciones', { relato: r.texto }));
   vigente(g);
   if (!leccion || leccion.error) {
-    await hablar(`${leccion?.error || 'No pude ordenar su historia esta vez.'} No es su culpa. ¿Probamos de nuevo?`);
-    const otraVez = await confirmar({ si: 'Sí, contar de nuevo', no: volverA('inicio'), iconoNo: 'home', vozNo: ['volver', 'inicio'] });
+    const aviso = `${leccion?.error || 'No pude ordenar su historia esta vez.'} No es su culpa.`;
+    await hablar(`${aviso} ¿Probamos de nuevo?`);
+    const otraVez = await confirmar({ si: 'Sí, contar de nuevo', no: volverA('inicio'), iconoNo: 'home', vozNo: ['volver', 'inicio'], aviso });
     return abrir(otraVez ? 'leccion' : 'inicio');
   }
   usuario.leccion = true;
@@ -2662,16 +2679,19 @@ async function flujoLeccion(g) {
   window.scrollTo(0, 0);
   $('#f2-titulo').focus({ preventScroll: true });
   await hablar(`Así quedó su lección. Le puse el título con sus propias palabras: «${leccion.titulo}».`);
-  const v = await elegir([
-    { texto: 'Compartir con quienes viven lo mismo', clase: 'btn-p', icono: 'users', valor: 'compartir', voz: ['compart', 'si', 'dale'] },
-    { texto: 'Cambiar algo', clase: 'btn-s', icono: 'edit', valor: 'cambiar', voz: ['cambi', 'corrig', 'no'] }
-  ]);
-  if (v === 'cambiar') return abrir('leccion');
-  const compartida = await pensar(post('/api/publicar-leccion', { id: leccion.id }));
-  vigente(g);
-  if (!compartida || compartida.error) {
-    await hablar(`${compartida?.error || 'No pude compartir su lección.'} Inténtelo de nuevo en un momento.`);
-    return abrir('inicio');
+  // Si compartir falla, se queda aquí con su lección y puede intentarlo de nuevo
+  let aviso = '';
+  while (true) {
+    const v = await elegir([
+      { texto: aviso ? 'Intentar de nuevo' : 'Compartir con quienes viven lo mismo', clase: 'btn-p', icono: aviso ? 'repeat' : 'users', valor: 'compartir', voz: ['compart', 'intent', 'si', 'dale'] },
+      { texto: 'Contarla de nuevo', clase: 'btn-s', icono: 'edit', valor: 'cambiar', voz: ['cambi', 'corrig', 'de nuevo'] }
+    ], { aviso });
+    if (v === 'cambiar') return abrir('leccion');
+    const compartida = await pensar(post('/api/publicar-leccion', { id: leccion.id }));
+    vigente(g);
+    if (compartida && !compartida.error) break;
+    aviso = `${compartida?.error || 'No pude compartir su lección.'} Su lección no se perdió.`;
+    await hablar(`${aviso} Toque «Intentar de nuevo».`);
   }
   const listo = el(`<div class="card fade" style="width: 100%; padding: 28px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; background: #EEF3E6; border-color: #B9CBA0">
       <span class="circulo-ok" style="width: 64px; height: 64px; box-shadow: none">${icono('check', 36)}</span>

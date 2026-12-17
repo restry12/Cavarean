@@ -476,6 +476,7 @@
         <div class="entendiendo">
           <label for="transcripcion" style="font-size: .85em; font-weight: 700">Lo que voy entendiendo · puede escribir o corregir aquí</label>
           <textarea id="transcripcion" class="transcripcion" rows="3" placeholder="Hable o escriba aquí lo que quiere enseñar."></textarea>
+          <p id="e1-aviso" class="aviso-error" role="alert" hidden></p>
           <p id="ensenar-aviso-mic" class="aviso-suave" hidden>El micrófono no está disponible. Escriba aquí lo que quiere enseñar y toque «Terminé».</p>
         </div>
       </section>
@@ -498,6 +499,7 @@
       <h1 tabindex="-1" style="font-size: 2.1em; line-height: 1.1">Estoy ordenando su guía…</h1>
       <p>Tómese un tecito mientras tanto. Demoro menos de un minuto.</p>
       <ul class="card tareas" id="e2-tareas"></ul>
+      <div class="controles" data-controles style="justify-content: center"></div>
     </section>
 
     <!-- ═════════ E3 · GUÍA CREADA ═════════ -->
