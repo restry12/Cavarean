@@ -30,3 +30,32 @@ test("cuerpoZavu: limpia saltos de línea y rellena lo que falta", () => {
 test("esHito: 1, 10, 50, 100 y después cada 100", () => {
   assert.deepEqual([1, 2, 10, 50, 99, 100, 150, 200, 300].filter(esHito), [1, 10, 50, 100, 200, 300]);
 });
+
+const { cuerpoMeta, canales } = await import("../../supabase/functions/api/avisos.js");
+
+test("cuerpoMeta: sin plantilla, texto libre", () => {
+  assert.deepEqual(cuerpoMeta("+56911111111", "Hola", datos, ""), {
+    messaging_product: "whatsapp", recipient_type: "individual", to: "+56911111111",
+    type: "text", text: { body: "Hola", preview_url: false },
+  });
+});
+
+test("cuerpoMeta: con plantilla, nombre, idioma y las 4 variables en orden", () => {
+  assert.deepEqual(cuerpoMeta("+56911111111", "Hola", datos, "saberes_gracias", "es").template, {
+    name: "saberes_gracias",
+    language: { code: "es" },
+    components: [{ type: "body", parameters: ["María", "Pedro", "Pan amasado", "10"].map((text) => ({ type: "text", text })) }],
+  });
+});
+
+test("canales: Meta primero y Zavu de respaldo, según lo configurado", () => {
+  const antes = { ...process.env };
+  try {
+    for (const k of ["META_WA_TOKEN", "META_WA_PHONE_ID", "ZAVUDEV_API_KEY"]) delete process.env[k];
+    assert.deepEqual(canales(), ["meta", "zavu"]);
+    process.env.ZAVUDEV_API_KEY = "zv_test_x";
+    assert.deepEqual(canales(), ["zavu"]);
+    Object.assign(process.env, { META_WA_TOKEN: "t", META_WA_PHONE_ID: "1" });
+    assert.deepEqual(canales(), ["meta", "zavu"]);
+  } finally { process.env = antes; }
+});

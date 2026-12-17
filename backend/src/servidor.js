@@ -15,8 +15,8 @@ import { recibirArchivo, subirCurso } from "./rutas/subir.js";
 import { entrar, registro } from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
 import { conSesion, sesionOpcional } from "./sesion.js";
+import { montarMensajeria } from "./mensajeria/index.js";
 import { ErrorAmable } from "./util.js";
-import { montarZavu } from "./zavu.js";
 
 const PORT = Number(process.env.PORT) || 8787;
 const app = express();
@@ -26,8 +26,8 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Antes de express.json(): la firma de Zavu se calcula sobre el cuerpo crudo
-montarZavu(app);
+// Antes de express.json(): las firmas de Meta y Zavu se calculan sobre el cuerpo crudo
+montarMensajeria(app);
 
 app.get("/salud", async (_req, res) => {
   try {
@@ -88,7 +88,7 @@ app.listen(PORT, (error) => {
     console.error(`No pude iniciar el backend: ${error.message}`);
     process.exit(1);
   }
-  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA", "SABERES_PROXY_KEY"].filter((k) => !process.env[k]);
+  const faltan = ["OPENROUTER_API_KEY", "META_WA_TOKEN", "META_WA_PHONE_ID", "META_APP_SECRET", "META_VERIFY_TOKEN", "URL_PUBLICA", "SABERES_PROXY_KEY"].filter((k) => !process.env[k]);
   console.log(`SABERES backend en http://localhost:${PORT}`
     + (faltan.length ? ` · sin ${faltan.join(", ")} (funciona con respaldos)` : "")
     + (hayAlmacenamiento() ? "" : " · media en carpeta local (solo desarrollo)"));

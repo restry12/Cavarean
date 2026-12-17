@@ -4,7 +4,7 @@ Cumple el contrato de [`docs/API.md`](../docs/API.md): si este backend corre, la
 
 - **Node 20+ y Express**, con **Postgres** (Supabase u otro) por `DATABASE_URL`.
 - **IA:** OpenRouter, con el código de `supabase/functions/api/ia.js` (ordenar guías y lecciones, explicar pasos, responder dudas, transcribir audio). Si la IA falla, siempre hay respaldo sin IA.
-- **WhatsApp:** Zavu, con `supabase/functions/api/avisos.js` (el "gracias" en hitos) y el webhook `POST /webhooks/zavu` (cursos por WhatsApp).
+- **WhatsApp:** mensajería propia en `src/mensajeria/`, directo con Meta (`/webhooks/meta`) y Zavu de respaldo (`/webhooks/zavu`). El "gracias" en hitos sale de `supabase/functions/api/avisos.js`. Configuración en `docs/WHATSAPP.md`.
 - **Sesión:** `registro` y `entrar` devuelven un token aleatorio de 32 bytes; en la base se guarda solo su hash (vence a los 180 días). La palabra clave se guarda con **scrypt**. Al navegador nunca vuelve ni la clave ni su hash.
 
 ## Probarlo en local
@@ -32,7 +32,8 @@ BASE=http://localhost:8787 npm run probar
    - La semilla (guías de ejemplo) no se carga sola: una vez, `npm run migrar -- --semilla` con la `DATABASE_URL` de producción.
    - Plan *Starter* o más: el gratis se duerme y la página solo espera 25 s.
 3. **Vercel (frontend):** *Settings → Environment Variables* → `SABERES_API=https://saberes-api.onrender.com` (sin `/api`) y `SABERES_PROXY_KEY` (la misma llave que en Render; generarla con `openssl rand -hex 32`) → *Redeploy*.
-4. **Zavu:** *Webhooks* → evento `message.inbound` → `https://saberes-api.onrender.com/webhooks/zavu`. Copiar el secreto a `ZAVU_WEBHOOK_SECRET`. Sin secreto, en producción el webhook queda apagado (503).
+4. **WhatsApp con Meta:** webhook `https://saberes-api.onrender.com/webhooks/meta`, campo `messages`. Variables `META_*` en Render; pasos completos en [`docs/WHATSAPP.md`](../docs/WHATSAPP.md). Sin `META_APP_SECRET`, en producción el webhook queda apagado (503).
+   - Respaldo, **Zavu:** *Webhooks* → evento `message.inbound` → `https://saberes-api.onrender.com/webhooks/zavu`, con firma v2. Copiar el secreto a `ZAVU_WEBHOOK_SECRET`.
 
 Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y disco temporal. **No** en funciones serverless de Vercel: `/subir-curso` y el webhook necesitan ffmpeg y procesar en segundo plano.
 
@@ -48,7 +49,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `src/rutas/lecciones.js` | Lecciones de vida: crear (IA), publicar, listar. |
 | `src/rutas/voz.js` | `voz` (opcional, con `?voz=ia`): texto → MP3 con OpenRouter, con caché en memoria. |
 | `src/rutas/subir.js` + `src/cursos.js` | `subir-curso`: ffmpeg → Storage + transcripción → guía en borrador. |
-| `src/zavu.js` | Webhook de WhatsApp con firma. Pendientes y mensajes vistos en la base. |
+| `src/mensajeria/` | WhatsApp: `meta.js` y `zavu.js` traducen cada proveedor a un formato común; `conversacion.js` arma el curso; `index.js` monta los webhooks con firma. |
 | `src/media.js` | Supabase Storage (o carpeta local en desarrollo). |
 | `scripts/migrar.js` | Aplica `supabase/migrations/*.sql` (y `seed.sql`) una sola vez cada una. |
 
