@@ -248,7 +248,7 @@ async function dialogoAbierto(p, abierto = true) {
 
 async function portada(p) {
   await p.ir('/?mock=1');
-  await p.hasta(`__t.P() === 'bienvenida' && !!document.querySelector('#destacadas .tile')`, 5000);
+  await p.hasta(`__t.P() === 'bienvenida' && !!document.querySelector('#destacadas .gcard')`, 5000);
 }
 
 async function escribirEntrar(p, nombre, clave) {
@@ -355,7 +355,7 @@ grupo('Portada sin sesión', async (p) => {
     return malos.length ? falla('«Quiero empezar»', 'dicen: ' + malos.join(' | ')) : true;
   });
   await check('23b · Todo lo que lleva a Explorar guías se llama «Explorar guías»', async () => {
-    const malos = await p.v(`[...document.querySelectorAll('[data-ir="jovenes"]')].map(b => (b.querySelector('.if-titulo') || b).textContent.replace(/\\s+/g, ' ').trim()).filter(t => !/^Explorar( guías)?$/.test(t))`);
+    const malos = await p.v(`[...document.querySelectorAll('[data-ir="jovenes"]')].map(b => (b.querySelector(".atajo-t") || b).textContent.replace(/\\s+/g, ' ').trim()).filter(t => !/^Explorar( guías)?$/.test(t))`);
     return malos.length ? falla('«Explorar guías»', 'dicen: ' + malos.join(' | ')) : true;
   });
   await check('23c · El logo sin sesión dice que va a la portada', async () => {
@@ -403,7 +403,7 @@ grupo('Portada sin sesión', async (p) => {
     return t === 'Entrar' ? true : falla('«Entrar»', `«${t}»`);
   });
   await check('14 · Una guía destacada abre esa guía', () => pasos(
-    () => clic(p, '#destacadas .tile'), () => en(p, 'guia-joven'),
+    () => clic(p, '#destacadas .gcard'), () => en(p, 'guia-joven'),
     async () => (await p.v(`__t.txt('#j2-titulo')`)) ? true : 'el título de la guía quedó vacío'));
   await portada(p);
   await check('15 · El logo en la portada sube al comienzo', async () => {
@@ -537,7 +537,7 @@ grupo('Inicio con sesión', async (p) => {
   });
   await check('14b · «También puede» tiene 4 filas, con «Explorar guías»', async () => {
     await irAInicio(p);
-    const filas = await p.v(`[...document.querySelectorAll('#inicio .inicio-fila')].map(b => b.querySelector('.if-titulo').innerText.trim())`);
+    const filas = await p.v(`[...document.querySelectorAll('#inicio .atajo')].map(b => b.querySelector(".atajo-t").innerText.trim())`);
     return filas.length === 4 && filas.includes('Explorar guías') ? true : falla('4 filas con «Explorar guías»', filas.join(' | '));
   });
   await check('20 · Las pestañas de la barra abren su pantalla y la marcan', async () => {
@@ -653,8 +653,8 @@ grupo('Aprender con sesión', async (p) => {
     () => clic(p, '.cert-vacio .btn-p'), () => en(p, 'aprender')));
   const terminarGuia = async () => {
     await p.v(`__t.clic('.nav-app [data-ir="aprender"]')`);
-    await p.hasta(`__t.P() === 'aprender' && !!document.querySelector('#sugerencias .tile')`);
-    await p.v(`__t.clic('#sugerencias .tile')`);
+    await p.hasta(`__t.P() === 'aprender' && !!document.querySelector('#sugerencias .gcard')`);
+    await p.v(`__t.clic('#sugerencias .gcard')`);
     if (!await p.hasta(`__t.P() === 'guia'`)) throw new Error('no abrió la guía');
     for (let i = 0; i < 20 && await p.P() === 'guia'; i++) {
       await p.hasta(`__t.ve(document.querySelector('#guia [data-controles] .btn-p'))`, 2000);
@@ -792,7 +792,7 @@ grupo('Enseñar con sesión', async (p) => {
 grupo('Explorar sin sesión', async (p) => {
   await portada(p);
   await p.v(`__t.clic('.lp-botones [data-ir="jovenes"]')`);
-  await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .tile')`);
+  await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .gcard')`);
   await check('35 · La barra de Explorar abre sus tres pantallas', async () => {
     for (const id of ['experiencia', 'certificados', 'jovenes']) {
       const r = await pasos(() => clic(p, `#barra-joven [data-ir="${id}"]`), () => en(p, id), () => barra(p, 'joven'));
@@ -802,25 +802,25 @@ grupo('Explorar sin sesión', async (p) => {
   await check('38 · Las sugerencias buscan y «Por experiencia» abre las historias', () => pasos(
     () => clic(p, '.j-sug[data-buscar="pan"]'),
     async () => (await p.v(`document.querySelector('#buscador').value`)) === 'pan' ? true : 'el buscador no dice «pan»',
-    async () => (await p.hasta(`document.querySelectorAll('#lista-jovenes .tile').length > 0`)) ? true : 'no hay resultados',
+    async () => (await p.hasta(`document.querySelectorAll('#lista-jovenes .gcard').length > 0`)) ? true : 'no hay resultados',
     () => clic(p, '.j-exp-card'), () => en(p, 'experiencia')));
   await check('29b · Ocultar una guía es claro y se puede deshacer', async () => {
     await p.v(`__t.clic('#barra-joven [data-ir="jovenes"]')`);
-    await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .tile')`);
+    await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .gcard')`);
     await p.v(`document.querySelector('#buscador').value = ''; document.querySelector('#buscador').dispatchEvent(new Event('input'))`);
-    const antes = await p.v(`document.querySelectorAll('#lista-jovenes .tile').length`);
+    const antes = await p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
     const rotulo = await p.v(`document.querySelector('.btn-ocultar').innerText.trim()`);
     if (!/ocultar/i.test(rotulo)) return falla('un botón que diga «Ocultar»', `dice «${rotulo}»`);
     await p.v(`__t.clic('.btn-ocultar')`);
-    const despues = await p.v(`document.querySelectorAll('#lista-jovenes .tile').length`);
+    const despues = await p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
     if (despues !== antes - 1) return falla(`${antes - 1} guías`, `${despues}`);
     if (!await p.v(`__t.hayTexto('Deshacer')`)) return 'no hay «Deshacer» a la vista';
     await p.v(`__t.clicTexto('Deshacer')`);
-    const final = await p.v(`document.querySelectorAll('#lista-jovenes .tile').length`);
+    const final = await p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
     return final === antes ? true : falla(`${antes} guías otra vez`, `${final}`);
   });
   await check('39 · Seguir una guía, dar las gracias y ver «Por experiencia»', async () => {
-    await p.v(`__t.clic('#lista-jovenes .tile[data-id="g-pan-amasado"]')`);
+    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="g-pan-amasado"]')`);
     return pasos(() => en(p, 'guia-joven'),
       async () => { await p.v(`document.querySelectorAll('#j2-pasos .steprow').forEach(b => b.click())`); return true; },
       async () => (await p.hasta(`!document.querySelector('#j2-gracias').disabled`, 1500)) ? true : 'el botón final sigue deshabilitado',
@@ -831,8 +831,8 @@ grupo('Explorar sin sesión', async (p) => {
   });
   await check('39b · Después de agradecer, «Explorar guías» vuelve a la lista', async () => {
     await p.v(`__t.clic('#barra-joven [data-ir="jovenes"]')`);
-    await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .tile')`);
-    await p.v(`__t.clic('#lista-jovenes .tile[data-id="g-huerto"]')`);
+    await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .gcard')`);
+    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="g-huerto"]')`);
     await p.hasta(`__t.P() === 'guia-joven'`);
     await p.v(`document.querySelectorAll('#j2-pasos .steprow').forEach(b => b.click()); __t.clic('#j2-gracias')`);
     await p.hasta(`__t.P() === 'gracias-joven'`);
@@ -840,8 +840,8 @@ grupo('Explorar sin sesión', async (p) => {
     return pasos(() => siVe(p, '#j3-enviado'), () => clic(p, '#j3-enviado [data-ir="jovenes"]'), () => en(p, 'jovenes'));
   });
   await check('25 · Una lección de vida no promete certificado', async () => {
-    await p.hasta(`!!document.querySelector('#lista-jovenes .tile[data-id="g-leccion-hector"]')`);
-    await p.v(`__t.clic('#lista-jovenes .tile[data-id="g-leccion-hector"]')`);
+    await p.hasta(`!!document.querySelector('#lista-jovenes .gcard[data-id="g-leccion-hector"]')`);
+    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="g-leccion-hector"]')`);
     return pasos(() => en(p, 'guia-joven'),
       async () => /certificado/i.test(await p.v(`__t.txt('#j2-gracias')`)) ? falla('sin «certificado»', `«${await p.v(`__t.txt('#j2-gracias')`)}»`) : true,
       () => clic(p, '#j2-gracias'), () => en(p, 'gracias-joven'),
@@ -905,7 +905,7 @@ grupo('Recorrido', async (p) => {
     ensenar: ['#ensenar .grabadora-cabeza', '#e1-mic', '#ensenar .grabadora', '#transcripcion', '#btn-terminar'],
     ordenando: ['#e2-tareas'],
     'guia-creada': ['#guia-creada .e3-cabecera', '#e3-mats', '#e3-pasos', '#e3-pasos li', '#guia-creada .barra-acciones .btn-p'],
-    jovenes: ['#j-buscar', '#buscador', '#lista-jovenes .tile'],
+    jovenes: ['#j-buscar', '#buscador', '#lista-jovenes .gcard'],
     'guia-joven': ['#j2-autor', '#j2-pasos li:nth-child(1) .steprow', '#j2-pasos li:nth-child(3) .steprow'],
     'gracias-joven': ['#j3-rapidos', '#j3-rapidos .chip', '#nombre-joven', '#j3-enviar'],
     'mis-guias': ['#mis-guias .pill-oro', '#mg-celular', '#mg-celular .notificacion']

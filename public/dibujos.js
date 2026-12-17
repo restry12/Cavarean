@@ -284,10 +284,31 @@ function iconoMicrofono(estado, s) {
   return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"></rect><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7"></path></svg>`;
 }
 
+// Íconos de puntos (como los de Cleo): una grilla de 7×7 donde los puntos encendidos dibujan la forma
+const PUNTOS = {
+  flecha: ['...#...', '....#..', '#######', '....#..', '...#...'],
+  corazon: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'],
+  estrella: ['...#...', '..###..', '#######', '.#####.', '.##.##.', '.#...#.'],
+  check: ['......#', '.....#.', '#...#..', '.#.#...', '..#....'],
+  brote: ['##...##', '###.###', '.##.##.', '...#...', '...#...', '..###..'],
+  lupa: ['.###...', '#...#..', '#...#..', '#...#..', '.###...', '....##.', '.....##']
+};
+function puntos(forma) {
+  const filas = PUNTOS[forma] || PUNTOS.flecha;
+  const y0 = Math.floor((7 - filas.length) / 2);
+  let c = '';
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+    const on = (filas[y - y0] || '')[x] === '#';
+    c += `<circle cx="${x * 7 + 3.5}" cy="${y * 7 + 3.5}" r="${on ? 2.4 : 1.6}"${on ? '' : ' class="o"'}/>`;
+  }
+  return c;
+}
+
 // Rellena los marcadores del HTML: <i data-icono="mic" data-s="28">, <i data-retrato="rosa" data-s="40">, <div data-ilustracion="amasar">, <i data-logo>
 function pintarDibujos(raiz = document) {
   raiz.querySelectorAll('[data-icono]').forEach(el => { el.outerHTML = icono(el.dataset.icono, Number(el.dataset.s) || 24, Number(el.dataset.g) || 2); });
   raiz.querySelectorAll('[data-retrato]').forEach(el => { el.outerHTML = retrato(el.dataset.retrato, Number(el.dataset.s) || 120); });
   raiz.querySelectorAll('[data-ilustracion]').forEach(el => { el.innerHTML = ilustracion(el.dataset.ilustracion, el.dataset.texto || 'Pan amasado'); el.removeAttribute('data-ilustracion'); });
   raiz.querySelectorAll('[data-logo]').forEach(el => { el.outerHTML = logo(Number(el.dataset.s) || 48); });
+  raiz.querySelectorAll('svg[data-puntos]').forEach(el => { el.setAttribute('viewBox', '0 0 49 49'); el.setAttribute('aria-hidden', 'true'); el.innerHTML = puntos(el.dataset.puntos); });
 }

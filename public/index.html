@@ -327,132 +327,110 @@
     </section>
 
     <!-- ═════════ C · INICIO ═════════ -->
-    <section id="inicio" class="pantalla fade" hidden>
-      <div class="wrap inicio-caja">
-        <div class="inicio-cabeza">
-          <p id="c-fecha" class="inicio-fecha"></p>
-          <h1 id="inicio-saludo" tabindex="-1">Hola</h1>
-          <p class="inicio-pregunta">¿Qué quiere hacer hoy?</p>
-        </div>
-        <nav class="inicio-menu" aria-label="¿Qué quiere hacer hoy?">
-          <!-- Lo principal: dos tarjetas grandes, toda la tarjeta es el botón -->
-          <div class="inicio-grandes">
-            <button type="button" class="inicio-grande ig-aprender" data-ir="aprender">
-              <span class="ig-ico"><i data-icono="book" data-s="44"></i></span>
-              <span class="ig-titulo">Quiero aprender</span>
-              <span class="ig-texto">Le enseño lo que quiera, paso a paso.</span>
-              <span class="ig-flecha" aria-hidden="true"><i data-icono="next" data-s="28"></i></span>
-            </button>
-            <button type="button" class="inicio-grande ig-ensenar" data-ir="ensenar">
-              <span class="ig-ico"><i data-icono="board" data-s="44"></i></span>
-              <span class="ig-titulo">Quiero enseñar</span>
-              <span class="ig-texto">Cuénteme lo que sabe y armamos su guía.</span>
-              <span class="ig-flecha" aria-hidden="true"><i data-icono="next" data-s="28"></i></span>
-            </button>
+    <section id="inicio" class="pantalla" hidden>
+      <div class="caja inicio">
+        <header class="inicio-cabeza">
+          <div>
+            <p class="ceja" id="c-fecha"></p>
+            <h1 class="t1" id="inicio-saludo" tabindex="-1">Hola</h1>
+            <p class="lead">¿Qué quiere hacer hoy?</p>
           </div>
-          <!-- Lo demás: una lista simple -->
-          <h2 class="inicio-tambien" id="tambien-t">También puede</h2>
-          <ul class="inicio-lista" aria-labelledby="tambien-t">
-            <li><button type="button" class="inicio-fila" data-ir="mis-guias">
-              <span class="if-ico" style="background: #F8E0CC; color: #8E3717"><i data-icono="heart" data-s="28"></i></span>
-              <span class="if-texto"><span class="if-titulo">Mis guías y gracias</span><span class="if-sub" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span>
-              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
-            </button></li>
-            <li><button type="button" class="inicio-fila" data-ir="mis-cursos">
-              <span class="if-ico" style="background: #E6EEDC; color: #3F5A24"><i data-icono="cap" data-s="28"></i></span>
-              <span class="if-texto"><span class="if-titulo">Mis cursos</span><span class="if-sub">Lo que aprendió y sus certificados</span></span>
-              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
-            </button></li>
-            <li><button type="button" class="inicio-fila" data-ir="mi-historia">
-              <span class="if-ico" style="background: #FBEACB; color: #6B4A0E"><i data-icono="sprout" data-s="28"></i></span>
-              <span class="if-texto"><span class="if-titulo">Mi sueño</span><span class="if-sub" id="c-sueno-pasos">Su camino, paso a paso</span></span>
-              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
-            </button></li>
-            <li><button type="button" class="inicio-fila" data-ir="jovenes">
-              <span class="if-ico" style="background: #E3E8EC; color: #2B1D14"><i data-icono="search" data-s="28"></i></span>
-              <span class="if-texto"><span class="if-titulo">Explorar guías</span><span class="if-sub">Las guías de otras personas</span></span>
-              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
-            </button></li>
-          </ul>
+          <div class="inicio-lado">
+            <!-- El último gracias, solo si hay uno -->
+            <p class="nota-gracias papel" id="c-gracias-card" hidden>
+              <i data-icono="heart" data-s="26"></i>
+              <span id="c-gracias"></span>
+              <button type="button" class="inicio-gracias-ver" data-ir="mis-guias">Ver</button>
+            </p>
+            <button type="button" class="pildora" data-ir="perfil"><i data-icono="user" data-s="22"></i>Mi perfil</button>
+          </div>
+        </header>
+        <!-- Lo principal: dos tarjetas grandes, toda la tarjeta es el botón -->
+        <nav class="inicio-grandes" aria-label="¿Qué quiere hacer hoy?">
+          <button type="button" class="grande g-aprender" data-ir="aprender">
+            <span class="etq">Aprender</span>
+            <span class="grande-txt"><span class="grande-t">Quiero aprender</span><span class="grande-x">Le enseño lo que quiera, paso a paso.</span></span>
+            <span class="flecha-circ" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+          </button>
+          <button type="button" class="grande g-ensenar" data-ir="ensenar">
+            <span class="etq">Enseñar</span>
+            <span class="grande-txt"><span class="grande-t">Quiero enseñar</span><span class="grande-x">Cuénteme lo que sabe y armamos su guía.</span></span>
+            <span class="flecha-circ" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+          </button>
         </nav>
-        <!-- El último gracias, solo si hay uno -->
-        <p class="inicio-gracias" id="c-gracias-card" hidden>
-          <span class="inicio-gracias-ico" aria-hidden="true"><i data-icono="heart" data-s="22"></i></span>
-          <span id="c-gracias"></span>
-          <button type="button" class="inicio-gracias-ver" data-ir="mis-guias">Ver sus gracias</button>
-        </p>
-      </div>
-      <div class="barra-voz">
-        <div class="wrap barra-voz-fila">
-          <button type="button" class="mic sm idle" id="c-mic" aria-label="Hablar. Toque el micrófono o presione la barra espaciadora"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><span class="mic-ico"></span></button>
-          <!-- Una sola fila para no tapar el menú: lo que dice aparece en el mismo campo -->
-          <form id="c-escribir" class="barra-voz-col">
-            <label for="c-in" id="c-voz-linea" role="status" class="barra-voz-etiqueta">O dígame qué quiere hacer</label>
-            <div class="c-escribir">
-              <input id="c-in" class="field field-sm" type="text" placeholder="Por ejemplo: quiero aprender a hacer una videollamada" autocomplete="off">
-              <button type="submit" class="btn btn-p btn-sm" style="min-height: 60px">Listo</button>
+        <!-- Lo demás: cuatro atajos a la vista -->
+        <ul class="atajos" aria-label="También puede">
+          <li><button type="button" class="atajo" data-ir="mis-guias"><svg class="puntos-ico" data-puntos="corazon" style="color: #A9461F"></svg><span class="atajo-txt"><span class="atajo-t">Mis guías y gracias</span><span class="atajo-x" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" data-ir="mis-cursos"><svg class="puntos-ico" data-puntos="estrella" style="color: #3F5A24"></svg><span class="atajo-txt"><span class="atajo-t">Mis cursos y certificados</span><span class="atajo-x">Lo que aprendió y sus certificados</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" data-ir="mi-historia"><svg class="puntos-ico" data-puntos="brote" style="color: #8A6514"></svg><span class="atajo-txt"><span class="atajo-t">Mi sueño</span><span class="atajo-x" id="c-sueno-pasos">Su camino, paso a paso</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" data-ir="jovenes"><svg class="puntos-ico" data-puntos="lupa" style="color: #2F5A82"></svg><span class="atajo-txt"><span class="atajo-t">Explorar guías</span><span class="atajo-x">Las guías de otras personas</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+        </ul>
+        <div class="voz barra-voz" data-estado="reposo">
+          <form id="c-escribir" class="voz-pill">
+            <button type="button" class="voz-mic mic idle" id="c-mic" aria-label="Hablar. Toque el micrófono o presione la barra espaciadora"></button>
+            <div class="voz-centro">
+              <p class="voz-estado" aria-live="polite"><span id="c-voz-linea">Hable o escriba</span></p>
+              <label for="c-in" class="sr-only">Dígame qué quiere hacer</label>
+              <input id="c-in" class="voz-campo" type="text" placeholder="Por ejemplo: quiero aprender a hacer videollamadas" autocomplete="off">
             </div>
+            <button type="submit" class="btn btn-p voz-listo">Listo</button>
           </form>
         </div>
       </div>
     </section>
 
     <!-- ═════════ D1 · ¿QUÉ QUIERE APRENDER? ═════════ -->
-    <section id="aprender" class="pantalla wrap fade" hidden>
-      <div class="aprender-caja">
-        <div class="aprender-arriba">
-          <div class="aprender-pregunta">
-            <h1 tabindex="-1" style="font-size: 2.3em; line-height: 1.08">¿Qué quiere aprender hoy?</h1>
-            <div class="dice">
-              <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
-              <div class="bubble" role="status"><p class="bubble-titulo">SABERES le dice</p><p id="d1-dice" style="margin-top: 6px">Dígamelo con sus palabras. Por ejemplo: «quiero ver a mis nietos por el celular».</p></div>
-            </div>
-          </div>
-          <div data-zona-voz class="zona-compacta"></div>
+    <section id="aprender" class="pantalla" hidden>
+      <div class="caja dos">
+        <div class="col-pregunta">
+          <p class="ceja">Aprender</p>
+          <h1 class="t1" tabindex="-1">¿Qué quiere aprender hoy?</h1>
+          <p class="lead dice" id="d1-dice" role="status">Dígamelo con sus palabras. Por ejemplo: «quiero ver a mis nietos por el celular».</p>
+          <div data-zona-voz data-ejemplo="Escriba aquí lo que quiere aprender"></div>
         </div>
-        <section aria-labelledby="sug">
-          <h2 id="sug" style="font-size: 1.2em">O elija una de las que más están aprendiendo</h2>
-          <div class="g4 sugerencias" id="sugerencias"></div>
-          <button type="button" class="btn btn-s aprender-todas" data-ir="jovenes"><i data-icono="search" data-s="26"></i>Explorar guías</button>
+        <section class="panel sug" aria-labelledby="sug">
+          <h2 class="t3" id="sug">O elija una de las que más están aprendiendo</h2>
+          <div class="sug-grid" id="sugerencias"></div>
+          <button type="button" class="pildora" data-ir="jovenes">Explorar guías<i data-icono="next" data-s="22"></i></button>
         </section>
       </div>
     </section>
 
     <!-- ═════════ D2 · GUÍA PASO A PASO ═════════ -->
-    <section id="guia" class="pantalla wrap fade" hidden>
-      <div style="padding-top: 24px; padding-bottom: 72px">
-        <div class="titulo-con-accion">
-          <div><p style="font-weight: 700; color: #3F5A24">Aprendiendo</p><h1 id="g-titulo" tabindex="-1" style="font-size: 1.8em; line-height: 1.1"></h1></div>
-          <p id="g-num" style="font-weight: 700; font-size: 1.1em"></p>
-        </div>
-        <div class="puntos puntos-g" id="g-puntos" role="img"></div>
-        <div class="two" style="margin-top: 32px">
-          <div style="display: flex; flex-direction: column; gap: 26px">
-            <section class="card paso-card" aria-live="polite" id="g-paso"></section>
-            <div class="dice">
-              <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
-              <div class="bubble" role="status" id="g-burbuja"><p class="bubble-titulo" id="g-burbuja-titulo">SABERES le dice</p><p id="g-burbuja-texto" style="margin-top: 6px"></p></div>
-            </div>
-            <div class="controles" data-controles></div>
-            <p class="pill-voz"><span class="pill-voz-ico"><i data-icono="mic" data-s="22"></i></span>Puede decir: «listo», «más lento», «repita», «no entendí»</p>
+    <section id="guia" class="pantalla" hidden>
+      <div class="caja guia">
+        <header class="guia-cabeza">
+          <div><p class="ceja">Aprendiendo</p><h1 class="t2" id="g-titulo" tabindex="-1"></h1><p class="chico" id="g-autor"></p></div>
+          <div class="guia-avance"><p id="g-num"></p><div class="segmentos" id="g-puntos" role="img"></div></div>
+        </header>
+        <div class="guia-cuerpo">
+          <div class="guia-principal">
+            <article class="paso-card" aria-live="polite">
+              <div class="paso-texto" id="g-paso"></div>
+              <div class="paso-celular" id="g-celular" hidden></div>
+              <div class="paso-ayuda" id="g-burbuja" role="status" hidden><strong id="g-burbuja-titulo"></strong><span id="g-burbuja-texto"></span></div>
+            </article>
+            <div class="controles guia-botones" data-controles></div>
           </div>
-          <aside id="g-aside" class="g-aside"></aside>
+          <aside class="panel guia-lista" aria-labelledby="g-lista-t">
+            <h2 class="ceja" id="g-lista-t">Los pasos</h2>
+            <ol id="g-lista"></ol>
+          </aside>
         </div>
       </div>
     </section>
 
     <!-- ═════════ D3 · ¡LO LOGRÓ! ═════════ -->
-    <section id="logro" class="pantalla fade" hidden style="position: relative; overflow: hidden; min-height: 760px">
-      <div class="confetti" aria-hidden="true"></div>
-      <div class="focus logro-caja">
-        <span class="medalla"><i data-icono="award" data-s="92" data-g="1.8"></i></span>
-        <h1 tabindex="-1" style="font-size: 2.7em; line-height: 1.05">¡Lo logró!</h1>
-        <div class="dice" style="text-align: left">
-          <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
-          <div class="bubble" role="status"><p class="bubble-titulo">SABERES le dice</p><p id="d3-texto" style="font-size: 1.1em; margin-top: 6px"></p></div>
+    <section id="logro" class="pantalla" hidden>
+      <div class="cielo" aria-hidden="true"></div>
+      <div class="caja logro">
+        <div class="logro-texto">
+          <p class="ceja">Curso terminado</p>
+          <h1 class="t0" id="d3-titulo" tabindex="-1">¡Lo logró!</h1>
+          <p class="lead dice" id="d3-texto" role="status"></p>
+          <div class="controles" data-controles></div>
         </div>
-        <div id="d3-certificado" class="certificado-entregado" hidden></div>
-        <div class="controles" data-controles style="justify-items: center; margin-top: 8px"></div>
+        <div id="d3-certificado" class="logro-cert" hidden></div>
       </div>
     </section>
 

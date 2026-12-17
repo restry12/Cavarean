@@ -68,8 +68,8 @@ const PASOS_RECORRIDO = [
       await c.tocar('#buscador');
       await c.escribir('#buscador', 'pan amasado', { alEscribir: true });
       await c.espera(500);
-      await c.foco('#lista-jovenes .tile');
-      await c.tocar('#lista-jovenes .tile');
+      await c.foco('#lista-jovenes .gcard');
+      await c.tocar('#lista-jovenes .gcard');
     } },
   { id: 'guia-joven', segundos: 8, comoTomas: true, titulo: 'Tomás aprende paso a paso', texto: 'Sigue la guía de Rosa, y SABERES se la puede leer en voz alta.',
     escena: async (c) => {
