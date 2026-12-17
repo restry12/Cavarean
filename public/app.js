@@ -1196,6 +1196,20 @@ function alMoverseElNavegador(e) {
   if (s.n > pasoNavegador) { pasoNavegador = s.n; return abrir(s.saberes, s.args || {}, { navegador: true }); }
 }
 
+// [data-ir-a]: baja a una parte de la pantalla. Si la pantalla aún está cargando,
+// vuelve a bajar cuando termina (si no, la página todavía es corta y no alcanza a bajar).
+let parteGuardada = null;
+function bajarAParte(id) {
+  parteGuardada = { id, cuando: Date.now() };
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function irAParteGuardada() {
+  const p = parteGuardada;
+  parteGuardada = null;
+  const destino = p && Date.now() - p.cuando < 8000 && document.getElementById(p.id);
+  if (destino && visible(destino)) requestAnimationFrame(() => destino.scrollIntoView({ behavior: 'instant', block: 'start' }));
+}
+
 /* ---------- Sesión ---------- */
 function guardarSesion() {
   if (PARAMS.get('recorrido') === '1') return;   // el recorrido es de mentira: no deja sesión guardada
@@ -2698,6 +2712,8 @@ async function flujoMisGuias(g) {
         <div style="flex-grow: 1; min-width: 200px"><p style="font-weight: 700; font-size: 1.1em">${esc(guia.titulo)}</p><p style="font-size: .85em">${esc(fecha)}</p></div>
         <p class="mi-guia-num"><span style="font-size: 1.6em">${Number(guia.aprendieron) || 0}</span><br><span style="font-size: .85em">${Number(guia.aprendieron) === 1 ? (leccion ? 'persona la guardó' : 'persona aprendió') : (leccion ? 'personas la guardaron' : 'personas aprendieron')}</span></p>
       </li>`));
+    // Su guía, tal como la ven quienes aprenden
+    lista.lastElementChild.append(boton('Ver guía', 'btn-s btn-sm', () => abrir('guia-joven', { guia }), 'play'));
   });
 
   const gracias = await traerGracias();
@@ -2730,13 +2746,10 @@ async function flujoMisCursos(g) {
   $('#mc-n-completados').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
   $('#mc-t-completados').textContent = nC === 1 ? 'curso completado' : 'cursos completados';
   $('#mc-n-subidos').innerHTML = `<span data-contar="${nS}">${nS}</span>`;
-  window.EFECTOS?.observar($('#mis-cursos'));
-  $('#mc-t-subidos').textContent = nS === 1 ? 'guía que subió' : 'guías que subió';
+  $('#mc-t-subidos').textContent = 'Mis guías y gracias';
   $('#mc-n-cert').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
   $('#mc-t-cert').textContent = nC === 1 ? 'certificado' : 'certificados';
-  document.querySelectorAll('#mis-cursos [data-ir-a]').forEach(b => {
-    b.onclick = () => document.getElementById(b.dataset.irA).scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  window.EFECTOS?.observar($('#mis-cursos'));
 
   const fila = (guia, titulo, meta, extra = '') => {
     const c = guia ? cat(guia) : { bg: '#F6EBDA', fg: '#2B1D14' };
@@ -2761,30 +2774,15 @@ async function flujoMisCursos(g) {
       `Enseñado por <strong>${esc(cert.autor || guia?.autor || '')}</strong>${fecha ? ` · Completado el ${esc(fecha)}` : ''}`,
       '<span class="pill mc-estado" style="background: #E6EEDC; color: #2F451A">' + icono('check', 18) + 'Completado</span>');
     const acc = li.querySelector('.mc-item-acciones');
-    if (guia) acc.append(boton('Repasar', 'btn-s btn-sm', () => abrir('guia', { guia }), 'repeat'));
+    // Una guía propia se ve como la ven otros (nadie se certifica con su propia guía)
+    if (guia) acc.append(boton('Repasar', 'btn-s btn-sm', () => abrir(esMia(guia) ? 'guia-joven' : 'guia', { guia }), 'repeat'));
     acc.append(boton('Certificado', 'btn-p btn-sm', () => descargarCertificado(cert), 'download'));
     listaC.append(li);
   });
 
-  const listaS = $('#mc-lista-subidos');
-  listaS.innerHTML = '';
-  if (!nS) {
-    listaS.append(el('<li class="card mc-vacio"><p>Todavía no sube guías. Lo que usted sabe le puede servir a mucha gente.</p></li>'));
-    listaS.lastElementChild.append(boton('Quiero enseñar', 'btn-p btn-md', () => abrir('ensenar'), 'board'));
-  }
-  mias.forEach(guia => {
-    const enRevision = guia.estado === 'en revisión';
-    const fecha = enRevision ? 'En revisión' : guia.publicada ? `Publicada el ${esc(guia.publicada)}` : 'Publicada hoy';
-    const n = Number(guia.aprendieron) || 0;
-    const li = fila(guia, guia.titulo, `${esc(cat(guia).nombre)} · ${fecha}`,
-      `<p class="mc-num"><strong>${n}</strong><span>${guia.categoria === 'historias' ? (n === 1 ? 'la guardó' : 'la guardaron') : (n === 1 ? 'aprendió' : 'aprendieron')}</span></p>`);
-    li.querySelector('.mc-item-acciones').append(boton('Ver guía', 'btn-s btn-sm', () => abrir('guia', { guia }), 'play'));
-    listaS.append(li);
-  });
-
-  const dicho = (nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}` : 'Todavía no completa cursos')
-    + (nS ? ` y subió ${nS} ${nS === 1 ? 'guía' : 'guías'}.` : ' y todavía no sube guías.');
-  await hablar(dicho + ' Puede repasar un curso, ver sus certificados o ver sus guías.');
+  irAParteGuardada();
+  const dicho = nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}.` : 'Todavía no completa cursos.';
+  await hablar(dicho + ' Puede repasar un curso o ver sus certificados. Lo que enseñó está en «Mis guías y gracias».');
 }
 
 /* =========================================================
@@ -3348,10 +3346,7 @@ function init() {
     const ir = e.target.closest('[data-ir]');
     if (ir) { e.preventDefault(); return abrir(ir.dataset.ir); }
     const irAParte = e.target.closest('[data-ir-a]');
-    if (irAParte) {
-      e.preventDefault();
-      return document.getElementById(irAParte.dataset.irA)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    if (irAParte) { e.preventDefault(); return bajarAParte(irAParte.dataset.irA); }
     const acc = e.target.closest('[data-accion]');
     if (acc && acc.dataset.accion === 'registro') return quieroEmpezar();
     if (acc && acc.dataset.accion === 'entrar') return abrir('entrar');

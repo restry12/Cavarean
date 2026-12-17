@@ -643,6 +643,7 @@ grupo('Inicio con sesión', async (p) => {
     () => siVe(p, '.nav-landing [data-accion="entrar"]')));
 });
 
+const BAJO_A_COMPLETADOS = `scrollY > 0 && (document.getElementById('mc-completados').getBoundingClientRect().top < 300 || Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2)`;
 grupo('Aprender con sesión', async (p) => {
   await portada(p);
   await entrarComoRosa(p);
@@ -681,12 +682,12 @@ grupo('Aprender con sesión', async (p) => {
     await p.v(`void abrir('mis-cursos'); __t.clic('[data-ir-a="mc-completados"]'); true`);
     await sleep(1200);
     await p.v(`MOCK.sinDemora(true)`);
-    const top = await p.v(`Math.round(document.getElementById('mc-completados').getBoundingClientRect().top)`);
-    return top < 300 ? true : falla('que baje a «Cursos que completó»', `quedó a ${top} px`);
+    // Bajó hasta la sección, o hasta el final si la página es corta
+    return (await p.hasta(BAJO_A_COMPLETADOS, 2500)) ? true : falla('que baje a «Cursos que completó»', `quedó a ${await p.v(`Math.round(document.getElementById('mc-completados').getBoundingClientRect().top)`)} px, scrollY ${await p.v('scrollY')}`);
   });
   await check('29 · Mis cursos: atajos, certificados y enlace a «Mis guías y gracias»', () => pasos(
     () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
-    async () => { await p.v(`scrollTo(0,0); __t.clic('[data-ir-a="mc-completados"]')`); return (await p.hasta(`document.getElementById('mc-completados').getBoundingClientRect().top < 300`, 2500)) ? true : 'el atajo no bajó'; },
+    async () => { await p.v(`scrollTo(0,0); __t.clic('[data-ir-a="mc-completados"]')`); return (await p.hasta(BAJO_A_COMPLETADOS, 2500)) ? true : 'el atajo no bajó'; },
     () => clic(p, '#mis-cursos .mc-cifra-cert'), () => en(p, 'certificados'),
     () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
     () => clic(p, '#mis-cursos [data-ir="mis-guias"]'), () => en(p, 'mis-guias')));

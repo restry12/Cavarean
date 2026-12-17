@@ -741,20 +741,21 @@
         <header>
           <p style="font-weight: 700; color: #8E3717">Su recorrido en SABERES</p>
           <h1 tabindex="-1" style="font-size: 2.3em; line-height: 1.08">Mis cursos</h1>
-          <p style="margin-top: 8px">Todo lo que aprendió y todo lo que enseñó, en un solo lugar.</p>
+          <p style="margin-top: 8px">Lo que aprendió y sus certificados, en un solo lugar.</p>
         </header>
         <div class="g3 mc-cifras">
           <button type="button" class="card mc-cifra" data-ir-a="mc-completados">
             <span class="icono-caja" style="background: #E6EEDC; color: #3F5A24"><i data-icono="check" data-s="40"></i></span>
             <span><strong id="mc-n-completados">0</strong><span id="mc-t-completados">cursos completados</span></span>
           </button>
-          <button type="button" class="card mc-cifra" data-ir-a="mc-subidos">
-            <span class="icono-caja" style="background: #F8E0CC; color: #8E3717"><i data-icono="board" data-s="40"></i></span>
-            <span><strong id="mc-n-subidos">0</strong><span id="mc-t-subidos">guías que subió</span></span>
-          </button>
           <button type="button" class="card mc-cifra mc-cifra-cert" data-ir="certificados">
             <span class="icono-caja" style="background: #E3A72F; color: #2B1D14"><i data-icono="award" data-s="40"></i></span>
             <span><strong id="mc-n-cert">0</strong><span id="mc-t-cert">certificados</span><span class="mc-cifra-ver">Ver y descargar<i data-icono="next" data-s="18"></i></span></span>
+          </button>
+          <!-- Lo que enseñó vive en «Mis guías y gracias»: aquí solo el camino hacia allá -->
+          <button type="button" class="card mc-cifra" data-ir="mis-guias">
+            <span class="icono-caja" style="background: #F8E0CC; color: #8E3717"><i data-icono="heart" data-s="40"></i></span>
+            <span><strong id="mc-n-subidos">0</strong><span id="mc-t-subidos">Mis guías y gracias</span><span class="mc-cifra-ver">Lo que enseñó<i data-icono="next" data-s="18"></i></span></span>
           </button>
         </div>
         <section id="mc-completados" aria-labelledby="mc-t1">
@@ -762,13 +763,6 @@
             <h2 id="mc-t1" style="font-size: 1.4em">Cursos que completó</h2>
           </div>
           <ul id="mc-lista-completados" class="mc-lista"></ul>
-        </section>
-        <section id="mc-subidos" aria-labelledby="mc-t2">
-          <div class="titulo-con-accion" style="align-items: center">
-            <h2 id="mc-t2" style="font-size: 1.4em">Guías que subió</h2>
-            <button type="button" class="btn-pildora" data-ir="mis-guias"><i data-icono="heart" data-s="20"></i>Ver mis gracias</button>
-          </div>
-          <ul id="mc-lista-subidos" class="mc-lista"></ul>
         </section>
       </div>
     </section>
