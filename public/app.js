@@ -476,37 +476,49 @@ const MIC_ARIA = {
   rec: 'Grabando. Toque para pausar'
 };
 
+// La zona de voz es una sola píldora: micrófono a la izquierda, lo que oyó (o lo que escribe) al centro
+// y «Listo» a la derecha. Su estado (reposo, escuchando, pensando) cambia color y texto, no solo la animación.
+const MIC_SVG = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"></path></svg>';
+const MIC_INTERIOR = `${MIC_SVG}<span class="voz-stop"></span><span class="voz-pausa"><i></i><i></i></span><span class="voz-puntos"><i></i><i></i><i></i></span>`;
+const VOZ_NIVEL = '<span class="voz-nivel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+const VOZ_REPOSO = 'Hable o escriba';
 function construirZona(contenedor, i) {
   const multilinea = contenedor.hasAttribute('data-multilinea');
   const id = 'campo-zona-' + i;
-  contenedor.classList.add('zona-voz');
+  const ejemplo = contenedor.dataset.ejemplo || 'Escriba aquí';
+  contenedor.classList.add('zona-voz', 'voz');
+  contenedor.classList.toggle('voz-larga', multilinea);
+  contenedor.dataset.estado = 'reposo';
   contenedor.innerHTML = `
-    <div class="mic-caja" data-mic-caja>
-      <button type="button" class="mic idle" data-mic aria-label="${MIC_ARIA.idle}"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><span class="mic-ico">${iconoMicrofono('idle', 64)}</span></button>
-      <p class="mic-etiqueta" data-mic-etiqueta>Toque el micrófono para hablar</p>
-      <p class="mic-ayuda">o presione la barra espaciadora</p>
-    </div>
-    <form class="escribir" data-escribir>
-      <label for="${id}" style="font-weight: 700" data-escribir-etiqueta>O escriba su respuesta</label>
-      <div class="escribir-fila${multilinea ? ' escribir-fila-larga' : ''}">
-        ${multilinea ? `<textarea id="${id}" class="field" rows="4" data-campo></textarea>` : `<input id="${id}" class="field" type="text" autocomplete="off" data-campo>`}
-        <button type="submit" class="btn btn-p btn-md">${icono('send', 26)}<span data-enviar>Enviar</span></button>
+    <form class="voz-pill" data-escribir>
+      <button type="button" class="voz-mic mic idle" data-mic aria-label="${MIC_ARIA.idle}">${MIC_INTERIOR}</button>
+      <div class="voz-centro">
+        <p class="voz-estado" aria-live="polite"><span data-mic-etiqueta>${VOZ_REPOSO}</span>${VOZ_NIVEL}</p>
+        <label for="${id}" class="sr-only" data-escribir-etiqueta>O escriba su respuesta</label>
+        ${multilinea ? `<textarea id="${id}" class="voz-campo" rows="3" data-campo placeholder="${esc(ejemplo)}"></textarea>` : `<input id="${id}" class="voz-campo" type="text" autocomplete="off" data-campo placeholder="${esc(ejemplo)}">`}
       </div>
+      <button type="submit" class="btn btn-p voz-listo"><span data-enviar>Listo</span></button>
     </form>
-    <div class="controles controles-centro" data-controles></div>`;
+    <div class="controles" data-controles></div>`;
 }
 
 function zonaActiva() {
   return [...document.querySelectorAll('.pantalla:not([hidden]) .zona-voz')].find(visible) || null;
 }
 
+// El micrófono guarda su estado en la clase (idle, listening, processing, done, rec) y la zona
+// lo muestra con data-estado: reposo, escuchando o pensando
+const ESTADO_VOZ = { idle: 'reposo', done: 'reposo', listening: 'escuchando', rec: 'escuchando', processing: 'pensando' };
 function micEstado(boton, estado, etiqueta) {
-  const grande = !boton.classList.contains('sm');
-  boton.className = 'mic ' + estado + (grande ? '' : ' sm');
+  boton.classList.remove('idle', 'listening', 'processing', 'done', 'rec');
+  boton.classList.add(estado);
   boton.setAttribute('aria-label', MIC_ARIA[estado] || MIC_ARIA.idle);
-  boton.querySelector('.mic-ico').innerHTML = iconoMicrofono(estado, grande ? 64 : 34);
-  const z = boton.closest('.zona-voz');
-  if (z && etiqueta) z.querySelector('[data-mic-etiqueta]').textContent = etiqueta;
+  const viejo = boton.querySelector('.mic-ico');
+  if (viejo) viejo.innerHTML = iconoMicrofono(estado, boton.classList.contains('sm') ? 34 : 64);
+  const z = boton.closest('.voz');
+  if (z) z.dataset.estado = ESTADO_VOZ[estado] || 'reposo';
+  const linea = z && z.querySelector('[data-mic-etiqueta]');
+  if (linea && etiqueta) linea.textContent = etiqueta;
 }
 
 // Lo que se va oyendo se escribe en el campo de la zona (role=status en la etiqueta lo anuncia)
@@ -521,7 +533,7 @@ function limpiarZona(z) {
   if (!z) return;
   detenerEscucha();
   const mic = z.querySelector('[data-mic]');
-  if (mic) micEstado(mic, 'idle', micOk ? 'Toque el micrófono para hablar' : 'El micrófono no está disponible. Puede escribir aquí abajo.');
+  if (mic) micEstado(mic, 'idle', micOk ? VOZ_REPOSO : 'Sin micrófono: escriba aquí');
   const campo = z.querySelector('[data-campo]');
   if (campo) campo.value = '';
   const controles = z.querySelector('[data-controles]');
@@ -542,8 +554,8 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
     form.querySelector('button[type="submit"]').hidden = false;
     z.querySelector('[data-controles]').innerHTML = '';
     campo.value = '';
-    micEstado(mic, 'idle', micOk ? 'Toque el micrófono para hablar' : 'El micrófono no está disponible. Puede escribir aquí abajo.');
-    z.querySelector('[data-mic-caja]').classList.toggle('sin-mic', !micOk);
+    micEstado(mic, 'idle', micOk ? VOZ_REPOSO : 'Sin micrófono: escriba aquí');
+    z.classList.toggle('sin-mic', !micOk);
 
     const fin = (texto, escrito) => {
       if (hecho) return;
@@ -560,30 +572,30 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
       detenerEscucha();
       // Lo que alcanzó a oír queda en el campo para que lo corrija
       z.querySelector('[data-escribir-etiqueta]').textContent = etiqueta;
-      micEstado(mic, 'idle', `Escriba con calma y toque «${boton}». O toque el micrófono para hablar.`);
+      micEstado(mic, 'idle', `Escriba y toque «${boton}»`);
     };
     const oir = async () => {
       if (hecho || g !== generacion || !micOk) return;
       const yo = ++intento;
-      micEstado(mic, 'listening', continuo ? 'La escucho… Toque el micrófono cuando termine.' : 'La escucho…');
+      micEstado(mic, 'listening', continuo ? 'Le escucho · toque al terminar' : 'Le escucho…');
       oirEnCampo(z, 'Lo que diga aparece aquí:', '');
       try {
         const t = await escuchar({ continuo, onParcial: p => { if (yo === intento) oirEnCampo(z, 'Lo que diga aparece aquí:', p); } });
         if (hecho || yo !== intento || g !== generacion) return;
-        micEstado(mic, 'processing', 'Un momento…');
+        micEstado(mic, 'processing', 'Pensando…');
         oirEnCampo(z, 'Usted dijo:', t);
         await pausa(350);
         if (hecho || yo !== intento) return;
-        micEstado(mic, 'done', 'Listo. ¿Está bien así?');
+        micEstado(mic, 'done', 'Listo');
         fin(t, false);
       } catch (e) {
         if (hecho || yo !== intento || g !== generacion) return;
         oirEnCampo(z, etiqueta, '');
         // La persona lo detuvo antes de decir algo: queda en reposo, sin volver a escuchar sola
-        if (detenido) { detenido = false; micEstado(mic, 'idle', 'Toque el micrófono para hablar'); return; }
-        if (!micOk) { micEstado(mic, 'idle', 'El micrófono no está disponible. Puede escribir aquí abajo.'); z.querySelector('[data-mic-caja]').classList.add('sin-mic'); campo.focus(); return; }
+        if (detenido) { detenido = false; micEstado(mic, 'idle', VOZ_REPOSO); return; }
+        if (!micOk) { micEstado(mic, 'idle', 'Sin micrófono: escriba aquí'); z.classList.add('sin-mic'); campo.focus(); return; }
         if (reintentos++ < 1) return oir();
-        micEstado(mic, 'idle', 'No le escuché bien. Toque el micrófono o escriba aquí abajo.');
+        micEstado(mic, 'idle', 'No le escuché bien · otra vez');
       }
     };
 
@@ -592,7 +604,7 @@ function pedirRespuesta({ etiqueta = 'O escriba su respuesta', boton = 'Enviar',
         // Tocarlo de nuevo lo detiene: si alcanzó a oír algo, eso queda como respuesta
         detenido = true;
         if (reconActual) reconActual.stop();
-        else { intento++; soltarEsperaMic(); oirEnCampo(z, etiqueta, ''); micEstado(mic, 'idle', 'Toque el micrófono para hablar'); detenido = false; }
+        else { intento++; soltarEsperaMic(); oirEnCampo(z, etiqueta, ''); micEstado(mic, 'idle', VOZ_REPOSO); detenido = false; }
         return;
       }
       detenido = false;
@@ -650,7 +662,7 @@ function mostrarControles(caja) {
     const escucha = micOk && VOZ_AUTO;
     if (mic.classList.contains('idle') || !escucha) {
       micEstado(mic, escucha ? 'listening' : 'idle',
-        escucha ? 'La escucho. También puede tocar un botón.' : micOk ? 'Toque el micrófono para responder' : 'Toque un botón para responder.');
+        escucha ? 'Le escucho · o toque un botón' : micOk ? 'Toque el micrófono o un botón' : 'Toque un botón');
     }
   }
   const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1058,23 +1070,18 @@ function irA(idPantalla) {
     b.classList.toggle('on', on);
     on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   });
-  document.querySelectorAll('[data-seccion-joven]').forEach(b => b.classList.toggle('on', b.dataset.seccionJoven === cfg.joven));
-  const volver = $('#fila-volver');
-  volver.hidden = cfg.volver === false;
-  medirVolver();
+  document.querySelectorAll('[data-seccion-joven]').forEach(b => {
+    const on = b.dataset.seccionJoven === cfg.joven;
+    b.classList.toggle('on', on);
+    on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  });
+  $('#fila-volver').hidden = cfg.volver === false;
   // Pantalla nueva: la barra de abajo no repite lo que se dijo en la anterior
   if (idPantalla !== pantallaPrevia) { ultimoTexto = ''; setEstado(null); }
   pantallaPrevia = idPantalla;
   window.scrollTo({ top: 0, behavior: 'instant' });
   const titulo = document.querySelector(`#${idPantalla} [tabindex="-1"]`);
   if (titulo) titulo.focus({ preventScroll: true });
-}
-
-// Cambia de pantalla dentro de un flujo y la anota en el historial
-// Alto de la fila «Volver»: los encabezados con fondo suben por detrás de ella (sin corte entre fondos)
-function medirVolver() {
-  const volver = $('#fila-volver');
-  document.documentElement.style.setProperty('--alto-volver', (volver.hidden ? 0 : volver.offsetHeight) + 'px');
 }
 
 // El historial de la app y el del navegador van juntos: cada pantalla anotada en «historial»
@@ -3312,15 +3319,18 @@ function alternarLectura() {
   btns.forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); });
 }
 
+const NOMBRES_LETRA = ['A', 'A+', 'A++'];
+const LETRA_DICHA = ['normal', 'grande', 'muy grande'];
+let tamanoLetra = 0;
 function ponerTamano(i) {
-  $('#app').style.fontSize = `calc(var(--base) * ${ESCALAS[i] || 1})`;
-  document.querySelectorAll('[data-fs]').forEach(b => {
-    const on = Number(b.dataset.fs) === i;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', String(on));
+  tamanoLetra = ESCALAS[i] ? i : 0;
+  $('#app').style.fontSize = `calc(var(--base) * ${ESCALAS[tamanoLetra]})`;
+  document.querySelectorAll('[data-fs]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.fs) === tamanoLetra)));
+  document.querySelectorAll('[data-letra-ciclo]').forEach(b => {
+    b.textContent = NOMBRES_LETRA[tamanoLetra];
+    b.setAttribute('aria-label', `Tamaño de letra: ${LETRA_DICHA[tamanoLetra]}. Toque para cambiarlo`);
   });
-  guardarLocal('saberes-letra', String(i));
-  medirVolver();
+  guardarLocal('saberes-letra', String(tamanoLetra));
 }
 
 // Barra espaciadora = tocar el micrófono visible
@@ -3483,6 +3493,7 @@ function init() {
   hacerParlantesTocables();
   seguirAltoLectura();
   document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => ponerTamano(Number(b.dataset.fs))));
+  document.querySelectorAll('[data-letra-ciclo]').forEach(b => b.addEventListener('click', () => ponerTamano((tamanoLetra + 1) % ESCALAS.length)));
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
   // Sugerencias rápidas: rellenan el buscador

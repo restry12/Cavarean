@@ -288,11 +288,11 @@ function crearEscena(token) {
       const mic = z.querySelector('[data-mic]');
       const campo = z.querySelector('[data-campo]');
       await c.tocar(mic);
-      micEstado(mic, 'listening', 'La escucho…');
+      micEstado(mic, 'listening', 'Le escucho…');
       z.querySelector('[data-escribir-etiqueta]').textContent = 'Lo que diga aparece aquí:';
       await c.foco(z);
       await c.dictar(campo, respuesta, 230);
-      micEstado(mic, 'done', 'Listo.');
+      micEstado(mic, 'done', 'Listo');
       await espera(450);
       seguir();
       z.querySelector('[data-escribir] button[type="submit"]').click();
