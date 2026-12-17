@@ -24,6 +24,21 @@ function recordar(clave, audio) {
   }
 }
 
+// Si varias personas piden a la vez la misma frase nueva, se genera (y se paga) una sola vez
+const enCurso = new Map(); // nombre del archivo → Promise<Buffer>
+function generar(clave, texto) {
+  if (!enCurso.has(clave)) {
+    enCurso.set(clave, sintetizarVoz(texto).then((bytes) => {
+      const audio = Buffer.from(bytes);
+      recordar(clave, audio);
+      // Se guarda sin hacer esperar a la persona; si falla, se generará de nuevo la próxima vez
+      guardarMedia(audio, clave, "audio/mpeg").catch((e) => console.warn("[voz] no se pudo guardar:", e.message));
+      return audio;
+    }).finally(() => enCurso.delete(clave)));
+  }
+  return enCurso.get(clave);
+}
+
 // El nombre cambia si cambia la voz, el modelo o la velocidad (así no se oye una voz vieja).
 // Va firmado con un secreto del servidor: el bucket es público y algunas frases llevan el nombre
 // de la persona ("Buenos días, Marta"); sin el secreto no se puede adivinar qué archivo es cuál.
@@ -53,17 +68,14 @@ export async function voz(req, res) {
     recordar(clave, audio);
   } else {
     // Solo lo nuevo cuesta: el límite cuenta las frases generadas, no las ya guardadas
-    await limitar(`voz:${ipDe(req)}`, { max: 400, minutos: 60, mensaje: "La voz descansa un ratito." });
+    if (!enCurso.has(clave)) await limitar(`voz:${ipDe(req)}`, { max: 400, minutos: 60, mensaje: "La voz descansa un ratito." });
     try {
-      audio = Buffer.from(await sintetizarVoz(texto));
+      audio = cache.get(clave) || await generar(clave, texto);
     } catch (e) {
       console.warn("[voz]", e.message);
       return res.status(503).json({ error: "La voz no está disponible ahora." });
     }
     origen = "nuevo";
-    recordar(clave, audio);
-    // Se guarda sin hacer esperar a la persona; si falla, se generará de nuevo la próxima vez
-    guardarMedia(audio, clave, "audio/mpeg").catch((e) => console.warn("[voz] no se pudo guardar:", e.message));
   }
   res.type("audio/mpeg").set({ "Content-Length": String(audio.length), "X-Voz-Origen": origen }).send(audio);
 }

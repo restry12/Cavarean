@@ -305,6 +305,16 @@
     { who: 'hector', autor: 'Héctor', edad: 75, comuna: 'Temuco', titulo: 'El primero en salir del campo', etiqueta: 'Primera generación', resumen: 'Me vine a la ciudad a los 17 sin conocer a nadie. Entré como ayudante y aprendí mirando.', consejo: 'Busca a alguien que sepa más que tú y quédate cerca.', minutos: '4 min' }
   ];
 
+  // ---------- Historias (ficticias; sin grabación: la página las lee en voz alta) ----------
+  const HISTORIAS = [
+    { id: 'h-tren', who: 'hector', autor: 'Héctor', autorId: 'u-hector', edad: 75, comuna: 'Temuco', titulo: 'La noche que perdimos el tren', resumen: 'Un grupo de amigos, una estación vacía y una guitarra.', meGusta: 41,
+      texto: 'Esto fue cuando yo tenía como veinte años. Íbamos cuatro amigos a una fiesta en el pueblo de al lado y perdimos el último tren. Hacía un frío tremendo. El jefe de estación nos vio tan tristes que nos prendió el brasero y sacó una guitarra. Cantamos toda la noche. A la fiesta nunca llegamos, pero nadie se acuerda de esa fiesta, y de esa estación nos acordamos todos.' },
+    { id: 'h-gallina', who: 'carmen', autor: 'Carmen', autorId: 'u-carmen', edad: 61, comuna: 'Valparaíso', titulo: 'La gallina que subía en ascensor', resumen: 'En un cerro de Valparaíso, una vecina muy puntual.', meGusta: 63, nueva: true,
+      texto: 'Mi vecina tenía una gallina que se llamaba Estela. Todas las mañanas la señora bajaba a comprar el pan en el ascensor del cerro, y la gallina detrás. El caballero del ascensor le cobraba pasaje y medio, de broma. Un día la señora se enfermó, y la Estela bajó sola. El caballero la dejó pasar y le mandó el pan a la vecina amarrado en una bolsita.' },
+    { id: 'h-carta', who: 'luis', autor: 'Don Luis', autorId: 'u-luis', edad: 68, comuna: 'Maipú', titulo: 'Una carta que llegó diez años tarde', resumen: 'Lo que apareció dentro de un mueble que le llevaron a arreglar.', meGusta: 28,
+      texto: 'Me trajeron un velador antiguo para arreglarlo. Al sacar el cajón cayó una carta cerrada, de hacía diez años. Era de un hijo para su mamá. Fui a dejársela. La señora la leyó parada en la puerta, se rió y me dijo: aquí me pide permiso para casarse, y ya me dio tres nietos.' }
+  ];
+
   // ---------- Gracias recibidos (muro de gracias) ----------
   const GRACIAS = [
     { autorId: 'u-rosa', who: 'tomas', nombre: 'Tomás', edad: 19, comuna: 'La Florida', guia: 'pan amasado', mensaje: 'Me quedó igual al de mi abuela. Lo hice para mi mamá.', cuando: 'Hoy' },
@@ -625,6 +635,34 @@
       LECCIONES.unshift({ nueva: true, minutos: '3 min', who: l.who, autor: l.autor, edad: l.edad, comuna: l.comuna,
         titulo: l.titulo, etiqueta: (l.etiquetas || [])[0] || 'Cambié de rumbo', resumen: l.situacion, consejo: l.consejo });
       return { ok: true };
+    },
+    'GET /api/historias': () => HISTORIAS.filter(h => h.estado !== 'borrador'),
+    'POST /api/subir-historia': ({ audio, segundos }, sesion) => {
+      const u = sesion || {};
+      const h = { id: 'h-' + Date.now().toString(36), titulo: 'El día que me perdí en la feria', resumen: 'Una niña, un vestido rojo y un vendedor de volantines.',
+        texto: 'Esta es una historia de ejemplo: en el modo de demostración SABERES no escucha la grabación. Tenía seis años y me solté de la mano de mi mamá. Un vendedor de volantines me subió a sus hombros para que ella viera mi vestido rojo.',
+        audio, segundos, autor: u.nombre || 'Usted', autorId: u.id, who: u.who, edad: u.edad, comuna: u.comuna || '', estado: 'borrador', meGusta: 0, nueva: true };
+      HISTORIAS.unshift(h);
+      return h;
+    },
+    'POST /api/publicar-historia': ({ id, titulo }) => {
+      const h = HISTORIAS.find(x => x.id === id);
+      if (!h) return { error: 'No encontré esa historia.' };
+      Object.assign(h, { estado: 'publicada', titulo: titulo || h.titulo });
+      return { ok: true, estado: h.estado };
+    },
+    'POST /api/borrar-historia': ({ id }) => {
+      const i = HISTORIAS.findIndex(x => x.id === id);
+      if (i < 0) return { error: 'No encontré esa historia.' };
+      HISTORIAS.splice(i, 1);
+      return { ok: true };
+    },
+    'POST /api/me-gusta': ({ historiaId, gusta = true }) => {
+      const h = HISTORIAS.find(x => x.id === historiaId);
+      if (!h) return { error: 'No encontré esa historia.' };
+      if (!!h.leGusta !== gusta) h.meGusta = Math.max(0, h.meGusta + (gusta ? 1 : -1));
+      h.leGusta = gusta;
+      return { ok: true, meGusta: h.meGusta, leGusta: gusta };
     },
     'GET /api/guias': () => GUIAS
   };

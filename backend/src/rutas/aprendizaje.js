@@ -2,7 +2,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { avisarGracias } from "../../../supabase/functions/api/avisos.js";
 import { filas, q, transaccion, una } from "../db.js";
-import { falla, ipDe, limitar, notaSegura, textoCorto } from "../util.js";
+import { GRACIAS, graciasSeguras } from "../seguridad.js";
+import { falla, ipDe, limitar, textoCorto } from "../util.js";
 
 const COLUMNAS_CERTIFICADO = "id, codigo, guia_id, usuario_id, aprendiz, curso_titulo, autor, emitido_en";
 const aCertificado = (c) => ({
@@ -11,7 +12,7 @@ const aCertificado = (c) => ({
 });
 
 // "usuario:<id>" exige que el token sea de esa persona; "navegador:<uuid>" es público
-function propietarioDe(valor, usuario) {
+export function propietarioDe(valor, usuario) {
   const p = String(valor ?? "").replace(/[^a-zA-Z0-9:_-]/g, "").slice(0, 100);
   if (!p) throw falla(400, "No pude identificar dónde guardar su certificado.");
   if (p.startsWith("usuario:") && p !== `usuario:${usuario?.id}`) {
@@ -20,25 +21,25 @@ function propietarioDe(valor, usuario) {
   return p;
 }
 
-// La guía (sin borradores) con el teléfono de quien la escribió
+// La guía publicada, con el teléfono de quien la escribió
 const guiaConAutor = (id) => una(
   `select g.id, g.titulo, g.autor, g.autor_id, g.aprendieron, coalesce(nullif(u.telefono, ''), g.telefono) as telefono
    from public.guias g left join public.usuarios u on u.id = g.autor_id
-   where g.id = $1 and g.estado <> 'borrador'`, [String(id ?? "").slice(0, 80)]);
+   where g.id = $1 and g.estado = 'publicada'`, [String(id ?? "").slice(0, 80)]);
 
 // Guarda el "gracias" para la pantalla de quien enseña (si la guía tiene cuenta)
 async function guardarGracia(g, { nombre, mensaje, usuario }) {
   if (!g.autor_id) return;
   await q(
     `insert into public.gracias (autor_id, guia_id, guia, nombre, edad, comuna, mensaje) values ($1,$2,$3,$4,$5,$6,$7)`,
-    [g.autor_id, g.id, g.titulo, nombre, usuario?.edad ?? null, usuario?.comuna || "", notaSegura(mensaje) || "¡Gracias por enseñarme!"]);
+    [g.autor_id, g.id, g.titulo, nombre, usuario?.edad ?? null, usuario?.comuna || "", mensaje || GRACIAS]);
 }
 
 // WhatsApp al autor sin esperar: responder no depende de Zavu
 function avisarSinEsperar(g, total, aprendiz, mensaje) {
   avisarGracias({
     telefono: g.telefono, autor: g.autor, titulo: g.titulo,
-    aprendiz: textoCorto(aprendiz, 40) || "Alguien", aprendieron: total, nota: notaSegura(mensaje),
+    aprendiz: textoCorto(aprendiz, 40) || "Alguien", aprendieron: total, nota: mensaje, // ya pasó por graciasSeguras
   }).catch((e) => console.warn("[aviso] falló:", e.message));
 }
 
@@ -74,11 +75,12 @@ export async function completar(req, res) {
   });
 
   if (b.agradecer && !r.yaEmitido) {
+    const s = await graciasSeguras({ mensaje: b.mensaje, aprendiz, conCuenta: !!u });
     if (textoCorto(b.mensaje, 200)) {
-      await guardarGracia(g, { nombre: aprendiz, mensaje: b.mensaje, usuario: u })
+      await guardarGracia(g, { nombre: s.aprendiz, mensaje: s.mensaje, usuario: u })
         .catch((e) => console.warn("[gracias] no se guardó:", e.message));
     }
-    if (r.sumado) avisarSinEsperar(g, r.total, aprendiz, b.mensaje);
+    if (r.sumado) avisarSinEsperar(g, r.total, s.aprendiz, s.mensaje);
   }
   res.json({ ok: true, aprendieron: r.total, certificado: aCertificado(r.certificado), yaEmitido: r.yaEmitido });
 }
@@ -93,8 +95,9 @@ export async function agradecer(req, res) {
   await limitar(`agradecer:${ip}`, { max: 10, minutos: 60, mensaje });
   await limitar(`agradecer:${ip}:${g.id}`, { max: 1, minutos: 10, mensaje });
   const aprendiz = req.usuario?.nombre || textoCorto(b.aprendiz, 80) || "Alguien";
-  if (textoCorto(b.mensaje, 200)) await guardarGracia(g, { nombre: aprendiz, mensaje: b.mensaje, usuario: req.usuario });
-  avisarSinEsperar(g, Number(g.aprendieron) || 0, aprendiz, b.mensaje);
+  const s = await graciasSeguras({ mensaje: b.mensaje, aprendiz, conCuenta: !!req.usuario });
+  if (textoCorto(b.mensaje, 200)) await guardarGracia(g, { nombre: s.aprendiz, mensaje: s.mensaje, usuario: req.usuario });
+  avisarSinEsperar(g, Number(g.aprendieron) || 0, s.aprendiz, s.mensaje);
   res.json({ ok: true });
 }
 

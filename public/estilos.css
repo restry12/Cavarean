@@ -330,12 +330,22 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
 .grande-txt { display: flex; flex-direction: column; gap: 8px; padding-top: 48px; }
 .grande-t { font-size: 1.9em; font-weight: 400; letter-spacing: -.03em; line-height: 1.04; }
 .grande-x { font-size: .9em; color: var(--tinta-2); max-width: 26ch; }
-.atajos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.atajos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
 .sb .atajo { width: 100%; height: 100%; display: flex; align-items: center; gap: 16px; min-height: 104px; padding: 16px 20px; border-radius: 28px; background: var(--crema-2); text-align: left; transition: background-color 200ms; }
 .sb .atajo:hover { background: var(--crema-3); }
 .atajo-t { font-weight: 700; line-height: 1.2; }
 .atajo-x { font-size: .72em; color: var(--tinta-3); line-height: 1.3; }
 .atajo > .ico { width: 24px; height: 24px; color: var(--tinta-3); }
+/* Cinco atajos en una fila: el dibujo y la flecha arriba, el texto debajo a todo el ancho */
+@media (min-width: 1101px) {
+  .sb .atajo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 12px 8px; padding: 18px 20px; }
+  .atajo > .ico { grid-area: 1 / 2; }
+  .atajo-txt { grid-column: 1 / -1; }
+}
+/* Seis pestañas con sesión: más juntas para que «Salir» siga a la vista */
+@media (max-width: 1599px) {
+  body[data-barra="app"] .sb .nav-app > * { padding: 0 13px; }
+}
 
 /* ---------- Aprender ---------- */
 .sug { display: flex; flex-direction: column; gap: 20px; }
@@ -422,7 +432,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
   .grande-t { font-size: 1.4em; }
   .grande-x { font-size: .8em; }
   .atajos { grid-template-columns: minmax(0, 1fr); gap: 0; border-radius: 24px; overflow: hidden; background: var(--crema-2); }
-  .sb .atajo { min-height: 64px; padding: 8px 16px; border-radius: 0; gap: 14px; }
+  .sb .atajo { min-height: 58px; padding: 6px 16px; border-radius: 0; gap: 14px; }
   .atajos li + li .atajo { box-shadow: inset 0 1px 0 rgba(43, 29, 20, .08); }
   .atajo .puntos-ico { width: 30px; height: 30px; }
   .atajo-x { font-size: .7em; }
@@ -1408,3 +1418,77 @@ html.con-intro [data-efecto="aparecer"].ef-visto { opacity: 0; transform: transl
 .lp-panel-nota { font-size: 1.1em; font-weight: 600; color: #FFFFFF; max-width: 30ch; text-shadow: 0 1px 16px rgba(20, 12, 6, .4); }
 .lp-wa-enlace { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 .lp-wa-enlace:hover { text-decoration-thickness: 3px; }
+
+/* =========================================================
+   Historias: audios para escuchar como un podcast
+   ========================================================= */
+/* Inicio: entrada a todo el ancho, entre lo principal y lo más chico */
+.sb .tile-historias { flex-direction: row; align-items: center; gap: 24px; padding: 24px 28px; background: linear-gradient(120deg, #FFF6E0 0%, #FCE7B8 100%); border-color: #E3B866; }
+.tile-historias-texto { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+
+.hist-wrap { display: flex; flex-direction: column; gap: 48px; max-width: 1040px; padding-top: 40px; padding-bottom: 80px; font-size: 22px; }
+.sb .hist-h2 { font-size: 1.5em; line-height: 1.15; }
+.hist-lista { display: flex; flex-direction: column; gap: 24px; margin-top: 18px; }
+.hist-card { display: flex; flex-direction: column; gap: 18px; padding: 28px; background: #FFFFFF; border: 1px solid #EFDFC8; border-radius: 24px; box-shadow: 0 18px 40px -30px rgba(43, 29, 20, .5); }
+.hist-card.hist-elegida { border: 3px solid #A9461F; }
+.hist-cabeza { display: flex; align-items: center; gap: 18px; }
+.hist-cabeza > :first-child { flex: none; }
+.hist-cabeza .leccion-nueva { align-self: flex-start; font-size: .75em; flex: none; }
+.sb .hist-cabeza .hist-espera { background: #FFF1D6; color: #6B4A0E; }
+.hist-quien { flex: 1; min-width: 0; }
+.hist-quien p { font-size: .9em; color: #4A382B; }
+.sb .hist-titulo { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 1.45em; line-height: 1.15; overflow-wrap: anywhere; }
+.hist-aviso { padding: 16px 20px; border-radius: 16px; background: #FFF1D6; border-left: 5px solid #E3A72F; font-weight: 700; }
+
+.hist-reproductor { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 22px; padding: 16px; border-radius: 20px; background: #FFF8EE; border: 1px solid #F0E2CF; font-size: 22px; }
+.sb .hist-play { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 76px; min-width: 190px; padding: 0 26px; border-radius: 999px; background: #A9461F; color: #FFFFFF; font-weight: 700; transition: background-color 250ms; }
+.sb .hist-play:hover { background: #8E3717; }
+.sonando .hist-play { background: #3F5A24; }
+.hist-linea { flex: 1; min-width: 240px; }
+.hist-tiempos { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; font-size: .85em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sb .hist-atras { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 999px; font-weight: 700; color: #8E3717; }
+.sb .hist-atras:hover { background: #F5E7D4; }
+.hist-atras .ico { transform: scaleX(-1); }
+.hist-barra { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; --va: 0%; }
+.hist-barra::-webkit-slider-runnable-track { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #A9461F var(--va), #EADBC6 var(--va)); }
+.hist-barra::-moz-range-track { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #A9461F var(--va), #EADBC6 var(--va)); }
+.hist-barra::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -9px; border-radius: 50%; background: #FFFFFF; border: 5px solid #A9461F; }
+.hist-barra::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; border: 5px solid #A9461F; }
+.hist-error { flex-basis: 100%; font-weight: 700; color: #8E3717; }
+
+.hist-pie { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+.sb .hist-corazon { display: inline-flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 24px; border-radius: 999px; border: 2px solid #E0B48F; background: #FFFFFF; color: #8E3717; font-weight: 700; transition: background-color 250ms, border-color 250ms; }
+.sb .hist-corazon:hover { background: #FCEBD9; }
+.sb .hist-corazon.on { background: #F8E0CC; border-color: #A9461F; }
+.hist-corazon.on svg { fill: #A9461F; stroke: #A9461F; }
+.hist-corazon.on .hist-corazon-ico { animation: latido 350ms ease-out; }
+.hist-corazon-ico { display: inline-flex; }
+.hist-corazon-n { padding-left: 12px; border-left: 2px solid #E0B48F; font-variant-numeric: tabular-nums; }
+@keyframes latido { 40% { transform: scale(1.3); } }
+.hist-mia { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #8E3717; }
+.sb .hist-borrar { margin-left: auto; }
+.hist-leer summary { display: inline-flex; align-items: center; min-height: 48px; font-weight: 700; color: #8E3717; cursor: pointer; text-decoration: underline; text-underline-offset: 5px; }
+.hist-leer p { margin-top: 8px; white-space: pre-line; overflow-wrap: anywhere; }
+.hist-vacio { padding: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.hist-previa { display: flex; flex-direction: column; gap: 18px; padding: 32px; }
+
+@media (max-width: 760px) {
+  .sb .tile-historias { padding: 18px 20px; gap: 16px; }
+  .tile-historias > .ico { display: none; }
+  .hist-wrap { padding-top: 28px; font-size: 20px; }
+  .hist-card, .hist-previa { padding: 20px; }
+  .hist-cabeza { flex-wrap: wrap; }
+  .hist-cabeza .leccion-nueva { order: -1; margin-left: 0; margin-right: 60%; }
+  .sb .hist-play, .sb .hist-corazon { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .hist-corazon.on .hist-corazon-ico { animation: none; } }
+
+/* Seis pestañas con sesión: un poco más juntas para que sigan cabiendo en una fila */
+@media (min-width: 1061px) and (max-width: 1400px) {
+  body[data-barra="app"] .nav-app .navlink { font-size: 18px; padding: 0 9px; }
+}
+/* Sin cuenta: «Explorar» y «Certificados», como en el celular */
+@media (min-width: 761px) and (max-width: 1400px) {
+  .nav-joven .hide-m { display: none; }
+  .nav-joven .solo-m { display: inline !important; }
+}

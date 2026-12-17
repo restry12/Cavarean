@@ -7,6 +7,10 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "probar-ia": "node scripts/probar-ia.js",
+    "probar-transcripcion": "node scripts/probar-transcripcion.js",
+    "probar-agentes": "node scripts/probar-agentes.js",
+    "probar-historias": "node scripts/probar-historias.js",
+    "probar-casos": "node scripts/probar-casos.js",
     "probar-certificado": "node scripts/probar-certificado.js",
     "probar-flujo": "node scripts/probar-flujo.mjs"
   },

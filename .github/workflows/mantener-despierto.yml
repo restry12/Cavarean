@@ -1,0 +1,18 @@
+# Render (plan gratis) duerme el backend tras 15 min sin visitas y tarda ~50 s en despertar.
+# Esto lo visita cada 10 min para que no se duerma. GitHub puede atrasar el cron unos minutos.
+name: Mantener despierto el backend
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Visitar /salud
+        run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 https://saberes-api.onrender.com/salud

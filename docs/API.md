@@ -71,7 +71,8 @@ Se guarda además (sin devolverlo nunca): `palabra_clave` **con hash** (bcrypt/s
 - `ayudas` tiene el **mismo largo** que `pasos`.
 - `media` (opcional): audio o video de quien enseña (cursos por WhatsApp o subidos). La página lo reproduce si `url` empieza con `/media/` o es `https://`. `origen: "whatsapp"` muestra la insignia «Creado por WhatsApp».
 - Nunca devolver `telefono` ni `relato`/`transcripcion` crudos dentro de una guía.
-- Ciclo de vida: `ensenar` la crea como **borrador** → la autora toca "Publicar" → `publicar` la deja **publicada** (o **en revisión** si `riesgo = "alto"`) → una persona del equipo la aprueba.
+- Ciclo de vida: `ensenar` la crea como **borrador** → la autora toca "Publicar" → `publicar` la deja **publicada** (o **en revisión** si los agentes piden que la apruebe una persona: ver [`AGENTES.md`](AGENTES.md)).
+  - Las guías `en revisión` solo se le devuelven a su autora, con `aviso` (por qué espera, para leérselo) y `dudas` (preguntas del agente revisor).
   - Mientras es borrador, `estado` puede devolverse como `"en revisión"` cuando `riesgo = "alto"` (la pantalla avisa que será revisada) o `"borrador"`.
   - Borradores no publicados en 24 h se pueden borrar.
 
@@ -102,7 +103,14 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/lecciones` | **obligatoria** | **sí** |
 | `POST /api/publicar-leccion` | **obligatoria** | no |
 | `POST /api/subir-curso` | **obligatoria** | **sí** |
+| `GET /api/historias` | opcional | no |
+| `POST /api/subir-historia` | **obligatoria** | **sí** |
+| `POST /api/publicar-historia` | **obligatoria** | solo si cambia el título |
+| `POST /api/borrar-historia` | **obligatoria** | no |
+| `POST /api/me-gusta` | opcional | no (WhatsApp) |
 | `POST /api/voz` | — | opcional |
+| `GET /api/admin` | **llave del equipo** | no |
+| `POST /api/admin-accion` | **llave del equipo** | no |
 
 ### `POST /api/registro`
 ```json
@@ -127,7 +135,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 - Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
 
 ### `GET /api/guias`
-→ `Guía[]`, **más nuevas primero**. Publicadas + en revisión ya enviadas (el frontend esconde las "en revisión" en las listas públicas). Con token, incluir también los **borradores de esa persona**. Nunca los borradores de otros.
+→ `Guía[]`, **más nuevas primero**. Solo **publicadas**. Con token, también los borradores y las que esperan revisión **de esa persona**. Nunca las de otros.
 
 ### `POST /api/buscar`
 ```json
@@ -157,6 +165,7 @@ Dos usos:
 - Además de la IA, marcar `riesgo = "alto"` si el relato o el título calzan con la lista `DELICADO` (gas, electricidad, remedios, escaleras…) y agregar una advertencia si no tiene.
 - Si la IA falla: `guiaSinIA()` (divide el relato en frases).
 - Límite: ~10 por persona por hora (la IA cuesta).
+- Tema prohibido → `422 { error, politica: true }`: `error` es el mensaje para la persona. No se guarda la guía; queda una alarma interna. Igual en `subir-curso` y `lecciones`.
 
 ### `POST /api/publicar` (sesión obligatoria)
 ```json
@@ -214,7 +223,7 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
 - `etiquetas[0]` debe ser una de: `Estudio y trabajo`, `Primera generación`, `Cambié de rumbo`, `Cuidé a mi familia`.
 - El título, con las palabras de la persona. Mismas reglas que `ensenar`: no inventar, sin links ni teléfonos. Respaldo sin IA: ver `armarLeccion()` en `public/mock.js`.
 
-**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…" }` → `{ "ok": true }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
+**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…" }` → `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
 
 **`GET /api/lecciones`** → lecciones publicadas, más nuevas primero:
 ```json
@@ -223,23 +232,42 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
 ```
 `nueva: true` en las de los últimos 7 días.
 
+### Historias (audios libres, como un podcast)
+No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. La IA solo transcribe, revisa que se pueda publicar y propone un título y una frase.
+
+```json
+{ "id": "h-…", "titulo": "La yegua que volvía sola", "resumen": "Un recuerdo del campo.", "texto": "lo que dijo, para leerla",
+  "audio": "https://….mp3", "segundos": 251, "autor": "Rosa Díaz", "autorId": "u-…", "edad": 72, "comuna": "Maipú",
+  "estado": "borrador | en revisión | publicada", "meGusta": 12, "leGusta": false, "nueva": true,
+  "aviso": "solo a su autora: por qué espera a una persona" }
+```
+
+- **`POST /api/subir-historia`** `multipart/form-data` con `archivo` (audio; de un video se guarda solo la voz) → historia en **borrador**. Hasta **10 minutos** y, por Vercel, 4 MB. El detector lee la transcripción **completa**. Prohibida → `422 { error, politica: true }` y el audio se borra.
+- **`POST /api/publicar-historia`** `{ "id", "titulo"? }` → `{ ok, estado }`. Si la persona cambió el título, también lo revisa el detector.
+- **`POST /api/borrar-historia`** `{ "id" }` → `{ ok }`. Su autora la puede borrar siempre, también publicada. Borra el audio.
+- **`GET /api/historias`** → las publicadas y, con token, las propias que esperan revisión. `leGusta` solo se sabe con cuenta; sin cuenta lo recuerda el navegador.
+- **`POST /api/me-gusta`** `{ "historiaId", "propietarioClave", "gusta": true | false }` → `{ ok, meGusta, leGusta }`. Uno por persona (misma `propietarioClave` que los certificados) y se puede quitar. Nadie se da me gusta a sí mismo. Sin cuenta: máximo 5 por IP e historia cada hora. Avisa por WhatsApp a la autora en los mismos hitos que las guías (1, 10, 50, 100…), una sola vez por hito.
+- Los borradores de más de 24 h se borran con su audio.
+
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
 `multipart/form-data` con `archivo` (audio/* o video/*), y opcionales `titulo`, `autor`, `comuna` (la cuenta sale del token).
 → Guía en **borrador** (igual que `ensenar`), con `media`. Después la página llama a `publicar` o `descartar`.
 - **Tamaño:** por Vercel, la página solo deja subir hasta **4 MB**; lo más grande se manda por WhatsApp. Si se quiere subir más, el backend puede entregar una URL firmada de subida directa al almacenamiento.
-- Transcribir con OpenRouter (modelo con audio, `OPENROUTER_MODEL_AUDIO`), luego `estructurarGuia`. Si no se entendió nada, responder `400 { error: "No alcancé a entender la grabación. ¿La intentamos de nuevo?" }`: **no** inventar un relato.
+- Transcribir con ElevenLabs Scribe (`ELEVENLABS_MODELO_AUDIO`; si falla, Gemini con `OPENROUTER_MODEL_AUDIO`), luego `estructurarGuia`. Si no se entendió nada, responder `400 { error: "No alcancé a entender la grabación. ¿La intentamos de nuevo?" }`: **no** inventar un relato.
 - Referencia: `crearCurso()` en `backend-referencia/whatsapp/curso.js`.
 
-### Cursos por WhatsApp (webhook de Zavu, no pasa por la página)
+### Guías e historias por WhatsApp (webhook de Zavu, no pasa por la página)
 Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webhooks/zavu`, evento `message.inbound`.
-1. La persona manda el **nombre** del curso (texto) → se guarda pendiente para ese teléfono y se le pide el audio o video.
-2. Manda el **audio o video** → se descarga desde Zavu, se transcribe, se ordena y se guarda la guía con `origen: "whatsapp"`, `media` y `telefono` (para el "gracias").
-3. Se le responde con el link `URL_PUBLICA/?guia=<id>`.
+1. La persona manda un **audio o video**. Se descarga, se transcribe, y el agente clasificador decide si es **guía** o **historia** (ver [`AGENTES.md`](AGENTES.md)).
+2. Sigue el mismo camino que en la página y se guarda con `origen: "whatsapp"` y `telefono` (para el «gracias» o el «me gusta»). De una historia en video se guarda solo la voz.
+3. Se le responde con el link: `URL_PUBLICA/?guia=<id>` o `URL_PUBLICA/?historia=<id>`.
+4. Si el agente se equivocó, responde **CAMBIAR**.
+- Lo que escriba antes del audio queda como título solo si sirve. Si el teléfono es de una cuenta, queda a su nombre.
 - **Firma obligatoria** en producción: `X-Zavu-Signature` = `t=<unix>,v2=<HMAC-SHA256("t." + cuerpo crudo, ZAVU_WEBHOOK_SECRET)>`, con 5 min de tolerancia (`firmaValida()` en `zavu-entrada.js`).
 - Responder **200 al tiro** y procesar en segundo plano (Zavu corta a los 30 s).
 - Atender cada `messageId` **una sola vez**.
-- Los cursos de temas delicados quedan `en revisión` igual que los de la web.
+- Los temas delicados quedan `en revisión` igual que en la web.
 - Referencia completa: `backend-referencia/whatsapp/zavu-entrada.js`. La versión de la hackatón revisaba Zavu cada 1,5 s en vez de usar el webhook; en producción, **usar el webhook**.
 
 ### `POST /api/voz` (opcional)
@@ -260,9 +288,18 @@ Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `
 - `nota` (mensaje del aprendiz): máx. 200 caracteres y **sin links ni teléfonos** (si los trae, se manda vacía).
 - ⚠️ **Para producción:** con llave `zv_live_`, WhatsApp solo entrega texto libre si la persona escribió en las últimas 24 h. Para avisar a autores reales hay que **aprobar una plantilla** (template) en Zavu/Meta y enviar con ella.
 
-## Moderación
+## Moderación: panel del equipo (`/admin.html`)
 
-Las guías `en revisión` necesitan que alguien del equipo las apruebe (pasar a `publicada`) o las rechace (borrar). Mínimo: hacerlo directo en la base; ideal: una página interna protegida.
+Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
+
+- Cabecera: `Authorization: Admin <ADMIN_CLAVE>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
+- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
+- `POST /api/admin-accion` `{ accion, tipo, id }`:
+  - `aprobar` (`tipo`: `guia` | `leccion`): `en revisión` → `publicada`.
+  - `rechazar`: borra la guía o lección en revisión (y su audio o video). Una guía con la que ya aprendió alguien no se borra (`409`): queda oculta.
+  - `ocultar`: una guía o lección publicada vuelve a `en revisión` (deja de verse en la página).
+  - `atender` (sin `tipo`): marca la alarma `id` como atendida.
+  - Si ya alguien lo decidió → `404`.
 
 ## Implementación
 

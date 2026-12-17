@@ -1,14 +1,15 @@
 // SABERES · POST /api/subir-curso (sesión obligatoria, IA): plan B de "Enseñar" con un audio o video ya grabado
 import multer from "multer";
-import { estructurarGuia } from "../../../supabase/functions/api/guias.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo, tipoDeMime } from "../cursos.js";
 import { guardarGuia } from "../guias.js";
+import { borrarMedia } from "../media.js";
+import { FueraDePolitica, guiaSegura } from "../seguridad.js";
 import { falla, limitar, textoCorto } from "../util.js";
 
 // La página deja subir hasta 4 MB (límite de Vercel); aquí se acepta un poco más por si se llama directo
 const MAX_MB = Number(process.env.SUBIDA_MAX_MB) || 25;
-// El proxy espera 30 s: todo (ffmpeg + transcribir + ordenar) tiene que caber antes
-const PRESUPUESTO_MS = 27000;
+// El proxy espera 55 s: todo (ffmpeg + transcribir + los agentes) tiene que caber antes
+const PRESUPUESTO_MS = 50000;
 
 export const recibirArchivo = multer({
   storage: multer.memoryStorage(),
@@ -26,13 +27,17 @@ export async function subirCurso(req, res) {
     mensaje: "Ya ordenó muchas guías en esta hora. Descanse un ratito y vuelva a intentarlo." });
 
   const { texto, media, iaCaida } = await procesarArchivo({
-    datos: f.buffer, tipo, mime: f.mimetype, presupuestoMs: 15000,
+    datos: f.buffer, tipo, mime: f.mimetype, presupuestoMs: 24000,
   });
   if (!texto) throw falla(iaCaida ? 503 : 400, iaCaida ? SIN_IA_GRABACION : NO_ENTENDI);
 
-  const g = await estructurarGuia({
-    texto, titulo: textoCorto(req.body?.titulo, 80), autor: u.nombre, comuna: u.comuna,
-    presupuestoMs: Math.max(1500, PRESUPUESTO_MS - (Date.now() - inicio)),
+  const g = await guiaSegura({
+    texto, titulo: textoCorto(req.body?.titulo, 80), autor: u.nombre, comuna: u.comuna, usuarioId: u.id, conVideo: tipo === "video",
+    presupuestoMs: Math.max(5000, PRESUPUESTO_MS - (Date.now() - inicio)),
+  }).catch((e) => {
+    // Lo prohibido tampoco queda guardado como audio o video
+    if (e instanceof FueraDePolitica && media?.url) borrarMedia(media.url).catch((x) => console.warn("[media] no se borró:", x.message));
+    throw e;
   });
   res.json(await guardarGuia({
     ...g, autor_id: u.id, edad: u.edad, telefono: "", origen: "subida", media, transcripcion: texto,

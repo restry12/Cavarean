@@ -1,6 +1,7 @@
 // SABERES · Lecciones de vida: un momento difícil y qué aprendió, en 4 partes
 import { ETIQUETAS_LECCION, ordenarLeccion } from "../../../supabase/functions/api/ia.js";
 import { filas, una } from "../db.js";
+import { revisarRelato } from "../seguridad.js";
 import { falla, limitar, mayus, norm } from "../util.js";
 
 // Respaldo sin IA (el mismo armarLeccion de public/mock.js)
@@ -25,6 +26,7 @@ export function armarLeccion(relato) {
 const aLeccion = (l) => ({
   id: l.id, titulo: l.titulo, situacion: l.situacion, hice: l.hice, aprendi: l.aprendi, consejo: l.consejo,
   etiquetas: l.etiquetas, autor: l.autor, edad: l.edad, comuna: l.comuna,
+  ...(l.revision?.aviso && { aviso: l.revision.aviso }), // la aprueba una persona antes de compartirla
 });
 
 // ---------- POST /api/lecciones (sesión obligatoria, IA) → borrador ----------
@@ -35,28 +37,29 @@ export async function crear(req, res) {
   await limitar(`lecciones:${u.id}`, { max: 10, minutos: 60,
     mensaje: "Ya ordenó muchas historias en esta hora. Descanse un ratito y vuelva a intentarlo." });
 
-  let l;
-  try {
-    l = await ordenarLeccion(relato, u.nombre);
-  } catch (e) {
+  // El detector y quien ordena la historia, a la vez
+  const ordenando = ordenarLeccion(relato.replace(/[<>]/g, " "), u.nombre).catch((e) => {
     console.warn("[lección] sin IA:", e.message);
-    l = armarLeccion(relato);
-  }
+    return armarLeccion(relato);
+  });
+  const revision = await revisarRelato({ texto: relato, usuario: u });
+  const l = await ordenando;
   const etiquetas = ETIQUETAS_LECCION.includes(l.etiquetas?.[0]) ? l.etiquetas : ["Cambié de rumbo"];
   const fila = await una(
-    `insert into public.lecciones (autor_id, autor, edad, comuna, titulo, situacion, hice, aprendi, consejo, etiquetas, relato)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
-    [u.id, u.nombre, u.edad, u.comuna, l.titulo, l.situacion, l.hice, l.aprendi, l.consejo, etiquetas, relato]);
+    `insert into public.lecciones (autor_id, autor, edad, comuna, titulo, situacion, hice, aprendi, consejo, etiquetas, relato, revision)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning *`,
+    [u.id, u.nombre, u.edad, u.comuna, l.titulo, l.situacion, l.hice, l.aprendi, l.consejo, etiquetas, relato, revision ? JSON.stringify(revision) : null]);
   res.json(aLeccion(fila));
 }
 
 // ---------- POST /api/publicar-leccion (sesión obligatoria) ----------
 export async function publicar(req, res) {
   const l = await una(
-    `update public.lecciones set estado = 'publicada', publicada_en = now()
-     where id = $1 and autor_id = $2 and estado = 'borrador' returning id`, [String(req.body?.id ?? ""), req.usuario.id]);
+    `update public.lecciones set estado = case when revision is null then 'publicada' else 'en revisión' end,
+       publicada_en = case when revision is null then now() end
+     where id = $1 and autor_id = $2 and estado = 'borrador' returning estado`, [String(req.body?.id ?? ""), req.usuario.id]);
   if (!l) throw falla(404, "No encontré esa lección.");
-  res.json({ ok: true });
+  res.json({ ok: true, estado: l.estado });
 }
 
 // ---------- GET /api/lecciones ----------

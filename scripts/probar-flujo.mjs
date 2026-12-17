@@ -535,13 +535,13 @@ grupo('Inicio con sesión', async (p) => {
       if (r !== true) return 'Ver sus gracias: ' + r;
     }
   });
-  await check('14b · «También puede» tiene 4 filas, con «Explorar guías»', async () => {
+  await check('14b · «También puede» tiene 5 atajos, con «Explorar guías» e «Historias»', async () => {
     await irAInicio(p);
     const filas = await p.v(`[...document.querySelectorAll('#inicio .atajo')].map(b => b.querySelector(".atajo-t").innerText.trim())`);
-    return filas.length === 4 && filas.includes('Explorar guías') ? true : falla('4 filas con «Explorar guías»', filas.join(' | '));
+    return filas.length === 5 && filas.includes('Explorar guías') && filas.includes('Historias') ? true : falla('5 atajos con «Explorar guías» e «Historias»', filas.join(' | '));
   });
   await check('20 · Las pestañas de la barra abren su pantalla y la marcan', async () => {
-    for (const id of ['inicio', 'aprender', 'ensenar', 'mi-historia', 'mis-cursos']) {
+    for (const id of ['inicio', 'aprender', 'ensenar', 'historias', 'mi-historia', 'mis-cursos']) {
       const r = await pasos(() => clic(p, `.nav-app [data-ir="${id}"]`), () => en(p, id),
         async () => (await p.v(`document.querySelector('.nav-app [data-ir="${id}"]').getAttribute('aria-current')`)) === 'page' ? true : 'sin aria-current="page"');
       if (r !== true) return `${id}: ${r}`;

@@ -8,8 +8,10 @@ import "dotenv/config";
 import express from "express";
 import { pool } from "./db.js";
 import { CARPETA_LOCAL, hayAlmacenamiento } from "./media.js";
+import * as admin from "./rutas/admin.js";
 import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as guias from "./rutas/guias.js";
+import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
 import { entrar, registro } from "./rutas/usuarios.js";
@@ -63,14 +65,22 @@ api.get("/lecciones", r(lecciones.listar));
 api.post("/lecciones", conSesion, r(lecciones.crear));
 api.post("/publicar-leccion", conSesion, r(lecciones.publicar));
 api.post("/subir-curso", conSesion, r(recibirArchivo), r(subirCurso));
+api.get("/historias", sesionOpcional, r(historias.listar));
+api.post("/subir-historia", conSesion, r(recibirArchivo), r(historias.subir));
+api.post("/publicar-historia", conSesion, r(historias.publicar));
+api.post("/borrar-historia", conSesion, r(historias.borrar));
+api.post("/me-gusta", sesionOpcional, r(historias.meGusta));
 api.post("/voz", r(voz));
+// Panel del equipo (public/admin.html): solo con ADMIN_CLAVE
+api.get("/admin", admin.soloEquipo, r(admin.panel));
+api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
 // Errores: 4xx con un texto amable (el frontend lo lee en voz alta); el resto, 500 sin detalles
 app.use((e, req, res, _next) => {
-  if (e instanceof ErrorAmable) return res.status(e.status).json({ error: e.message, ...(e.campo && { campo: e.campo }) });
+  if (e instanceof ErrorAmable) return res.status(e.status).json({ error: e.message, ...(e.campo && { campo: e.campo }), ...(e.politica && { politica: true }) });
   if (e.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "Ese archivo es muy grande. Mándelo por WhatsApp, o grabe uno más corto." });
   if (e.type === "entity.parse.failed") return res.status(400).json({ error: "No entendí lo que me mandó." });
   if (e.status >= 400 && e.status < 500) return res.status(e.status).json({ error: "No pude hacer eso. ¿Lo intentamos de nuevo?" });
@@ -79,7 +89,8 @@ app.use((e, req, res, _next) => {
 });
 
 // Limpieza cada hora: borradores de más de 24 h, sesiones vencidas, intentos viejos
-const limpiar = () => pool.query("select public.limpiar_saberes()").catch((e) => console.warn("[limpieza]", e.message));
+const limpiar = () => Promise.all([pool.query("select public.limpiar_saberes()"), historias.limpiarBorradores()])
+  .catch((e) => console.warn("[limpieza]", e.message));
 setInterval(limpiar, 60 * 60 * 1000).unref();
 limpiar();
 
@@ -88,7 +99,7 @@ app.listen(PORT, (error) => {
     console.error(`No pude iniciar el backend: ${error.message}`);
     process.exit(1);
   }
-  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA", "SABERES_PROXY_KEY"].filter((k) => !process.env[k]);
+  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA", "SABERES_PROXY_KEY", "ADMIN_CLAVE"].filter((k) => !process.env[k]);
   console.log(`SABERES backend en http://localhost:${PORT}`
     + (faltan.length ? ` · sin ${faltan.join(", ")} (funciona con respaldos)` : "")
     + (hayAlmacenamiento() ? "" : " · media en carpeta local (solo desarrollo)"));
