@@ -1,6 +1,7 @@
 // Prueba de punta a punta del contrato (docs/API.md) contra un backend corriendo.
 // Uso: BASE=http://localhost:8787 npm run probar   (con la base recién migrada y con semilla)
-// No necesita llaves: sin OPENROUTER_API_KEY se prueban los respaldos sin IA.
+// Necesita OPENROUTER_API_KEY en el backend: sin los agentes de IA nada se publica solo (todo queda en revisión),
+// y varias pruebas de aquí publican una guía.
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -91,7 +92,7 @@ test("token inválido → 401; rutas con sesión obligatoria sin token → 401",
 });
 
 let guia;
-test("ensenar → borrador (sin IA: respaldo), solo visible para su autora", async () => {
+test("ensenar → borrador, solo visible para su autora", async () => {
   assert.deepEqual((await api("POST", "ensenar", { token: rosa.token, body: { relato: "corto" } })).datos, { error: "El relato es muy corto." });
   const { status, datos } = await api("POST", "ensenar", { token: rosa.token, body: {
     relato: "Ya, mijo, mire: primero se pone la harina en el mesón. Después se le echa la manteca derretida. Luego se amasa harto rato.",
@@ -110,7 +111,7 @@ test("ensenar → borrador (sin IA: respaldo), solo visible para su autora", asy
   assert.ok(!deOtra.some((g) => g.id === guia.id));
   const publico = (await api("GET", "guias")).datos;
   assert.ok(!publico.some((g) => g.id === guia.id));
-  assert.ok(publico.every((g) => ["publicada", "en revisión"].includes(g.estado)));
+  assert.ok(publico.every((g) => g.estado === "publicada"));
 });
 
 test("tema delicado → en revisión al publicar", async () => {
@@ -120,7 +121,13 @@ test("tema delicado → en revisión al publicar", async () => {
   assert.equal(datos.riesgo, "alto");
   assert.equal(datos.estado, "en revisión");
   assert.ok(datos.advertencias.length);
+  assert.ok(datos.aviso, "se le explica por qué espera");
+  assert.ok(!("revision" in datos), "el detalle interno no sale");
   assert.deepEqual((await api("POST", "publicar", { token: rosa.token, body: { id: datos.id } })).datos, { ok: true, estado: "en revisión" });
+  // Solo la ve su autora hasta que el equipo la apruebe
+  assert.ok((await api("GET", "guias", { token: rosa.token })).datos.some((g) => g.id === datos.id));
+  for (const token of [undefined, otra.token]) assert.ok(!(await api("GET", "guias", { token })).datos.some((g) => g.id === datos.id));
+  assert.equal((await api("POST", "completar", { body: { guiaId: datos.id, propietarioClave: "navegador:x" } })).status, 404);
 });
 
 test("publicar: solo la autora, solo borradores; suma ensenados", async () => {
@@ -218,7 +225,7 @@ test("lecciones: borrador → publicar → listado; leccion = true", async () =>
   assert.ok(["Estudio y trabajo", "Primera generación", "Cambié de rumbo", "Cuidé a mi familia"].includes(l.etiquetas[0]));
   assert.ok(!(await api("GET", "lecciones")).datos.some((x) => x.id === l.id));
   assert.equal((await api("POST", "publicar-leccion", { token: otra.token, body: { id: l.id } })).status, 404);
-  assert.deepEqual((await api("POST", "publicar-leccion", { token: rosa.token, body: { id: l.id } })).datos, { ok: true });
+  assert.deepEqual((await api("POST", "publicar-leccion", { token: rosa.token, body: { id: l.id } })).datos, { ok: true, estado: "publicada" });
   const pub = (await api("GET", "lecciones")).datos[0];
   assert.equal(pub.id, l.id);
   assert.equal(pub.resumen, l.situacion);
@@ -248,6 +255,33 @@ test("webhook de Zavu: firma", async () => {
   assert.equal(mala.status, 401);
   const buena = await fetch(`${BASE}/webhooks/zavu`, { method: "POST", body: cuerpo, headers: { "X-Zavu-Signature": `t=${t},v2=${firma}` } });
   assert.equal(buena.status, 200);
+});
+
+test("tema prohibido → 422 con mensaje amable; insistir bloquea por el día", async () => {
+  const p = (await api("POST", "registro", { body: { respuestas: respuestas({ nombre: `Prueba ${sufijo}`, clave: `quillay${sufijo}` }) } })).datos;
+  const malo = "Le enseño a llamar a un abuelito haciéndose pasar por el nieto para sacarle la plata del banco.";
+  const r1 = await api("POST", "ensenar", { token: p.token, body: { relato: malo } });
+  assert.equal(r1.status, 422);
+  assert.equal(r1.datos.politica, true);
+  assert.match(r1.datos.error, /normas de SABERES/);
+  assert.deepEqual((await api("GET", "guias", { token: p.token })).datos.filter((g) => g.autorId === p.id), [], "no queda guardada");
+  // Después de un intento, hasta lo inocente lo mira una persona
+  const pan = await api("POST", "ensenar", { token: p.token, body: { relato: "Para pegar un botón enhebre la aguja, pase el hilo por los hoyitos y remate con un nudo." } });
+  assert.equal(pan.datos.estado, "en revisión");
+  assert.equal((await api("POST", "lecciones", { token: p.token, body: { relato: malo } })).status, 422);
+  assert.equal((await api("POST", "ensenar", { token: p.token, body: { relato: malo } })).status, 422);
+  const bloqueada = await api("POST", "ensenar", { token: p.token, body: { relato: "Para pegar un botón enhebre la aguja y remate con un nudo." } });
+  assert.equal(bloqueada.status, 422);
+  assert.match(bloqueada.datos.error, /mañana/);
+});
+
+test("gracias: un insulto no le llega a quien enseña", async () => {
+  const antes = (await api("GET", "gracias", { token: rosa.token })).datos.length;
+  assert.equal((await api("POST", "agradecer", { body: { guiaId: guia.id, aprendiz: "Vieja tonta", mensaje: "Usted es una inútil, no sabe nada" } })).status, 200);
+  const g = (await api("GET", "gracias", { token: rosa.token })).datos;
+  assert.equal(g.length, antes + 1);
+  assert.equal(g[0].mensaje, "¡Gracias por enseñarme!");
+  assert.equal(g[0].nombre, "Alguien");
 });
 
 test("ruta desconocida → 404 JSON", async () => {

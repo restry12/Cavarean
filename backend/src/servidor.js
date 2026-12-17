@@ -70,7 +70,7 @@ app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
 // Errores: 4xx con un texto amable (el frontend lo lee en voz alta); el resto, 500 sin detalles
 app.use((e, req, res, _next) => {
-  if (e instanceof ErrorAmable) return res.status(e.status).json({ error: e.message, ...(e.campo && { campo: e.campo }) });
+  if (e instanceof ErrorAmable) return res.status(e.status).json({ error: e.message, ...(e.campo && { campo: e.campo }), ...(e.politica && { politica: true }) });
   if (e.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "Ese archivo es muy grande. Mándelo por WhatsApp, o grabe uno más corto." });
   if (e.type === "entity.parse.failed") return res.status(400).json({ error: "No entendí lo que me mandó." });
   if (e.status >= 400 && e.status < 500) return res.status(e.status).json({ error: "No pude hacer eso. ¿Lo intentamos de nuevo?" });

@@ -6,10 +6,11 @@
 // periódica, pendientes y mensajes vistos en la base, y nunca se publica un texto de relleno.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import express from "express";
-import { estructurarGuia } from "../../supabase/functions/api/guias.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
+import { borrarMedia } from "./media.js";
+import { FueraDePolitica, guiaSegura } from "./seguridad.js";
 import { primerNombre, textoCorto } from "./util.js";
 
 const ZAVU = "https://api.zavu.dev/v1";
@@ -113,11 +114,15 @@ async function procesar(evento) {
       if (!texto && iaCaida) return decir(`${SIN_IA_GRABACION.replace("o cuénteme escribiendo", "mándemelo otra vez")} 🙏`);
       if (!texto) return decir(`${NO_ENTENDI} 🙏 Mándeme el ${tipo} otra vez, hablando cerquita del celular.`);
 
-      const g = await estructurarGuia({
-        texto, titulo, autor: cuenta?.nombre || p?.autor || d.profileName || "", telefono: tel, comuna: cuenta?.comuna || "",
+      const g = await guiaSegura({
+        texto, titulo, usuarioId: cuenta?.id, telefonoOrigen: tel, conVideo: tipo === "video", autor: cuenta?.nombre || p?.autor || d.profileName || "", telefono: tel, comuna: cuenta?.comuna || "",
+        presupuestoMs: 90000, // por WhatsApp nadie espera frente a la pantalla
+      }).catch((e) => {
+        if (e instanceof FueraDePolitica && media?.url) borrarMedia(media.url).catch((x) => console.warn("[media] no se borró:", x.message));
+        throw e;
       });
-      // Por WhatsApp no hay botón "Publicar": se publica al tiro, o queda en revisión si es un tema delicado
-      const estado = g.riesgo === "alto" ? "en revisión" : "publicada";
+      // Por WhatsApp no hay botón "Publicar": se publica al tiro, o queda en revisión si la tiene que aprobar una persona
+      const estado = g.estado;
       const guia = await transaccion(async (c) => {
         const nueva = await guardarGuia({
           ...g, autor_id: cuenta?.id, edad: cuenta?.edad, origen: "whatsapp", media, transcripcion: texto, telefono: tel,
@@ -127,14 +132,18 @@ async function procesar(evento) {
         return nueva;
       });
       const n = guia.pasos?.length || 0;
-      const revision = estado !== "en revisión" ? ""
-        : g.sinIA ? " Ahora no pude ordenarlo bien: una persona del equipo lo va a ordenar y revisar antes de mostrarlo a todos."
-        : " Es un tema delicado: una persona del equipo lo revisará antes de mostrarlo a todos.";
-      return decir(`✅ ¡Listo! Se creó el curso "${guia.titulo}" con ${n} ${n === 1 ? "paso" : "pasos"} en SABERES. Véalo aquí: ${urlCurso(guia.id)}${revision} 💛`);
+      if (estado === "en revisión") {
+        // Sin link: nadie la ve hasta que el equipo la apruebe
+        return decir(g.dudas.length
+          ? `Recibí su curso "${guia.titulo}", pero tengo una duda 🤔 ${g.dudas[0]} Si quiere, mándeme el ${tipo} otra vez explicándolo. Mientras tanto, una persona del equipo lo va a revisar. 💛`
+          : `✅ Recibí su curso "${guia.titulo}", con ${n} ${n === 1 ? "paso" : "pasos"}. ${g.revision.aviso} 💛`);
+      }
+      return decir(`✅ ¡Listo! Se creó el curso "${guia.titulo}" con ${n} ${n === 1 ? "paso" : "pasos"} en SABERES. Véalo aquí: ${urlCurso(guia.id)} 💛`);
     }
 
     return decir("¡Hola! 👋 Para crear su curso en SABERES: 1️⃣ mándeme el nombre del curso (por ejemplo: Pan amasado) y 2️⃣ después un audio o video contando cómo se hace. Yo me encargo del resto. 💛");
   } catch (e) {
+    if (e instanceof FueraDePolitica) return decir(e.message);
     console.error("[zavu] error armando el curso:", e);
     return decir("Tuve un problema armando su curso. ¿Lo intentamos de nuevo? 🙏");
   }

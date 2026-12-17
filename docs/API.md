@@ -71,7 +71,8 @@ Se guarda además (sin devolverlo nunca): `palabra_clave` **con hash** (bcrypt/s
 - `ayudas` tiene el **mismo largo** que `pasos`.
 - `media` (opcional): audio o video de quien enseña (cursos por WhatsApp o subidos). La página lo reproduce si `url` empieza con `/media/` o es `https://`. `origen: "whatsapp"` muestra la insignia «Creado por WhatsApp».
 - Nunca devolver `telefono` ni `relato`/`transcripcion` crudos dentro de una guía.
-- Ciclo de vida: `ensenar` la crea como **borrador** → la autora toca "Publicar" → `publicar` la deja **publicada** (o **en revisión** si `riesgo = "alto"`) → una persona del equipo la aprueba.
+- Ciclo de vida: `ensenar` la crea como **borrador** → la autora toca "Publicar" → `publicar` la deja **publicada** (o **en revisión** si los agentes piden que la apruebe una persona: ver [`AGENTES.md`](AGENTES.md)).
+  - Las guías `en revisión` solo se le devuelven a su autora, con `aviso` (por qué espera, para leérselo) y `dudas` (preguntas del agente revisor).
   - Mientras es borrador, `estado` puede devolverse como `"en revisión"` cuando `riesgo = "alto"` (la pantalla avisa que será revisada) o `"borrador"`.
   - Borradores no publicados en 24 h se pueden borrar.
 
@@ -127,7 +128,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 - Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
 
 ### `GET /api/guias`
-→ `Guía[]`, **más nuevas primero**. Publicadas + en revisión ya enviadas (el frontend esconde las "en revisión" en las listas públicas). Con token, incluir también los **borradores de esa persona**. Nunca los borradores de otros.
+→ `Guía[]`, **más nuevas primero**. Solo **publicadas**. Con token, también los borradores y las que esperan revisión **de esa persona**. Nunca las de otros.
 
 ### `POST /api/buscar`
 ```json
@@ -157,6 +158,7 @@ Dos usos:
 - Además de la IA, marcar `riesgo = "alto"` si el relato o el título calzan con la lista `DELICADO` (gas, electricidad, remedios, escaleras…) y agregar una advertencia si no tiene.
 - Si la IA falla: `guiaSinIA()` (divide el relato en frases).
 - Límite: ~10 por persona por hora (la IA cuesta).
+- Tema prohibido → `422 { error, politica: true }`: `error` es el mensaje para la persona. No se guarda la guía; queda una alarma interna. Igual en `subir-curso` y `lecciones`.
 
 ### `POST /api/publicar` (sesión obligatoria)
 ```json
@@ -214,7 +216,7 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
 - `etiquetas[0]` debe ser una de: `Estudio y trabajo`, `Primera generación`, `Cambié de rumbo`, `Cuidé a mi familia`.
 - El título, con las palabras de la persona. Mismas reglas que `ensenar`: no inventar, sin links ni teléfonos. Respaldo sin IA: ver `armarLeccion()` en `public/mock.js`.
 
-**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…" }` → `{ "ok": true }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
+**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…" }` → `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
 
 **`GET /api/lecciones`** → lecciones publicadas, más nuevas primero:
 ```json

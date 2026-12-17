@@ -69,6 +69,8 @@ La IP es la primera de `X-Forwarded-For`, que pone el proxy del frontend. Ojo: a
 
 ## Moderación (guías "en revisión")
 
+Cómo deciden los agentes, las alarmas y las consultas para revisar: [`docs/AGENTES.md`](../docs/AGENTES.md).
+
 Por ahora, directo en Supabase (*SQL editor*):
 
 ```sql

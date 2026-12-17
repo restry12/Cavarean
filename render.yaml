@@ -27,6 +27,14 @@ services:
         sync: false
       - key: OPENROUTER_MODEL
         value: google/gemini-3.8-flash
+      # Segundo detector y revisor: de otra empresa que OPENROUTER_MODEL, a propósito
+      - key: OPENROUTER_MODEL_REVISOR
+        value: anthropic/claude-haiku-5.5
+      - key: OPENROUTER_MODEL_SUPLENTE
+        value: openai/gpt-5.6-luna
+      # Opcional: URL (Slack, Discord…) que recibe las alarmas internas
+      - key: ALARMAS_WEBHOOK
+        sync: false
       - key: OPENROUTER_MODEL_AUDIO
         value: google/gemini-3.8-flash
       - key: OPENROUTER_MODEL_VOZ

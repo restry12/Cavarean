@@ -23,6 +23,13 @@ const extension = (tipo, mime = "") =>
 
 export const tipoDeMime = (mime = "") => (/^video\//.test(mime) ? "video" : /^audio\//.test(mime) ? "audio" : null);
 
+// Lo más fuerte de la grabación, según volumedetect de ffmpeg. Una voz bajita queda muy por encima de -50 dB.
+const SILENCIO_DB = -50;
+export function enSilencio(salidaFfmpeg) {
+  const m = /max_volume: (-?[\d.]+|-inf) dB/.exec(String(salidaFfmpeg));
+  return Boolean(m) && (m[1] === "-inf" || Number(m[1]) < SILENCIO_DB);
+}
+
 /**
  * Guarda el archivo y lo transcribe.
  * @returns {Promise<{ texto: string, media: { tipo: string, url: string } | null }>}
@@ -36,8 +43,10 @@ export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 
     const original = path.join(carpeta, "original" + extension(tipo, mime));
     const mp3 = path.join(carpeta, "audio.mp3");
     await writeFile(original, datos);
-    await correr(ffmpeg, ["-y", "-loglevel", "error", "-i", original, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", mp3],
+    const { stderr } = await correr(ffmpeg, ["-y", "-nostats", "-i", original, "-vn", "-af", "volumedetect", "-ac", "1", "-ar", "16000", "-b:a", "48k", mp3],
       { timeout: Math.min(60000, presupuestoMs / 2) });
+    // Con un audio en silencio la IA puede inventar un relato: no se le manda
+    if (enSilencio(stderr)) return { texto: "", media: null, iaCaida: false };
     const audio = await readFile(mp3);
 
     // Se sube mientras se transcribe. El audio se sirve en mp3 (los .ogg de WhatsApp no suenan en Safari).
