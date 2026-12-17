@@ -641,12 +641,17 @@ function boton(texto, clase, accion, nombreIcono, despues = false) {
   return b;
 }
 
-// Deja los botones a la vista y muestra que la app también escucha
+// Deja los botones a la vista. El micrófono solo aparenta escuchar si de verdad escucha
+// (con ?voz=auto); si no, queda en reposo y dice que hay que tocarlo.
 function mostrarControles(caja) {
   const z = caja.closest('.zona-voz');
   if (z) {
     const mic = z.querySelector('[data-mic]');
-    if (mic.classList.contains('idle')) micEstado(mic, micOk ? 'listening' : 'idle', micOk ? 'La escucho. También puede tocar un botón.' : 'Toque un botón para responder.');
+    const escucha = micOk && VOZ_AUTO;
+    if (mic.classList.contains('idle') || !escucha) {
+      micEstado(mic, escucha ? 'listening' : 'idle',
+        escucha ? 'La escucho. También puede tocar un botón.' : micOk ? 'Toque el micrófono para responder' : 'Toque un botón para responder.');
+    }
   }
   const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   caja.scrollIntoView({ block: 'nearest', behavior: suave ? 'smooth' : 'auto' });
@@ -2006,15 +2011,18 @@ function interpretarMenu(t) {
   if (/(mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
   if (/(suen|histori|leccion|camino)/.test(n)) return { id: 'mi-historia' };
   if (/(gracias|mis guias)/.test(n)) return { id: 'mis-guias' };
+  if (/(explor|todas las guias|ver (las )?guias)/.test(n)) return { id: 'jovenes' };
   if (/(aprend|como se|quiero (ver|hacer|saber|usar|pagar))/.test(n)) {
+    // «quiero aprender a tejer» ya trae el tema: basta una palabra
     const resto = n.replace(/\b(quiero|quisiera|me gustaria|aprender|a)\b/g, '').trim();
-    return { id: 'aprender', args: resto.split(' ').length >= 2 ? { pregunta: t } : {} };
+    return { id: 'aprender', args: resto ? { pregunta: t } : {} };
   }
   return null;
 }
 
-// Barra de voz de abajo: micrófono y campo para escribir, siempre juntos
-function escucharBarraInicio() {
+// Barra de voz de abajo: micrófono y campo para escribir, siempre juntos.
+// aviso: lo que se muestra al lado del micrófono (p. ej. «No le entendí…»)
+function escucharBarraInicio({ aviso = '' } = {}) {
   const g = generacion;
   const mic = $('#c-mic'), linea = $('#c-voz-linea'), form = $('#c-escribir'), campo = $('#c-in');
   return cancelable((resolver) => {
@@ -2057,7 +2065,7 @@ function escucharBarraInicio() {
     form.onsubmit = (e) => { e.preventDefault(); const v = campo.value.trim(); if (v) fin(v); else campo.focus(); };
     campo.value = '';
     micEstado(mic, 'idle');
-    linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí.';
+    linea.textContent = aviso || (micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí.');
     if (micOk && VOZ_AUTO) oir();
   });
 }
@@ -2086,12 +2094,16 @@ async function flujoInicio(g) {
   $('#c-gracias-card').hidden = !ultimo;
   if (ultimo) $('#c-gracias').innerHTML = `<strong>${esc(ultimo.nombre)}</strong> le escribió: «${esc(ultimo.mensaje)}»`;
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías.`);
+  let aviso = '';
   while (true) {
-    const t = await escucharBarraInicio();
+    const t = await escucharBarraInicio({ aviso });
     const destino = interpretarMenu(t);
     if (destino) return abrir(destino.id, destino.args || {});
-    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias. También puede tocar una opción.');
+    // Lo que no se entendió se dice y también queda escrito junto al micrófono
+    aviso = `No le entendí «${t}». Pruebe con: aprender, enseñar o mi sueño. O toque una opción.`;
+    $('#c-voz-linea').textContent = aviso;
+    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías. También puede tocar una opción.');
   }
 }
 
