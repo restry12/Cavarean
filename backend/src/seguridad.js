@@ -56,18 +56,23 @@ export async function guiaSegura({ usuarioId, telefonoOrigen = "", ...datos }) {
   return r.guia;
 }
 
-/** Detector para las lecciones de vida. → null si se puede publicar, o { motivos, aviso, detalle, categoria }. */
-export async function revisarLeccion({ texto, usuario }) {
+/** Detector para las lecciones de vida y las historias. → null si se puede publicar, o { motivos, aviso, detalle, categoria }. */
+const AVISO_RELATO = {
+  leccion: "Una persona del equipo la va a leer y aprobar antes de compartirla. Es solo para cuidar a quienes la lean.",
+  historia: "Una persona del equipo la va a escuchar y aprobar antes de compartirla. Es solo para cuidar a quienes la escuchen.",
+};
+export async function revisarRelato({ texto, usuario, tipo = "leccion", presupuestoMs, cortado = false }) {
   const quien = { usuarioId: usuario.id };
   const observada = await revisarHistorial(quien);
-  const d = await detectar({ texto, autor: usuario.nombre, comuna: usuario.comuna, tipo: "leccion" });
-  if (d.alarma) await guardarAlarma(d, { ...quien, donde: "leccion", contenido: texto });
-  if (d.nivel === "prohibido") throw new FueraDePolitica(d.personaEnRiesgo ? MENSAJE_RIESGO_PERSONA : undefined);
-  if (d.nivel === "normal" && !observada) return null;
+  const d = await detectar({ texto, autor: usuario.nombre, comuna: usuario.comuna, tipo, ...(presupuestoMs && { presupuestoMs }) });
+  if (d.alarma) await guardarAlarma(d, { ...quien, donde: tipo, contenido: texto });
+  if (d.nivel === "prohibido") throw new FueraDePolitica(d.personaEnRiesgo ? MENSAJE_RIESGO_PERSONA
+    : tipo === "leccion" ? undefined : MENSAJE_POLITICA.replace("enseñar otra cosa", "contar otra historia"));
+  if (d.nivel === "normal" && !observada && !cortado) return null;
   return {
-    motivos: [d.nivel !== "normal" && "detector", observada && "observada"].filter(Boolean), detalle: [d.motivo], categoria: d.categoria,
+    motivos: [d.nivel !== "normal" && "detector", observada && "observada", cortado && "largo"].filter(Boolean), detalle: [d.motivo], categoria: d.categoria,
     aviso: d.personaEnRiesgo ? MENSAJE_RIESGO_PERSONA
-      : "Una persona del equipo la va a leer y aprobar antes de compartirla. Es solo para cuidar a quienes la lean.",
+      : AVISO_RELATO[tipo] || AVISO_RELATO.historia,
   };
 }
 

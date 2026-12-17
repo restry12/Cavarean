@@ -10,6 +10,7 @@ import { pool } from "./db.js";
 import { CARPETA_LOCAL, hayAlmacenamiento } from "./media.js";
 import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as guias from "./rutas/guias.js";
+import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
 import { entrar, registro } from "./rutas/usuarios.js";
@@ -63,6 +64,11 @@ api.get("/lecciones", r(lecciones.listar));
 api.post("/lecciones", conSesion, r(lecciones.crear));
 api.post("/publicar-leccion", conSesion, r(lecciones.publicar));
 api.post("/subir-curso", conSesion, r(recibirArchivo), r(subirCurso));
+api.get("/historias", sesionOpcional, r(historias.listar));
+api.post("/subir-historia", conSesion, r(recibirArchivo), r(historias.subir));
+api.post("/publicar-historia", conSesion, r(historias.publicar));
+api.post("/borrar-historia", conSesion, r(historias.borrar));
+api.post("/me-gusta", sesionOpcional, r(historias.meGusta));
 api.post("/voz", r(voz));
 app.use("/api", api);
 
@@ -79,7 +85,8 @@ app.use((e, req, res, _next) => {
 });
 
 // Limpieza cada hora: borradores de más de 24 h, sesiones vencidas, intentos viejos
-const limpiar = () => pool.query("select public.limpiar_saberes()").catch((e) => console.warn("[limpieza]", e.message));
+const limpiar = () => Promise.all([pool.query("select public.limpiar_saberes()"), historias.limpiarBorradores()])
+  .catch((e) => console.warn("[limpieza]", e.message));
 setInterval(limpiar, 60 * 60 * 1000).unref();
 limpiar();
 

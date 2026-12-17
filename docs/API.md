@@ -103,6 +103,11 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/lecciones` | **obligatoria** | **sí** |
 | `POST /api/publicar-leccion` | **obligatoria** | no |
 | `POST /api/subir-curso` | **obligatoria** | **sí** |
+| `GET /api/historias` | opcional | no |
+| `POST /api/subir-historia` | **obligatoria** | **sí** |
+| `POST /api/publicar-historia` | **obligatoria** | solo si cambia el título |
+| `POST /api/borrar-historia` | **obligatoria** | no |
+| `POST /api/me-gusta` | opcional | no (WhatsApp) |
 | `POST /api/voz` | — | opcional |
 
 ### `POST /api/registro`
@@ -224,6 +229,23 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
    "etiqueta": "Cambié de rumbo", "resumen": "(= situacion)", "consejo": "…", "minutos": "3 min", "nueva": true }]
 ```
 `nueva: true` en las de los últimos 7 días.
+
+### Historias (audios libres, como un podcast)
+No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. La IA solo transcribe, revisa que se pueda publicar y propone un título y una frase.
+
+```json
+{ "id": "h-…", "titulo": "La yegua que volvía sola", "resumen": "Un recuerdo del campo.", "texto": "lo que dijo, para leerla",
+  "audio": "https://….mp3", "segundos": 251, "autor": "Rosa Díaz", "autorId": "u-…", "edad": 72, "comuna": "Maipú",
+  "estado": "borrador | en revisión | publicada", "meGusta": 12, "leGusta": false, "nueva": true,
+  "aviso": "solo a su autora: por qué espera a una persona" }
+```
+
+- **`POST /api/subir-historia`** `multipart/form-data` con `archivo` (audio; de un video se guarda solo la voz) → historia en **borrador**. Hasta **10 minutos** y, por Vercel, 4 MB. El detector lee la transcripción **completa**. Prohibida → `422 { error, politica: true }` y el audio se borra.
+- **`POST /api/publicar-historia`** `{ "id", "titulo"? }` → `{ ok, estado }`. Si la persona cambió el título, también lo revisa el detector.
+- **`POST /api/borrar-historia`** `{ "id" }` → `{ ok }`. Su autora la puede borrar siempre, también publicada. Borra el audio.
+- **`GET /api/historias`** → las publicadas y, con token, las propias que esperan revisión. `leGusta` solo se sabe con cuenta; sin cuenta lo recuerda el navegador.
+- **`POST /api/me-gusta`** `{ "historiaId", "propietarioClave", "gusta": true | false }` → `{ ok, meGusta, leGusta }`. Uno por persona (misma `propietarioClave` que los certificados) y se puede quitar. Nadie se da me gusta a sí mismo. Sin cuenta: máximo 5 por IP e historia cada hora. Avisa por WhatsApp a la autora en los mismos hitos que las guías (1, 10, 50, 100…), una sola vez por hito.
+- Los borradores de más de 24 h se borran con su audio.
 
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.

@@ -28,7 +28,8 @@ El código está en `supabase/functions/api/agentes.js` (detector, revisor y qui
 |---|---|
 | Leer en voz alta («Escuchar») | ElevenLabs **Multilingual v2**. Si falla, la voz del navegador. Cada frase se paga una vez y queda guardada |
 | Responder dudas y explicar un paso | Gemini 3.8 Flash |
-| Ordenar una historia de vida | Gemini 3.8 Flash, y pasa por el detector |
+| **Historias para escuchar** | El transcriptor pasa a texto hasta 10 minutos, el detector lee todo y Gemini 3.8 Flash propone título y resumen. Nadie reescribe lo que contó. Un título cambiado a mano también pasa por el detector |
+| Ordenar una lección de vida | Gemini 3.8 Flash, y pasa por el detector |
 | Revisar los mensajes de «gracias», el título, el nombre y la comuna | El detector |
 | Entender a quien **habla directo en la página** | El navegador. El transcriptor solo trabaja con archivos de audio o video |
 

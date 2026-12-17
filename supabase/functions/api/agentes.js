@@ -130,7 +130,9 @@ Responde SOLO este JSON:
 {"nivel":"normal|delicado|prohibido","categoria":"${CATEGORIAS_POLITICA.join("|")}","motivo":"una frase para el equipo: qué viste y dónde","persona_en_riesgo":false}`;
 
 const NIVELES = ["normal", "delicado", "prohibido"];
-const TIPOS = { guia: "una explicación para armar una guía", leccion: "una historia de vida para compartir", mensaje: "un mensaje corto de agradecimiento que leerá una persona mayor (insultos o burlas: prohibido)" };
+const TIPOS = { guia: "una explicación para armar una guía", leccion: "una historia de vida para compartir",
+  historia: "una historia o anécdota contada con libertad, que otros van a escuchar como un podcast. No enseña a hacer nada y no tiene que dejar una lección: humor, garabatos suaves, amores, picardías inocentes, travesuras, penas y recuerdos de otra época son normales",
+  titulo: "el título que una persona le puso a su historia", mensaje: "un mensaje corto de agradecimiento que leerá una persona mayor (insultos o burlas: prohibido)" };
 
 async function preguntarDetector(modelo, datos, presupuestoMs) {
   // max_tokens holgado: lo que el modelo "piensa" también cuenta, y con relatos largos se quedaba sin espacio para responder
