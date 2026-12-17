@@ -9,7 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 4C12.4 4 4 11.6 4 21.5c0 5.3 2.5 10 6.6 13.2L9 43l9.2-4.9c1.8.4 3.8.7 5.8.7 11.6 0 20-7.6 20-17.3S35.6 4 24 4z' fill='%23C4552D'/%3E%3Cpath d='M24 32V21' stroke='%23FFF8EE' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24 22c0-4.5-3-7.5-8-7.5 0 4.5 3 7.5 8 7.5zM24 25c0-4 2.6-7 7.5-7 0 4-2.6 7-7.5 7z' fill='%23FFF8EE'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:ital,opsz,wght@1,9..144,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800&family=IBM+Plex+Mono:wght@500&family=Fraunces:ital,opsz,wght@1,9..144,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="estilos.css">
   <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='vista';else document.documentElement.classList.add('con-intro')}catch(e){}</script>
 </head>
@@ -48,31 +48,6 @@
 
   <!-- ═════════ BARRA SUPERIOR · PERSONAS MAYORES ═════════ -->
   <header class="topbar" id="barra-mayor">
-    <div class="topbar-util dark">
-      <div class="wrap util-fila">
-        <p class="util-lema solo-landing">
-          <span class="util-estrella" aria-hidden="true"><i data-icono="star" data-s="20" data-g="2.2"></i></span>
-          <span>Hecho en Chile</span>
-          <span class="util-punto hide-m" aria-hidden="true"></span>
-          <span class="hide-m">para personas de <span class="util-50" aria-hidden="true">50+</span><span class="sr-only">50 años y más</span></span>
-        </p>
-        <div class="flex1"></div>
-        <div class="util-herramientas" role="group" aria-label="Herramientas de accesibilidad">
-          <!-- Plegadas: solo «Aa Letra». Se pliegan cuando la persona queda conforme con su letra -->
-          <button type="button" class="btn-letra" id="btn-letra" aria-expanded="true" aria-controls="panel-letra"><span class="btn-letra-aa" aria-hidden="true">Aa</span><span>Letra</span></button>
-          <div class="panel-letra" id="panel-letra">
-            <span id="fs-label" class="util-etiqueta">Tamaño de letra</span>
-            <div class="fsbox" role="group" aria-labelledby="fs-label">
-              <button type="button" class="fsbtn on" data-fs="0" aria-pressed="true" aria-label="Letra normal" style="font-size: 17px">A</button>
-              <button type="button" class="fsbtn" data-fs="1" aria-pressed="false" aria-label="Letra grande" style="font-size: 21px">A+</button>
-              <button type="button" class="fsbtn" data-fs="2" aria-pressed="false" aria-label="Letra muy grande" style="font-size: 25px">A++</button>
-            </div>
-            <button type="button" class="fs-listo" id="btn-letra-listo"><i data-icono="check" data-s="20" data-g="2.6"></i><span>Listo</span></button>
-          </div>
-          <button type="button" class="listen listen-oro" id="btn-escuchar-pagina" data-escuchar-pagina aria-pressed="false"><i data-icono="speaker" data-s="24"></i><span>Escuchar <span class="hide-m">esta página</span></span></button>
-        </div>
-      </div>
-    </div>
     <div class="wrap barra-principal">
       <button type="button" class="marca" id="btn-marca" aria-label="SABERES, ir al inicio"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
       <nav class="solo-app nav-app" aria-label="Principal">
@@ -82,8 +57,12 @@
         <button type="button" class="navlink" data-ir="mi-historia" data-seccion="mi-historia"><i data-icono="sprout" data-s="28"></i><span>Mi historia</span></button>
         <button type="button" class="navlink" data-ir="mis-cursos" data-seccion="mis-cursos"><i data-icono="cap" data-s="28"></i><span>Mis cursos</span></button>
       </nav>
-      <div class="flex1 solo-app"></div>
-      <div class="solo-app herr-app" role="group" aria-label="Herramientas">
+      <nav class="solo-landing nav-landing" aria-label="Principal">
+        <a class="navlink" href="#como">Cómo funciona</a>
+        <a class="navlink" href="#guias">Guías</a>
+        <button type="button" class="navlink" data-accion="entrar">Entrar</button>
+      </nav>
+      <div class="herr-app" role="group" aria-label="Herramientas">
         <div class="herr-menu">
           <button type="button" class="herr-btn" id="btn-letra-app" aria-expanded="false" aria-controls="menu-letra" aria-label="Tamaño de letra"><span class="herr-aa" aria-hidden="true">A<small>A</small></span><span class="herr-txt">Letra</span></button>
           <div class="herr-pop" id="menu-letra" hidden>
@@ -96,7 +75,7 @@
           </div>
         </div>
         <button type="button" class="herr-btn herr-escuchar" data-escuchar-pagina aria-pressed="false" aria-label="Escuchar esta página"><i data-icono="speaker" data-s="24"></i><span class="herr-txt">Escuchar</span></button>
-        <div class="herr-menu">
+        <div class="herr-menu solo-app">
           <button type="button" class="herr-perfil" id="btn-perfil" aria-expanded="false" aria-controls="menu-perfil"><span id="barra-avatar"></span><span id="barra-hola" class="herr-txt">Hola</span><i data-icono="down" data-s="20"></i></button>
           <div class="herr-pop herr-pop-perfil" id="menu-perfil" hidden>
             <button type="button" class="herr-item" data-perfil="perfil"><i data-icono="user" data-s="24"></i>Mi perfil</button>
@@ -104,16 +83,8 @@
             <button type="button" class="herr-item herr-salir" data-perfil="salir"><i data-icono="salir" data-s="24"></i>Salir</button>
           </div>
         </div>
+        <button type="button" class="btn btn-p solo-landing barra-empezar" data-accion="registro"><span class="hide-m">Quiero empezar</span><span class="solo-m">Empezar</span></button>
       </div>
-      <nav class="solo-landing hide-t nav-landing" aria-label="Principal">
-        <a class="navlink" href="#maneras">Qué puede hacer</a>
-        <a class="navlink" href="#por-que">Por qué</a>
-        <a class="navlink" href="#como">Cómo funciona</a>
-        <a class="navlink" href="#guias">Guías</a>
-        <a class="navlink" href="#comunidad">Comunidad</a>
-      </nav>
-      <div class="flex1 solo-landing"></div>
-      <button type="button" class="btn btn-p btn-md solo-landing" data-accion="registro">Quiero empezar</button>
     </div>
   </header>
 
@@ -142,200 +113,149 @@
 
     <!-- ═════════ A · PORTADA ═════════ -->
     <section id="bienvenida" class="pantalla fade">
-      <!-- Portada: solo la frase, sobre fondo cálido -->
-      <div class="lp-inicio">
-        <div class="lp-portada-texto">
-          <h1 tabindex="-1" class="lp-h1" data-efecto="palabras">Lo que usted sabe vale. <em class="lp-serif">Lo que soñó, todavía se puede.</em></h1>
-          <p class="lp-bajada">Aprenda y enseñe <span class="sr-only">cocina, oficios, jardín, tejido y tecnología</span><span class="lp-rota" aria-hidden="true" data-rotar="cocina|oficios|jardín|tejido|tecnología">cocina</span>, paso a paso y con su voz.</p>
-          <div class="lp-botones">
-            <button type="button" class="btn btn-p" data-accion="registro">Quiero empezar<i data-icono="next" data-s="28"></i></button>
-            <button type="button" class="btn btn-s" data-ir="jovenes">Quiero aprender de otros</button>
-          </div>
-          <button type="button" class="btn btn-ghost lp-recorrido" data-recorrido><i data-icono="play" data-s="24"></i>Ver cómo funciona en un minuto</button>
-          <p class="lp-voz"><i data-icono="mic" data-s="20"></i>Funciona con su voz. También puede escribir.</p>
+      <!-- 1 · Portada: la frase sobre un cielo de amanecer (nubes difuminadas, hechas con CSS) -->
+      <div class="lp-hero">
+        <div class="lp-cielo" aria-hidden="true">
+          <span class="lp-nube n1"></span><span class="lp-nube n2"></span><span class="lp-nube n3"></span><span class="lp-nube n4"></span><span class="lp-nube n5"></span>
+          <span class="lp-grano"></span>
         </div>
-        <span class="lp-desliza" aria-hidden="true">Deslice hacia abajo</span>
+        <div class="wrap lp-hero-texto" data-efecto="aparecer">
+          <p class="lp-ceja-mono"><span class="lp-cuadro" aria-hidden="true"></span>Hecho en Chile · para personas de 50+</p>
+          <h1 tabindex="-1" class="lp-h1">Lo que usted sabe vale. <span class="lp-h1-2">Enseñe con un audio por WhatsApp.</span></h1>
+          <p class="lp-bajada">Aprenda paso a paso y comparta lo que sabe, con su voz. Gratis.</p>
+          <div class="lp-botones">
+            <button type="button" class="btn btn-p" data-accion="registro">Quiero empezar<i data-icono="next" data-s="26"></i></button>
+            <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Aprender de otros</button>
+          </div>
+          <button type="button" class="lp-recorrido" data-recorrido><span class="lp-recorrido-play" aria-hidden="true"><i data-icono="play" data-s="18"></i></span>Ver cómo funciona en un minuto</button>
+        </div>
       </div>
 
-      <!-- Carrusel de fotos: una cinta que avanza sola; se detiene al pasar el mouse -->
-      <section class="lp-car-seccion" id="lp-car-seccion" data-efecto="aparecer" aria-label="Fotos de personas que comparten lo que saben">
-        <div class="lp-cinta">
-          <div class="lp-pista">
-            <div class="lp-pista-grupo">
-              <figure class="lp-cinta-foto ancha"><img src="https://images.unsplash.com/photo-1791318473623-3e5e272d642e?auto=format&fit=crop&w=900&q=75" alt="Una abuela cocina galletas junto a una niña en la mesa de su cocina" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>Lo que se aprende en la cocina, no se olvida</figcaption></figure>
-              <figure class="lp-cinta-foto alta"><img src="https://images.unsplash.com/photo-1788238026028-9d7c7996e852?auto=format&fit=crop&w=900&q=75" alt="Una señora teje sentada en su casa" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>Tejidos con historia</figcaption></figure>
-              <figure class="lp-cinta-foto ancha"><img src="https://images.unsplash.com/photo-1761839257513-a921710a4291?auto=format&fit=crop&w=900&q=75" alt="Dos señoras conversan junto a un rosal en flor" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>El jardín se comparte</figcaption></figure>
-              <figure class="lp-cinta-foto alta"><img src="https://images.unsplash.com/photo-1620567845971-d4d280176e68?auto=format&fit=crop&w=900&q=75" alt="Unas manos de abuela amasan harina" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>Recetas que pasan de mano en mano</figcaption></figure>
-              <figure class="lp-cinta-foto ancha"><img src="https://images.unsplash.com/photo-1607969892192-8aa9fe65ee26?auto=format&fit=crop&w=900&q=75" alt="Un señor trabaja la madera en su taller" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>Oficios de toda una vida</figcaption></figure>
-            </div>
-            <div class="lp-pista-grupo" aria-hidden="true">
-              <figure class="lp-cinta-foto ancha"><img src="https://images.unsplash.com/photo-1791318473623-3e5e272d642e?auto=format&fit=crop&w=900&q=75" alt="" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>Lo que se aprende en la cocina, no se olvida</figcaption></figure>
-              <figure class="lp-cinta-foto alta"><img src="https://images.unsplash.com/photo-1788238026028-9d7c7996e852?auto=format&fit=crop&w=900&q=75" alt="" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>Tejidos con historia</figcaption></figure>
-              <figure class="lp-cinta-foto ancha"><img src="https://images.unsplash.com/photo-1761839257513-a921710a4291?auto=format&fit=crop&w=900&q=75" alt="" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>El jardín se comparte</figcaption></figure>
-              <figure class="lp-cinta-foto alta"><img src="https://images.unsplash.com/photo-1620567845971-d4d280176e68?auto=format&fit=crop&w=900&q=75" alt="" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>Recetas que pasan de mano en mano</figcaption></figure>
-              <figure class="lp-cinta-foto ancha"><img src="https://images.unsplash.com/photo-1607969892192-8aa9fe65ee26?auto=format&fit=crop&w=900&q=75" alt="" loading="lazy"><figcaption class="lp-chip"><i data-icono="heart" data-s="18"></i>Oficios de toda una vida</figcaption></figure>
-            </div>
-          </div>
-        </div>
-        <div class="lp-car-controles">
-          <button type="button" class="lp-car-btn" data-car="pausa" aria-label="Pausar las fotos" aria-pressed="false"><i data-icono="pause" data-s="22"></i></button>
-        </div>
-      </section>
-      <p class="lp-cifra" id="lp-cifra" hidden></p>
-
-      <!-- Qué puede hacer -->
-      <section id="maneras" class="wrap lp-seccion" aria-labelledby="tres">
-        <p class="lp-ceja lp-centro">Tres maneras de estar</p>
-        <h2 id="tres" class="lp-h2 lp-centro" data-efecto="palabras">Con SABERES usted <em class="lp-serif">puede:</em></h2>
-        <div class="g3 lp-puede" data-revelar>
-          <article class="lp-puede-card">
-            <div class="lp-foto"><img src="https://images.unsplash.com/photo-1587556930799-8dca6fad6d41?auto=format&fit=crop&w=900&q=75" alt="Una señora sonríe mientras aprende a usar su celular" loading="lazy"></div>
-            <h3>Aprender lo que quiera</h3>
-            <p>Una guía paciente le enseña paso a paso y a su ritmo. Si no entiende, se lo explica de otra forma.</p>
-          </article>
-          <article class="lp-puede-card">
-            <div class="lp-foto"><img src="https://images.unsplash.com/photo-1758874960466-fb0a3e0007bc?auto=format&fit=crop&w=900&q=75" alt="Una abuela con delantal enseña a una niña a estirar masa" loading="lazy"></div>
-            <h3>Enseñar lo que sabe</h3>
-            <p>Cuente lo que sabe hablando, como si se lo contara a un nieto. Lo ordenamos en una guía con su nombre.</p>
-          </article>
-          <article class="lp-puede-card">
-            <div class="lp-foto"><img src="https://images.unsplash.com/photo-1693154629670-ce08bf178ecb?auto=format&fit=crop&w=900&q=75" alt="Una señora trabaja feliz en su jardín" loading="lazy"></div>
-            <h3>Retomar su sueño</h3>
-            <p>Retome lo que la vida dejó pendiente y convierta su experiencia en lecciones para otros.</p>
-          </article>
-        </div>
-        <div class="lp-centro" style="margin-top: 48px"><button type="button" class="btn btn-p" data-accion="registro">Quiero empezar gratis</button></div>
+      <!-- 2 · La idea en una frase -->
+      <section class="lp-frase" aria-labelledby="frase-t" data-efecto="aparecer">
+        <h2 id="frase-t" class="lp-titulo">Usted habla. SABERES lo ordena.</h2>
+        <p>Cuente lo que sabe como se lo contaría a un nieto. Lo convertimos en una guía paso a paso, con su nombre.</p>
+        <button type="button" class="lp-pildora" data-accion="registro">Pruébelo gratis</button>
       </section>
 
-      <!-- Por qué importa: el texto se va encendiendo al bajar -->
-      <section id="por-que" class="wrap" style="padding-bottom: 96px" aria-labelledby="dato-t">
-        <div class="lp-dato">
-          <p class="lp-ceja" id="dato-t">Por qué existe SABERES</p>
-          <p class="lp-dato-texto" data-scroll-revela>El <strong><span data-contar="46">46</span>%</strong> de las personas mayores siente que a su vida le falta propósito. <em class="lp-serif">Lo que usted sabe puede ser el propósito de alguien más.</em></p>
-          <p class="lp-fuente"><span aria-hidden="true">✻</span> CenterWell / MIT AgeLab, 2025</p>
-          <div class="lp-dato-2">
-            <p><strong><span data-contar="2">2</span>×</strong> Los arrepentimientos por lo que no hicimos duplican a los demás.</p>
-            <p class="lp-fuente">World Regret Survey, 2022</p>
-          </div>
+      <!-- 3 · Cómo funciona: tres tarjetas claras con íconos de puntos -->
+      <section id="como" class="wrap lp-como" aria-labelledby="como-t">
+        <div class="lp-cabeza" data-efecto="aparecer">
+          <p class="lp-ceja-mono"><span class="lp-cuadro" aria-hidden="true"></span>Cómo funciona</p>
+          <h2 id="como-t" class="lp-titulo">No necesita saber de computación.</h2>
         </div>
+        <ol class="lp-pasos" data-revelar>
+          <li class="lp-paso"><svg class="lp-puntos" viewBox="0 0 66 66" width="66" height="66" aria-hidden="true" focusable="false"><circle class="o" cx="3" cy="3" r="1.1"/><circle class="o" cx="9" cy="3" r="1.1"/><circle class="o" cx="15" cy="3" r="1.1"/><circle class="o" cx="21" cy="3" r="1.1"/><circle cx="27" cy="3" r="2.1"/><circle cx="33" cy="3" r="2.1"/><circle cx="39" cy="3" r="2.1"/><circle class="o" cx="45" cy="3" r="1.1"/><circle class="o" cx="51" cy="3" r="1.1"/><circle class="o" cx="57" cy="3" r="1.1"/><circle class="o" cx="63" cy="3" r="1.1"/><circle class="o" cx="3" cy="9" r="1.1"/><circle class="o" cx="9" cy="9" r="1.1"/><circle class="o" cx="15" cy="9" r="1.1"/><circle cx="21" cy="9" r="2.1"/><circle cx="27" cy="9" r="2.1"/><circle cx="33" cy="9" r="2.1"/><circle cx="39" cy="9" r="2.1"/><circle cx="45" cy="9" r="2.1"/><circle class="o" cx="51" cy="9" r="1.1"/><circle class="o" cx="57" cy="9" r="1.1"/><circle class="o" cx="63" cy="9" r="1.1"/><circle class="o" cx="3" cy="15" r="1.1"/><circle class="o" cx="9" cy="15" r="1.1"/><circle class="o" cx="15" cy="15" r="1.1"/><circle cx="21" cy="15" r="2.1"/><circle cx="27" cy="15" r="2.1"/><circle cx="33" cy="15" r="2.1"/><circle cx="39" cy="15" r="2.1"/><circle cx="45" cy="15" r="2.1"/><circle class="o" cx="51" cy="15" r="1.1"/><circle class="o" cx="57" cy="15" r="1.1"/><circle class="o" cx="63" cy="15" r="1.1"/><circle class="o" cx="3" cy="21" r="1.1"/><circle class="o" cx="9" cy="21" r="1.1"/><circle class="o" cx="15" cy="21" r="1.1"/><circle cx="21" cy="21" r="2.1"/><circle cx="27" cy="21" r="2.1"/><circle cx="33" cy="21" r="2.1"/><circle cx="39" cy="21" r="2.1"/><circle cx="45" cy="21" r="2.1"/><circle class="o" cx="51" cy="21" r="1.1"/><circle class="o" cx="57" cy="21" r="1.1"/><circle class="o" cx="63" cy="21" r="1.1"/><circle class="o" cx="3" cy="27" r="1.1"/><circle class="o" cx="9" cy="27" r="1.1"/><circle class="o" cx="15" cy="27" r="1.1"/><circle cx="21" cy="27" r="2.1"/><circle cx="27" cy="27" r="2.1"/><circle cx="33" cy="27" r="2.1"/><circle cx="39" cy="27" r="2.1"/><circle cx="45" cy="27" r="2.1"/><circle class="o" cx="51" cy="27" r="1.1"/><circle class="o" cx="57" cy="27" r="1.1"/><circle class="o" cx="63" cy="27" r="1.1"/><circle class="o" cx="3" cy="33" r="1.1"/><circle cx="9" cy="33" r="2.1"/><circle class="o" cx="15" cy="33" r="1.1"/><circle cx="21" cy="33" r="2.1"/><circle cx="27" cy="33" r="2.1"/><circle cx="33" cy="33" r="2.1"/><circle cx="39" cy="33" r="2.1"/><circle cx="45" cy="33" r="2.1"/><circle class="o" cx="51" cy="33" r="1.1"/><circle cx="57" cy="33" r="2.1"/><circle class="o" cx="63" cy="33" r="1.1"/><circle class="o" cx="3" cy="39" r="1.1"/><circle cx="9" cy="39" r="2.1"/><circle class="o" cx="15" cy="39" r="1.1"/><circle class="o" cx="21" cy="39" r="1.1"/><circle cx="27" cy="39" r="2.1"/><circle cx="33" cy="39" r="2.1"/><circle cx="39" cy="39" r="2.1"/><circle class="o" cx="45" cy="39" r="1.1"/><circle class="o" cx="51" cy="39" r="1.1"/><circle cx="57" cy="39" r="2.1"/><circle class="o" cx="63" cy="39" r="1.1"/><circle class="o" cx="3" cy="45" r="1.1"/><circle class="o" cx="9" cy="45" r="1.1"/><circle cx="15" cy="45" r="2.1"/><circle class="o" cx="21" cy="45" r="1.1"/><circle class="o" cx="27" cy="45" r="1.1"/><circle class="o" cx="33" cy="45" r="1.1"/><circle class="o" cx="39" cy="45" r="1.1"/><circle class="o" cx="45" cy="45" r="1.1"/><circle cx="51" cy="45" r="2.1"/><circle class="o" cx="57" cy="45" r="1.1"/><circle class="o" cx="63" cy="45" r="1.1"/><circle class="o" cx="3" cy="51" r="1.1"/><circle class="o" cx="9" cy="51" r="1.1"/><circle class="o" cx="15" cy="51" r="1.1"/><circle cx="21" cy="51" r="2.1"/><circle cx="27" cy="51" r="2.1"/><circle cx="33" cy="51" r="2.1"/><circle cx="39" cy="51" r="2.1"/><circle cx="45" cy="51" r="2.1"/><circle class="o" cx="51" cy="51" r="1.1"/><circle class="o" cx="57" cy="51" r="1.1"/><circle class="o" cx="63" cy="51" r="1.1"/><circle class="o" cx="3" cy="57" r="1.1"/><circle class="o" cx="9" cy="57" r="1.1"/><circle class="o" cx="15" cy="57" r="1.1"/><circle class="o" cx="21" cy="57" r="1.1"/><circle class="o" cx="27" cy="57" r="1.1"/><circle cx="33" cy="57" r="2.1"/><circle class="o" cx="39" cy="57" r="1.1"/><circle class="o" cx="45" cy="57" r="1.1"/><circle class="o" cx="51" cy="57" r="1.1"/><circle class="o" cx="57" cy="57" r="1.1"/><circle class="o" cx="63" cy="57" r="1.1"/><circle class="o" cx="3" cy="63" r="1.1"/><circle class="o" cx="9" cy="63" r="1.1"/><circle class="o" cx="15" cy="63" r="1.1"/><circle cx="21" cy="63" r="2.1"/><circle cx="27" cy="63" r="2.1"/><circle cx="33" cy="63" r="2.1"/><circle cx="39" cy="63" r="2.1"/><circle cx="45" cy="63" r="2.1"/><circle class="o" cx="51" cy="63" r="1.1"/><circle class="o" cx="57" cy="63" r="1.1"/><circle class="o" cx="63" cy="63" r="1.1"/></svg><div><h3><span class="sr-only">Paso 1: </span>Hable.</h3><p>Toque el micrófono y cuente qué quiere aprender o enseñar. También puede escribir.</p></div></li>
+          <li class="lp-paso"><svg class="lp-puntos" viewBox="0 0 66 66" width="66" height="66" aria-hidden="true" focusable="false"><circle class="o" cx="3" cy="3" r="1.1"/><circle class="o" cx="9" cy="3" r="1.1"/><circle class="o" cx="15" cy="3" r="1.1"/><circle class="o" cx="21" cy="3" r="1.1"/><circle class="o" cx="27" cy="3" r="1.1"/><circle class="o" cx="33" cy="3" r="1.1"/><circle class="o" cx="39" cy="3" r="1.1"/><circle class="o" cx="45" cy="3" r="1.1"/><circle class="o" cx="51" cy="3" r="1.1"/><circle class="o" cx="57" cy="3" r="1.1"/><circle class="o" cx="63" cy="3" r="1.1"/><circle class="o" cx="3" cy="9" r="1.1"/><circle class="o" cx="9" cy="9" r="1.1"/><circle class="o" cx="15" cy="9" r="1.1"/><circle class="o" cx="21" cy="9" r="1.1"/><circle class="o" cx="27" cy="9" r="1.1"/><circle class="o" cx="33" cy="9" r="1.1"/><circle class="o" cx="39" cy="9" r="1.1"/><circle class="o" cx="45" cy="9" r="1.1"/><circle cx="51" cy="9" r="2.1"/><circle cx="57" cy="9" r="2.1"/><circle cx="63" cy="9" r="2.1"/><circle class="o" cx="3" cy="15" r="1.1"/><circle class="o" cx="9" cy="15" r="1.1"/><circle class="o" cx="15" cy="15" r="1.1"/><circle class="o" cx="21" cy="15" r="1.1"/><circle class="o" cx="27" cy="15" r="1.1"/><circle class="o" cx="33" cy="15" r="1.1"/><circle class="o" cx="39" cy="15" r="1.1"/><circle class="o" cx="45" cy="15" r="1.1"/><circle cx="51" cy="15" r="2.1"/><circle class="o" cx="57" cy="15" r="1.1"/><circle class="o" cx="63" cy="15" r="1.1"/><circle class="o" cx="3" cy="21" r="1.1"/><circle class="o" cx="9" cy="21" r="1.1"/><circle class="o" cx="15" cy="21" r="1.1"/><circle class="o" cx="21" cy="21" r="1.1"/><circle class="o" cx="27" cy="21" r="1.1"/><circle class="o" cx="33" cy="21" r="1.1"/><circle class="o" cx="39" cy="21" r="1.1"/><circle class="o" cx="45" cy="21" r="1.1"/><circle cx="51" cy="21" r="2.1"/><circle class="o" cx="57" cy="21" r="1.1"/><circle class="o" cx="63" cy="21" r="1.1"/><circle class="o" cx="3" cy="27" r="1.1"/><circle class="o" cx="9" cy="27" r="1.1"/><circle class="o" cx="15" cy="27" r="1.1"/><circle class="o" cx="21" cy="27" r="1.1"/><circle class="o" cx="27" cy="27" r="1.1"/><circle cx="33" cy="27" r="2.1"/><circle cx="39" cy="27" r="2.1"/><circle cx="45" cy="27" r="2.1"/><circle cx="51" cy="27" r="2.1"/><circle class="o" cx="57" cy="27" r="1.1"/><circle class="o" cx="63" cy="27" r="1.1"/><circle class="o" cx="3" cy="33" r="1.1"/><circle class="o" cx="9" cy="33" r="1.1"/><circle class="o" cx="15" cy="33" r="1.1"/><circle class="o" cx="21" cy="33" r="1.1"/><circle class="o" cx="27" cy="33" r="1.1"/><circle cx="33" cy="33" r="2.1"/><circle class="o" cx="39" cy="33" r="1.1"/><circle class="o" cx="45" cy="33" r="1.1"/><circle class="o" cx="51" cy="33" r="1.1"/><circle class="o" cx="57" cy="33" r="1.1"/><circle class="o" cx="63" cy="33" r="1.1"/><circle class="o" cx="3" cy="39" r="1.1"/><circle class="o" cx="9" cy="39" r="1.1"/><circle class="o" cx="15" cy="39" r="1.1"/><circle class="o" cx="21" cy="39" r="1.1"/><circle class="o" cx="27" cy="39" r="1.1"/><circle cx="33" cy="39" r="2.1"/><circle class="o" cx="39" cy="39" r="1.1"/><circle class="o" cx="45" cy="39" r="1.1"/><circle class="o" cx="51" cy="39" r="1.1"/><circle class="o" cx="57" cy="39" r="1.1"/><circle class="o" cx="63" cy="39" r="1.1"/><circle class="o" cx="3" cy="45" r="1.1"/><circle class="o" cx="9" cy="45" r="1.1"/><circle cx="15" cy="45" r="2.1"/><circle cx="21" cy="45" r="2.1"/><circle cx="27" cy="45" r="2.1"/><circle cx="33" cy="45" r="2.1"/><circle class="o" cx="39" cy="45" r="1.1"/><circle class="o" cx="45" cy="45" r="1.1"/><circle class="o" cx="51" cy="45" r="1.1"/><circle class="o" cx="57" cy="45" r="1.1"/><circle class="o" cx="63" cy="45" r="1.1"/><circle class="o" cx="3" cy="51" r="1.1"/><circle class="o" cx="9" cy="51" r="1.1"/><circle cx="15" cy="51" r="2.1"/><circle class="o" cx="21" cy="51" r="1.1"/><circle class="o" cx="27" cy="51" r="1.1"/><circle class="o" cx="33" cy="51" r="1.1"/><circle class="o" cx="39" cy="51" r="1.1"/><circle class="o" cx="45" cy="51" r="1.1"/><circle class="o" cx="51" cy="51" r="1.1"/><circle class="o" cx="57" cy="51" r="1.1"/><circle class="o" cx="63" cy="51" r="1.1"/><circle cx="3" cy="57" r="2.1"/><circle cx="9" cy="57" r="2.1"/><circle cx="15" cy="57" r="2.1"/><circle class="o" cx="21" cy="57" r="1.1"/><circle class="o" cx="27" cy="57" r="1.1"/><circle class="o" cx="33" cy="57" r="1.1"/><circle class="o" cx="39" cy="57" r="1.1"/><circle class="o" cx="45" cy="57" r="1.1"/><circle class="o" cx="51" cy="57" r="1.1"/><circle class="o" cx="57" cy="57" r="1.1"/><circle class="o" cx="63" cy="57" r="1.1"/><circle class="o" cx="3" cy="63" r="1.1"/><circle class="o" cx="9" cy="63" r="1.1"/><circle class="o" cx="15" cy="63" r="1.1"/><circle class="o" cx="21" cy="63" r="1.1"/><circle class="o" cx="27" cy="63" r="1.1"/><circle class="o" cx="33" cy="63" r="1.1"/><circle class="o" cx="39" cy="63" r="1.1"/><circle class="o" cx="45" cy="63" r="1.1"/><circle class="o" cx="51" cy="63" r="1.1"/><circle class="o" cx="57" cy="63" r="1.1"/><circle class="o" cx="63" cy="63" r="1.1"/></svg><div><h3><span class="sr-only">Paso 2: </span>Aprenda o enseñe.</h3><p>Siga una guía a su ritmo, o grabe lo que sabe y la ordenamos con su nombre.</p></div></li>
+          <li class="lp-paso"><svg class="lp-puntos" viewBox="0 0 66 66" width="66" height="66" aria-hidden="true" focusable="false"><circle class="o" cx="3" cy="3" r="1.1"/><circle class="o" cx="9" cy="3" r="1.1"/><circle class="o" cx="15" cy="3" r="1.1"/><circle class="o" cx="21" cy="3" r="1.1"/><circle class="o" cx="27" cy="3" r="1.1"/><circle class="o" cx="33" cy="3" r="1.1"/><circle class="o" cx="39" cy="3" r="1.1"/><circle class="o" cx="45" cy="3" r="1.1"/><circle class="o" cx="51" cy="3" r="1.1"/><circle class="o" cx="57" cy="3" r="1.1"/><circle class="o" cx="63" cy="3" r="1.1"/><circle class="o" cx="3" cy="9" r="1.1"/><circle cx="9" cy="9" r="2.1"/><circle cx="15" cy="9" r="2.1"/><circle cx="21" cy="9" r="2.1"/><circle class="o" cx="27" cy="9" r="1.1"/><circle class="o" cx="33" cy="9" r="1.1"/><circle class="o" cx="39" cy="9" r="1.1"/><circle cx="45" cy="9" r="2.1"/><circle cx="51" cy="9" r="2.1"/><circle cx="57" cy="9" r="2.1"/><circle class="o" cx="63" cy="9" r="1.1"/><circle cx="3" cy="15" r="2.1"/><circle cx="9" cy="15" r="2.1"/><circle cx="15" cy="15" r="2.1"/><circle cx="21" cy="15" r="2.1"/><circle cx="27" cy="15" r="2.1"/><circle class="o" cx="33" cy="15" r="1.1"/><circle cx="39" cy="15" r="2.1"/><circle cx="45" cy="15" r="2.1"/><circle cx="51" cy="15" r="2.1"/><circle cx="57" cy="15" r="2.1"/><circle cx="63" cy="15" r="2.1"/><circle cx="3" cy="21" r="2.1"/><circle cx="9" cy="21" r="2.1"/><circle cx="15" cy="21" r="2.1"/><circle cx="21" cy="21" r="2.1"/><circle cx="27" cy="21" r="2.1"/><circle cx="33" cy="21" r="2.1"/><circle cx="39" cy="21" r="2.1"/><circle cx="45" cy="21" r="2.1"/><circle cx="51" cy="21" r="2.1"/><circle cx="57" cy="21" r="2.1"/><circle cx="63" cy="21" r="2.1"/><circle cx="3" cy="27" r="2.1"/><circle cx="9" cy="27" r="2.1"/><circle cx="15" cy="27" r="2.1"/><circle cx="21" cy="27" r="2.1"/><circle cx="27" cy="27" r="2.1"/><circle cx="33" cy="27" r="2.1"/><circle cx="39" cy="27" r="2.1"/><circle cx="45" cy="27" r="2.1"/><circle cx="51" cy="27" r="2.1"/><circle cx="57" cy="27" r="2.1"/><circle cx="63" cy="27" r="2.1"/><circle cx="3" cy="33" r="2.1"/><circle cx="9" cy="33" r="2.1"/><circle cx="15" cy="33" r="2.1"/><circle cx="21" cy="33" r="2.1"/><circle cx="27" cy="33" r="2.1"/><circle cx="33" cy="33" r="2.1"/><circle cx="39" cy="33" r="2.1"/><circle cx="45" cy="33" r="2.1"/><circle cx="51" cy="33" r="2.1"/><circle cx="57" cy="33" r="2.1"/><circle cx="63" cy="33" r="2.1"/><circle class="o" cx="3" cy="39" r="1.1"/><circle cx="9" cy="39" r="2.1"/><circle cx="15" cy="39" r="2.1"/><circle cx="21" cy="39" r="2.1"/><circle cx="27" cy="39" r="2.1"/><circle cx="33" cy="39" r="2.1"/><circle cx="39" cy="39" r="2.1"/><circle cx="45" cy="39" r="2.1"/><circle cx="51" cy="39" r="2.1"/><circle cx="57" cy="39" r="2.1"/><circle class="o" cx="63" cy="39" r="1.1"/><circle class="o" cx="3" cy="45" r="1.1"/><circle class="o" cx="9" cy="45" r="1.1"/><circle cx="15" cy="45" r="2.1"/><circle cx="21" cy="45" r="2.1"/><circle cx="27" cy="45" r="2.1"/><circle cx="33" cy="45" r="2.1"/><circle cx="39" cy="45" r="2.1"/><circle cx="45" cy="45" r="2.1"/><circle cx="51" cy="45" r="2.1"/><circle class="o" cx="57" cy="45" r="1.1"/><circle class="o" cx="63" cy="45" r="1.1"/><circle class="o" cx="3" cy="51" r="1.1"/><circle class="o" cx="9" cy="51" r="1.1"/><circle class="o" cx="15" cy="51" r="1.1"/><circle cx="21" cy="51" r="2.1"/><circle cx="27" cy="51" r="2.1"/><circle cx="33" cy="51" r="2.1"/><circle cx="39" cy="51" r="2.1"/><circle cx="45" cy="51" r="2.1"/><circle class="o" cx="51" cy="51" r="1.1"/><circle class="o" cx="57" cy="51" r="1.1"/><circle class="o" cx="63" cy="51" r="1.1"/><circle class="o" cx="3" cy="57" r="1.1"/><circle class="o" cx="9" cy="57" r="1.1"/><circle class="o" cx="15" cy="57" r="1.1"/><circle class="o" cx="21" cy="57" r="1.1"/><circle cx="27" cy="57" r="2.1"/><circle cx="33" cy="57" r="2.1"/><circle cx="39" cy="57" r="2.1"/><circle class="o" cx="45" cy="57" r="1.1"/><circle class="o" cx="51" cy="57" r="1.1"/><circle class="o" cx="57" cy="57" r="1.1"/><circle class="o" cx="63" cy="57" r="1.1"/><circle class="o" cx="3" cy="63" r="1.1"/><circle class="o" cx="9" cy="63" r="1.1"/><circle class="o" cx="15" cy="63" r="1.1"/><circle class="o" cx="21" cy="63" r="1.1"/><circle class="o" cx="27" cy="63" r="1.1"/><circle cx="33" cy="63" r="2.1"/><circle class="o" cx="39" cy="63" r="1.1"/><circle class="o" cx="45" cy="63" r="1.1"/><circle class="o" cx="51" cy="63" r="1.1"/><circle class="o" cx="57" cy="63" r="1.1"/><circle class="o" cx="63" cy="63" r="1.1"/></svg><div><h3><span class="sr-only">Paso 3: </span>Reciba el gracias.</h3><p>Cuando otras personas aprenden de usted, le llega un WhatsApp con su nombre.</p></div></li>
+        </ol>
       </section>
 
-      <!-- Cómo funciona: tres pasos como pestañas y una foto que cambia según el paso -->
-      <section id="como" class="lp-como" aria-labelledby="como-t">
-        <div class="wrap">
-          <p class="lp-ceja">Cómo funciona</p>
-          <h2 id="como-t" class="lp-h2" data-efecto="palabras">No necesita saber <em class="lp-serif">de computación.</em></h2>
-          <div class="lp-pasos-caja" id="lp-pasos">
-            <div class="lp-pasos-lista" role="tablist" aria-label="Los tres pasos">
-              <button type="button" class="lp-paso-tab" role="tab" id="como-tab-0" aria-controls="como-panel" aria-selected="true" data-paso="0">
-                <span class="lp-paso-n" aria-hidden="true">1</span>
-                <span class="lp-paso-cuerpo">
-                  <span class="lp-paso-titulo">Hable</span>
-                  <span class="lp-paso-sub">Diga lo que quiere, con sus palabras</span>
-                  <span class="lp-paso-texto">Toque el micrófono y cuéntenos qué quiere aprender o enseñar. Si prefiere, escríbalo.</span>
-                </span>
-                <span class="lp-paso-barra" aria-hidden="true"></span>
-              </button>
-              <button type="button" class="lp-paso-tab" role="tab" id="como-tab-1" aria-controls="como-panel" aria-selected="false" data-paso="1">
-                <span class="lp-paso-n" aria-hidden="true">2</span>
-                <span class="lp-paso-cuerpo">
-                  <span class="lp-paso-titulo">Aprenda o enseñe</span>
-                  <span class="lp-paso-sub">A su ritmo, paso a paso</span>
-                  <span class="lp-paso-texto">Siga los pasos de una guía o grabe lo que sabe. Nosotros lo ordenamos y le ponemos su nombre.</span>
-                </span>
-                <span class="lp-paso-barra" aria-hidden="true"></span>
-              </button>
-              <button type="button" class="lp-paso-tab" role="tab" id="como-tab-2" aria-controls="como-panel" aria-selected="false" data-paso="2">
-                <span class="lp-paso-n" aria-hidden="true">3</span>
-                <span class="lp-paso-cuerpo">
-                  <span class="lp-paso-titulo">Reciba el gracias</span>
-                  <span class="lp-paso-sub">Su saber llega lejos</span>
-                  <span class="lp-paso-texto">Cuando alguien aprenda de usted, le llega un WhatsApp con su nombre y un mensaje de agradecimiento.</span>
-                </span>
-                <span class="lp-paso-barra" aria-hidden="true"></span>
-              </button>
+      <!-- 4 · Panel con el celular: el WhatsApp de Rosa sobre un paisaje difuminado -->
+      <section class="lp-panel-wa" aria-labelledby="wa-t">
+        <img class="lp-panel-fondo" src="https://images.unsplash.com/photo-1581056771188-021d4a0f8ec0?auto=format&fit=crop&w=1000&q=55" alt="" loading="lazy">
+        <span class="lp-grano" aria-hidden="true"></span>
+        <div class="lp-panel-texto" data-efecto="aparecer">
+          <p class="lp-ceja-mono lp-ceja-clara"><span class="lp-cuadro" aria-hidden="true"></span>Enseñe por WhatsApp</p>
+          <h2 id="wa-t" class="lp-titulo">Mande un audio. <span class="lp-linea">Nosotros armamos su guía.</span></h2>
+          <p class="sr-only">Ejemplo: Rosa manda un audio de 42 segundos por WhatsApp. SABERES le responde: «¡Listo, Rosa! Su guía Pan amasado ya está publicada». Y más tarde: «Tomás aprendió su pan amasado gracias a usted».</p>
+        </div>
+        <div class="lp-celular" aria-hidden="true" data-efecto="aparecer">
+          <span class="lp-boton b1"></span><span class="lp-boton b2"></span><span class="lp-boton b3"></span>
+          <div class="lp-pantalla">
+            <div class="lp-estado"><span>9:41</span><span class="lp-isla"></span><span class="lp-estado-ico"><i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><b></b></span></div>
+            <div class="lp-wa-cabeza">
+              <span class="lp-wa-atras">‹</span>
+              <i data-logo data-s="38"></i>
+              <span class="lp-wa-quien"><strong>SABERES</strong><small>en línea</small></span>
             </div>
-            <div class="lp-pasos-foto" id="como-panel" role="tabpanel" aria-labelledby="como-tab-0">
-              <img src="https://images.unsplash.com/photo-1758686254118-cbcf8e32bafe?auto=format&fit=crop&w=900&q=75" alt="Una pareja de personas mayores mira su celular en el sillón" loading="lazy" data-paso="0" class="on">
-              <img src="https://images.unsplash.com/photo-1765005249334-8194ce969b64?auto=format&fit=crop&w=900&q=75" alt="Unas manos amasan pan sobre la mesa" loading="lazy" data-paso="1">
-              <img src="https://images.unsplash.com/photo-1581056771188-021d4a0f8ec0?auto=format&fit=crop&w=900&q=75" alt="Una señora mayor y un niño se sonríen al aire libre" loading="lazy" data-paso="2">
+            <div class="lp-wa-chat">
+              <p class="lp-wa-dia">Hoy</p>
+              <div class="lp-wa-globo lp-wa-yo">Hola, quiero enseñar mi pan amasado<span class="lp-wa-meta">10:13 <svg class="lp-wa-tick" viewBox="0 0 18 11" width="17" height="11" aria-hidden="true"><path d="M1 5.8l3 3L11 1.5M7.2 8.8L8 9.6l7.3-8.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+              <div class="lp-wa-globo lp-wa-yo lp-wa-audio">
+                <span class="lp-wa-play"><i data-icono="play" data-s="18" data-g="0"></i></span>
+                <span class="lp-wa-onda"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                <span class="lp-wa-cara">R</span>
+                <span class="lp-wa-dura">0:42</span><span class="lp-wa-meta">10:14 <svg class="lp-wa-tick" viewBox="0 0 18 11" width="17" height="11" aria-hidden="true"><path d="M1 5.8l3 3L11 1.5M7.2 8.8L8 9.6l7.3-8.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              </div>
+              <div class="lp-wa-globo lp-wa-el">¡Listo, Rosa! Su guía «Pan amasado» ya está publicada.<span class="lp-wa-meta">10:15</span></div>
+              <div class="lp-wa-globo lp-wa-el">Tomás aprendió su pan amasado gracias a usted 💛<span class="lp-wa-meta">18:02</span></div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Guías destacadas -->
-      <section id="guias" class="wrap lp-seccion" aria-labelledby="dest-t">
-        <div class="lp-titulo-fila">
-          <div>
-            <p class="lp-ceja">Guías</p>
-            <h2 id="dest-t" class="lp-h2" data-efecto="palabras">Guías <em class="lp-serif">destacadas</em></h2>
-          </div>
-          <button type="button" class="lp-ver-todo" data-ir="jovenes">Ver todas<i data-icono="next" data-s="22"></i></button>
-        </div>
-        <div class="g3 lp-guias" id="destacadas" data-revelar></div>
-      </section>
-
-      <!-- Testimonios (dibujados: son de ejemplo) -->
-      <section id="comunidad" class="lp-banda" aria-labelledby="test-t">
-        <div class="wrap">
-          <div class="lp-titulo-fila">
+      <!-- 5 · Guías reales (las pinta app.js) -->
+      <section id="guias" class="wrap" aria-labelledby="dest-t">
+        <div class="lp-guias-panel">
+          <div class="lp-guias-cabeza" data-efecto="aparecer">
             <div>
-              <p class="lp-ceja">Comunidad</p>
-              <h2 id="test-t" class="lp-h2" data-efecto="palabras">Lo que dicen quienes <em class="lp-serif">enseñan</em></h2>
+              <p class="lp-ceja-mono"><span class="lp-cuadro" aria-hidden="true"></span>Guías</p>
+              <h2 id="dest-t" class="lp-titulo">Guías contadas por personas mayores</h2>
+              <p class="lp-cifra" id="lp-cifra" hidden></p>
             </div>
-            <span class="pill" style="background: #FFF1D6; color: #6B4A0E; border: 2px solid #E3B866">Testimonios de ejemplo</span>
+            <button type="button" class="lp-pildora" data-ir="jovenes">Ver todas las guías<i data-icono="next" data-s="22"></i></button>
           </div>
-          <div class="g3 lp-testimonios" data-revelar>
-            <figure class="lp-testimonio">
-              <span class="lp-avatar"><i data-retrato="rosa" data-s="104"></i></span>
-              <figcaption><strong>Rosa, 72</strong><span>Puente Alto</span></figcaption>
-              <blockquote>«Nunca pude ser profesora. Hoy 40 personas aprendieron mi pan amasado.»</blockquote>
-            </figure>
-            <figure class="lp-testimonio">
-              <span class="lp-avatar"><i data-retrato="luis" data-s="104"></i></span>
-              <figcaption><strong>Don Luis, 78</strong><span>Talca</span></figcaption>
-              <blockquote>«Conté cómo arreglo una llave que gotea y ahora me llegan gracias de gente que ni conozco.»</blockquote>
-            </figure>
-            <figure class="lp-testimonio">
-              <span class="lp-avatar"><i data-retrato="carmen" data-s="104"></i></span>
-              <figcaption><strong>Carmen, 66</strong><span>Valparaíso</span></figcaption>
-              <blockquote>«Aprendí a hacer videollamadas a mi ritmo. Nadie me apuró y ahora veo a mis nietos.»</blockquote>
-            </figure>
-          </div>
+          <div class="lp-guias" id="destacadas" data-revelar></div>
         </div>
       </section>
 
-      <!-- Llamado final -->
-      <section class="wrap" style="padding-top: 104px; padding-bottom: 104px">
-        <div class="lp-cta">
-          <div class="lp-cta-texto">
-            <p class="lp-ceja">Para todos</p>
-            <h2 class="lp-h2">Aprenda de quien <em class="lp-serif">ya lo vivió</em></h2>
-            <p style="margin-top: 12px">Guías de oficios, cocina y vida contadas por personas mayores. Cualquier persona puede aprender y, al terminar, darles las gracias.</p>
-            <button type="button" class="btn btn-p" data-ir="jovenes" style="margin-top: 24px">Explorar guías<i data-icono="next" data-s="28"></i></button>
-          </div>
-          <div class="lp-cta-foto"><img src="https://images.unsplash.com/photo-1581578017306-7334b15283df?auto=format&fit=crop&w=1000&q=75" alt="Un abuelo y su nieto plantan juntos en el huerto" loading="lazy"></div>
+      <!-- 6 · Preguntas frecuentes: acordeón nativo, sin JS -->
+      <section id="preguntas" class="wrap" aria-labelledby="preg-t">
+        <div class="lp-preguntas" data-efecto="aparecer">
+          <h2 id="preg-t" class="lp-titulo">Preguntas</h2>
+          <details class="lp-pregunta">
+            <summary><span>¿Tiene algún costo?</span><span class="lp-mas" aria-hidden="true"></span></summary>
+            <p>No. SABERES es gratis, tanto para aprender como para enseñar.</p>
+          </details>
+          <details class="lp-pregunta">
+            <summary><span>¿Necesito saber de computación?</span><span class="lp-mas" aria-hidden="true"></span></summary>
+            <p>No. Puede hablar o escribir, lo que le acomode. Los botones son grandes y SABERES le lee en voz alta lo que aparece en la pantalla.</p>
+          </details>
+          <details class="lp-pregunta">
+            <summary><span>¿Cómo enseño por WhatsApp?</span><span class="lp-mas" aria-hidden="true"></span></summary>
+            <p>Mande el nombre de lo que quiere enseñar y después un audio contándolo, como se lo explicaría a un nieto. Lo ordenamos en una guía con su nombre y le respondemos con el enlace. El número se publica muy pronto.</p>
+          </details>
+          <details class="lp-pregunta">
+            <summary><span>¿Qué pasa con mis datos?</span><span class="lp-mas" aria-hidden="true"></span></summary>
+            <p>Solo guardamos lo necesario para su perfil y sus guías. Usted elige qué enseña, y la guía lleva su nombre.</p>
+          </details>
         </div>
       </section>
 
-      <footer class="dark" style="background: #2B1D14; color: #FFF8EE; padding: 64px 0 80px">
-        <div class="wrap g3" style="gap: 40px; font-size: .85em">
-          <div style="display: flex; flex-direction: column; gap: 12px">
-            <p style="font-size: 1.5em; font-weight: 700; letter-spacing: .06em">SABERES</p>
-            <p>Aprenda, enseñe y deje su huella.</p>
+      <!-- 7 · Cierre: empiece hoy, con una tarjeta inclinada -->
+      <section class="wrap lp-cierre" aria-labelledby="cierre-t">
+        <div class="lp-cierre-texto" data-efecto="aparecer">
+          <h2 id="cierre-t" class="lp-titulo">Empiece hoy. Es gratis.</h2>
+          <div class="lp-cierre-botones">
+            <button type="button" class="btn btn-p" data-accion="registro">Quiero empezar<i data-icono="next" data-s="26"></i></button>
+            <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Explorar guías</button>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 14px; align-items: flex-start">
-            <p style="font-weight: 700">¿Ya tiene cuenta?</p>
+        </div>
+        <div class="lp-tarjeta" data-efecto="aparecer">
+          <i data-logo data-s="72"></i>
+          <p class="lp-tarjeta-t">Mándenos un audio por WhatsApp</p>
+          <p class="lp-tarjeta-sub">El número llega muy pronto.</p>
+        </div>
+      </section>
+
+      <!-- 8 · Pie oscuro -->
+      <footer class="lp-pie">
+        <div class="lp-pie-grid">
+          <div class="lp-pie-marca">
+            <p class="lp-pie-nombre"><i data-logo data-s="40"></i>SABERES</p>
+            <p class="lp-pie-lema">Aprenda, enseñe y deje su huella.</p>
+          </div>
+          <div class="lp-pie-col">
+            <p class="lp-pie-t">¿Ya tiene cuenta?</p>
             <button type="button" class="btn btn-w btn-md" id="btn-tengo-cuenta" data-accion="entrar">Entrar con mi voz</button>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 10px">
-            <p style="font-weight: 700">Accesibilidad</p>
-            <p>Navegación completa con teclado, letra ajustable, y voz y texto siempre juntos.</p>
-            <p style="margin-top: 8px">Hack4Seniors UDD 2026</p>
-            <p style="font-size: .8em; opacity: .8">Fotos: Unsplash</p>
+          <div class="lp-pie-col">
+            <p class="lp-pie-t">Accesibilidad</p>
+            <p>Se usa con el teclado, la letra se agranda y todo lo que se lee también se escucha.</p>
           </div>
         </div>
+        <p class="lp-pie-final">Hack4Seniors UDD 2026 · Fotos: Unsplash</p>
       </footer>
     </section>
 
