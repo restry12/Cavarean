@@ -40,7 +40,7 @@ Reglas para el resto de las pantallas:
 | Etapa | Qué | Estado |
 |---|---|---|
 | 1 | Barra única, portada nueva e inicio simple | ✅ Lista (commits `642ca7a`, `eb63cf1`) |
-| 2 | Flujo a prueba de todo: cada botón y enlace lleva donde debe, más un script que lo comprueba | 🔄 En curso |
+| 2 | Flujo a prueba de todo: cada botón y enlace lleva donde debe, más un script que lo comprueba | ✅ Lista (`npm run probar-flujo`: 88 checks, 0 fallas) |
 | 3 | Estilo Cleo en **todas** las pantallas (22), sin scroll y sin cosas escondidas | ⏳ Después de la 2 |
 
 ### Etapa 1 · Portada e inicio
@@ -73,25 +73,31 @@ Se quitaron el carrusel de fotos, las cifras animadas, los testimonios de ejempl
 
 **Letra:** el tamaño normal bajó de 28 px a 24 px en computador y 20 px en celular, porque todo se veía demasiado grande. A+ y A++ siguen igual.
 
-### Etapa 2 · Flujo (en curso)
+### Etapa 2 · Flujo
 
-Una revisión de todas las pantallas encontró 35 problemas. Los más graves:
+Una revisión de todas las pantallas encontró 35 problemas. Se arreglaron los graves y los de destino equivocado, y los menores de nombres y avisos. Ahora la persona no queda atrapada, no pierde lo que hizo y cada botón lleva donde dice.
 
-- Tocar el logo con la sesión abierta sacaba a la persona de su cuenta.
-- La sesión se perdía al recargar la página.
-- El botón «Atrás» del celular salía del sitio.
-- «Volver» después de publicar una guía podía borrarla.
-- «Mi perfil» no guardaba los cambios.
-- Entrar pedía tocar «Entrar» tres veces.
+Lo principal:
 
-Se agrega `npm run probar-flujo` (`scripts/probar-flujo.mjs`), que toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar.
+- **La sesión se recuerda.** Queda guardada en el navegador y solo se cierra con «Salir». El logo, con la sesión abierta, lleva a Mi inicio, y la portada ofrece «Ir a mi inicio».
+- **Atrás del celular hace lo mismo que «Volver».** Ya no sale del sitio. Después de publicar una guía o terminar una, Atrás no vuelve a la pantalla ya cerrada.
+- **Entrar va directo.** Un toque para llegar, y al reconocer a la persona pasa a su inicio sin otro «Entrar». Las pantallas de la cuenta, sin sesión, piden entrar y después siguen donde iba.
+- **Ninguna falla borra lo que contó.** Si ordenar o publicar falla, el aviso queda escrito y se reintenta ahí mismo. «Corregir lo que dije» vuelve a Enseñar con el relato.
+- **Mi perfil guarda los cambios** y «Listo» vuelve a Mi inicio.
+- **Registro más corto:** solo el WhatsApp y la palabra clave piden «¿Está bien?».
+- **Un nombre por destino:** «Explorar guías», «Mi sueño», «Quiero empezar», «Entrar». Mi inicio suma la fila «Explorar guías».
+- **WhatsApp con una constante:** con `WHATSAPP_NUMERO = null` la portada dice «muy pronto por WhatsApp». Con un número, muestra el número y su enlace.
+
+Las reglas de cada pantalla (si necesita sesión, qué barra lleva, si entra al historial) están en un solo lugar: `PANTALLAS`, en `public/app.js`.
+
+`npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Antes de los arreglos: 38 de 88 checks pasaban. Ahora pasan los 88, sin errores de la página, en unos 90 segundos.
 
 ## Cómo probarlo en local
 
 ```bash
 npm install
 npm run dev                  # http://localhost:3000/?mock=1
-npm run probar-flujo         # con el servidor corriendo (etapa 2)
+BASE=http://localhost:3000 npm run probar-flujo   # con el servidor corriendo (sin BASE usa :4317)
 ```
 
 ## WhatsApp: qué depende del backend
@@ -103,7 +109,7 @@ El frontend ya pide el WhatsApp al crear la cuenta («¿Cuál es su WhatsApp?»,
 - **Recibir audios por WhatsApp:** el webhook responde 503 «Webhook sin configurar» (#9).
 - **«Gracias» al autor:** se manda como texto libre. Fuera de la ventana de 24 h, WhatsApp exige una plantilla aprobada por Meta (#10).
 
-Cuando el número esté listo, el frontend lo muestra cambiando una sola constante (`WHATSAPP_NUMERO`, en la etapa 2). Mientras no exista, la página dice «muy pronto por WhatsApp» en vez de prometer algo que todavía no funciona.
+Cuando el número esté listo, el frontend lo muestra cambiando una sola constante (`WHATSAPP_NUMERO`, arriba de `public/app.js`). Mientras no exista, la página dice «muy pronto por WhatsApp» en vez de prometer algo que todavía no funciona.
 
 ## Pendiente fuera del código
 
