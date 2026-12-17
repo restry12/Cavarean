@@ -103,6 +103,9 @@ body { margin: 0; background: #FFF8EE; padding-bottom: var(--alto-lectura, 0px);
 /* Qué barra se ve según la pantalla */
 body:not([data-barra="landing"]) .solo-landing { display: none !important; }
 body:not([data-barra="app"]) .solo-app { display: none !important; }
+/* Con sesión, la portada no ofrece crear otra cuenta ni entrar: ofrece volver a Mi inicio */
+body[data-sesion="si"] .solo-sin-sesion { display: none !important; }
+body:not([data-sesion="si"]) .solo-con-sesion { display: none !important; }
 body[data-barra="joven"] #barra-mayor,
 body[data-barra="ninguna"] #barra-mayor { display: none; }
 body:not([data-barra="joven"]) #barra-joven { display: none; }

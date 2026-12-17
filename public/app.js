@@ -5,8 +5,14 @@
    ========================================================= */
 'use strict';
 
+// WhatsApp de SABERES. Mientras sea null, la portada dice «muy pronto por WhatsApp»;
+// con un número (solo dígitos, con 56), muestra el número y el enlace https://wa.me/<número>.
+const WHATSAPP_NUMERO = null;
+
 // ---------- Estado global (mínimo) ----------
+// La sesión es este único objeto. Se guarda en localStorage («saberes-sesion») y se lee una vez al arrancar.
 let usuario = null;        // persona mayor con sesión
+const CLAVE_SESION = 'saberes-sesion';
 let velocidadVoz = 0.9;    // rate de la voz; «más lento» la baja a 0.75
 let guiaActual = null;     // guía que se está siguiendo
 
@@ -934,10 +940,12 @@ async function pedirApi(metodo, url, body) {
     const datos = await res.json().catch(() => null);
     avisoConexion(false);
     if (res.status === 401 && usuario) {
-      // La sesión venció: se pide entrar de nuevo, sin perder la calma
-      usuario = null;
-      pintarBarraUsuario();
-      return { error: 'Su sesión se cerró. Por favor, entre de nuevo con su nombre y su palabra clave.', sesionVencida: true };
+      // La sesión venció: se pide entrar de nuevo, sin perder la calma, y después sigue donde estaba
+      const aviso = 'Su sesión se cerró. Por favor, entre de nuevo con su nombre y su palabra clave.';
+      const donde = pantallaActual;
+      cerrarSesion();
+      abrir('entrar', { aviso, despues: donde && PANTALLAS[donde.id]?.recarga ? { id: donde.id, args: {} } : null });
+      return { error: aviso, sesionVencida: true };
     }
     if (res.ok && datos) return datos;
     if (res.status < 500 && datos && datos.error) return datos;   // error «normal», p. ej. clave equivocada
@@ -980,38 +988,59 @@ async function traerGuias() {
 /* =========================================================
    Navegación
    ========================================================= */
-// «Volver» solo en pantallas internas: las que tienen su pestaña arriba no lo necesitan
+// Cada pantalla, en un solo lugar:
+//   barra       qué barra de arriba lleva (landing, app, joven, simple o ninguna)
+//   seccion     qué pestaña queda marcada · joven: ídem en la barra de Explorar
+//   volver      false = sin la fila «Volver» (tiene su pestaña, o volver no tiene sentido)
+//   sesion      'si' = solo con sesión (sin ella pide entrar y después sigue ahí)
+//               'no' = solo sin sesión (con sesión lleva a Mi inicio)
+//   conSesion   cómo cambia la pantalla cuando hay sesión (p. ej. Explorar con la barra de la app)
+//   sinHistorial  de paso: «Volver» y Atrás nunca regresan a ella
+//   reemplaza   al llegar desde esa pantalla, la saca del historial (ya no tiene sentido volver)
+//   recarga     al recargar el navegador se puede abrir de nuevo sola
+const CON_APP = (seccion) => ({ barra: 'app', seccion, joven: null, volver: true });
 const PANTALLAS = {
-  bienvenida: { barra: 'landing', volver: false },
-  entrar: { barra: 'simple', angosta: true },
-  registro: { barra: 'simple', angosta: true },
-  perfil: { barra: 'simple' },
-  transicion: { barra: 'ninguna', volver: false, sinHistorial: true },
-  inicio: { barra: 'app', seccion: 'inicio', volver: false },
-  aprender: { barra: 'app', seccion: 'aprender', volver: false },
-  guia: { barra: 'app', seccion: 'aprender' },
-  logro: { barra: 'app', seccion: 'aprender' },
-  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true, volver: false },
-  ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sinHistorial: true },
-  'guia-creada': { barra: 'app', seccion: 'ensenar' },
-  publicada: { barra: 'app', seccion: 'ensenar' },
-  'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false },
-  leccion: { barra: 'app', seccion: 'mi-historia' },
-  'mis-guias': { barra: 'app', seccion: 'inicio' },
-  'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false },
-  certificados: { barra: 'joven', joven: 'certificados', volver: false },
-  jovenes: { barra: 'joven', joven: 'explorar', volver: false },
-  'guia-joven': { barra: 'joven', joven: 'explorar' },
-  'gracias-joven': { barra: 'joven', joven: 'explorar' },
-  experiencia: { barra: 'joven', joven: 'experiencia', volver: false }
+  bienvenida: { barra: 'landing', volver: false, recarga: true },
+  entrar: { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
+  registro: { barra: 'simple', angosta: true, sesion: 'no' },
+  perfil: { barra: 'simple', volver: false, conSesion: CON_APP(null), recarga: true },
+  transicion: { barra: 'ninguna', volver: false, sinHistorial: true, sesion: 'si' },
+  inicio: { barra: 'app', seccion: 'inicio', volver: false, sesion: 'si', recarga: true },
+  aprender: { barra: 'app', seccion: 'aprender', volver: false, sesion: 'si', recarga: true },
+  guia: { barra: 'app', seccion: 'aprender', sesion: 'si' },
+  logro: { barra: 'app', seccion: 'aprender', volver: false, sesion: 'si', sinHistorial: true, reemplaza: 'guia' },
+  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true, volver: false, sesion: 'si', recarga: true },
+  ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sesion: 'si', sinHistorial: true },
+  'guia-creada': { barra: 'app', seccion: 'ensenar', sesion: 'si' },
+  publicada: { barra: 'app', seccion: 'ensenar', volver: false, sesion: 'si', reemplaza: 'guia-creada' },
+  'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false, sesion: 'si', recarga: true },
+  leccion: { barra: 'app', seccion: 'mi-historia', sesion: 'si', recarga: true },
+  'mis-guias': { barra: 'app', seccion: 'inicio', sesion: 'si', recarga: true },
+  'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', recarga: true },
+  certificados: { barra: 'joven', joven: 'certificados', volver: false, conSesion: CON_APP('mis-cursos'), recarga: true },
+  jovenes: { barra: 'joven', joven: 'explorar', volver: false, conSesion: CON_APP('aprender'), recarga: true },
+  'guia-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
+  'gracias-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
+  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('mi-historia'), reemplaza: 'leccion', recarga: true }
 };
+
+// La configuración que vale ahora (con o sin sesión)
+function configDe(id) {
+  const base = PANTALLAS[id] || {};
+  return usuario && base.conSesion ? Object.assign({}, base, base.conSesion) : base;
+}
+
+// Lo que depende de la sesión fuera de las pantallas: el logo y los botones de la portada (por CSS)
+function marcarSesion() {
+  document.body.dataset.sesion = usuario ? 'si' : 'no';
+  const etiqueta = usuario ? 'SABERES, ir a mi inicio' : 'SABERES, ir a la portada';
+  ['#btn-marca', '#btn-marca-joven'].forEach(s => $(s)?.setAttribute('aria-label', etiqueta));
+}
 
 let pantallaPrevia = null;
 function irA(idPantalla) {
-  const base = PANTALLAS[idPantalla] || {};
-  const cfg = idPantalla === 'certificados' && usuario
-    ? Object.assign({}, base, { barra: 'app', seccion: 'mis-cursos', joven: null, volver: true })   // con sesión se abre desde Mis cursos: es interior
-    : base;
+  const cfg = configDe(idPantalla);
+  marcarSesion();
   document.querySelectorAll('.pantalla').forEach(s => { s.hidden = s.id !== idPantalla; });
   const eraJoven = document.body.dataset.barra === 'joven';
   document.body.dataset.barra = cfg.barra || 'simple';
@@ -1041,12 +1070,30 @@ function medirVolver() {
   document.documentElement.style.setProperty('--alto-volver', (volver.hidden ? 0 : volver.offsetHeight) + 'px');
 }
 
-function irAPantalla(id, args = {}) {
-  if (pantallaActual && pantallaActual.id !== id && !PANTALLAS[pantallaActual.id].sinHistorial) {
-    historial.push(pantallaActual);
+// El historial de la app y el del navegador van juntos: cada pantalla anotada en «historial»
+// es una entrada del navegador, así Atrás del celular hace lo mismo que «Volver».
+let pasoNavegador = 0;   // n de la entrada del navegador en la que está la app
+function anotarNavegador(id, args, nueva) {
+  try {
+    if (nueva) history.pushState({ saberes: id, n: ++pasoNavegador, args }, '');
+    else history.replaceState({ saberes: id, n: pasoNavegador, args }, '');
+  } catch (e) {   // args que el navegador no sabe copiar: se anota sin ellos
+    if (nueva) history.replaceState({ saberes: id, n: pasoNavegador }, '');
+    else history.replaceState({ saberes: id, n: pasoNavegador }, '');
+  }
+}
+
+// Cambia de pantalla dentro de un flujo y la anota en el historial.
+// navegador: el navegador ya se movió (Adelante), no hay que anotar otra entrada.
+function irAPantalla(id, args = {}, { navegador = false } = {}) {
+  const actual = pantallaActual;
+  const anota = actual && actual.id !== id && !PANTALLAS[actual.id]?.sinHistorial && PANTALLAS[id]?.reemplaza !== actual.id;
+  if (anota) {
+    historial.push(actual);
     historial = historial.slice(-40);
   }
   pantallaActual = { id, args };
+  if (!navegador) anotarNavegador(id, args, anota);
   irA(id);
 }
 
@@ -1078,7 +1125,7 @@ function ejecutar(flujo) {
 
 const ENTRADAS = {
   bienvenida: (g) => flujoBienvenida(g),
-  entrar: (g) => flujoEntrar(g),
+  entrar: (g, a) => flujoEntrar(g, a),
   registro: (g) => flujoRegistro(g),
   perfil: (g) => flujoPerfil(g),
   transicion: (g) => flujoTransicion(g),
@@ -1101,70 +1148,140 @@ const ENTRADAS = {
   experiencia: (g) => flujoExperiencia(g)
 };
 
-function abrir(id, args = {}, { desdeVolver = false } = {}) {
+// Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
+// entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
+const AVISO_ENTRAR = 'Para ver eso, primero entre con su nombre y su palabra clave.';
+function destinoPermitido(id, args) {
+  const cfg = PANTALLAS[id] || {};
+  if (cfg.sesion === 'si' && !usuario) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
+  if (cfg.sesion === 'no' && usuario) return ['inicio', {}];
+  return [id, args];
+}
+
+function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false } = {}) {
+  const [id, args] = destinoPermitido(idPedido, argsPedidos);
   return ejecutar(async (g) => {
-    if (desdeVolver) { pantallaActual = { id, args }; irA(id); } else irAPantalla(id, args);
+    if (desdeVolver) { pantallaActual = { id, args }; anotarNavegador(id, args, false); irA(id); } else irAPantalla(id, args, { navegador });
     if (ENTRADAS[id]) await ENTRADAS[id](g, args);
   });
 }
 
-function volver() {
-  // En el registro, «Volver» retrocede una pregunta
+function volver({ navegador = false } = {}) {
+  // En el registro, «Volver» retrocede una pregunta (y Atrás del navegador también)
   if (pantallaActual && pantallaActual.id === 'registro' && estadoRegistro.paso > 0) {
     estadoRegistro.paso--;
+    if (navegador) history.pushState({ saberes: 'registro', n: ++pasoNavegador }, '');
     return abrir('registro', {}, { desdeVolver: true });
   }
   const prev = historial.pop();
   if (prev) return abrir(prev.id, prev.args, { desdeVolver: true });
-  // Sin historial: al inicio que corresponda (y si ya está ahí, a la portada o a su Inicio)
-  let destino = pantallaInicio();
-  if (pantallaActual && destino === pantallaActual.id) destino = usuario ? 'inicio' : 'bienvenida';
+  // Sin historial: al inicio que corresponda (si ya está ahí, no se mueve)
+  const destino = pantallaInicio();
+  if (pantallaActual && destino === pantallaActual.id) return;
   return abrir(destino, {}, { desdeVolver: true });
 }
 
-/* =========================================================
-   Aviso suave antes de entrar o crear la cuenta
-   ========================================================= */
-const AVISOS_ANTES = {
-  registro: {
-    titulo: 'Antes de empezar',
-    texto: 'Le haremos unas pocas preguntas, una por una, para armar su perfil. Toma unos 3 minutos.',
-    lista: ['Su nombre y su comuna', 'A qué se dedicó y qué le gustaría aprender', 'Qué sabe hacer que podría enseñar', 'Su WhatsApp, si quiere', 'Una palabra clave para volver a entrar'],
-    si: 'Comenzar', otro: '¿Ya tiene cuenta? Entrar', destino: 'entrar'
-  },
-  entrar: {
-    titulo: 'Qué gusto verle de nuevo',
-    texto: 'Para entrar solo le pediremos dos cosas:',
-    lista: ['Su nombre', 'Su palabra clave'],
-    si: 'Entrar', otro: '¿Es su primera vez? Crear mi cuenta', destino: 'registro'
-  }
-};
-
-function irDirecto(accion) {
-  if (accion === 'registro') { estadoRegistro = { paso: 0, respuestas: {} }; usuario = null; }
-  abrir(accion);
+// El botón «Volver»: si hay una entrada del navegador que retroceder, se usa Atrás (y popstate
+// hace el resto), así los dos historiales no se separan
+function tocarVolver() {
+  const enRegistro = pantallaActual && pantallaActual.id === 'registro' && estadoRegistro.paso > 0;
+  if (!enRegistro && historial.length && pasoNavegador > 0) return history.back();
+  return volver();
 }
 
-function avisarAntes(accion) {
+function alMoverseElNavegador(e) {
+  const s = e.state;
+  if (!s || !s.saberes) return;   // un ancla de la portada (#como, #guias…): el navegador baja solo
+  if (s.n < pasoNavegador) { pasoNavegador = s.n; return volver({ navegador: true }); }
+  if (s.n > pasoNavegador) { pasoNavegador = s.n; return abrir(s.saberes, s.args || {}, { navegador: true }); }
+}
+
+/* ---------- Sesión ---------- */
+function guardarSesion() {
+  if (PARAMS.get('recorrido') === '1') return;   // el recorrido es de mentira: no deja sesión guardada
+  try { usuario ? localStorage.setItem(CLAVE_SESION, JSON.stringify(usuario)) : localStorage.removeItem(CLAVE_SESION); } catch (e) { /* modo privado */ }
+}
+
+function leerSesion() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_SESION) || 'null'); } catch (e) { return null; }
+}
+
+function iniciarSesion(datos) {
+  usuario = datos;
+  historial = [];   // lo de antes de entrar (portada, registro) ya no es a donde volver
+  guardarSesion();
+  pintarBarraUsuario();
+  marcarSesion();
+}
+
+// Solo «Salir» (o una sesión vencida) cierra la sesión
+function cerrarSesion() {
+  usuario = null;
+  estadoRegistro = { paso: 0, respuestas: {} };
+  historial = [];
+  guardarSesion();
+  marcarSesion();
+}
+
+// Cualquier cambio a los datos de la persona (p. ej. desde Mi perfil) queda guardado
+function actualizarUsuario(cambios) {
+  if (!usuario) return;
+  Object.assign(usuario, cambios);
+  guardarSesion();
+  pintarBarraUsuario();
+}
+
+/* =========================================================
+   Aviso suave antes de crear la cuenta (consentimiento, issue #14).
+   «Entrar» no lleva aviso: va directo a pedir el nombre.
+   ========================================================= */
+const AVISO_REGISTRO = {
+  titulo: 'Antes de empezar',
+  texto: 'Le haremos unas pocas preguntas, una por una, para armar su perfil. Toma unos 3 minutos.',
+  lista: ['Su nombre y su comuna', 'A qué se dedicó y qué le gustaría aprender', 'Qué sabe hacer que podría enseñar', 'Su WhatsApp, si quiere', 'Una palabra clave para volver a entrar'],
+  si: 'Empezar', otro: '¿Ya tiene cuenta? Entrar'
+};
+
+function empezarRegistro({ seguir = false } = {}) {
+  if (!seguir) estadoRegistro = { paso: 0, respuestas: {} };
+  abrir('registro');
+}
+
+// Con sesión, «Quiero empezar» ya no crea otra cuenta: lleva a Mi inicio
+function quieroEmpezar() {
+  if (usuario) return abrir('inicio');
+  avisarAntes();
+}
+
+function avisarAntes() {
   const d = $('#antes');
-  const cfg = AVISOS_ANTES[accion];
-  if (!d || !cfg || typeof d.showModal !== 'function') return irDirecto(accion);
-  $('#antes-t').textContent = cfg.titulo;
-  $('#antes-texto').textContent = cfg.texto;
+  if (!d || typeof d.showModal !== 'function') return empezarRegistro();
+  // Si ya respondió algunas preguntas, puede seguir donde quedó (no se borra nada)
+  const respondidas = Object.keys(estadoRegistro.respuestas).length;
+  $('#antes-t').textContent = AVISO_REGISTRO.titulo;
+  $('#antes-texto').textContent = respondidas
+    ? `Ya respondió ${respondidas} de ${PREGUNTAS_REGISTRO.length} preguntas. Puede seguir donde quedó.`
+    : AVISO_REGISTRO.texto;
   const lista = $('#antes-lista');
   lista.innerHTML = '';
-  cfg.lista.forEach(t => { const li = document.createElement('li'); li.textContent = t; lista.append(li); });
-  $('#antes-si').textContent = cfg.si;
-  $('#antes-si').onclick = () => { d.close(); irDirecto(accion); };
-  $('#antes-otro').textContent = cfg.otro;
-  $('#antes-otro').onclick = () => { d.close(); avisarAntes(cfg.destino); };
+  if (!respondidas) AVISO_REGISTRO.lista.forEach(t => { const li = document.createElement('li'); li.textContent = t; lista.append(li); });
+  lista.hidden = !!respondidas;
+  $('#antes-si').textContent = respondidas ? 'Seguir donde quedó' : AVISO_REGISTRO.si;
+  $('#antes-si').onclick = () => { d.close(); empezarRegistro({ seguir: !!respondidas }); };
+  $('#antes-otro').textContent = AVISO_REGISTRO.otro;
+  $('#antes-otro').onclick = () => { d.close(); abrir('entrar'); };
   if (!d.open) d.showModal();
   $('#antes-si').focus();
 }
 
 function pantallaInicio() {
-  if (document.body.dataset.barra === 'joven') return 'jovenes';
-  return usuario ? 'inicio' : 'bienvenida';
+  if (usuario) return 'inicio';
+  return document.body.dataset.barra === 'joven' ? 'jovenes' : 'bienvenida';
+}
+
+// Lo que dice un botón según a dónde lleva: el mismo destino, siempre el mismo nombre
+function volverA(destino) {
+  return { inicio: 'Volver a mi inicio', bienvenida: 'Volver a la portada', jovenes: 'Volver a Explorar guías' }[destino] || 'Volver';
 }
 
 function manejarError(e) {
@@ -1172,20 +1289,20 @@ function manejarError(e) {
   setEstado(null);
   const aviso = el('<div class="aviso-error" role="alert"><p>Disculpe, algo no funcionó. No es su culpa.</p></div>');
   const destino = pantallaInicio();
-  const caja = ponerControles(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
+  const caja = ponerControles(aviso, boton(volverA(destino), 'btn-p', () => abrir(destino), 'home'));
   if (!caja) {
     const sec = document.querySelector('.pantalla:not([hidden])');
     const cajaError = el('<div class="wrap aviso-error-caja"></div>');
-    cajaError.append(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
+    cajaError.append(aviso, boton(volverA(destino), 'btn-p', () => abrir(destino), 'home'));
     if (sec) sec.append(cajaError);
   }
-  hablar('Disculpe, algo no funcionó. No es su culpa. Puede volver al inicio cuando quiera.').catch(() => {});
+  hablar('Disculpe, algo no funcionó. No es su culpa. Puede volver cuando quiera.').catch(() => {});
 }
 
-// Pantallas que necesitan una persona con sesión
+// Red de seguridad: abrir() ya manda a Entrar a quien no tiene sesión
 function requiereUsuario() {
   if (usuario) return true;
-  abrir('bienvenida');
+  abrir('entrar', { aviso: AVISO_ENTRAR });
   return false;
 }
 
@@ -1226,9 +1343,7 @@ function prepararMenusBarra() {
     cerrarMenusBarra();
     const que = b.dataset.perfil;
     if (que === 'salir') {
-      usuario = null;
-      estadoRegistro = { paso: 0, respuestas: {} };
-      historial = [];
+      cerrarSesion();
       return abrir('bienvenida');
     }
     if (que === 'perfil') estadoRegistro = { paso: 0, respuestas: {} };
@@ -1403,9 +1518,10 @@ function separarNombreYClave(t) {
   return { nombre, clave };
 }
 
-async function flujoEntrar(g) {
+// a.aviso: por qué se pide entrar · a.despues: { id, args } a dónde sigue después de entrar
+async function flujoEntrar(g, a = {}) {
   const dice = $('#entrar-dice');
-  dice.textContent = 'Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.';
+  dice.textContent = a.aviso ? `${a.aviso} Dígame su nombre.` : 'Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.';
   await hablar(dice.textContent);
   let r = await pedirRespuesta({ etiqueta: 'O escriba su nombre', boton: 'Seguir' });
   let { nombre, clave } = r.escrito ? { nombre: limpiarRespuesta('nombre', r.texto), clave: '' } : separarNombreYClave(r.texto);
@@ -1421,19 +1537,13 @@ async function flujoEntrar(g) {
   if (!datos || datos.error) {
     dice.textContent = `${datos?.error || 'No encontré una cuenta con ese nombre y esa palabra clave.'} No se preocupe. ¿Lo intentamos de nuevo?`;
     await hablar(dice.textContent);
-    const otraVez = await confirmar({ si: 'Intentar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozSi: ['intent', 'de nuevo', 'otra vez'], vozNo: ['volver', 'inicio'] });
-    return otraVez ? flujoEntrar(g) : abrir('bienvenida');
+    const otraVez = await confirmar({ si: 'Intentar de nuevo', no: volverA('bienvenida'), iconoNo: 'home', vozSi: ['intent', 'de nuevo', 'otra vez'], vozNo: ['volver', 'portada'] });
+    return otraVez ? flujoEntrar(g, a) : abrir('bienvenida');
   }
-  usuario = datos;
-  pintarBarraUsuario();
-  const z = zonaActiva();
-  if (z) micEstado(z.querySelector('[data-mic]'), 'done', `La reconocí, ${primerNombre(usuario.nombre)}.`);
-  dice.textContent = `La reconocí, ${primerNombre(usuario.nombre)}. Qué bueno tenerle de vuelta.`;
-  await hablar(dice.textContent);
-  const ok = await confirmar({ si: 'Entrar', no: 'No soy yo', iconoSi: 'next', iconoNo: 'repeat', vozSi: ['entrar', 'entra'], vozNo: ['no soy'] });
-  if (!ok) { usuario = null; return flujoEntrar(g); }
-  irAPantalla('inicio');
-  await flujoInicio(g);
+  // La reconoció: directo a Mi inicio (o a donde quería ir), sin otro toque
+  iniciarSesion(datos);
+  if (a.despues && PANTALLAS[a.despues.id]) return abrir(a.despues.id, a.despues.args || {});
+  return abrir('inicio');
 }
 
 /* =========================================================
@@ -1743,8 +1853,7 @@ async function flujoPerfil(g) {
     const datos = await pensar(post('/api/registro', { respuestas: r }));
     vigente(g);
     if (datos && !datos.error) {
-      usuario = Object.assign({ oficio: r.oficio, sueno: r.sueno }, datos);
-      pintarBarraUsuario();
+      iniciarSesion(Object.assign({ oficio: r.oficio, sueno: r.sueno }, datos));
       break;
     }
     // El servidor rechazó una respuesta (p. ej. palabra clave repetida): se vuelve a preguntar solo esa
@@ -3234,30 +3343,38 @@ function init() {
   // esté escuchando ese campo, antes se recargaba todo y se perdía lo avanzado.
   document.addEventListener('submit', (e) => e.preventDefault(), true);
 
-  // Navegación por data-ir / data-accion
+  // Navegación por data-ir (otra pantalla), data-ir-a (bajar a una parte de la misma) y data-accion
   document.addEventListener('click', (e) => {
     const ir = e.target.closest('[data-ir]');
     if (ir) { e.preventDefault(); return abrir(ir.dataset.ir); }
+    const irAParte = e.target.closest('[data-ir-a]');
+    if (irAParte) {
+      e.preventDefault();
+      return document.getElementById(irAParte.dataset.irA)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     const acc = e.target.closest('[data-accion]');
-    if (acc && (acc.dataset.accion === 'registro' || acc.dataset.accion === 'entrar')) return avisarAntes(acc.dataset.accion);
-    if (e.target.closest('[data-volver]')) return volver();
+    if (acc && acc.dataset.accion === 'registro') return quieroEmpezar();
+    if (acc && acc.dataset.accion === 'entrar') return abrir('entrar');
   });
-  $('#btn-volver').addEventListener('click', volver);
+  $('#btn-volver').addEventListener('click', tocarVolver);
+  window.addEventListener('popstate', alMoverseElNavegador);
   $('#antes').addEventListener('click', (e) => { if (e.target.id === 'antes') $('#antes').close(); });
   // «Ahora no» cierra el aviso. Antes era un submit del <form method="dialog">, pero el
   // preventDefault de todos los submit (arriba) impedía que el diálogo se cerrara.
   $('#antes-no').addEventListener('click', () => $('#antes').close());
-  // Apretar SABERES siempre lleva al comienzo de la portada
-  const irAPortada = () => {
-    if (pantallaActual && pantallaActual.id === 'bienvenida') {
+  // El logo: con sesión lleva a Mi inicio; sin sesión, al comienzo de la portada. Nunca cierra la sesión.
+  const irAlLogo = () => {
+    const destino = usuario ? 'inicio' : 'bienvenida';
+    if (pantallaActual && pantallaActual.id === destino) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    abrir('bienvenida');
+    abrir(destino);
   };
-  $('#btn-marca').addEventListener('click', irAPortada);
-  $('#btn-marca-joven').addEventListener('click', irAPortada);
-  $('#btn-soy-mayor').addEventListener('click', () => abrir(usuario ? 'inicio' : 'bienvenida'));
+  $('#btn-marca').addEventListener('click', irAlLogo);
+  $('#btn-marca-joven').addEventListener('click', irAlLogo);
+  // «Quiero enseñar» (barra de Explorar): con sesión, a Enseñar; sin sesión, a crear la cuenta
+  $('#btn-soy-mayor').addEventListener('click', () => (usuario ? abrir('ensenar') : quieroEmpezar()));
   document.querySelectorAll('[data-escuchar-pagina]').forEach(b => b.addEventListener('click', alternarLectura));
   // Portada: la barra flota sobre el cielo y toma un fondo de vidrio al bajar
   const marcarBarra = () => document.body.classList.toggle('barra-sobre', window.scrollY > 24);
@@ -3294,15 +3411,39 @@ function init() {
   $('#demo').addEventListener('click', (e) => { if (e.target.id === 'demo') cerrarDemo(); });
   document.addEventListener('keydown', teclado);
 
+  // La sesión se lee una sola vez, aquí (el recorrido siempre parte sin sesión)
+  const enRecorrido = PARAMS.get('recorrido') === '1';
+  if (!enRecorrido) {
+    const guardada = leerSesion();
+    if (guardada && guardada.nombre) { usuario = guardada; pintarBarraUsuario(); }
+  }
+  // Al recargar, la persona sigue en la pantalla donde estaba (si se puede abrir sola)
+  const previo = history.state && history.state.saberes ? history.state : null;
+  pasoNavegador = previo ? previo.n : 0;
   pantallaActual = { id: 'bienvenida', args: {} };
+  anotarNavegador('bienvenida', {}, false);
   irA('bienvenida');
   // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
-  const idGuia = new URLSearchParams(location.search).get('guia');
-  if (!idGuia) return ejecutar(flujoBienvenida);
-  traerGuias().then(guias => {
-    const guia = guias.find(x => x.id === idGuia);
-    guia ? abrir('guia-joven', { guia }) : ejecutar(flujoBienvenida);
-  });
+  const idGuia = PARAMS.get('guia');
+  if (idGuia) {
+    traerGuias().then(guias => {
+      const guia = guias.find(x => x.id === idGuia);
+      guia ? abrir('guia-joven', { guia }) : abrir(pantallaInicio());
+    });
+    return;
+  }
+  // /?empezar=1 (botón final del recorrido): la portada con «Antes de empezar» abierto
+  if (PARAMS.get('empezar') === '1') {
+    const url = new URL(location.href);
+    url.searchParams.delete('empezar');
+    history.replaceState(history.state, '', url.toString());
+    ejecutar(flujoBienvenida);
+    return quieroEmpezar();
+  }
+  const alRecargar = previo && PANTALLAS[previo.saberes]?.recarga ? previo.saberes : null;
+  if (alRecargar && alRecargar !== 'bienvenida') return abrir(alRecargar, {}, { desdeVolver: true });
+  if (usuario && !enRecorrido && !previo) return abrir('inicio', {}, { desdeVolver: true });
+  return ejecutar(flujoBienvenida);
 }
 
 init();

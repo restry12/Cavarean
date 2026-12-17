@@ -49,7 +49,7 @@
   <!-- ═════════ BARRA SUPERIOR · PERSONAS MAYORES ═════════ -->
   <header class="topbar" id="barra-mayor">
     <div class="wrap barra-principal">
-      <button type="button" class="marca" id="btn-marca" aria-label="SABERES, ir al inicio"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
+      <button type="button" class="marca" id="btn-marca" aria-label="SABERES, ir a la portada"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
       <nav class="solo-app nav-app" aria-label="Principal">
         <button type="button" class="navlink" data-ir="inicio" data-seccion="inicio"><i data-icono="home" data-s="28"></i><span>Inicio</span></button>
         <button type="button" class="navlink" data-ir="aprender" data-seccion="aprender"><i data-icono="book" data-s="28"></i><span>Aprender</span></button>
@@ -60,7 +60,7 @@
       <nav class="solo-landing nav-landing" aria-label="Principal">
         <a class="navlink" href="#como">Cómo funciona</a>
         <a class="navlink" href="#guias">Guías</a>
-        <button type="button" class="navlink" data-accion="entrar">Entrar</button>
+        <button type="button" class="navlink solo-sin-sesion" data-accion="entrar">Entrar</button>
       </nav>
       <div class="herr-app" role="group" aria-label="Herramientas">
         <div class="herr-menu">
@@ -83,7 +83,7 @@
             <button type="button" class="herr-item herr-salir" data-perfil="salir"><i data-icono="salir" data-s="24"></i>Salir</button>
           </div>
         </div>
-        <button type="button" class="btn btn-p solo-landing barra-empezar" data-accion="registro"><span class="hide-m">Quiero empezar</span><span class="solo-m">Empezar</span></button>
+        <button type="button" class="btn btn-p solo-landing barra-empezar" data-accion="registro"><span class="solo-sin-sesion"><span class="hide-m">Quiero empezar</span><span class="solo-m">Empezar</span></span><span class="solo-con-sesion">Ir a mi inicio</span></button>
       </div>
     </div>
   </header>
@@ -91,7 +91,7 @@
   <!-- ═════════ BARRA SUPERIOR · APRENDER (para cualquier persona) ═════════ -->
   <header class="topbar topbar-joven" id="barra-joven">
     <div class="wrap barra-principal" style="min-height: 76px; gap: 14px">
-      <button type="button" class="marca" id="btn-marca-joven" aria-label="SABERES, ir al inicio"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
+      <button type="button" class="marca" id="btn-marca-joven" aria-label="SABERES, ir a la portada"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
       <nav aria-label="Aprender" class="nav-joven">
         <button type="button" class="navlink" data-ir="jovenes" data-seccion-joven="explorar" style="min-height: 48px">Explorar<span class="hide-m"> guías</span></button>
         <button type="button" class="navlink" data-ir="experiencia" data-seccion-joven="experiencia" style="min-height: 48px">Por experiencia</button>
@@ -124,7 +124,7 @@
           <h1 tabindex="-1" class="lp-h1">Lo que usted sabe vale. <span class="lp-h1-2">Enseñe con un audio por WhatsApp.</span></h1>
           <p class="lp-bajada">Aprenda paso a paso y comparta lo que sabe, con su voz. Gratis.</p>
           <div class="lp-botones">
-            <button type="button" class="btn btn-p" data-accion="registro">Quiero empezar<i data-icono="next" data-s="26"></i></button>
+            <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span><i data-icono="next" data-s="26"></i></button>
             <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Aprender de otros</button>
           </div>
           <button type="button" class="lp-recorrido" data-recorrido><span class="lp-recorrido-play" aria-hidden="true"><i data-icono="play" data-s="18"></i></span>Ver cómo funciona en un minuto</button>
@@ -135,7 +135,7 @@
       <section class="lp-frase" aria-labelledby="frase-t" data-efecto="aparecer">
         <h2 id="frase-t" class="lp-titulo">Usted habla. SABERES lo ordena.</h2>
         <p>Cuente lo que sabe como se lo contaría a un nieto. Lo convertimos en una guía paso a paso, con su nombre.</p>
-        <button type="button" class="lp-pildora" data-accion="registro">Pruébelo gratis</button>
+        <button type="button" class="lp-pildora" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span></button>
       </section>
 
       <!-- 3 · Cómo funciona: tres tarjetas claras con íconos de puntos -->
@@ -228,7 +228,7 @@
         <div class="lp-cierre-texto" data-efecto="aparecer">
           <h2 id="cierre-t" class="lp-titulo">Empiece hoy. Es gratis.</h2>
           <div class="lp-cierre-botones">
-            <button type="button" class="btn btn-p" data-accion="registro">Quiero empezar<i data-icono="next" data-s="26"></i></button>
+            <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span><i data-icono="next" data-s="26"></i></button>
             <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Explorar guías</button>
           </div>
         </div>
@@ -246,9 +246,9 @@
             <p class="lp-pie-nombre"><i data-logo data-s="40"></i>SABERES</p>
             <p class="lp-pie-lema">Aprenda, enseñe y deje su huella.</p>
           </div>
-          <div class="lp-pie-col">
+          <div class="lp-pie-col solo-sin-sesion">
             <p class="lp-pie-t">¿Ya tiene cuenta?</p>
-            <button type="button" class="btn btn-w btn-md" id="btn-tengo-cuenta" data-accion="entrar">Entrar con mi voz</button>
+            <button type="button" class="btn btn-w btn-md" id="btn-tengo-cuenta" data-accion="entrar">Entrar</button>
           </div>
           <div class="lp-pie-col">
             <p class="lp-pie-t">Accesibilidad</p>
