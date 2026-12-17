@@ -4,7 +4,7 @@
 -- =========================================================
 create table if not exists public.historias (
   id text primary key default 'h-' || substr(md5(random()::text), 1, 12),
-  autor_id text not null references public.usuarios(id) on delete cascade,
+  autor_id text references public.usuarios(id) on delete cascade,   -- null: llegó por WhatsApp de alguien sin cuenta
   autor text not null,
   edad int,
   comuna text not null default '',
@@ -13,6 +13,8 @@ create table if not exists public.historias (
   texto text not null,                       -- lo que dijo, para leerla
   media_url text not null,
   segundos int not null default 0,
+  origen text not null default 'web' check (origen in ('web', 'whatsapp')),
+  telefono text not null default '',          -- quién la mandó por WhatsApp. Nunca sale al navegador
   estado text not null default 'borrador' check (estado in ('borrador', 'en revisión', 'publicada')),
   revision jsonb,                            -- por qué espera a una persona (igual que en guias). null = se publica sola
   me_gusta int not null default 0,
@@ -22,6 +24,7 @@ create table if not exists public.historias (
 );
 create index if not exists historias_publicadas_idx on public.historias (estado, publicada_en desc);
 create index if not exists historias_autor_idx on public.historias (autor_id);
+create index if not exists historias_telefono_idx on public.historias (telefono, creado_en desc) where telefono <> '';
 alter table public.historias enable row level security;
 
 -- Uno por persona: «usuario:<id>» con cuenta, «navegador:<uuid>» sin cuenta (como los certificados)

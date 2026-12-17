@@ -127,7 +127,7 @@ function botonMeGusta(h) {
 function tarjetaHistoria(h, alBorrar) {
   const mia = !!usuario && h.autorId === usuario.id;
   const enRevision = h.estado === 'en revisión';
-  const t = el(`<article class="hist-card">
+  const t = el(`<article class="hist-card" id="${esc(h.id)}" tabindex="-1">
       <div class="hist-cabeza">
         ${avatar(h, 76)}
         <div class="hist-quien">
@@ -170,7 +170,7 @@ function tarjetaHistoria(h, alBorrar) {
 }
 
 /* ---------- H1 · Escuchar ---------- */
-async function flujoHistorias(g) {
+async function flujoHistorias(g, { id } = {}) {
   pintarJovenUsuario();
   $('#hist-contar').onclick = () => (usuario ? abrir('contar-historia') : avisarAntes('registro'));
   const lista = $('#hist-lista'), mias = $('#hist-mias');
@@ -203,6 +203,13 @@ async function flujoHistorias(g) {
     if (!otras.length) lista.append(el(`<div class="card hist-vacio"><p>${propias.length ? 'Todavía no hay historias de otras personas.' : 'Todavía no hay historias. ¿Se anima a contar la primera?'}</p></div>`));
   };
   pintar();
+  if (!id) return;
+  // Llegó con el link de WhatsApp: directo a esa historia
+  const t = document.getElementById(id);
+  if (!t) return void hablar('Esa historia ya no está disponible, pero puede escuchar estas otras.').catch(() => {});
+  t.classList.add('hist-elegida');
+  t.scrollIntoView({ block: 'center', behavior: 'instant' });
+  t.focus({ preventScroll: true });
 }
 
 /* ---------- H2 · Contar ---------- */

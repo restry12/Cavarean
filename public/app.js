@@ -1108,7 +1108,7 @@ const ENTRADAS = {
   'guia-joven': (g, a) => flujoGuiaJoven(g, a),
   'gracias-joven': (g, a) => flujoGraciasJoven(g, a),
   experiencia: (g) => flujoExperiencia(g),
-  historias: (g) => flujoHistorias(g),
+  historias: (g, a) => flujoHistorias(g, a),
   'contar-historia': (g) => flujoContarHistoria(g)
 };
 
@@ -3361,6 +3361,8 @@ function init() {
   irA('bienvenida');
   // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
   const idGuia = new URLSearchParams(location.search).get('guia');
+  const idHistoria = new URLSearchParams(location.search).get('historia');   // y /?historia=<id>, esa historia
+  if (idHistoria) return abrir('historias', { id: idHistoria });
   if (!idGuia) return ejecutar(flujoBienvenida);
   traerGuias().then(guias => {
     const guia = guias.find(x => x.id === idGuia);

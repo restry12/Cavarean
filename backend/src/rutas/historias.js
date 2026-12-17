@@ -3,7 +3,7 @@
 import { avisarMeGusta } from "../../../supabase/functions/api/avisos.js";
 import { presentarHistoria } from "../../../supabase/functions/api/ia.js";
 import { NO_ENTENDI, procesarArchivo, tipoDeMime } from "../cursos.js";
-import { filas, q, transaccion, una } from "../db.js";
+import { filas, pool, q, transaccion, una } from "../db.js";
 import { borrarMedia } from "../media.js";
 import { revisarRelato } from "../seguridad.js";
 import { falla, ipDe, limitar, mayus, textoCorto } from "../util.js";
@@ -12,7 +12,7 @@ import { propietarioDe } from "./aprendizaje.js";
 const SIN_IA = "Ahora no pude escuchar su historia: estoy con problemas por un ratito. Inténtelo de nuevo en unos minutos.";
 export const MAX_MINUTOS = 10;
 // Diez minutos hablando rápido son unas 1.800 palabras. El detector lee TODO lo que se va a escuchar.
-const MAX_TEXTO = 16000;
+export const MAX_TEXTO = 16000;
 // El proxy espera 55 s: ffmpeg + transcribir + detector tienen que caber antes
 const PRESUPUESTO_MS = 50000;
 
@@ -30,6 +30,26 @@ export function presentarSinIA(texto) {
   const primera = texto.split(/(?<=[.!?])\s+/)[0].replace(/[.!?,;:\s]+$/, "");
   const palabras = primera.split(" ");
   return { titulo: mayus(palabras.slice(0, 8).join(" ").slice(0, 70)) + (palabras.length > 8 ? "…" : ""), resumen: "" };
+}
+
+/** Transcripción → { titulo, resumen, texto, revision }. Lanza FueraDePolitica si está prohibida. (Web y WhatsApp) */
+export async function historiaSegura({ texto, titulo = "", usuario, telefono = "", presupuestoMs = 14000 }) {
+  const presentando = presentarHistoria(texto, { presupuestoMs }).catch((e) => {
+    console.warn("[historia] título sin IA:", e.message);
+    return presentarSinIA(texto);
+  });
+  const revision = await revisarRelato({ texto, titulo, usuario, telefono, tipo: "historia", presupuestoMs, cortado: texto.length >= MAX_TEXTO });
+  const p = await presentando;
+  return { titulo: textoCorto(titulo, 80) || p.titulo, resumen: p.resumen, texto, revision };
+}
+
+export async function guardarHistoria(h, { estado = "borrador", cliente = pool } = {}) {
+  const { rows: [fila] } = await cliente.query(
+    `insert into public.historias (autor_id, autor, edad, comuna, titulo, resumen, texto, media_url, segundos, revision, origen, telefono, estado, publicada_en)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, case when $13 = 'publicada' then now() end) returning *`,
+    [h.autor_id || null, h.autor, h.edad ?? null, h.comuna || "", h.titulo, h.resumen, h.texto, h.media_url, h.segundos || 0,
+      h.revision ? JSON.stringify(h.revision) : null, h.origen || "web", h.telefono || "", estado]);
+  return fila;
 }
 
 // ---------- POST /api/subir-historia (multipart, sesión obligatoria, IA) → borrador ----------
@@ -52,16 +72,8 @@ export async function subir(req, res) {
 
   try {
     const presupuestoMs = Math.max(5000, Math.min(14000, queda()));
-    const presentando = presentarHistoria(texto, { presupuestoMs }).catch((e) => {
-      console.warn("[historia] título sin IA:", e.message);
-      return presentarSinIA(texto);
-    });
-    const revision = await revisarRelato({ texto, usuario: u, tipo: "historia", presupuestoMs, cortado: texto.length >= MAX_TEXTO });
-    const { titulo, resumen } = await presentando;
-    const h = await una(
-      `insert into public.historias (autor_id, autor, edad, comuna, titulo, resumen, texto, media_url, segundos, revision)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
-      [u.id, u.nombre, u.edad, u.comuna, titulo, resumen, texto, media.url, segundos, revision ? JSON.stringify(revision) : null]);
+    const segura = await historiaSegura({ texto, usuario: u, presupuestoMs });
+    const h = await guardarHistoria({ ...segura, autor_id: u.id, autor: u.nombre, edad: u.edad, comuna: u.comuna, media_url: media.url, segundos });
     res.json(aHistoria(h, u));
   } catch (e) {
     borrarAudio(media.url); // lo prohibido, o lo que no se alcanzó a guardar, no queda en internet
@@ -112,7 +124,7 @@ export async function meGusta(req, res) {
   const u = req.usuario, b = req.body || {}, gusta = b.gusta !== false;
   const propietario = propietarioDe(b.propietarioClave, u), id = String(b.historiaId ?? "").slice(0, 80);
   const h = await una(
-    `select h.id, h.titulo, h.autor, h.autor_id, u.telefono from public.historias h join public.usuarios u on u.id = h.autor_id
+    `select h.id, h.titulo, h.autor, h.autor_id, coalesce(nullif(u.telefono, ''), h.telefono) as telefono from public.historias h left join public.usuarios u on u.id = h.autor_id
      where h.id = $1 and h.estado = 'publicada'`, [id]);
   if (!h) throw falla(404, "No encontré esa historia.");
   if (u?.id === h.autor_id) throw falla(400, "Esta historia es suya. Los me gusta se los dan las demás personas.");

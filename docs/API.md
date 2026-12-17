@@ -255,15 +255,17 @@ Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
 - Transcribir con ElevenLabs Scribe (`ELEVENLABS_MODELO_AUDIO`; si falla, Gemini con `OPENROUTER_MODEL_AUDIO`), luego `estructurarGuia`. Si no se entendió nada, responder `400 { error: "No alcancé a entender la grabación. ¿La intentamos de nuevo?" }`: **no** inventar un relato.
 - Referencia: `crearCurso()` en `backend-referencia/whatsapp/curso.js`.
 
-### Cursos por WhatsApp (webhook de Zavu, no pasa por la página)
+### Guías e historias por WhatsApp (webhook de Zavu, no pasa por la página)
 Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webhooks/zavu`, evento `message.inbound`.
-1. La persona manda el **nombre** del curso (texto) → se guarda pendiente para ese teléfono y se le pide el audio o video.
-2. Manda el **audio o video** → se descarga desde Zavu, se transcribe, se ordena y se guarda la guía con `origen: "whatsapp"`, `media` y `telefono` (para el "gracias").
-3. Se le responde con el link `URL_PUBLICA/?guia=<id>`.
+1. La persona manda un **audio o video**. Se descarga, se transcribe, y el agente clasificador decide si es **guía** o **historia** (ver [`AGENTES.md`](AGENTES.md)).
+2. Sigue el mismo camino que en la página y se guarda con `origen: "whatsapp"` y `telefono` (para el «gracias» o el «me gusta»). De una historia en video se guarda solo la voz.
+3. Se le responde con el link: `URL_PUBLICA/?guia=<id>` o `URL_PUBLICA/?historia=<id>`.
+4. Si el agente se equivocó, responde **CAMBIAR**.
+- Lo que escriba antes del audio queda como título solo si sirve. Si el teléfono es de una cuenta, queda a su nombre.
 - **Firma obligatoria** en producción: `X-Zavu-Signature` = `t=<unix>,v2=<HMAC-SHA256("t." + cuerpo crudo, ZAVU_WEBHOOK_SECRET)>`, con 5 min de tolerancia (`firmaValida()` en `zavu-entrada.js`).
 - Responder **200 al tiro** y procesar en segundo plano (Zavu corta a los 30 s).
 - Atender cada `messageId` **una sola vez**.
-- Los cursos de temas delicados quedan `en revisión` igual que los de la web.
+- Los temas delicados quedan `en revisión` igual que en la web.
 - Referencia completa: `backend-referencia/whatsapp/zavu-entrada.js`. La versión de la hackatón revisaba Zavu cada 1,5 s en vez de usar el webhook; en producción, **usar el webhook**.
 
 ### `POST /api/voz` (opcional)

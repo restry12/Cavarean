@@ -38,12 +38,12 @@ export function duracion(salidaFfmpeg) {
 
 /**
  * Guarda el archivo y lo transcribe.
- * soloVoz: de un video se guarda solo el audio, y con mejor sonido (historias).
+ * soloVoz: de un video se guarda solo el audio (historias). buenSonido: mejor calidad para escuchar.
  * maxSegundos: si dura más, no se transcribe ni se guarda (muyLargo: true).
  * @returns {Promise<{ texto: string, media: { tipo: string, url: string } | null }>}
  *   texto = "" si no se entendió nada (y entonces no se guarda la media).
  */
-export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 60000, soloVoz = false, maxSegundos = 0, maxTexto }) {
+export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 60000, soloVoz = false, buenSonido = soloVoz, maxSegundos = 0, maxTexto }) {
   const inicio = Date.now();
   const nombre = `c-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
   const carpeta = await mkdtemp(path.join(tmpdir(), "saberes-"));
@@ -53,7 +53,7 @@ export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 
     await writeFile(original, datos);
     // Para escuchar como podcast: más calidad, y sube las voces bajitas. El volumen se mide antes de subirlo.
     // 10 minutos = 2,4 s de procesador en un Mac de 2025 (el servidor de Render es bastante más lento)
-    const salida = soloVoz ? ["-ac", "1", "-af", "aresample=24000,volumedetect,dynaudnorm=f=400:m=6", "-ar", "24000", "-b:a", "64k", "-compression_level", "9"]
+    const salida = buenSonido ? ["-ac", "1", "-af", "aresample=24000,volumedetect,dynaudnorm=f=400:m=6", "-ar", "24000", "-b:a", "64k", "-compression_level", "9"]
       : ["-af", "volumedetect", "-ac", "1", "-ar", "16000", "-b:a", "48k"];
     // Con 10 s de margen: "diez minutos" grabados en la página pueden pasarse por un poco
     const tope = maxSegundos ? ["-t", String(maxSegundos + 11)] : [];
@@ -85,7 +85,7 @@ export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 
       if (url) borrarMedia(url).catch(() => {});
       return { texto: "", media: null, iaCaida };
     }
-    return { texto, media: url ? { tipo: soloVoz ? "audio" : tipo, url } : null, segundos };
+    return { texto, media: url ? { tipo: soloVoz ? "audio" : tipo, url } : null, segundos, voz: audio };
   } finally {
     rm(carpeta, { recursive: true, force: true }).catch(() => {});
   }

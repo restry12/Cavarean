@@ -22,6 +22,16 @@ El revisor es de otra empresa que el armador a propósito: si uno tiene un punto
 
 El código está en `supabase/functions/api/agentes.js` (detector, revisor y quien los coordina) y `ia.js` (transcriptor y armador). `backend/src/seguridad.js` los conecta con la base.
 
+## Por WhatsApp: el clasificador
+
+La persona manda **un audio y nada más**. Antes de los agentes 2, 3 y 4 hay uno muy corto que responde una sola pregunta: **¿enseña algo (guía) o cuenta algo (historia)?**
+
+- Modelo: **Gemini 3.8 Flash**; si falla, **GPT-5.6 Luna**. Si no responde ninguno, se trata como guía y queda esperando a una persona.
+- No decide si se puede publicar: las guías y las historias pasan igual por el detector.
+- También mira lo que la persona escribió antes del audio: si sirve de título lo usa, y un «hola» lo ignora.
+- **Si se equivoca, la persona escribe `CAMBIAR`** y lo último que mandó (en 24 h) pasa a la otra sección, sin volver a transcribir.
+- Máximo 10 audios o cambios por teléfono cada hora.
+
 ## Otras tareas con IA
 
 | Tarea | Con qué |
@@ -99,6 +109,7 @@ delete from guias where id = 'g-…';
 
 - `npm run probar-agentes`: ataques y casos cotidianos contra la IA real. **Correrlo siempre que se cambie un modelo o una regla.** Si algo se cuela en producción, agregarlo ahí.
 - `npm run probar-casos -- casos-1.js`: 190 relatos de todo tipo. Resultados en [`PruebasIA/RESUMEN.md`](../PruebasIA/RESUMEN.md).
+- `npm run probar-agentes -- clasificador`: guía o historia, con 13 audios ya escritos. **Falta correrlo con la IA real.**
 - `npm run probar-transcripcion`: audios de muestra con voz, ruido y silencio. Con `-- audio.ogg` prueba uno propio. La muestra gasta unos 140 créditos de ElevenLabs.
 - `cd backend && node --test test/agentes.test.js test/transcribir.test.js`: las reglas de quién decide y los respaldos, sin red.
 

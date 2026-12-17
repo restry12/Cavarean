@@ -61,10 +61,10 @@ const AVISO_RELATO = {
   leccion: "Una persona del equipo la va a leer y aprobar antes de compartirla. Es solo para cuidar a quienes la lean.",
   historia: "Una persona del equipo la va a escuchar y aprobar antes de compartirla. Es solo para cuidar a quienes la escuchen.",
 };
-export async function revisarRelato({ texto, usuario, tipo = "leccion", presupuestoMs, cortado = false }) {
-  const quien = { usuarioId: usuario.id };
+export async function revisarRelato({ texto, titulo = "", usuario, telefono = "", tipo = "leccion", presupuestoMs, cortado = false }) {
+  const quien = { usuarioId: usuario.id, telefono };
   const observada = await revisarHistorial(quien);
-  const d = await detectar({ texto, autor: usuario.nombre, comuna: usuario.comuna, tipo, ...(presupuestoMs && { presupuestoMs }) });
+  const d = await detectar({ texto, titulo, autor: usuario.nombre, comuna: usuario.comuna, tipo, ...(presupuestoMs && { presupuestoMs }) });
   if (d.alarma) await guardarAlarma(d, { ...quien, donde: tipo, contenido: texto });
   if (d.nivel === "prohibido") throw new FueraDePolitica(d.personaEnRiesgo ? MENSAJE_RIESGO_PERSONA
     : tipo === "leccion" ? undefined : MENSAJE_POLITICA.replace("enseñar otra cosa", "contar otra historia"));
