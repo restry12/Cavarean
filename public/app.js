@@ -1934,24 +1934,19 @@ async function flujoInicio(g) {
   const guias = await traerGuias();
   vigente(g);
   const mias = guias.filter(esMia);
-  const { logrados, siguiente, total } = calcularHitos(mias);
-  const logro = $('#c-logro');
-  logro.hidden = !total;
-  logro.querySelector('span').textContent = `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted`;
+  const { logrados, total } = calcularHitos(mias);
+  $('#c-logro').textContent = total
+    ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted`
+    : 'Lo que enseñó y quién le dio las gracias';
 
-  // Últimos gracias
-  const gracias = (await traerGracias()).slice(0, 2);
+  // Su sueño: el avance como subtítulo de la fila
+  $('#c-sueno-pasos').textContent = logrados >= 5 ? '¡Completó su camino!' : `${logrados} de 5 pasos`;
+
+  // El último gracias, como una nota (si no hay, no se muestra nada)
+  const [ultimo] = await traerGracias();
   vigente(g);
-  $('#c-gracias-card').hidden = !gracias.length;
-  $('#c-gracias').innerHTML = gracias.map(x => `<li class="gracias-item">${avatar(x, 56)}<div><p style="font-weight: 700">${esc(x.nombre)}${x.edad ? ', ' + x.edad : ''}</p><p>«${esc(x.mensaje)}»</p></div></li>`).join('');
-
-  // Su sueño
-  const sueno = aUsted(fraseSueno(usuario.sueno) || (usuario.sueno ? usuario.sueno.toLowerCase() : ''));
-  $('#c-sueno-titulo').textContent = sueno ? `Su sueño: ${sueno}` : 'Su camino';
-  $('#c-sueno-pasos').textContent = `${logrados} de 5 pasos logrados`;
-  $('#c-sueno-barra').style.width = (logrados / 5 * 100) + '%';
-  $('#c-sueno-barra-caja').setAttribute('aria-label', `Progreso: ${logrados} de 5 pasos`);
-  $('#c-sueno-sig').textContent = siguiente ? `Siguiente: ${siguiente.t.charAt(0).toLowerCase() + siguiente.t.slice(1)}.` : '¡Completó su camino!';
+  $('#c-gracias-card').hidden = !ultimo;
+  if (ultimo) $('#c-gracias').innerHTML = `<strong>${esc(ultimo.nombre)}</strong> le escribió: «${esc(ultimo.mensaje)}»`;
 
   await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias.`);
   while (true) {

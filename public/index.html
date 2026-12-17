@@ -326,55 +326,54 @@
 
     <!-- ═════════ C · INICIO ═════════ -->
     <section id="inicio" class="pantalla fade" hidden>
-      <div class="wrap" style="padding-top: 28px; padding-bottom: 48px; display: flex; flex-direction: column; gap: 28px">
-        <div>
-          <p id="c-fecha" style="font-weight: 700; color: #8E3717"></p>
-          <h1 id="inicio-saludo" tabindex="-1" style="font-size: 2.3em; line-height: 1.08; margin-top: 4px">Hola</h1>
-          <p id="c-logro" class="pill-oro" style="margin-top: 20px" hidden><i data-icono="award" data-s="32"></i><span></span></p>
+      <div class="wrap inicio-caja">
+        <div class="inicio-cabeza">
+          <p id="c-fecha" class="inicio-fecha"></p>
+          <h1 id="inicio-saludo" tabindex="-1">Hola</h1>
+          <p class="inicio-pregunta">¿Qué quiere hacer hoy?</p>
         </div>
         <nav class="inicio-menu" aria-label="¿Qué quiere hacer hoy?">
-          <!-- Lo principal, grande -->
-          <div class="g2 menu-principal">
-            <button type="button" class="tile tile-menu" data-ir="aprender">
-              <span class="icono-caja" style="background: #E6EEDC; color: #3F5A24"><i data-icono="book" data-s="50"></i></span>
-              <span class="tile-titulo">Quiero aprender</span>
-              <span style="font-size: .9em">Le enseño lo que quiera, paso a paso.</span>
+          <!-- Lo principal: dos tarjetas grandes, toda la tarjeta es el botón -->
+          <div class="inicio-grandes">
+            <button type="button" class="inicio-grande ig-aprender" data-ir="aprender">
+              <span class="ig-ico"><i data-icono="book" data-s="44"></i></span>
+              <span class="ig-titulo">Quiero aprender</span>
+              <span class="ig-texto">Le enseño lo que quiera, paso a paso.</span>
+              <span class="ig-flecha" aria-hidden="true"><i data-icono="next" data-s="28"></i></span>
             </button>
-            <button type="button" class="tile tile-menu" data-ir="ensenar">
-              <span class="icono-caja" style="background: #F8E0CC; color: #8E3717"><i data-icono="board" data-s="50"></i></span>
-              <span class="tile-titulo">Quiero enseñar</span>
-              <span style="font-size: .9em">Cuénteme lo que sabe y armamos su guía.</span>
-            </button>
-          </div>
-          <!-- Lo demás, más chico -->
-          <div class="menu-secundario">
-            <button type="button" class="tile tile-chico" data-ir="mi-historia">
-              <span class="icono-caja" style="background: #FBEACB; color: #6B4A0E"><i data-icono="sprout" data-s="50"></i></span>
-              <span class="tile-titulo">Mi sueño</span>
-            </button>
-            <button type="button" class="tile tile-chico" data-ir="mis-guias">
-              <span class="icono-caja" style="background: #F6D9C4; color: #8E3717"><i data-icono="heart" data-s="50"></i></span>
-              <span class="tile-titulo">Mis guías y gracias</span>
-            </button>
-            <button type="button" class="tile tile-chico" data-ir="mis-cursos">
-              <span class="icono-caja" style="background: #FBEACB; color: #6B4A0E"><i data-icono="cap" data-s="50"></i></span>
-              <span class="tile-titulo">Mis cursos</span>
+            <button type="button" class="inicio-grande ig-ensenar" data-ir="ensenar">
+              <span class="ig-ico"><i data-icono="board" data-s="44"></i></span>
+              <span class="ig-titulo">Quiero enseñar</span>
+              <span class="ig-texto">Cuénteme lo que sabe y armamos su guía.</span>
+              <span class="ig-flecha" aria-hidden="true"><i data-icono="next" data-s="28"></i></span>
             </button>
           </div>
+          <!-- Lo demás: una lista simple -->
+          <h2 class="inicio-tambien" id="tambien-t">También puede</h2>
+          <ul class="inicio-lista" aria-labelledby="tambien-t">
+            <li><button type="button" class="inicio-fila" data-ir="mis-guias">
+              <span class="if-ico" style="background: #F8E0CC; color: #8E3717"><i data-icono="heart" data-s="28"></i></span>
+              <span class="if-texto"><span class="if-titulo">Mis guías y gracias</span><span class="if-sub" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span>
+              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+            </button></li>
+            <li><button type="button" class="inicio-fila" data-ir="mis-cursos">
+              <span class="if-ico" style="background: #E6EEDC; color: #3F5A24"><i data-icono="cap" data-s="28"></i></span>
+              <span class="if-texto"><span class="if-titulo">Mis cursos</span><span class="if-sub">Lo que aprendió y sus certificados</span></span>
+              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+            </button></li>
+            <li><button type="button" class="inicio-fila" data-ir="mi-historia">
+              <span class="if-ico" style="background: #FBEACB; color: #6B4A0E"><i data-icono="sprout" data-s="28"></i></span>
+              <span class="if-texto"><span class="if-titulo">Mi sueño</span><span class="if-sub" id="c-sueno-pasos">Su camino, paso a paso</span></span>
+              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+            </button></li>
+          </ul>
         </nav>
-        <div class="inicio-extra">
-            <section class="card" style="padding: 28px" aria-labelledby="ult-g" id="c-gracias-card">
-              <h2 id="ult-g" class="con-icono" style="font-size: 1.2em"><i data-icono="heart" data-s="28"></i>Gracias que recibió</h2>
-              <ul id="c-gracias" style="display: flex; flex-direction: column; gap: 20px; margin-top: 20px"></ul>
-            </section>
-            <section class="card" style="padding: 28px" aria-labelledby="sueno-c">
-              <h2 id="sueno-c" class="con-icono" style="font-size: 1.2em"><i data-icono="sprout" data-s="28"></i><span id="c-sueno-titulo">Su sueño</span></h2>
-              <p id="c-sueno-pasos" style="margin-top: 12px; font-weight: 700"></p>
-              <div class="barra-suave" style="margin-top: 10px" role="img" id="c-sueno-barra-caja"><div id="c-sueno-barra" class="barra-verde"></div></div>
-              <p id="c-sueno-sig" style="margin-top: 12px"></p>
-              <button type="button" class="btn btn-s btn-md btn-full" data-ir="mi-historia" style="margin-top: 18px">Ver mi camino</button>
-            </section>
-        </div>
+        <!-- El último gracias, solo si hay uno -->
+        <p class="inicio-gracias" id="c-gracias-card" hidden>
+          <span class="inicio-gracias-ico" aria-hidden="true"><i data-icono="heart" data-s="22"></i></span>
+          <span id="c-gracias"></span>
+          <button type="button" class="inicio-gracias-ver" data-ir="mis-guias">Ver sus gracias</button>
+        </p>
       </div>
       <div class="barra-voz">
         <div class="wrap barra-voz-fila">
