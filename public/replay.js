@@ -54,7 +54,7 @@ const PASOS_RECORRIDO = [
   { id: 'guia-creada', segundos: 9.5, titulo: 'En segundos, una guía con su nombre', texto: 'Materiales, pasos y consejos, listos para que otros aprendan.',
     escena: async (c) => {
       // En el celular la cabecera entera (con el dibujo) no cabe: basta el título y la autora
-      await c.foco(enCelular() ? '#guia-creada .e3-cabecera > div:last-child' : '#guia-creada .e3-cabecera');
+      await c.foco('#guia-creada .e3-cabecera');
       await c.espera(1500);
       await c.foco('#e3-mats');
       await c.espera(1300);
@@ -301,9 +301,7 @@ function crearEscena(token) {
     // Solo el aspecto de «grabando» (el micrófono de verdad no se enciende)
     grabar() {
       micEstado($('#e1-mic'), 'rec');
-      $('#e1-punto').hidden = false;
-      $('#e1-estado').textContent = 'Grabando';
-      $('#e1-onda').classList.add('live');
+      $('#e1-estado').textContent = 'Grabando · le escucho';
       $('#btn-pausa').innerHTML = `${icono('pause', 26)}<span>Pausar</span>`;
       $('#btn-terminar').disabled = false;
       let s = 0;

@@ -192,7 +192,7 @@ function setEstado(tipo, texto) {
   }
   // Si la pantalla ya tiene su barra de micrófono, la de voz solo aparece mientras SABERES habla:
   // así no se apilan dos barras abajo diciendo lo mismo
-  const conBarraVoz = estado !== 'hablando' && [...document.querySelectorAll('.pantalla:not([hidden]) .barra-voz, .pantalla:not([hidden]) .barra-acciones')].some(visible);
+  const conBarraVoz = estado !== 'hablando' && [...document.querySelectorAll('.pantalla:not([hidden]) :is(.barra-voz, .barra-acciones, .voz--grabar)')].some(visible);
   // En reposo, si lo que SABERES dijo ya está escrito en la pantalla (globo, título o en cualquier parte), no se repite abajo:
   // la barra aparece mientras habla, escucha o piensa, o cuando el mensaje no se ve en otro lado
   const repetido = estado === 'reposo' && (yaEnPantalla(ultimoTexto) || yaSeVe(ultimoTexto));
@@ -206,7 +206,13 @@ function setEstado(tipo, texto) {
   $('#btn-detener').hidden = estado !== 'hablando';
   $('#btn-otra-vez').hidden = estado === 'hablando' || !ultimoTexto;
   // Las barras fijas de abajo suben para no quedar tapadas
-  document.documentElement.style.setProperty('--alto-lectura', (barra.hidden ? 0 : barra.offsetHeight) + 'px');
+  ponerAltoLectura();
+}
+
+// La píldora flota 12 px sobre el borde: la página deja ese espacio más su alto
+function ponerAltoLectura() {
+  const barra = $('#subtitulos');
+  document.documentElement.style.setProperty('--alto-lectura', (barra.hidden ? 0 : barra.offsetHeight + 20) + 'px');
 }
 
 function yaSeVe(texto) {
@@ -236,7 +242,7 @@ function yaEnPantalla(texto) {
 // Si la barra cambia de alto (letra más grande, texto largo, pantalla girada), la página se acomoda
 function seguirAltoLectura() {
   const barra = $('#subtitulos');
-  new ResizeObserver(() => document.documentElement.style.setProperty('--alto-lectura', (barra.hidden ? 0 : barra.offsetHeight) + 'px')).observe(barra);
+  new ResizeObserver(ponerAltoLectura).observe(barra);
 }
 
 function mostrarSubtitulo(texto) {
@@ -515,8 +521,6 @@ function micEstado(boton, estado, etiqueta) {
   boton.classList.remove('idle', 'listening', 'processing', 'done', 'rec');
   boton.classList.add(estado);
   boton.setAttribute('aria-label', MIC_ARIA[estado] || MIC_ARIA.idle);
-  const viejo = boton.querySelector('.mic-ico');
-  if (viejo) viejo.innerHTML = iconoMicrofono(estado, boton.classList.contains('sm') ? 34 : 64);
   const z = boton.closest('.voz');
   if (z) z.dataset.estado = ESTADO_VOZ[estado] || 'reposo';
   const linea = z && z.querySelector('[data-mic-etiqueta]');
@@ -854,9 +858,7 @@ function grabarHastaQueToque() {
     };
     const pintarEstado = () => {
       micEstado(mic, pausado ? 'idle' : 'rec');
-      $('#e1-punto').hidden = pausado;
-      $('#e1-estado').textContent = pausado ? (segundos ? 'En pausa' : 'Listo para grabar') : 'Grabando';
-      $('#e1-onda').classList.toggle('live', !pausado);
+      $('#e1-estado').textContent = pausado ? (segundos ? 'En pausa · toque para seguir' : 'Listo para grabar') : 'Grabando · le escucho';
       btnP.hidden = !micOk;
       btnP.innerHTML = pausado
         ? `${icono('mic', 26)}<span>${segundos ? 'Seguir grabando' : 'Empezar a grabar'}</span>`
@@ -2367,7 +2369,6 @@ async function flujoLogro(g, guia) {
 async function flujoEnsenar(g, { trasFalla = false, relato: previo = null, aviso = '' } = {}) {
   if (!requiereUsuario()) return;
   // Puede enseñar lo que quiera: no se da por hecho el tema que dijo al registrarse
-  $('#e1-tema').textContent = 'Enseñar lo que usted sabe';
   $('#e1-tiempo').textContent = '00:00';
   $('#e1-estado').textContent = 'Listo para grabar';
   if (previo !== null) $('#transcripcion').value = previo;
@@ -2471,9 +2472,9 @@ const TAREAS_E2 = ['Escuché su explicación', 'Separando los materiales', 'Orde
 
 function pintarTareas(hechas) {
   $('#e2-tareas').innerHTML = TAREAS_E2.map((t, i) => {
-    const ico = i < hechas ? `<span class="tarea-ico tarea-ok">${icono('check', 26)}</span>`
-      : i === hechas ? '<span class="tarea-ico tarea-ahora spin"></span>' : '<span class="tarea-ico tarea-espera"></span>';
-    return `<li class="tarea" style="opacity: ${i > hechas ? .55 : 1}">${ico}<span>${t}</span></li>`;
+    const estado = i < hechas ? 'hecho' : i === hechas ? 'ahora' : '';
+    const ico = i < hechas ? icono('check', 22, 3) : i === hechas ? '<span class="spin"></span>' : '';
+    return `<li class="tarea ${estado}"><span class="paso-num">${ico}</span><span>${t}</span></li>`;
   }).join('');
 }
 
@@ -2528,30 +2529,28 @@ function ilustracionDe(guia) {
 function pintarGuiaCreada(guia) {
   const c = cat(guia);
   const revision = guia.estado === 'en revisión';
-  const estado = $('#e3-estado');
-  estado.textContent = revision ? 'En revisión · una persona del equipo la revisará' : 'Borrador · revise antes de publicar';
-  $('#e3-ilus').innerHTML = ilustracionDe(guia) ? ilustracion(ilustracionDe(guia))
-    : `<div style="height: 262px; background: ${c.bg}; color: ${c.fg}; display: flex; align-items: center; justify-content: center">${icono(iconoGuia(guia), 130, 1.4)}</div>`;
+  $('#e3-estado').textContent = revision ? 'En revisión · una persona del equipo la revisará' : 'Borrador · revíselo y publique';
   $('#e3-cat').textContent = guia.categoria === 'historias' ? 'Lección de vida' : `Guía de ${c.nombre.toLowerCase()}`;
   $('#e3-titulo').textContent = guia.titulo;
-  $('#e3-retrato').innerHTML = avatar(guia, 64);
-  $('#e3-autor').innerHTML = `Creada con la voz de <strong>${esc(guia.autor)}</strong>`;
+  $('#e3-retrato').innerHTML = avatar(guia, 40);
+  $('#e3-autor').textContent = `Por ${guia.autor}${guia.edad ? ', ' + guia.edad : ''}${guia.comuna ? ' · ' + guia.comuna : ''}`;
   const media = $('#e3-media');
   media.innerHTML = bloqueMedia(guia);
   media.hidden = !media.innerHTML;
-  const pills = [];
-  if (guia.comuna) pills.push(['pin', guia.comuna, '#F6EBDA', '#2B1D14']);
-  pills.push(['sprout', `Nivel: ${(guia.nivel || 'Principiante').toLowerCase()}`, '#E6EEDC', '#2F451A']);
-  if (guia.duracion) pills.push(['clock', guia.duracion, '#F6EBDA', '#2B1D14']);
-  if (guia.rinde) pills.push(['bread', `Rinde ${guia.rinde}`, '#F6EBDA', '#2B1D14']);
-  $('#e3-pills').innerHTML = pills.map(([i, t, bg, fg]) => `<span class="pill" style="background: ${bg}; color: ${fg}; font-size: .9em">${icono(i, 22)}${esc(t)}</span>`).join('');
+  const pills = [`Nivel: ${(guia.nivel || 'Principiante').toLowerCase()}`];
+  if (guia.duracion) pills.push(guia.duracion);
+  if (guia.rinde) pills.push(`Rinde ${guia.rinde}`);
+  $('#e3-pills').innerHTML = pills.map(t => `<span>${esc(t)}</span>`).join('');
   const mats = guia.materiales || [];
-  $('#e3-mats').innerHTML = mats.length ? mats.map(m => `<li><span class="mat-ico">${icono(iconoMaterial(m), 30)}</span><span>${esc(m)}</span></li>`).join('') : '<li>No necesita materiales especiales.</li>';
-  $('#e3-pasos').innerHTML = (guia.pasos || []).map((p, i) => `<li><span class="num-paso">${i + 1}</span><p>${esc(p)}</p></li>`).join('');
+  $('#e3-mats').innerHTML = mats.length ? mats.map(m => `<li>${esc(m)}</li>`).join('') : '<li>No necesita materiales especiales.</li>';
+  $('#e3-pasos').innerHTML = (guia.pasos || []).map((p, i) => {
+    const t = (guia.titulos || [])[i];
+    return `<li>${t ? `<h3>${esc(t)}</h3>` : ''}<p>${esc(p)}</p></li>`;
+  }).join('');
   const consejos = guia.consejos || [], adv = guia.advertencias || [];
   $('#e3-extra').innerHTML =
-    (consejos.length ? `<section class="caja-consejos"><h2>${icono('bulb', 32)}Consejos de ${esc(nombreAutor(guia.autor))}</h2><ul>${consejos.map(x => `<li>«${esc(x.replace(/\.$/, ''))}.»</li>`).join('')}</ul></section>` : '') +
-    (adv.length ? `<section class="caja-adv"><h2>${icono('alert', 32)}Advertencias</h2><ul>${adv.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '');
+    (consejos.length ? `<section class="nota nota-consejo"><h3>${icono('bulb', 20)}Consejos de ${esc(nombreAutor(guia.autor))}</h3><ul>${consejos.map(x => `<li>«${esc(x.replace(/\.$/, ''))}.»</li>`).join('')}</ul></section>` : '') +
+    (adv.length ? `<section class="nota nota-adv"><h3>${icono('alert', 20)}Advertencias</h3><ul>${adv.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '');
 }
 
 function textoGuiaCompleta(guia) {
@@ -2572,7 +2571,7 @@ async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
   let aviso = '';
   while (true) {
     const v = await elegir([
-      { texto: 'Publicar mi guía', clase: 'btn-p', icono: 'send', valor: 'publicar', voz: ['publica', 'si', 'esta bien', 'asi esta bien', 'dale'] },
+      { texto: 'Publicar mi guía', clase: 'btn-p principal', icono: 'check', valor: 'publicar', voz: ['publica', 'si', 'esta bien', 'asi esta bien', 'dale'] },
       { texto: 'Escucharla', clase: 'btn-s', icono: 'speaker', valor: 'escuchar', voz: ['escuch', 'leer', 'leela'] },
       // Un «no» suelto no borra la guía: hay que pedir corregir
       { texto: 'Corregir lo que dije', clase: 'btn-s', icono: 'edit', valor: 'corregir', voz: ['corregir', 'corrig', 'cambiar algo', 'cambiar lo que'] }
@@ -2607,9 +2606,7 @@ async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
    ========================================================= */
 async function flujoPublicada(g, { guia }) {
   if (!requiereUsuario()) return;
-  const sec = $('#publicada');
   const revision = guia.estado === 'en revisión';
-  lanzarConfeti(sec);
   $('#e4-titulo').textContent = revision ? 'Su guía quedó en revisión.' : 'Su guía ya está disponible.';
   // Solo se promete el WhatsApp si la persona dejó su número al registrarse
   const conWhatsapp = Boolean(usuario?.telefono);
@@ -2618,17 +2615,14 @@ async function flujoPublicada(g, { guia }) {
     : conWhatsapp
       ? 'Le avisaremos por WhatsApp cuando alguien aprenda de usted.'
       : 'Cuando alguien aprenda de usted, lo verá en «Mis guías y gracias».';
-  const c = cat(guia);
-  $('#e4-tarjeta').innerHTML = (ilustracionDe(guia) ? ilustracion(ilustracionDe(guia))
-    : `<div style="height: 220px; background: ${c.bg}; color: ${c.fg}; display: flex; align-items: center; justify-content: center">${icono(iconoGuia(guia), 110, 1.4)}</div>`)
-    + `<div style="padding: 28px; display: flex; flex-direction: column; gap: 12px">
-        <span class="pill" style="background: ${revision ? '#FFF1D6' : '#E6EEDC'}; color: ${revision ? '#6B4A0E' : '#2F451A'}; align-self: flex-start">${revision ? 'En revisión' : 'Publicada hoy'}</span>
-        <h2 style="font-size: 1.5em; line-height: 1.15">${esc(guia.titulo)}</h2>
-        <div class="con-icono" style="gap: 12px">${avatar(guia, 52)}<p>${esc(guia.autor)}${guia.edad ? ', ' + guia.edad : ''}${guia.comuna ? ' · ' + esc(guia.comuna) : ''}</p></div>
-      </div>`;
+  $('#e4-tarjeta').innerHTML = `<div class="gcard gcard-grande tono-${TONOS[guia.categoria] || 'hogar'}">
+      <span class="gcard-arriba"><span class="etq">${revision ? 'En revisión' : 'Publicada hoy'}</span><span class="etq">${esc(cat(guia).nombre)}</span></span>
+      <span class="gcard-t">${esc(guia.titulo)}</span>
+      <span class="gcard-pie"><span class="gcard-autor">${esc(guia.autor)}${guia.edad ? ', ' + guia.edad : ''}<span>${guia.comuna ? esc(guia.comuna) : 'Con su voz'}</span></span></span>
+    </div>`;
   await hablar(`${$('#e4-titulo').textContent} ${$('#e4-dice').textContent} ¡Gracias por compartir lo que sabe, ${primerNombre(usuario.nombre)}!`);
   const v = await elegir([
-    ...(revision ? [] : [{ texto: 'Ver cómo la ven quienes aprenden', clase: 'btn-p', valor: 'joven', voz: ['ver como', 'ver'] }]),
+    ...(revision ? [] : [{ texto: 'Ver cómo la ven', clase: 'btn-p', icono: 'next', valor: 'joven', voz: ['ver como', 'ver'] }]),
     { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
   return v === 'joven' ? abrir('guia-joven', { guia }) : abrir('inicio');
@@ -3444,6 +3438,9 @@ function init() {
   $('#e1-onda').innerHTML = Array.from({ length: 52 }, (_, i) => `<i style="height:${28 + (i * 53) % 72}%;animation-delay:${((i * 0.093) % 1.2).toFixed(2)}s"></i>`).join('');
   micEstado($('#e1-mic'), 'idle');
   $('#c-mic').innerHTML = MIC_INTERIOR;
+  $('#e1-mic').innerHTML = MIC_INTERIOR;
+  // La onda de la grabadora: barras fijas que se encienden al grabar
+  $('#e1-onda').innerHTML = Array.from({ length: 48 }, (_, i) => `<i style="height:${18 + Math.round(70 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .45)))}%"></i>`).join('');
   if (esCelular()) $('#c-in').placeholder = 'Escriba aquí';
   micEstado($('#c-mic'), 'idle');
   ponerTamano(Number(leerLocal('saberes-letra')) || 0);
