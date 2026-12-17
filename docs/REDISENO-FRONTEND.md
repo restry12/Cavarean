@@ -141,10 +141,12 @@ Lo principal:
 
 «Baja» quiere decir que la página es más alta que la pantalla. Se da solo donde hay listas o guías largas, y ahí los botones siguen a la vista. La portada es larga a propósito.
 
+**Historias** (los audios para escuchar como un podcast) ya usan las mismas piezas. La lista tiene la ceja, el título y el botón «Contar una historia», y las historias van en tarjetas de dos columnas en el computador. «Escuchar», «Me gusta» y «Leer la historia» son píldoras grandes. Contar una historia usa la grabadora de Enseñar: primero se graba, después aparece el panel «Estoy escuchando su historia…», luego se revisa el nombre y el audio, y al final se ve la tarjeta publicada. La lista baja porque crece, pero la cabecera y las primeras historias se ven al entrar. Contar cabe en una pantalla en 1440×900, 1100×800 y 390×844. `npm run probar-flujo` revisa las dos pantallas (checks 50 a 55).
+
 Lo que quedó distinto a la maqueta, y por qué:
 
 - **«Volver» va en la barra**, junto al logo, y no en una fila aparte. Así gana alto la pantalla.
-- **«Mi sueño» sigue en el menú.** La maqueta no lo tenía, pero es una pantalla del flujo.
+- **«Mi sueño» salió del menú.** Con Historias eran seis pestañas, y «Mi sueño» y «Enseñar» llevaban a lo mismo. Mi sueño sigue en Mi inicio, y Enseñar ahora dice que se puede enseñar cualquier cosa, no solo lo que se contó al principio.
 - **La letra en computadores medianos.** Desde 1400 px se ven los tres botones A, A+ y A++. Bajo ese ancho hay un solo botón que va pasando de uno al otro.
 - **En el celular, la barra de quien aprende tiene dos filas.** Así Explorar, Experiencias y Certificados caben sin esconderse.
 - **Mis cursos:** «Lo que enseñó» muestra un resumen y no la lista completa, porque la lista vive en «Mis guías y gracias».

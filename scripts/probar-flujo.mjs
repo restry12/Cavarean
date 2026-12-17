@@ -297,9 +297,10 @@ grupo('Estáticos', async (p) => {
   await check('26 · El aviso de conexión existe en la página', async () =>
     (await p.v(`!!document.getElementById('aviso-conexion')`)) ? true : falla('#aviso-conexion en el HTML', 'no está'));
 
-  const PUBLICAS = ['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia'];
+  const PUBLICAS = ['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'];
   const TODAS = ['bienvenida', 'entrar', 'registro', 'perfil', 'transicion', 'inicio', 'aprender', 'guia', 'logro', 'ensenar', 'ordenando',
-    'guia-creada', 'publicada', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia'];
+    'guia-creada', 'publicada', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
+    'historias', 'contar-historia'];
   const barrer = async (ids) => {
     const sinSalida = [];
     for (const id of ids) {
@@ -541,15 +542,18 @@ grupo('Inicio con sesión', async (p) => {
     return filas.length === 5 && filas.includes('Explorar guías') && filas.includes('Historias') ? true : falla('5 atajos con «Explorar guías» e «Historias»', filas.join(' | '));
   });
   await check('20 · Las pestañas de la barra abren su pantalla y la marcan', async () => {
-    for (const id of ['inicio', 'aprender', 'ensenar', 'historias', 'mi-historia', 'mis-cursos']) {
+    for (const id of ['inicio', 'aprender', 'ensenar', 'historias', 'mis-cursos']) {
       const r = await pasos(() => clic(p, `.nav-app [data-ir="${id}"]`), () => en(p, id),
         async () => (await p.v(`document.querySelector('.nav-app [data-ir="${id}"]').getAttribute('aria-current')`)) === 'page' ? true : 'sin aria-current="page"');
       if (r !== true) return `${id}: ${r}`;
     }
   });
-  await check('23f · La pestaña de Mi sueño se llama «Mi sueño»', async () => {
-    const t = await p.v(`document.querySelector('.nav-app [data-ir="mi-historia"]').innerText.trim()`);
-    return t === 'Mi sueño' ? true : falla('«Mi sueño»', `«${t}»`);
+  await check('23f · La barra tiene 5 pestañas (sin «Mi sueño») y Mi sueño marca «Inicio»', async () => {
+    const tabs = await p.v(`[...document.querySelectorAll('.nav-app [data-ir]')].map(b => b.innerText.trim())`);
+    if (tabs.join('|') !== 'Inicio|Aprender|Enseñar|Historias|Mis cursos') return falla('Inicio, Aprender, Enseñar, Historias, Mis cursos', tabs.join(', '));
+    await p.v(`void abrir('mi-historia')`);
+    return pasos(() => en(p, 'mi-historia'),
+      async () => (await p.v(`document.querySelector('.nav-app [data-ir="inicio"]').getAttribute('aria-current')`)) === 'page' ? true : 'Inicio no queda marcada');
   });
   const decir = async (frase) => {
     await irAInicio(p);
@@ -759,7 +763,8 @@ grupo('Enseñar con sesión', async (p) => {
       async () => (await p.hasta(`document.querySelector('#transcripcion').value.includes('harina en el mesón')`, 2000)) ? true : 'se borró el relato');
   });
   const contarLeccion = async () => {
-    await p.v(`__t.clic('.nav-app [data-ir="mi-historia"]')`);
+    await irAInicio(p);
+    await p.v(`__t.clic('#inicio .atajo[data-ir="mi-historia"]')`);
     await p.hasta(`__t.P() === 'mi-historia'`);
     await p.v(`__t.clic('#f1-sig-boton')`);
     if (!await p.hasta(`__t.P() === 'leccion' && !!document.querySelector('#leccion [data-escribir]').onsubmit`)) throw new Error('no abrió la lección');
@@ -787,6 +792,45 @@ grupo('Enseñar con sesión', async (p) => {
     return en(p, 'inicio');
   });
 });
+
+grupo('Historias', async (p) => {
+  const sinDesborde = async (id) => {
+    const malos = [];
+    for (const [w, h] of [[390, 844], [1440, 900]]) {
+      await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 });
+      await sleep(300);
+      const sw = await p.v('document.documentElement.scrollWidth');
+      if (sw > w) malos.push(`${id} a ${w}: ${sw} px de ancho`);
+    }
+    return malos.length ? falla('nada más ancho que la pantalla', malos.join(' · ')) : true;
+  };
+  await portada(p);
+  await check('50 · Sin sesión, la pestaña Historias abre la lista y queda marcada', async () => {
+    await p.v(`void abrir('jovenes')`);
+    await p.hasta(`__t.P() === 'jovenes'`);
+    return pasos(() => clic(p, '#barra-joven [data-ir="historias"]'), () => en(p, 'historias'), () => barra(p, 'joven'),
+      async () => (await p.v(`document.querySelector('#barra-joven [data-ir="historias"]').getAttribute('aria-current')`)) === 'page' ? true : 'sin aria-current="page"',
+      async () => (await p.hasta(`__t.ve(document.querySelector('#hist-lista .hist-card .hist-play'))`)) ? true : 'no se ven historias con «Escuchar»');
+  });
+  await check('51 · Historias sin desborde a 390 y 1440 (sin sesión)', () => sinDesborde('historias'));
+  await entrarComoRosa(p);
+  await check('52 · Con sesión, la pestaña Historias abre la lista y queda marcada', () => pasos(
+    () => clic(p, '.nav-app [data-ir="historias"]'), () => en(p, 'historias'), () => barra(p, 'app'),
+    async () => (await p.v(`document.querySelector('.nav-app [data-ir="historias"]').getAttribute('aria-current')`)) === 'page' ? true : 'sin aria-current="page"',
+    async () => (await p.hasta(`__t.ve(document.querySelector('#hist-lista .hist-card'))`)) ? true : 'no se ven historias'));
+  await check('53 · Historias sin desborde a 390 y 1440 (con sesión)', () => sinDesborde('historias'));
+  await check('54 · «Contar una historia» abre Contar con el micrófono a la vista y tocable', async () => {
+    await p.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    return pasos(() => clic(p, '#hist-contar'), () => en(p, 'contar-historia'),
+      () => siVe(p, '#h2-mic'),
+      async () => {
+        const m = await p.v(`(() => { const b = document.querySelector('#h2-mic'), r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { w: Math.round(r.width), svg: !!b.querySelector('svg'), toca: !!e && b.contains(e), fondo: getComputedStyle(b).backgroundColor }; })()`);
+        return m.w >= 64 && m.svg && m.toca && m.fondo !== 'rgba(0, 0, 0, 0)' ? true : falla('un micrófono de 64 px o más, con ícono, que recibe el toque', J(m));
+      },
+      () => siVe(p, '#h2-grabar'), () => contiene(p, '#h2-grabar', 'Empezar a grabar'));
+  });
+  await check('55 · Contar sin desborde a 390 y 1440', () => sinDesborde('contar-historia'));
+}, { ancho: 1440, alto: 900 });
 
 grupo('Explorar sin sesión', async (p) => {
   await portada(p);

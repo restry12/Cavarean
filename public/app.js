@@ -1046,15 +1046,15 @@ const PANTALLAS = {
   ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sesion: 'si', sinHistorial: true },
   'guia-creada': { barra: 'app', seccion: 'ensenar', sesion: 'si' },
   publicada: { barra: 'app', seccion: 'ensenar', volver: false, sesion: 'si', reemplaza: 'guia-creada' },
-  'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false, sesion: 'si', recarga: true },
-  leccion: { barra: 'app', seccion: 'mi-historia', sesion: 'si', recarga: true },
+  'mi-historia': { barra: 'app', seccion: 'inicio', volver: false, sesion: 'si', recarga: true },
+  leccion: { barra: 'app', seccion: 'inicio', sesion: 'si', recarga: true },
   'mis-guias': { barra: 'app', seccion: 'inicio', sesion: 'si', recarga: true },
   'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', recarga: true },
   certificados: { barra: 'joven', joven: 'certificados', volver: false, conSesion: CON_APP('mis-cursos'), recarga: true },
   jovenes: { barra: 'joven', joven: 'explorar', volver: false, conSesion: CON_APP('aprender'), recarga: true },
   'guia-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
   'gracias-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
-  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('mi-historia'), reemplaza: 'leccion', recarga: true },
+  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('inicio'), reemplaza: 'leccion', recarga: true },
   historias: { barra: 'joven', joven: 'historias', volver: false, conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
   'contar-historia': { barra: 'app', seccion: 'historias', angosta: true, sesion: 'si' }
 };
@@ -3465,7 +3465,7 @@ function init() {
   document.querySelectorAll('[data-zona-voz]').forEach(construirZona);
   micEstado($('#e1-mic'), 'idle');
   $('#c-mic').innerHTML = MIC_INTERIOR;
-  $('#e1-mic').innerHTML = MIC_INTERIOR;
+  $('#e1-mic').innerHTML = $('#h2-mic').innerHTML = MIC_INTERIOR;
   // La onda de la grabadora: barras fijas que se encienden al grabar
   $('#e1-onda').innerHTML = $('#h2-onda').innerHTML = Array.from({ length: 48 }, (_, i) => `<i style="height:${18 + Math.round(70 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * .45)))}%"></i>`).join('');
   if (esCelular()) $('#c-in').placeholder = 'Escriba aquí';

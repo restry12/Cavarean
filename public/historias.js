@@ -180,7 +180,7 @@ async function flujoHistorias(g, { id } = {}) {
     $('#hist-mias-caja').hidden = true;
     $('#hist-cuenta').textContent = '';
     lista.innerHTML = '';
-    const caja = el(`<div class="card hist-vacio"><p>${esc(r?.error || SIN_CONEXION)}</p></div>`);
+    const caja = el(`<div class="vacio hist-vacio"><p>${esc(r?.error || SIN_CONEXION)}</p></div>`);
     caja.append(boton('Intentar de nuevo', 'btn-p btn-md', () => abrir('historias'), 'repeat'));
     lista.append(caja);
     return;
@@ -200,7 +200,7 @@ async function flujoHistorias(g, { id } = {}) {
     mias.replaceChildren(...propias.map(tarjeta));
     $('#hist-cuenta').textContent = otras.length ? `${otras.length === 1 ? '1 historia' : otras.length + ' historias'} · las nuevas y las más queridas primero` : '';
     lista.replaceChildren(...otras.map(tarjeta));
-    if (!otras.length) lista.append(el(`<div class="card hist-vacio"><p>${propias.length ? 'Todavía no hay historias de otras personas.' : 'Todavía no hay historias. ¿Se anima a contar la primera?'}</p></div>`));
+    if (!otras.length) lista.append(el(`<div class="vacio hist-vacio"><p>${propias.length ? 'Todavía no hay historias de otras personas.' : 'Todavía no hay historias. ¿Se anima a contar la primera?'}</p></div>`));
   };
   pintar();
   if (!id) return;
@@ -225,15 +225,13 @@ function grabarHistoria(g) {
   const pintar = () => {
     const graba = estado() === 'recording';
     micEstado(mic, graba ? 'rec' : 'idle');
-    $('#h2-punto').hidden = !graba;
     $('#h2-tiempo').textContent = minSeg(segundos);
     $('#h2-estado').textContent = graba ? 'Grabando' : lleno ? 'Llegó al máximo' : rec ? 'En pausa' : 'Listo para grabar';
-    $('#h2-onda').classList.toggle('live', graba);
     btnG.hidden = lleno || !puedeGrabar();
     btnG.innerHTML = graba ? `${icono('pause', 26)}<span>Pausar</span>` : `${icono('mic', 26)}<span>${rec ? 'Seguir grabando' : 'Empezar a grabar'}</span>`;
     btnT.hidden = !rec;
     btnR.hidden = !rec || graba;
-    $('#h2-subir-caja').hidden = !!rec;
+    $('#h2-subir-caja').hidden = $('#h2-subir-m').hidden = !!rec;
   };
   const apagar = () => {
     clearInterval(relojGrabacion);
@@ -395,6 +393,11 @@ async function flujoContarHistoria(g) {
   $('#h2-fin-titulo').textContent = espera ? 'Recibimos su historia.' : 'Su historia ya se puede escuchar.';
   $('#h2-fin-texto').textContent = espera ? 'Apenas una persona del equipo la apruebe, quedará en Historias.'
     : usuario.telefono ? 'Le avisaremos por WhatsApp cuando a alguien le guste.' : 'En Historias verá a cuántas personas les gusta.';
+  $('#h2-fin-tarjeta').innerHTML = `<div class="gcard gcard-grande tono-vida">
+      <span class="gcard-arriba"><span class="etq">${espera ? 'En revisión' : 'Publicada hoy'}</span><span class="etq">Historia</span></span>
+      <span class="gcard-t">${esc(titulo.value.trim() || h.titulo)}</span>
+      <span class="gcard-pie"><span class="gcard-autor">${esc(usuario.nombre)}<span>${h.segundos ? textoMinutos(h.segundos) : 'Con su voz'}</span></span><span class="flecha-circ">${icono('audifonos', 26)}</span></span>
+    </div>`;
   mostrarParteHistoria('h2-parte-fin');
   await hablar(`${$('#h2-fin-titulo').textContent} ${$('#h2-fin-texto').textContent} ¡Gracias por contarla, ${primerNombre(usuario.nombre)}!`);
 }
