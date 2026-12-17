@@ -39,6 +39,14 @@ services:
         value: PFIHlfMr2oOjR5RKVg2N
       - key: ELEVENLABS_MODELO
         value: eleven_multilingual_v2
+      - key: META_WA_TOKEN
+        sync: false
+      - key: META_WA_PHONE_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_VERIFY_TOKEN
+        sync: false
       - key: ZAVUDEV_API_KEY
         sync: false
       - key: ZAVU_WEBHOOK_SECRET

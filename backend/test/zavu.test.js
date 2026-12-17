@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
-process.env.DATABASE_URL ||= "postgres://prueba@localhost:1/prueba"; // zavu.js importa la conexión (no se conecta)
-const { firmaValida } = await import("../src/zavu.js");
+process.env.DATABASE_URL ||= "postgres://prueba@localhost:1/prueba"; // util.js importa la conexión (no se conecta)
+const { firmaValida } = await import("../src/mensajeria/zavu.js");
 
 const SECRETO = "whsec_prueba";
 const AHORA = 1786113454;
