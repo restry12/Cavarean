@@ -54,6 +54,26 @@ Notas:
 - Si se pasa de unos 330 cursos al mes, también se acaban las 1.000 respuestas gratis de Meta.
 - Por eso, para ese volumen **hay que tener tarjeta en Meta** o las respuestas dejan de llegar.
 
+## El «gracias» al autor (issue #10)
+
+El código ya está listo para las dos opciones. Solo hay que decidir una.
+
+- **Opción A, apagado en el MVP:**
+  - Se deja `ZAVU_PLANTILLA_GRACIAS` vacía y el «gracias» sale como texto libre.
+  - Solo llega si el autor escribió por WhatsApp en las últimas 24 horas, por ejemplo justo después de crear su curso.
+  - Si no, Zavu lo rechaza y queda anotado en la consola. No cuesta nada.
+- **Opción B, con plantilla:**
+  - Llega siempre y cuesta unos US$0,02 cada uno, que se pagan a Meta con tarjeta.
+  - Pasos:
+    1. En Zavu, entrar a Senders → el número de SABERES → Templates → Create Template.
+    2. Ponerle nombre `saberes_gracias`, idioma español y categoría **Utility**.
+    3. Escribir este cuerpo:
+       > Hola {{1}}, {{2}} aprendió «{{3}}» gracias a usted. Ya son {{4}} personas. ¡Gracias por enseñar en SABERES!
+    4. Usar estos ejemplos para Meta: María, Pedro, Pan amasado, 10.
+    5. Enviarla con «Submit for Approval». Meta tarda entre 24 y 72 horas en aprobarla.
+    6. Ya aprobada, copiar su id (`tpl_…`) en Render, en la variable `ZAVU_PLANTILLA_GRACIAS`.
+  - Ojo: Meta puede considerar que un «gracias» es **marketing**, que cuesta unos US$0,09. Si la rechaza como utilidad, hay que decidir de nuevo.
+
 ## Número y accesos
 
 Completar cuando se haga el issue #15.
@@ -64,7 +84,8 @@ Completar cuando se haga el issue #15.
 - **Variables en Render:**
   - `ZAVUDEV_API_KEY`: la clave de producción, que empieza con `zv_live_`.
   - `ZAVU_WEBHOOK_SECRET`: el secreto del webhook.
-  - `URL_PUBLICA`: el link que se manda por WhatsApp. Por ejemplo `https://saberesdetodos.cl`.
+  - `URL_PUBLICA`: el link que se manda por WhatsApp. Ya está en `https://saberesdetodos.cl`.
+  - `ZAVU_PLANTILLA_GRACIAS`: el id de la plantilla del «gracias». Es opcional (ver arriba).
 - **Webhook:**
   - Configuración: evento `message.inbound` hacia `https://saberes-api.onrender.com/webhooks/zavu`.
   - Debe quedar con la **firma v2**. Es la que trae por defecto un webhook nuevo, y el backend solo acepta esa ([formato de la firma](https://docs.zavu.dev/guides/receiving-messages/security)).
