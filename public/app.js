@@ -2849,7 +2849,7 @@ async function flujoMisCursos(g) {
 
   irAParteGuardada();
   const dicho = nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}.` : 'Todavía no completa cursos.';
-  await hablar(dicho + ' Puede repasar un curso o ver sus certificados. Lo que enseñó está en «Mis guías y gracias».');
+  await hablar(dicho + (nC ? ' Puede repasar un curso o ver sus certificados.' : ' Cuando termine uno, aparece aquí con su certificado.') + ' Lo que enseñó está en «Mis guías y gracias».');
 }
 
 /* =========================================================
