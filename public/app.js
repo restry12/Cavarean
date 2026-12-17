@@ -1574,8 +1574,10 @@ const PREGUNTAS_REGISTRO = [
   { clave: 'oficio', q: '¿A qué se dedicó en su vida?', h: 'Puede ser un oficio, su casa o varios trabajos.' },
   { clave: 'sueno', q: '¿A qué le hubiera gustado dedicarse?', h: 'Ese sueño que la vida dejó pendiente.' },
   { clave: 'ensenar', q: '¿Qué sabe hacer que podría enseñar?', h: 'Cocina, oficios, jardín, manualidades… todo vale.' },
-  { clave: 'telefono', q: '¿Cuál es su WhatsApp?', h: 'Le avisaremos cuando alguien aprenda con usted. Diga los 9 números, o «no tengo».' },
-  { clave: 'clave', q: 'Diga una palabra clave para entrar', h: 'Una palabra fácil de recordar, por ejemplo el nombre de una flor. No se la diga a nadie.' }
+  // confirmar: lo dicho con el micrófono se lee y se pregunta «¿Está bien?». Solo en el número y
+  // la palabra clave, donde un error cuesta caro; lo demás se revisa al final en el perfil.
+  { clave: 'telefono', confirmar: true, q: '¿Cuál es su WhatsApp?', h: 'Le avisaremos cuando alguien aprenda con usted. Diga los 9 números, o «no tengo».' },
+  { clave: 'clave', confirmar: true, q: 'Diga una palabra clave para entrar', h: 'Una palabra fácil de recordar, por ejemplo el nombre de una flor. No se la diga a nadie.' }
 ];
 
 // Quita «me llamo», «soy de», «fui…», etc.
@@ -1695,7 +1697,7 @@ function pintarPregunta(i) {
   $('#reg-ayuda').textContent = p.h;
 }
 
-// Hace una pregunta del registro hasta tener una respuesta confirmada
+// Hace una pregunta del registro hasta tener una respuesta (confirmada, si la pregunta lo pide)
 async function preguntarRegistro(i, intro = '') {
   estadoRegistro.paso = i;
   const p = PREGUNTAS_REGISTRO[i];
@@ -1728,7 +1730,7 @@ async function preguntarRegistro(i, intro = '') {
         continue;
       }
     }
-    if (r.escrito) { estadoRegistro.respuestas[p.clave] = valor; return; }
+    if (r.escrito || !p.confirmar) { estadoRegistro.respuestas[p.clave] = valor; return; }
     const z = zonaActiva();
     const leido = p.clave === 'telefono'
       ? (valor === 'ninguno' ? 'Entendí que no quiere dejar un número.' : `Anoté el número ${valor.slice(3).split('').join(' ')}.`)
