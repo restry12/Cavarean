@@ -1,17 +1,18 @@
 // SABERES · Guías: listar, buscar, explicar (IA), enseñar (IA), publicar y descartar
 import { explicarPaso, responderPregunta } from "../../../supabase/functions/api/ia.js";
-import { estructurarGuia } from "../../../supabase/functions/api/guias.js";
 import { filas, transaccion, una } from "../db.js";
 import { COLUMNAS_GUIA, aGuia, guardarGuia, guiasPublicadas } from "../guias.js";
 import { borrarMedia } from "../media.js";
+import { guiaSegura } from "../seguridad.js";
 import { dentroDelLimite, falla, ipDe, limitar, norm, textoCorto } from "../util.js";
 
 // ---------- GET /api/guias ----------
-// Publicadas + en revisión (ya enviadas), y con sesión, también los borradores de esa persona
+// Publicadas, y con sesión también las de esa persona que son borrador o esperan revisión.
+// Las "en revisión" de otros no salen nunca: nadie debe verlas hasta que el equipo las apruebe.
 export async function listar(req, res) {
   const rows = await filas(
     `select ${COLUMNAS_GUIA} from public.guias
-     where estado in ('publicada', 'en revisión') or (estado = 'borrador' and autor_id = $1)
+     where estado = 'publicada' or autor_id = $1
      order by creado_en desc limit 500`, [req.usuario?.id ?? null]);
   res.json(rows.map(aGuia));
 }
@@ -41,7 +42,7 @@ export async function ayuda(req, res) {
   const duda = textoCorto(req.body?.duda, 500) || "No entendí";
   // La guía guardada en la base, nunca la que manda el navegador. Borradores, solo los propios.
   const fila = await una(`select ${COLUMNAS_GUIA} from public.guias where id = $1`, [String(req.body?.guia?.id ?? "")]);
-  const guia = fila && (fila.estado !== "borrador" || fila.autor_id === req.usuario?.id) ? aGuia(fila) : null;
+  const guia = fila && (fila.estado === "publicada" || fila.autor_id === req.usuario?.id) ? aGuia(fila) : null;
   // La IA cuesta: pasado el límite se responde igual, pero sin IA
   const conIA = guia && await dentroDelLimite(`ayuda:${ipDe(req)}`, { max: 60, minutos: 60 });
 
@@ -93,7 +94,7 @@ export async function ensenar(req, res) {
   await limitar(`ensenar:${u.id}`, { max: 10, minutos: 60,
     mensaje: "Ya ordenó muchas guías en esta hora. Descanse un ratito y vuelva a intentarlo." });
 
-  const g = await estructurarGuia({ texto: relato, autor: u.nombre, comuna: u.comuna });
+  const g = await guiaSegura({ texto: relato, autor: u.nombre, comuna: u.comuna, usuarioId: u.id });
   res.json(await guardarGuia({ ...g, autor_id: u.id, edad: u.edad, telefono: "", origen: "web" }));
 }
 
@@ -102,8 +103,8 @@ export async function publicar(req, res) {
   const u = req.usuario;
   const r = await transaccion(async (c) => {
     const { rows: [g] } = await c.query(
-      `update public.guias set estado = case when riesgo = 'alto' then 'en revisión' else 'publicada' end,
-         publicada_en = case when riesgo = 'alto' then null else now() end
+      `update public.guias set estado = case when riesgo = 'alto' or revision is not null then 'en revisión' else 'publicada' end,
+         publicada_en = case when riesgo = 'alto' or revision is not null then null else now() end
        where id = $1 and autor_id = $2 and estado = 'borrador' returning estado`, [String(req.body?.id ?? ""), u.id]);
     if (!g) return null;
     await c.query("update public.usuarios set ensenados = ensenados + 1 where id = $1", [u.id]);

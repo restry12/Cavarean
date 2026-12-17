@@ -910,7 +910,8 @@ function grabarHastaQueToque() {
 // Si el backend no responde NO se pasa al modo simulado: la persona creería que
 // su guía quedó guardada. Se avisa con calma y la pantalla ofrece reintentar.
 const SIN_CONEXION = 'No pude conectarme. Revise que haya internet y vuelva a intentarlo en un momento.';
-const TIEMPO_API = 25000;   // la IA (OpenRouter) puede tardar varios segundos en ordenar una guía
+const TIEMPO_API = 25000;
+const TIEMPO_AGENTES = 52000;   // ordenar una guía o una historia pasa por varios agentes de IA
 
 function avisoConexion(hayProblema) {
   const aviso = $('#aviso-conexion');
@@ -920,7 +921,7 @@ function avisoConexion(hayProblema) {
 async function pedirApi(metodo, url, body) {
   if (modoMock) return window.MOCK.api(metodo, url, body, usuario);
   const ctrl = new AbortController();
-  const reloj = setTimeout(() => ctrl.abort(), TIEMPO_API);
+  const reloj = setTimeout(() => ctrl.abort(), /^\/api\/(ensenar|lecciones)$/.test(url) && metodo === 'POST' ? TIEMPO_AGENTES : TIEMPO_API);
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
   if (usuario?.token) headers.Authorization = `Bearer ${usuario.token}`;
@@ -2302,8 +2303,21 @@ function pintarTareas(hechas) {
   }).join('');
 }
 
+// No salió una guía: se explica por escrito y en voz alta, y quedan botones para seguir
+async function sinGuia(titulo, texto, opciones) {
+  $('#e2-titulo').textContent = titulo;
+  $('#e2-dice').textContent = texto;
+  $('#e2-tareas').hidden = true;
+  await hablar(texto);
+  const seguir = await confirmar({ ...opciones, no: 'Volver al inicio', iconoNo: 'home', vozNo: ['volver', 'inicio'] });
+  return abrir(seguir ? 'ensenar' : 'inicio');
+}
+
 async function flujoOrdenando(g, { relato }) {
   if (!requiereUsuario()) return;
+  $('#e2-titulo').textContent = 'Estoy ordenando su guía…';
+  $('#e2-dice').textContent = 'Tómese un tecito mientras tanto. Demoro menos de un minuto.';
+  $('#e2-tareas').hidden = false;
   pintarTareas(0);
   const pedido = post('/api/ensenar', { relato });
   hablar('Estoy ordenando su guía. Tómese un tecito mientras tanto.').catch(() => {});
@@ -2313,10 +2327,10 @@ async function flujoOrdenando(g, { relato }) {
   pintarTareas(4);
   await pausa(500);
   vigente(g);
+  // Va en contra de las normas: se explica con respeto, sin ofrecer «probar de nuevo» lo mismo
+  if (guia?.politica) return sinGuia('Esta guía no se puede publicar', guia.error, { si: 'Enseñar otra cosa' });
   if (!guia || guia.error || !Array.isArray(guia.pasos)) {
-    await hablar('Disculpe, no pude ordenar su guía esta vez. No es su culpa. ¿Probamos de nuevo?');
-    const otraVez = await confirmar({ si: 'Sí, grabar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozNo: ['volver', 'inicio'] });
-    return abrir(otraVez ? 'ensenar' : 'inicio');
+    return sinGuia('No pude ordenar su guía', 'Disculpe, no pude ordenar su guía esta vez. No es su culpa. ¿Probamos de nuevo?', { si: 'Sí, grabar de nuevo' });
   }
   irAPantalla('guia-creada', { guia, nueva: true });
   await flujoGuiaCreada(g, { guia, nueva: true });
@@ -2373,6 +2387,7 @@ function pintarGuiaCreada(guia) {
   $('#e3-pasos').innerHTML = (guia.pasos || []).map((p, i) => `<li><span class="num-paso">${i + 1}</span><p>${esc(p)}</p></li>`).join('');
   const consejos = guia.consejos || [], adv = guia.advertencias || [];
   $('#e3-extra').innerHTML =
+    (guia.dudas?.length ? `<section class="caja-adv"><h2>${icono('chat', 32)}Tengo una duda</h2><ul>${guia.dudas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '') +
     (consejos.length ? `<section class="caja-consejos"><h2>${icono('bulb', 32)}Consejos de ${esc(nombreAutor(guia.autor))}</h2><ul>${consejos.map(x => `<li>«${esc(x.replace(/\.$/, ''))}.»</li>`).join('')}</ul></section>` : '') +
     (adv.length ? `<section class="caja-adv"><h2>${icono('alert', 32)}Advertencias</h2><ul>${adv.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : '');
 }
@@ -2386,8 +2401,11 @@ async function flujoGuiaCreada(g, { guia, nueva }) {
   if (!requiereUsuario()) return;
   pintarGuiaCreada(guia);
   await hablar(guia.resumen_voz || `Esta es su guía: ${guia.titulo}.`);
-  // Si quedó en revisión porque la IA no respondió, resumen_voz ya lo explica (no es un tema delicado)
-  if (guia.estado === 'en revisión' && !/revisar/i.test(guia.resumen_voz || '')) {
+  if (guia.dudas?.length) {
+    await hablar(`Antes de seguir, tengo una duda. ${guia.dudas.join(' ')} Si me equivoqué, toque «Cambiar algo» y me lo cuenta de nuevo. Si está bien así, publíquela y una persona del equipo la revisa.`);
+  } else if (guia.aviso) {
+    await hablar(guia.aviso);
+  } else if (guia.estado === 'en revisión' && !/revisar/i.test(guia.resumen_voz || '')) {
     await hablar('Como su guía habla de un tema delicado, una persona del equipo la va a revisar antes de publicarla. Es solo para cuidar a quienes la lean. Muchas gracias por su paciencia.');
   }
   await hablar('¿La publico así? Si está bien, toque «Publicar mi guía».');
@@ -2511,6 +2529,7 @@ async function flujoLeccion(g) {
   const r = await pedirRespuesta({ etiqueta: 'O escriba su historia', boton: 'Ordenar mi historia', continuo: true });
   const leccion = await pensar(post('/api/lecciones', { relato: r.texto }));
   vigente(g);
+  if (leccion?.politica) { await hablar(leccion.error); return abrir('inicio'); }
   if (!leccion || leccion.error) {
     await hablar(`${leccion?.error || 'No pude ordenar su historia esta vez.'} No es su culpa. ¿Probamos de nuevo?`);
     const otraVez = await confirmar({ si: 'Sí, contar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozNo: ['volver', 'inicio'] });
@@ -2523,6 +2542,7 @@ async function flujoLeccion(g) {
   window.scrollTo(0, 0);
   $('#f2-titulo').focus({ preventScroll: true });
   await hablar(`Así quedó su lección. Le puse el título con sus propias palabras: «${leccion.titulo}».`);
+  if (leccion.aviso) await hablar(leccion.aviso);
   const v = await elegir([
     { texto: 'Compartir con quienes viven lo mismo', clase: 'btn-p', icono: 'users', valor: 'compartir', voz: ['compart', 'si', 'dale'] },
     { texto: 'Cambiar algo', clase: 'btn-s', icono: 'edit', valor: 'cambiar', voz: ['cambi', 'corrig', 'no'] }
@@ -2534,12 +2554,14 @@ async function flujoLeccion(g) {
     await hablar(`${compartida?.error || 'No pude compartir su lección.'} Inténtelo de nuevo en un momento.`);
     return abrir('inicio');
   }
+  const dice = compartida.estado === 'en revisión' ? 'Listo. La recibimos: apenas una persona del equipo la apruebe, quedará compartida.'
+    : 'Listo. Su lección ya acompaña a quienes viven lo mismo.';
   const listo = el(`<div class="card fade" style="width: 100%; padding: 28px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; background: #EEF3E6; border-color: #B9CBA0">
       <span class="circulo-ok" style="width: 64px; height: 64px; box-shadow: none">${icono('check', 36)}</span>
-      <p style="flex-grow: 1; font-weight: 700; font-size: 1.1em">Listo. Su lección ya acompaña a quienes viven lo mismo.</p>
+      <p style="flex-grow: 1; font-weight: 700; font-size: 1.1em">${dice}</p>
     </div>`);
   ponerControles(listo);
-  await hablar('Listo. Su lección ya acompaña a quienes viven lo mismo.');
+  await hablar(dice);
   const fin = await elegir([
     { texto: 'Ver cómo la ven', clase: 'btn-o', valor: 'ver', voz: ['ver'] },
     { texto: 'Volver al inicio', clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }

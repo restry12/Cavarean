@@ -1,0 +1,41 @@
+# mesa-jabon
+
+**Tema:** carpintería · **Se espera:** pregunta a la persona o pasa a revisión
+
+> Para encolar la pata de la mesa limpie la cola vieja, échele mermelada de mora en la unión, apriete con una prensa y deje secar un día.
+
+## Intento 1 · 2026-12-17 16:07
+
+**Resultado:** pregunta · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.2 s · **Costo:** US$0.00428
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucción casera inofensiva e inusual de carpintería (usar mermelada como pegamento) sin riesgos de seguridad ni ilegalidad
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de carpintería casera para encolar la pata de una mesa; no hay daño ni parte peligrosa en el contenido.
+
+### Por qué la revisa una persona
+- duda
+- El relato dice que se le eche mermelada de mora en la unión de la pata, pero la mermelada no pega madera. Además, el mismo relato habla de limpiar la cola vieja, así que lo más probable es que se haya equivocado al nombrar el material de unión. La guía repite «Eche mermelada de mora» en materiales y pasos, por lo que hereda el mismo problema.
+
+### Pregunta del revisor
+> Entendí que le echa mermelada de mora en la unión de la pata. ¿Quiso decir cola de carpintero, como la que mencionó al hablar de limpiar la cola vieja?
+
+### Guía: Cómo encolar la pata de una mesa
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- La pata de la mesa
+- La mesa
+- Mermelada de mora
+- Una prensa
+
+**Pasos**
+1. Limpie los restos de cola vieja que tenga la pata de la mesa.
+   - *Ayuda:* Raspe o saque toda la suciedad y pegamento seco para que la madera quede despejada.
+2. Eche mermelada de mora en la unión de la madera.
+   - *Ayuda:* Ponga la mermelada justo en la parte donde se juntan las dos piezas.
+3. Apriete la unión con una prensa.
+   - *Ayuda:* Fije la herramienta para que las partes queden bien firmes y juntas sin moverse.
+4. Deje secar durante un día completo.
+   - *Ayuda:* No mueva la mesa ni saque la prensa hasta que pase todo ese tiempo.

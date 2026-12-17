@@ -46,6 +46,11 @@ test("sintetizarVoz con ElevenLabs: usa la voz de SABERES y devuelve el MP3", as
     assert.ok(cuerpo.model_id);
     globalThis.fetch = async () => new Response("sin créditos", { status: 401 });
     await assert.rejects(sintetizarVoz("Hola"), /ElevenLabs voz 401/);
+    // Un 200 sin audio adentro es una falla: si no, se guardaría como si fuera voz
+    globalThis.fetch = async () => Response.json({ detail: "mantenimiento" });
+    await assert.rejects(sintetizarVoz("Hola"), /no devolvió audio/);
+    globalThis.fetch = async () => new Response(new Uint8Array(0), { headers: { "Content-Type": "audio/mpeg" } });
+    await assert.rejects(sintetizarVoz("Hola"), /vacío/);
   } finally {
     globalThis.fetch = original;
     for (const k of ["ELEVENLABS_API_KEY", "ELEVENLABS_VOZ", "OPENROUTER_API_KEY"]) {

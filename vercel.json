@@ -6,7 +6,7 @@
   "outputDirectory": "public",
   "cleanUrls": false,
   "functions": {
-    "api/[ruta].js": { "maxDuration": 30 }
+    "api/[ruta].js": { "maxDuration": 60 }
   },
   "headers": [
     {
