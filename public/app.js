@@ -1495,10 +1495,15 @@ function anunciarNuevas(nuevas) {
   const n = nuevas[0];
   document.querySelector('.aviso-nuevo')?.remove();
   anunciar(`Nuevo curso: ${n.titulo}, de ${n.autor}.`);
-  const aviso = el(`<button type="button" class="aviso-nuevo"><span class="aviso-nuevo-tit">¡Nuevo curso!</span><span>${esc(n.titulo)} · de ${esc(n.autor)}</span></button>`);
-  aviso.addEventListener('click', () => { aviso.remove(); abrir('guia-joven', { guia: n }); });
+  // 20 segundos (con 8 no alcanzaba a leerse) y una X para cerrarlo antes
+  const aviso = el(`<div class="aviso-nuevo" role="status">
+      <button type="button" class="aviso-nuevo-abrir"><span class="aviso-nuevo-tit">¡Nuevo curso!</span><span>${esc(n.titulo)} · de ${esc(n.autor)}</span></button>
+      <button type="button" class="aviso-nuevo-cerrar" aria-label="Cerrar el aviso">${icono('x', 26)}</button>
+    </div>`);
+  aviso.querySelector('.aviso-nuevo-abrir').addEventListener('click', () => { aviso.remove(); abrir('guia-joven', { guia: n }); });
+  aviso.querySelector('.aviso-nuevo-cerrar').addEventListener('click', () => aviso.remove());
   $('#app').append(aviso);
-  setTimeout(() => aviso.remove(), 8000);
+  setTimeout(() => aviso.remove(), 20000);
 }
 
 /* =========================================================
@@ -2887,6 +2892,7 @@ function pintarFiltrosJovenes() {
 const PALABRAS_VACIAS = new Set(['quiero', 'aprender', 'como', 'hacer', 'para', 'una', 'uno', 'unos', 'unas', 'las', 'los', 'del',
   'que', 'por', 'favor', 'gustaria', 'saber', 'ensename', 'ensenar', 'necesito', 'algo', 'sobre', 'mas', 'menos', 'mis', 'con']);
 
+let ultimaOculta = null;   // la última guía ocultada, para «Deshacer»
 function pintarListaJovenes() {
   const palabras = normal($('#buscador').value).split(' ').filter(p => p.length > 2 && !PALABRAS_VACIAS.has(p));
   const ocultas = new Set(JSON.parse(leerLocal('saberes-ocultas') || '[]'));
@@ -2900,17 +2906,34 @@ function pintarListaJovenes() {
   $('#j-cuenta').textContent = `${visibles.length === 1 ? '1 guía' : visibles.length + ' guías'} · las nuevas y las más agradecidas primero`;
   const lista = $('#lista-jovenes');
   lista.innerHTML = '';
-  visibles.forEach(guia => {
-    // Solo visual (demo): «Quitar» esconde la tarjeta en este navegador; no borra nada de la base
-    const caja = el('<div class="tarjeta-ocultable"></div>');
-    const quitar = el(`<button type="button" class="btn-ocultar" aria-label="Quitar «${esc(guia.titulo)}» de la lista" title="Quitar de la lista">${icono('x', 18)}</button>`);
-    quitar.addEventListener('click', () => {
-      ocultas.add(guia.id);
+  // Recién ocultó una: arriba de la lista, a la vista, «Deshacer»
+  if (ultimaOculta && ocultas.has(ultimaOculta.id)) {
+    const oculta = ultimaOculta;
+    const aviso = el(`<div class="aviso-deshacer" role="status"><span>Ocultó «${esc(oculta.titulo)}».</span><button type="button" class="btn btn-s btn-sm">${icono('repeat', 22)}<span>Deshacer</span></button></div>`);
+    aviso.querySelector('button').addEventListener('click', () => {
+      ocultas.delete(oculta.id);
+      ultimaOculta = null;
       guardarLocal('saberes-ocultas', JSON.stringify([...ocultas]));
       pintarFiltrosJovenes();
       pintarListaJovenes();
-      anunciar(`Quité «${guia.titulo}» de la lista.`);
-      cuidarFoco($('#lista-jovenes .tile') || $('#buscador'));
+      anunciar(`Volví a mostrar «${oculta.titulo}».`);
+      cuidarFoco($(`#lista-jovenes .tile[data-id="${CSS.escape(oculta.id)}"]`) || $('#lista-jovenes .tile'));
+    });
+    lista.append(aviso);
+  }
+  visibles.forEach(guia => {
+    // Solo visual (demo): «Ocultar» esconde la tarjeta en este navegador; no borra nada de la base.
+    // Va debajo de la tarjeta, con su nombre escrito, para que no se toque por error al abrir la guía.
+    const caja = el('<div class="tarjeta-ocultable"></div>');
+    const quitar = el(`<button type="button" class="btn-ocultar" aria-label="Ocultar «${esc(guia.titulo)}» de la lista">${icono('x', 18)}<span>Ocultar</span></button>`);
+    quitar.addEventListener('click', () => {
+      ocultas.add(guia.id);
+      ultimaOculta = { id: guia.id, titulo: guia.titulo };
+      guardarLocal('saberes-ocultas', JSON.stringify([...ocultas]));
+      pintarFiltrosJovenes();
+      pintarListaJovenes();
+      anunciar(`Oculté «${guia.titulo}». Puede deshacerlo arriba de la lista.`);
+      cuidarFoco($('#lista-jovenes .aviso-deshacer button') || $('#buscador'));
     });
     caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }), true), quitar);
     lista.append(caja);
@@ -2979,7 +3002,7 @@ async function flujoGuiaJoven(g, { guia }) {
       <p style="font-size: 20px; font-weight: 700; color: #2F451A">Esta es su guía. Así la ven quienes aprenden con usted.</p>
     </div>` : `<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; background: #FFFDF8" id="j2-resulto">
       <p style="font-size: 22px; font-weight: 700">${guia.leccion ? '¿Le sirvió?' : '¿Le resultó?'}</p>
-      <button type="button" class="btn btn-p" id="j2-gracias" style="font-size: 21px" ${guia.leccion ? '' : 'disabled'}>${icono(guia.leccion ? 'heart' : 'check', 26)}<span>${guia.leccion ? `¡Aprendí! Darle las gracias ${esc(aQuien(pn))}` : `Complete los ${(guia.pasos || []).length} pasos para recibir su certificado`}</span></button>
+      <button type="button" class="btn btn-p" id="j2-gracias" style="font-size: 21px" ${guia.leccion ? '' : 'disabled'}>${icono(guia.leccion ? 'heart' : 'check', 26)}<span>${guia.leccion ? `Dar las gracias ${esc(aQuien(pn))}` : `Complete los ${(guia.pasos || []).length} pasos para recibir su certificado`}</span></button>
     </div>`;
   if (guia.leccion) {
     const l = guia.leccion;
@@ -3014,7 +3037,9 @@ async function flujoGuiaJoven(g, { guia }) {
         const botonFinal = $('#j2-gracias');
         if (!botonFinal) return;
         botonFinal.disabled = !completo;
-        botonFinal.querySelector('span').textContent = completo
+        botonFinal.querySelector('span').textContent = guia.leccion
+          ? `Dar las gracias ${aQuien(pn)}`
+          : completo
           ? `¡Curso completado! Recibir certificado y dar las gracias ${aQuien(pn)}`
           : `Complete los ${pasos.length} pasos para recibir su certificado (${hechos.size} de ${pasos.length})`;
         if (completo) $('#j2-resulto').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -3154,7 +3179,8 @@ async function flujoGraciasJoven(g, { guia }) {
     caja.append(b);
   });
   const enviar = $('#j3-enviar');
-  enviar.querySelector('span').textContent = `Recibir mi certificado y dar las gracias ${aQuien(pn)}`;
+  // Una lección de vida no da certificado: solo se agradece
+  enviar.querySelector('span').textContent = guia.leccion ? `Dar las gracias ${aQuien(pn)}` : `Recibir mi certificado y dar las gracias ${aQuien(pn)}`;
   enviar.disabled = !campoNombre.value.trim();
   campoNombre.oninput = () => { enviar.disabled = !campoNombre.value.trim(); };
 
@@ -3164,22 +3190,28 @@ async function flujoGraciasJoven(g, { guia }) {
   const aprendiz = usuario?.nombre || campoNombre.value.trim();
   guardarCuentaAprendiz(aprendiz);
   const mensaje = msg.value.trim() || '¡Gracias por enseñarme!';
-  const r = await pensar(post('/api/completar', datosParaCompletar(guia, aprendiz, { mensaje, agradecer: true })));
+  // Una lección de vida solo se agradece; una guía completa además da su certificado
+  const r = guia.leccion
+    ? await pensar(post('/api/agradecer', { guiaId: guia.id, aprendiz, mensaje }))
+    : await pensar(post('/api/completar', datosParaCompletar(guia, aprendiz, { mensaje, agradecer: true })));
   vigente(g);
-  if (!r?.certificado) throw new Error(r?.error || 'No se pudo emitir el certificado');
+  if (!guia.leccion && !r?.certificado) throw new Error(r?.error || 'No se pudo emitir el certificado');
+  if (guia.leccion && (!r || r.error)) throw new Error(r?.error || 'No se pudo enviar el agradecimiento');
   if (r?.aprendieron != null) guia.aprendieron = r.aprendieron;
   pintarJovenUsuario();
   $('#j3-pendiente').hidden = true;
   $('#j3-enviado').hidden = false;
   lanzarConfeti(sec);
-  $('#j3-ok').textContent = `¡Certificado emitido! ${mayus(pn)} recibirá su agradecimiento por WhatsApp`;
+  $('#j3-ok').textContent = guia.leccion
+    ? `¡Gracias enviadas! ${mayus(pn)} recibirá su mensaje por WhatsApp`
+    : `¡Certificado emitido! ${mayus(pn)} recibirá su agradecimiento por WhatsApp`;
   $('#j3-wa').innerHTML = `<p class="con-icono" style="gap: 8px; font-size: 14px; font-weight: 700"><span class="wa-ico" style="width: 22px; height: 22px; border-radius: 6px">${icono('chat', 14)}</span>WhatsApp · SABERES</p>
     <p style="font-weight: 700; margin-top: 8px">${esc(aprendiz)} aprendió su ${esc(guia.titulo.toLowerCase())} gracias a usted.</p>
     <p style="margin-top: 4px">«${esc(mensaje)}»</p>`;
-  pintarCertificadoEntregado($('#j3-certificado'), r.certificado);
+  if (r.certificado) pintarCertificadoEntregado($('#j3-certificado'), r.certificado);
   $('#j3-ok').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
-  await hablar(`Le enviamos su agradecimiento a ${guia.autor}. Su certificado ya está guardado en la plataforma y puede descargarlo cuando quiera.`);
+  await hablar(`Le enviamos su agradecimiento a ${guia.autor}.` + (r.certificado ? ' Su certificado ya está guardado en la plataforma y puede descargarlo cuando quiera.' : ''));
 }
 
 /* =========================================================

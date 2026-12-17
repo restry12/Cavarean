@@ -470,6 +470,10 @@ textarea.field { resize: vertical; line-height: 1.4; }
 @keyframes recien { 0% { transform: scale(.94); opacity: 0; } 25% { transform: scale(1.02); opacity: 1; } 100% { transform: none; } }
 .sb .aviso-nuevo { position: fixed; z-index: 60; top: 24px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 84px; max-width: min(92vw, 640px); padding: 14px 32px; border-radius: 24px; background: #2B1D14; color: #FFF8EE; border: 3px solid #E3A72F; font: inherit; font-size: 22px; text-align: center; cursor: pointer; box-shadow: 0 18px 40px -16px rgba(43, 29, 20, .7); animation: aviso-nuevo .6s ease-out; }
 .sb .aviso-nuevo-tit { font-size: 30px; font-weight: 700; color: #E3A72F; }
+.sb .aviso-nuevo { flex-direction: row; gap: 8px; padding: 10px 12px 10px 28px; cursor: default; }
+.sb .aviso-nuevo-abrir { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.sb .aviso-nuevo-cerrar { flex: none; width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 248, 238, .12); border: 0; color: #FFF8EE; cursor: pointer; }
+.sb .aviso-nuevo-cerrar:hover { background: rgba(255, 248, 238, .24); }
 @keyframes aviso-nuevo { from { opacity: 0; transform: translate(-50%, -24px); } }
 
 /* ---------- Subtítulos (lo que SABERES dice) ---------- */
@@ -711,10 +715,10 @@ body[data-barra="joven"] .lectura { font-size: 20px; }
 
 /* «Quitar» (solo visual): un ícono sobre la tarjeta en vez de un enlace subrayado */
 .tarjeta-ocultable { position: relative; }
-.sb .btn-ocultar { position: absolute; right: 12px; bottom: 12px; z-index: 2; width: 36px; height: 36px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #EBD6BA; color: #8E6A50; text-decoration: none; opacity: 0; transition: opacity 250ms, background-color 250ms, color 250ms; }
-.tarjeta-ocultable:hover .btn-ocultar, .sb .btn-ocultar:focus-visible { opacity: 1; }
-.sb .btn-ocultar:hover { background: #A9461F; color: #FFFFFF; border-color: #A9461F; }
-@media (hover: none) { .sb .btn-ocultar { opacity: 1; } }
+/* «Ocultar»: debajo de la tarjeta, con su nombre escrito y separado de ella (antes era una X encima) */
+.sb .btn-ocultar { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 14px; border-radius: 12px; background: transparent; border: 1px solid transparent; color: #6B5A4C; font-size: 15px; font-weight: 700; text-decoration: none; transition: background-color 250ms, color 250ms, border-color 250ms; }
+.sb .btn-ocultar:hover { background: #FFF1E2; color: #8E3717; border-color: #EBD6BA; }
+.aviso-deshacer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding: 14px 20px; border-radius: 18px; background: #2B1D14; color: #FFF8EE; font-weight: 700; animation: aviso-nuevo-m .4s ease-out; }
 
 @media (max-width: 1100px) {
   .j-hero-grid { grid-template-columns: minmax(0, 1fr); }
@@ -929,7 +933,7 @@ body[data-barra="app"] .nav-app { padding: 5px; gap: 2px; }
 .mc-cifra .mc-cifra-ver { color: #8E3717; }
 
 /* Botón «Quitar» de una guía: área de toque de 44 px (accesibilidad) */
-.sb .btn-ocultar { width: 44px; height: 44px; }
+
 
 /* Fila «Volver» sobre un encabezado con fondo: el fondo sube por detrás de la flecha,
    así no se ve un corte entre el color de la página y el del encabezado */
@@ -1374,3 +1378,7 @@ body[data-barra="landing"] .herr-escuchar.on .ico { color: inherit; }
 
 /* Aprender: debajo de las sugerencias, el camino a todas las guías */
 .aprender-todas { margin-top: 22px; }
+
+/* Aviso de conexión: una franja arriba, a la vista, hasta que el servidor vuelve a responder */
+.aviso-conexion { position: fixed; z-index: 70; top: 12px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 14px 22px; border-radius: 16px; background: #FFF1D6; border: 3px solid #B7791F; color: #2B1D14; font-weight: 700; font-size: 18px; box-shadow: 0 14px 30px -14px rgba(43, 29, 20, .5); }
+.aviso-conexion[hidden] { display: none; }
