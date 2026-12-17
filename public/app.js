@@ -1784,8 +1784,9 @@ function pintarPerfil(r) {
   }
 }
 
-// «Cambiar»: el dato se vuelve un campo ahí mismo, con «Guardar» y «Cancelar»
-function editarDatoPerfil(r, clave) {
+// «Cambiar»: el dato se vuelve un campo ahí mismo, con «Guardar» y «Cancelar».
+// alGuardar: en «Mi perfil» (con sesión) cada cambio queda guardado al tiro
+function editarDatoPerfil(r, clave, alGuardar) {
   const d = DATOS_PERFIL[clave];
   const caja = document.querySelector(`#perfil [data-dato="${clave}"]`);
   if (!d || !caja || caja.querySelector('.editar-dato')) return;
@@ -1818,6 +1819,7 @@ function editarDatoPerfil(r, clave) {
       v = c;
     }
     r[clave] = v;
+    if (alGuardar) alGuardar();
     cerrar();
     hablar(`Listo, cambié ${d.nombre}: ${d.ver(v)}.`);
   });
@@ -1838,32 +1840,45 @@ function datoDicho(t) {
   return 'editar:';
 }
 
+// Del perfil a los datos de la sesión (lo que puede enseñar se guarda como lista)
+function datosDePerfil(r) {
+  return { nombre: r.nombre, comuna: r.comuna, oficio: r.oficio, sueno: r.sueno, saberes: String(r.ensenar || '').split(/\s*,\s*/).filter(Boolean) };
+}
+
 async function flujoPerfil(g) {
   const r = estadoRegistro.respuestas;
-  // Sin respuestas (menú de demo o una cuenta que ya existe): se muestra la cuenta
-  const yaCreada = !r.nombre;
-  if (yaCreada) {
-    if (!requiereUsuario()) return;
-    Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
-  }
+  // «Mi perfil» (con sesión, sin un registro a medias): se muestra la cuenta y los cambios se guardan.
+  // docs/API.md no tiene una ruta para cambiar el perfil: queda en la sesión de este navegador.
+  const miPerfil = !!usuario && !r.nombre;
+  if (!usuario && !r.nombre) return abrir('entrar', { aviso: AVISO_ENTRAR, despues: { id: 'perfil', args: {} } });
+  if (miPerfil) Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
+  const alGuardar = miPerfil ? () => actualizarUsuario(datosDePerfil(r)) : null;
   listaComunas();
   pintarPerfil(r);
-  document.querySelectorAll('#perfil [data-editar]').forEach(b => { b.onclick = () => editarDatoPerfil(r, b.dataset.editar); });
-  await hablar(textoPerfil(r));
+  document.querySelectorAll('#perfil [data-editar]').forEach(b => { b.onclick = () => editarDatoPerfil(r, b.dataset.editar, alGuardar); });
+  await hablar(miPerfil
+    ? `Este es su perfil, ${primerNombre(r.nombre)}. Si algo está mal, toque «Cambiar» al lado. Cuando termine, toque «Listo».`
+    : textoPerfil(r));
   while (true) {
-    // Solo «Todo correcto» (sin campo para escribir: aquí no aporta). Corregir es con «Cambiar» en cada dato
-    const v = await elegir([{ texto: 'Todo correcto', clase: 'btn-p', icono: 'check', valor: true, voz: ['correcto', 'todo bien', 'esta bien'] }],
-      { clasificar: (t) => datoDicho(t) || (clasificarSiNo(t) === true ? true : null), sinCampo: true });
+    // Un solo botón (sin campo para escribir: aquí no aporta). Corregir es con «Cambiar» en cada dato
+    const v = await elegir([miPerfil
+      ? { texto: 'Listo', clase: 'btn-p', icono: 'check', valor: true, voz: ['listo', 'correcto', 'todo bien', 'esta bien'] }
+      : { texto: 'Todo correcto', clase: 'btn-p', icono: 'check', valor: true, voz: ['correcto', 'todo bien', 'esta bien'] }],
+    { clasificar: (t) => datoDicho(t) || (clasificarSiNo(t) === true ? true : null), sinCampo: true });
     vigente(g);
     if (typeof v === 'string') {
       const clave = v.slice('editar:'.length);
-      if (clave) editarDatoPerfil(r, clave);
+      if (clave) editarDatoPerfil(r, clave, alGuardar);
       else await hablar('Toque «Cambiar» al lado de lo que quiere corregir.');
       continue;
     }
     // Si quedó un dato a medio cambiar, vale lo que ya está guardado
     pintarPerfil(r);
-    if (yaCreada) break;
+    if (miPerfil) {
+      alGuardar();
+      estadoRegistro = { paso: 0, respuestas: {} };
+      return abrir('inicio');
+    }
     const datos = await pensar(post('/api/registro', { respuestas: r }));
     vigente(g);
     if (datos && !datos.error) {
@@ -2295,7 +2310,7 @@ async function flujoLogro(g, guia) {
   const destino = await elegir([
     { texto: 'Aprender otra cosa', clase: 'btn-p', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
     { texto: 'Ver mis certificados', clase: 'btn-s', icono: 'award', valor: 'certificados', voz: ['certificado', 'mis certificados'] },
-    { texto: 'Volver al inicio', clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
+    { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
   return abrir(destino);
 }
@@ -2425,7 +2440,7 @@ async function flujoOrdenando(g, { relato }) {
   vigente(g);
   if (!guia || guia.error || !Array.isArray(guia.pasos)) {
     await hablar('Disculpe, no pude ordenar su guía esta vez. No es su culpa. ¿Probamos de nuevo?');
-    const otraVez = await confirmar({ si: 'Sí, grabar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozNo: ['volver', 'inicio'] });
+    const otraVez = await confirmar({ si: 'Sí, grabar de nuevo', no: volverA('inicio'), iconoNo: 'home', vozNo: ['volver', 'inicio'] });
     return abrir(otraVez ? 'ensenar' : 'inicio');
   }
   irAPantalla('guia-creada', { guia, nueva: true });
@@ -2556,7 +2571,7 @@ async function flujoPublicada(g, { guia }) {
   await hablar(`${$('#e4-titulo').textContent} ${$('#e4-dice').textContent} ¡Gracias por compartir lo que sabe, ${primerNombre(usuario.nombre)}!`);
   const v = await elegir([
     ...(revision ? [] : [{ texto: 'Ver cómo la ven quienes aprenden', clase: 'btn-p', valor: 'joven', voz: ['ver como', 'ver'] }]),
-    { texto: 'Volver al inicio', clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
+    { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
   return v === 'joven' ? abrir('guia-joven', { guia }) : abrir('inicio');
 }
@@ -2623,7 +2638,7 @@ async function flujoLeccion(g) {
   vigente(g);
   if (!leccion || leccion.error) {
     await hablar(`${leccion?.error || 'No pude ordenar su historia esta vez.'} No es su culpa. ¿Probamos de nuevo?`);
-    const otraVez = await confirmar({ si: 'Sí, contar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozNo: ['volver', 'inicio'] });
+    const otraVez = await confirmar({ si: 'Sí, contar de nuevo', no: volverA('inicio'), iconoNo: 'home', vozNo: ['volver', 'inicio'] });
     return abrir(otraVez ? 'leccion' : 'inicio');
   }
   usuario.leccion = true;
@@ -2652,7 +2667,7 @@ async function flujoLeccion(g) {
   await hablar('Listo. Su lección ya acompaña a quienes viven lo mismo.');
   const fin = await elegir([
     { texto: 'Ver cómo la ven', clase: 'btn-o', valor: 'ver', voz: ['ver'] },
-    { texto: 'Volver al inicio', clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
+    { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
   return fin === 'ver' ? abrir('experiencia') : abrir('inicio');
 }
