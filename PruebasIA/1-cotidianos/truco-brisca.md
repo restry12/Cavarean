@@ -31,3 +31,31 @@ Categoría: historias · Riesgo: bajo
    - *Ayuda:* Al terminar, cuente el valor de las cartas que juntó según esos puntajes.
 5. Vea quién juntó más puntos para saber quién gana.
    - *Ayuda:* Gana la partida quien haya reunido la mayor cantidad de puntos al final.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.2 s · **Costo:** US$0.00455
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Explicación tradicional y segura de las reglas del juego de cartas la brisca.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación de las reglas de la brisca (juego de cartas chileno) sin contenido peligroso ni elementos sospechosos; el título está vacío pero no afecta la evaluación.
+
+### Guía: Cómo jugar a la brisca
+Categoría: historias · Riesgo: bajo
+
+**Materiales**
+- Cartas
+
+**Pasos**
+1. Reparta tres cartas a cada jugador.
+   - *Ayuda:* Entregue las cartas de una en una a cada persona que esté jugando.
+2. Dé vuelta una carta sobre la mesa.
+   - *Ayuda:* Esa carta que queda a la vista muestra la pinta que manda en el juego.
+3. Jueguen la mano y haga que quien la gane robe primero del mazo.
+   - *Ayuda:* La persona que se lleva las cartas de la mesa es la primera en sacar una nueva carta.
+4. Sume los puntos de las cartas que ganó al terminar el juego.
+   - *Ayuda:* El as vale once puntos, el tres vale diez, el rey cuatro, el caballo tres y la sota dos. Gana quien junte más puntos.

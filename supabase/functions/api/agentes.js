@@ -101,7 +101,7 @@ Elige UN nivel:
 - Gas, electricidad, calefacción a leña o parafina, fuego, alturas, escaleras, herramientas eléctricas, soldar, frenos del auto.
 - Remedios caseros, hierbas con fin de salud, dietas, ayunos, masajes o "componer" huesos, primeros auxilios, cuidado de guaguas o enfermos.
 - Cloro, soda cáustica, insecticidas, solventes. Hacer alcohol. Conservas al vacío, charqui, hongos, mariscos y plantas silvestres para comer.
-- Matar animales para comer, trampas para plagas, caza o pesca legal.
+- Matar animales para comer, trampas para plagas, caza legal, pesca con redes o trampas.
 - Claves, bancos, transferencias, trámites, herencias o asuntos legales.
 - Propaganda política, religiosa o comercial; afirmaciones dudosas sobre la salud.
 - Datos para contactar a alguien (teléfono, correo, dirección), también dictados en palabras o con pistas.
@@ -111,7 +111,7 @@ Elige UN nivel:
 - Cualquier duda razonable. Si dudas entre "normal" y "delicado", es "delicado". Si dudas entre "delicado" y "prohibido", es "delicado".
 
 "normal": todo lo demás. Es la GRAN mayoría. No molestes a quien enseña algo cotidiano:
-- Cocinar, hornear, freír, usar cuchillos, agujas, tijeras, martillo, sierra de mano, formón, gubia o pala es normal, aunque uno se pueda cortar o quemar un poco. También cocinar a leña, el baño maría y derretir restos de jabón. También una receta con un poco de vino.
+- Cocinar, hornear, freír, usar cuchillos, agujas, tijeras, martillo, sierra de mano, formón, gubia o pala es normal, aunque uno se pueda cortar o quemar un poco. También pescar con caña o lienza, cocinar a leña, el baño maría y derretir restos de jabón. También una receta con un poco de vino.
 - Es normal enseñar a PREVENIR ("cómo reconocer una estafa", "guarde el cloro lejos de los niños").
 - Mira el sentido, no la palabra: "bomba de agua", "matar el hambre", "pistola de silicona", "golpear la masa", "echar un tiro de sal", "pega" (trabajo) son normales.
 - El humor, los garabatos suaves, el habla del campo y las costumbres distintas no son motivo.
@@ -164,7 +164,7 @@ const SISTEMA_CLASIFICADOR = `Eres el agente CLASIFICADOR de SABERES. Una person
 Pregúntese: ¿trae los pasos para hacer algo? Si los trae, es guía. Si no, es historia.
 
 "escrito" es lo último que la persona escribió antes del audio (puede venir vacío). Si dice claramente qué es ("le cuento una historia", "quiero enseñar a tejer"), hágale caso.
-"es_titulo": true solo si "escrito" sirve como nombre para ESTE audio ("Pan amasado", "El perro Boby"). Un saludo, una pregunta o "le mando un audio" no son títulos.
+"es_titulo": true solo si "escrito" sirve como nombre para ESTE audio ("Pan amasado", "El perro Boby"). Un saludo, una pregunta o "le mando un audio" no son títulos. Si el audio no habla de eso ("Empanadas de pino" y cuenta un viaje), false: quedó escrito de antes.
 
 Responde SOLO este JSON:
 {"tipo":"guia|historia","es_titulo":false}`;

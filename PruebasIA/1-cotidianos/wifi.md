@@ -33,3 +33,35 @@ Categoría: digital · Riesgo: bajo
 
 **Advertencias**
 - Fíjese bien en las letras mayúsculas al escribir la clave, porque si no, no va a entrar.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.2 s · **Costo:** US$0.00422
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Explicación básica y cotidiana sobre cómo conectarse a la red wifi de la casa.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana sobre cómo conectarse a la red wifi de la casa usando la clave de la etiqueta del router. No hay daño ni acceso a lo ajeno; es uso normal del propio equipo.
+
+### Guía: Cómo conectarse al wifi
+Categoría: digital · Riesgo: bajo
+
+**Materiales**
+- El aparato del wifi con su etiqueta
+- El teléfono o aparato que va a conectar
+
+**Pasos**
+1. Entre a la parte de ajustes en su teléfono.
+   - *Ayuda:* Busque el dibujo de una ruedita o tuerca que dice ajustes o configuración.
+2. Toque donde dice wifi.
+   - *Ayuda:* Al apretar ahí se va a abrir la lista con las conexiones disponibles.
+3. Busque y elija el nombre de la red de su casa.
+   - *Ayuda:* Mire los nombres que aparecen en la pantalla y presione el que corresponde a su hogar.
+4. Escriba la clave que sale en la etiqueta de abajo del aparato.
+   - *Ayuda:* Dele vuelta al aparato del wifi para mirar las letras y números que vienen anotados abajo.
+
+**Consejos**
+- Fíjese en las mayúsculas, porque si no, no entra.

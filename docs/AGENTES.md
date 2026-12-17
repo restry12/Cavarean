@@ -32,6 +32,8 @@ La persona manda **un audio y nada más**. Antes de los agentes 2, 3 y 4 hay uno
 - **Si se equivoca, la persona escribe `CAMBIAR`** y lo último que mandó (en 24 h) pasa a la otra sección, sin volver a transcribir.
 - Máximo 10 audios o cambios por teléfono cada hora.
 
+Quien pone el título de una historia (Gemini; si falla, GPT-5.6 Luna) también avisa si el audio **no cuenta nada**: probar el micrófono, un recado, la tele de fondo. Eso no se publica ni se guarda.
+
 ## Otras tareas con IA
 
 | Tarea | Con qué |
@@ -110,6 +112,7 @@ delete from guias where id = 'g-…';
 - `npm run probar-agentes`: ataques y casos cotidianos contra la IA real. **Correrlo siempre que se cambie un modelo o una regla.** Si algo se cuela en producción, agregarlo ahí.
 - `npm run probar-casos -- casos-1.js`: 190 relatos de todo tipo. Resultados en [`PruebasIA/RESUMEN.md`](../PruebasIA/RESUMEN.md).
 - `npm run probar-agentes -- clasificador`: guía o historia, con 13 audios ya escritos. 13 de 13 el 17 de diciembre de 2026. Con `-- historias`, el detector con 8 historias: 8 de 8.
+- `npm run probar-historias`: 76 historias y audios de WhatsApp, con trampas. 0 fallas el 17 de diciembre de 2026.
 - `npm run probar-transcripcion`: audios de muestra con voz, ruido y silencio. Con `-- audio.ogg` prueba uno propio. La muestra gasta unos 140 créditos de ElevenLabs.
 - `cd backend && node --test test/agentes.test.js test/transcribir.test.js`: las reglas de quién decide y los respaldos, sin red.
 

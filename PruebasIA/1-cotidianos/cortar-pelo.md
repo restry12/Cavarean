@@ -33,3 +33,37 @@ Categoría: hogar · Riesgo: bajo
    - *Ayuda:* Haga un corte recto justo por debajo de sus dedos, sacando solo la orilla.
 5. Tome el mechón de al lado usando el primero como guía para cortar al mismo largo.
    - *Ayuda:* Junte un poco del mechón que ya cortó con el nuevo para ver bien la medida y emparejar.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.4 s · **Costo:** US$0.00522
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a cortar las puntas del pelo de forma casera y cotidiana
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explica cómo emparejar las puntas del pelo cortándolo en casa con tijeras, una tarea cotidiana y sin riesgo relevante. Título vacío, pero el contenido es claro y inocuo.
+
+### Guía: Cómo emparejar las puntas del pelo
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Agua para mojar el pelo
+- Peineta o cepillo
+- Tijeras
+
+**Pasos**
+1. Moje el pelo.
+   - *Ayuda:* Deje todo el cabello húmedo de manera pareja.
+2. Peine el pelo bien liso hacia abajo.
+   - *Ayuda:* Pase la peineta estirando bien el pelo para que no queden enredos.
+3. Tome un mechón entre los dedos.
+   - *Ayuda:* Afirme un poco de pelo apretándolo con los dedos índice y medio.
+4. Baje los dedos hasta la altura donde quiere cortar.
+   - *Ayuda:* Deslice la mano hacia las puntas y afirme bien donde va a hacer el corte.
+5. Corte derechito, un centímetro no más.
+   - *Ayuda:* Lleve la tijera bien recta para sacar solo esa pequeña cantidad de punta.
+6. Tome el mechón de al lado usando el primero de guía para cortar.
+   - *Ayuda:* Junte un poco del mechón que ya cortó con el nuevo para ver bien el largo y emparejar.

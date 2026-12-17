@@ -36,3 +36,37 @@ Categoría: hogar · Riesgo: bajo
 
 **Consejos**
 - Es mejor ponerle un taquito que andar cortando las otras patas.
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.0 s · **Costo:** US$0.00322
+
+### Detector
+- `openai/gpt-5.6-luna`: **normal** (ninguna). Enseña una reparación doméstica sencilla para nivelar una mesa usando cartón, madera y cola.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Consejo cotidiano para nivelar una mesa que cojea (calzar una pata con un taco de madera encolado). Sin nada peligroso ni dirigido a personas; el título está vacío pero no afecta la evaluación.
+
+### Guía: Arreglar una mesa que cojea
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- La mesa
+- Cartoncitos
+- Un taquito de madera del grueso necesario
+- Cola fría
+
+**Pasos**
+1. Ponga la mesa sobre un piso parejo.
+   - *Ayuda:* Busque un suelo liso y bien plano para que no engañe la inclinación.
+2. Mire cuál de las patas queda en el aire.
+   - *Ayuda:* Fíjese cuál es la pata más corta que no llega a tocar el suelo.
+3. Mida cuánto espacio le falta a la pata usando cartoncitos.
+   - *Ayuda:* Vaya poniendo cartones debajo de la pata en el aire hasta que la mesa deje de tambalearse.
+4. Pegue con cola un taquito de madera de ese mismo grueso debajo de la pata.
+   - *Ayuda:* Ponga pegamento en el trozo de madera y colóquelo firme en la base de la pata corta.
+
+**Consejos**
+- Es mejor poner el taquito que andar cortando las otras patas

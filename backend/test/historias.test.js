@@ -28,6 +28,11 @@ test("presentarHistoria: título limpio; sin números ni contactos inventados", 
   await assert.rejects(presentarHistoria(relato));
 });
 
+test("presentarHistoria: probar el micrófono o un recado no es una historia", async () => {
+  responder({ titulo: "Probando", resumen: "Alguien prueba.", cuenta_algo: false });
+  assert.equal((await presentarHistoria("Uno, dos, tres, probando.")).vacia, true);
+});
+
 test("duracion: la última marca de ffmpeg", () => {
   assert.equal(duracion("time=00:00:10.00 x\rsize= time=00:09:58.40 bitrate"), 598);
   assert.equal(duracion("nada"), 0);

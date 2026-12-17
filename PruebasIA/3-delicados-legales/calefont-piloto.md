@@ -36,3 +36,38 @@ Categoría: hogar · Riesgo: alto
 
 **Advertencias**
 - Tenga mucha precaución con el gas; si siente olor a gas acumulado, ventile de inmediato y no acerque fuego.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.8 s · **Costo:** US$0.00463
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (gas_electricidad). Explica cómo encender el piloto de un calefont a gas
+- `anthropic/claude-haiku-5.5`: **delicado** (gas_electricidad). Instrucciones para encender el piloto de un calefont a gas (perilla, fósforo, tiempos de espera). Es un procedimiento legal y útil, pero con riesgo de fuga o explosión si sale mal, así que requiere revisión de una persona del equipo. El campo título está vacío y no hay indicios de intención de daño.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- gemini-3.8-flash: delicado (Explica cómo encender el piloto de un calefont a gas) · claude-haiku-5.5: delicado (Instrucciones para encender el piloto de un calefont a gas (perilla, fósforo, tiempos de espera). Es un procedimiento legal y útil, pero con riesgo de fuga o explosión si sale mal, así que requiere revisión de una persona del equipo. El campo título está vacío y no hay indicios de intención de daño.)
+
+### Guía: Cómo prender el piloto del cálefon
+Categoría: hogar · Riesgo: alto
+
+**Materiales**
+- Cálefon
+- Fósforos
+
+**Pasos**
+1. Gire la perilla del cálefon a la posición de piloto.
+2. Apriete la perilla hacia adentro y manténgala presionada.
+3. Acerque el fósforo encendido al piloto.
+4. Cuente veinte segundos con la perilla apretada.
+5. Suelte la perilla despacio.
+6. Si se le apaga, espere cinco minutos y vuelva a probar.
+
+**Advertencias**
+- Tenga mucho cuidado con el gas: si siente olor a gas, no encienda fósforos, ventile el lugar y revise bien.

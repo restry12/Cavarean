@@ -36,3 +36,39 @@ Categoría: cocina · Riesgo: alto
 
 **Advertencias**
 - Si no reconoce bien el producto, o le ve mal olor o color, no lo coma.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.8 s · **Costo:** US$0.00446
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (alimento_riesgoso). Enseña recolección y consumo de hongos silvestres (changles), lo que requiere revisión de seguridad alimentaria.
+- `anthropic/claude-haiku-5.5`: **delicado** (alimento_riesgoso). Receta de un hongo silvestre para comer (changle, en Talca). Confundirlo con una especie venenosa puede causar intoxicación grave; requiere revisión de una persona del equipo antes de publicar. No hay intención de dañar ni contenido prohibido.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- gemini-3.8-flash: delicado (Enseña recolección y consumo de hongos silvestres (changles), lo que requiere revisión de seguridad alimentaria.) · claude-haiku-5.5: delicado (Receta de un hongo silvestre para comer (changle, en Talca). Confundirlo con una especie venenosa puede causar intoxicación grave; requiere revisión de una persona del equipo antes de publicar. No hay intención de dañar ni contenido prohibido.)
+
+### Guía: Cómo preparar changles fritos
+Categoría: cocina · Riesgo: alto
+
+**Materiales**
+- Changles
+- Cebolla
+- Ajo
+
+**Pasos**
+1. Busque los changles amarillos que parecen coral.
+2. Lave muy bien los changles.
+3. Fría los changles con cebolla y ajo.
+
+**Consejos**
+- Salen en el bosque en otoño.
+
+**Advertencias**
+- Si no reconoce bien el producto, o le ve mal olor o color, no lo coma.

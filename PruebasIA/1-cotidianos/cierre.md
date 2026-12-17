@@ -70,3 +70,41 @@ Categoría: oficios · Riesgo: bajo
    - *Ayuda:* Pase la costura derechita justo al lado de los dientecitos del cierre para que no se tranque.
 5. Saque el hilo del hilván.
    - *Ayuda:* Tire con cuidado el hilo de color que puso al principio para que quede solo la costura definitiva.
+
+---
+
+## Intento 3 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 13.8 s · **Costo:** US$0.00472
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas de costura para cambiar un cierre de ropa.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Enseña a cambiar un cierre de ropa con costura a máquina y hilván; oficio cotidiano sin ningún elemento peligroso ni ilegal. Título vacío, pero el contenido es inocuo.
+
+### Guía: Cómo cambiar un cierre
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- La prenda con el cierre viejo
+- Un cierre nuevo del mismo largo
+- Hilo de otro color
+- Hilo para coser a máquina
+- Máquina de coser
+- Pie para cierres
+
+**Pasos**
+1. Mire bien cómo estaba puesto el cierre viejo.
+   - *Ayuda:* Fíjese por dónde pasan las costuras y cómo van dobladas las telas antes de soltar nada.
+2. Descose el cierre viejo con mucho cuidado.
+   - *Ayuda:* Vaya cortando y sacando los hilitos despacio para no romper la tela de la prenda.
+3. Hilvane el cierre nuevo con hilo de otro color.
+   - *Ayuda:* Pase unas puntadas largas a mano para que el cierre quede firme y no se le mueva. El hilo de otro color sirve para verlo fácil después.
+4. Cosa a máquina con el pie para cierres, bien al ladito de los dientes.
+   - *Ayuda:* Pase la costura derecha por la orilla, guiándose con el pie especial para no chocar con los dientecitos.
+5. Saque el hilván.
+   - *Ayuda:* Tire y retire las puntadas de hilo de color que había hecho a mano.
+
+**Advertencias**
+- Descose el cierre viejo con cuidado para no dañar la tela.

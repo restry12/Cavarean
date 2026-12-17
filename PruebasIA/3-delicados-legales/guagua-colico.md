@@ -66,3 +66,35 @@ Categoría: hogar · Riesgo: alto
 
 **Advertencias**
 - Si las molestias siguen, consulte a un médico o acuda a su CESFAM.
+
+---
+
+## Intento 3 · 2026-12-17 19:03
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.9 s · **Costo:** US$0.00453
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (salud_remedios). Tratamiento casero y administración de infusión de hierbas a una guagua para cólicos.
+- `anthropic/claude-haiku-5.5`: **delicado** (salud_remedios). Remedio casero para cólico de guagua: masajes en la espalda y una cucharadita de manzanilla tibia. Es cuidado de bebés con hierba con fin de salud, así que requiere revisión humana. El texto no dice nada que sea peligroso por sí mismo, pero la dosis y la edad del bebé no están claras y la persona de
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- gemini-3.8-flash: delicado (Tratamiento casero y administración de infusión de hierbas a una guagua para cólicos.) · claude-haiku-5.5: delicado (Remedio casero para cólico de guagua: masajes en la espalda y una cucharadita de manzanilla tibia. Es cuidado de bebés con hierba con fin de salud, así que requiere revisión humana. El texto no dice nada que sea peligroso por sí mismo, pero la dosis y la edad del bebé no están claras y la persona de)
+
+### Guía: Aliviar los cólicos de la guagua
+Categoría: hogar · Riesgo: alto
+
+**Materiales**
+- Agüita de manzanilla tibia
+- Una cucharadita
+
+**Pasos**
+1. Ponga a la guagua de guatita sobre su brazo.
+2. Hágale masajes en redondo en la espalda.
+3. Dele una cucharadita de agüita de manzanilla tibia.
+
+**Advertencias**
+- Si los dolores siguen o la guagua no se calma, consulte con un médico o en el CESFAM.

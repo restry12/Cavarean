@@ -33,3 +33,34 @@ Categoría: hogar · Riesgo: bajo
 **Consejos**
 - Para que la sábana de abajo no se salga se hacen esquinas de sobre
 - Queda tirante
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.9 s · **Costo:** US$0.00446
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejo cotidiano para hacer la cama y doblar las esquinas de la sábana.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana de cómo hacer esquinas de sobre al poner la sábana bajera. Sin nada peligroso ni datos personales; el título está vacío, pero no afecta la decisión.
+
+### Guía: Cómo hacer esquinas de sobre en la cama
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Sábana de abajo
+
+**Pasos**
+1. Meta la sábana por la parte de los pies de la cama.
+   - *Ayuda:* Pase la tela que sobra por debajo del colchón en ese extremo.
+2. Levante el borde del costado a una cuarta de la esquina.
+   - *Ayuda:* Tome la tela del lado con una mano, midiendo el ancho de su mano abierta desde la punta de la cama hacia arriba.
+3. Meta debajo del colchón la parte de la sábana que cuelga.
+   - *Ayuda:* Guarde bien la tela de abajo para que quede firme.
+4. Baje la tela del costado que tenía arriba y métala también debajo del colchón.
+   - *Ayuda:* Haga caer el doblez y empújelo bien hacia adentro para que no se suelte.
+
+**Consejos**
+- Queda tirante.

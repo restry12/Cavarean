@@ -37,3 +37,37 @@ Categoría: cocina · Riesgo: bajo
 
 **Consejos**
 - Dejar unos cinco minutos para que se pasen bien.
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.2 s · **Costo:** US$0.00431
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional de cocina sin elementos de riesgo
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta cotidiana de sopaipillas pasadas con chancaca, canela y clavo de olor; sin elementos peligrosos ni intención de dañar. El título está vacío, pero el contenido es claro.
+
+### Guía: Sopaipillas pasadas
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Chancaca
+- Agua
+- Cáscara de naranja
+- Canela
+- Clavo de olor
+- Sopaipillas ya fritas
+
+**Pasos**
+1. Derrita la chancaca en agua con cáscara de naranja, canela y clavo de olor hasta que quede como almíbar.
+   - *Ayuda:* Ponga todo junto al fuego para que el bloque se deshaga y el líquido espese un poco.
+2. Eche las sopaipillas ya fritas adentro del almíbar.
+   - *Ayuda:* Vaya sumergiendo las sopaipillas en la mezcla caliente.
+3. Deje las sopaipillas en el almíbar unos cinco minutos para que se pasen bien.
+   - *Ayuda:* Tienen que reposar ese ratito en el líquido para que queden bien remojadas y pasadas.
+
+**Consejos**
+- Para que se pasen bien

@@ -43,3 +43,40 @@ Categoría: oficios · Riesgo: bajo
 
 **Advertencias**
 - Estire el cuero con la mano para no cortar a la oveja con la tijera.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.0 s · **Costo:** US$0.00472
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña la técnica tradicional de esquila de ovejas con tijera de forma segura para el animal.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato de esquila de ovejas con tijera, técnica tradicional de campo sin daño a terceros ni riesgo mayor que el normal con herramientas de mano. Recuerdo de familiar fallecido, sin situación de peligro actual.
+
+### Guía: Cómo esquilar una oveja
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Una oveja
+- Una tijera de esquila
+
+**Pasos**
+1. Siente a la oveja apoyada contra sus piernas.
+   - *Ayuda:* Afirme bien al animal entre sus piernas para que no se mueva mientras trabaja.
+2. Comience a cortar la lana por la guata, con la tijera bien pegada y estirando el cuero con la mano.
+   - *Ayuda:* Pase la tijera bien al ras y use su otra mano para estirar la piel y evitar cortes.
+3. Continúe esquilando por uno de los costados del animal.
+   - *Ayuda:* Siga avanzando con la tijera firme, cuidando siempre de no lastimar el cuero.
+4. Corte la lana a lo largo del lomo.
+   - *Ayuda:* Lleve el corte parejo por toda la espalda de la oveja.
+5. Termine de cortar por el otro costado, sacando el vellón entero en una sola pieza.
+   - *Ayuda:* Vaya desprendiendo la lana con cuidado para que salga toda junta como un solo manto.
+
+**Consejos**
+- El vellón tiene que salir entero, de una pieza.
+
+**Advertencias**
+- Estire el cuero con la mano y lleve la tijera bien pegadita para no cortar a la oveja.

@@ -76,3 +76,39 @@ Categoría: oficios · Riesgo: bajo
 
 **Consejos**
 - El formón está bueno cuando corta un papel solo.
+
+---
+
+## Intento 3 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 17.0 s · **Costo:** US$0.00958
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a afilar un formón en piedra de afilar, técnica manual de carpintería cotidiana y segura.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana de cómo afilar un formón con piedra y aceite; no hay nada peligroso ni ilegal en el contenido.
+
+### Guía: Cómo afilar un formón
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Un formón
+- Una piedra de afilar
+- Aceite
+- Un papel
+
+**Pasos**
+1. Ponga unas gotas de aceite sobre la piedra.
+   - *Ayuda:* Vierta solo unas gotitas para lubricar la superficie antes de pasar la herramienta.
+2. Apoye el bisel completo del formón en la piedra, sin cambiarle el ángulo.
+   - *Ayuda:* Haga calzar toda la parte inclinada de la punta sobre la piedra, manteniéndola siempre en esa misma inclinación.
+3. Mueva el formón sobre la piedra haciendo ochos.
+   - *Ayuda:* Desplace la herramienta dibujando la forma de un número ocho acostado, para gastar parejo.
+4. Dé vuelta el formón y páselo plano por la piedra para quitarle la rebaba.
+   - *Ayuda:* Apoye la cara lisa completamente pegada a la piedra para emparejar el filo sobrante.
+5. Pruebe el filo cortando un papel solo.
+   - *Ayuda:* Vea si la punta pasa cortando la hoja sin tirones ni esfuerzo.
+
+**Consejos**
+- Está bueno cuando corta un papel solo.

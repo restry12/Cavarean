@@ -76,3 +76,39 @@ Categoría: hogar · Riesgo: bajo
 **Advertencias**
 - Hay que encumbrarlo en un lugar sin cables.
 - Nunca use hilo curado.
+
+---
+
+## Intento 3 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.0 s · **Costo:** US$0.00462
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a fabricar un volantín tradicional y advierte explícitamente no usar hilo curado y evitar cables
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana de cómo armar un volantín (cometa) con coligüe, papel, cola fría e hilo; incluye una advertencia de seguridad (no usar cerca de cables). Sin contenido dañino ni señales de riesgo en la persona de Talca.
+
+### Guía: Cómo hacer un volantín
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Dos palillos de coligüe (uno derecho y uno curvo)
+- Papel de volantín
+- Cola fría
+- Hilo de algodón
+- Tiritas de género
+
+**Pasos**
+1. Pegue los dos palillos de coligüe en cruz sobre el papel de volantín usando cola fría.
+   - *Ayuda:* Ponga el palillo derecho y el curvo cruzados sobre el papel para que armen la estructura bien firme.
+2. Hágale los tirantes al volantín con el hilo de algodón.
+   - *Ayuda:* Amarre los hilos en los palillos para que el volantín pueda afirmarse y elevarse parejo.
+3. Póngale una cola hecha con tiritas de género.
+   - *Ayuda:* Afirme las tiras de tela en la parte de abajo para que le den estabilidad en el aire.
+4. Encumbre el volantín en un lugar despejado y sin cables.
+   - *Ayuda:* Busque un espacio abierto donde el volantín pueda volar libre sin topar nada.
+
+**Advertencias**
+- Encumbre en un lugar sin cables.
+- Nunca use hilo curado.

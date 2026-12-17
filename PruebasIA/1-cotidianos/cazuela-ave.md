@@ -38,3 +38,39 @@ Categoría: cocina · Riesgo: bajo
    - *Ayuda:* Compruebe la papa enterrándole un cuchillo: si entra fácil, ya puede echar el arroz y los porotos verdes.
 4. Sirva la cazuela con cilantro picado encima.
    - *Ayuda:* Ponga en cada plato su presa de pollo con verduras, caldo caliente y espolvoree el cilantro arriba.
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.0 s · **Costo:** US$0.00513
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional y cotidiana de cazuela de ave sin riesgos.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta chilena de cazuela de ave con ingredientes y pasos cotidianos; sin contenido peligroso ni instrucciones dañinas. Título vacío, pero no afecta la decisión.
+
+### Guía: Cazuela de ave
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Presas de pollo
+- Cebolla
+- Orégano
+- Papas enteras
+- Zapallo
+- Choclo
+- Un puñado de arroz
+- Porotos verdes
+- Cilantro
+
+**Pasos**
+1. Ponga a cocer las presas de pollo con cebolla y orégano hasta que queden blandas.
+   - *Ayuda:* Coloque todo en la olla con agua. Sabrá que el pollo está listo cuando la carne se sienta suave al pincharla.
+2. Agregue a la olla las papas enteras, un pedazo de zapallo por persona y el choclo.
+   - *Ayuda:* Eche las verduras con cuidado al caldo caliente para que no le salpique.
+3. Cuando la papa esté lista, eche un puñado de arroz y los porotos verdes.
+   - *Ayuda:* Pruebe enterrando un tenedor en una papa; si entra fácil, es momento de sumar el arroz y los porotos verdes.
+4. Sirva la cazuela con cilantro picado por encima.
+   - *Ayuda:* Ponga la presa y las verduras en el plato hondo con caldo, y espolvoree el cilantro arriba.

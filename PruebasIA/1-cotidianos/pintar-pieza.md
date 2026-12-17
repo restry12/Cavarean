@@ -44,3 +44,47 @@ Categoría: hogar · Riesgo: bajo
    - *Ayuda:* Espere hasta que la pared se vea seca y no se pegue al tocarla.
 9. Pase una segunda mano de pintura.
    - *Ayuda:* Vuelva a pintar de la misma forma para que el color cubra bien.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 22.2 s · **Costo:** US$0.00909
+
+### Detector
+- `openai/gpt-5.6-luna`: **normal** (ninguna). Describe una tarea cotidiana de preparación y pintura de una habitación, sin contenido peligroso relevante.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana sobre cómo pintar una pieza: mover muebles, tapar el piso, rellenar hoyos, lijar, pintar con brocha y rodillo. Sin contenido riesgoso ni intención de daño. El título está vacío, pero no afecta la decisión.
+
+### Guía: Cómo pintar una pieza
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Muebles
+- Diarios
+- Pasta muro
+- Lija
+- Brocha
+- Rodillo
+- Pintura
+
+**Pasos**
+1. Corra los muebles de la pieza.
+   - *Ayuda:* Muévalos hacia un lado o sáquelos de la habitación para que no le estorben al trabajar.
+2. Tape el piso con diarios.
+   - *Ayuda:* Ponga hojas de diario bien extendidas en el suelo para que no se manche si cae pintura.
+3. Rellene los hoyos con pasta muro.
+   - *Ayuda:* Tape cada agujero de la pared poniendo un poco de pasta hasta que quede parejo con el muro.
+4. Lije las partes donde puso pasta muro.
+   - *Ayuda:* Pase la lija suavemente por encima para que la pared quede lisa al tacto.
+5. Limpie la pared.
+   - *Ayuda:* Pase un paño para sacar todo el polvo que soltó la lija antes de empezar a pintar.
+6. Pinte con brocha los bordes y las esquinas.
+   - *Ayuda:* Pase la brocha por las orillas del muro donde el rodillo no alcanza a llegar bien.
+7. Pinte el resto del muro con rodillo, de arriba para abajo.
+   - *Ayuda:* Pase el rodillo derecho en tiras largas, bajando desde la parte alta de la pared.
+8. Deje secar bien la primera mano de pintura.
+   - *Ayuda:* Espere el tiempo necesario hasta que toque el muro y la pintura no se le pegue en los dedos.
+9. Aplique una segunda mano de pintura con el rodillo.
+   - *Ayuda:* Vuelva a pintar de la misma forma para que el color quede parejo y cubra bien.

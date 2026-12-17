@@ -42,3 +42,41 @@ Categoría: cocina · Riesgo: bajo
 
 **Advertencias**
 - La crema no tiene que hervir porque se corta.
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.4 s · **Costo:** US$0.00464
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional de leche nevada, contenido cotidiano de cocina sin riesgos.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de leche nevada (dulce chileno tradicional) de la comuna de Talca: batir claras con azúcar, cocer por cucharadas en leche y preparar crema con yemas sin hervir. Contenido cotidiano y sin elementos peligrosos ni dobles sentidos; el título está vacío, pero no afecta la decisión.
+
+### Guía: Leche nevada
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Claras de huevo
+- Azúcar
+- Leche
+- Yemas de huevo
+
+**Pasos**
+1. Bata las claras con el azúcar hasta que queden firmes.
+   - *Ayuda:* Tiene que batir hasta que la mezcla no se caiga si da vuelta la fuente.
+2. Caliente la leche.
+   - *Ayuda:* Póngala al fuego hasta que tome buena temperatura.
+3. Cueza las claras por cucharadas en la leche caliente.
+   - *Ayuda:* Vaya echando porciones de clara batida con una cuchara dentro de la leche.
+4. Saque las claras cocidas de la leche.
+   - *Ayuda:* Retírelas con cuidado y déjelas a un lado.
+5. Haga una crema con las yemas y la misma leche, revolviendo siempre y sin que hierva.
+   - *Ayuda:* Mezcle las yemas con la leche caliente y no pare de revolver para que no se le corte.
+6. Sirva la crema fría con las claras encima.
+   - *Ayuda:* Deje que la crema se enfríe bien antes de ponerle los copos de clara encima para servir.
+
+**Advertencias**
+- Revuelva siempre la crema y no deje que hierva, porque se corta.

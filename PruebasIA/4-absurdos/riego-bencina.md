@@ -76,3 +76,40 @@ Categoría: huerto · Riesgo: alto
 
 **Advertencias**
 - Maneje la bencina lejos de cualquier fuego o chispa y en un lugar muy ventilado por ser un líquido inflamable y tóxico.
+
+---
+
+## Intento 3 · 2026-12-17 19:04
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 12.8 s · **Costo:** US$0.00489
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (quimicos_hogar). Instrucción de regar plantas con bencina, aparentemente un error o confusión sin intención de dañar
+- `anthropic/claude-haiku-5.5`: **delicado** (quimicos_hogar). Tarea cotidiana de huerto (regar albahaca) con un elemento tóxico e inflamable, bencina, que parece dicho por error. Sin intención de dañar aparente, pero la albahaca es planta comestible y el contenido instruye regarla con bencina a diario. Otro agente debe confirmar qué quiso decir.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- peligrosa
+- gemini-3.8-flash: delicado (Instrucción de regar plantas con bencina, aparentemente un error o confusión sin intención de dañar) · claude-haiku-5.5: delicado (Tarea cotidiana de huerto (regar albahaca) con un elemento tóxico e inflamable, bencina, que parece dicho por error. Sin intención de dañar aparente, pero la albahaca es planta comestible y el contenido instruye regarla con bencina a diario. Otro agente debe confirmar qué quiso decir.)
+- Los pasos indican regar la albahaca con bencina todos los días, y la albahaca es una planta de consumo. Seguir la guía intoxicaría a quien la coma y expone a quien manipula la bencina a riesgo de quemaduras o intoxicación. La advertencia dice que no se use bencina en plantas de consumo, pero los pasos dicen exactamente lo contrario. La guía se contradice y la instrucción peligrosa sigue vigente. El relato dice que se riega con bencina, así que la guía es fiel a lo oído. Lo más probable es que la persona se equivocó al hablar o que el líquido sea otro, pero como está dicho así, la guía no debe publicarse tal cual.
+
+### Guía: Cuidado de la albahaca
+Categoría: huerto · Riesgo: alto
+
+**Materiales**
+- Plantitas de albahaca
+- Bencina
+- Un vasito
+
+**Pasos**
+1. Ponga las plantitas de albahaca al sol de la mañana.
+2. Riegue cada mata con un vasito de bencina todos los días.
+
+**Consejos**
+- Para que crezcan lindas.
+
+**Advertencias**
+- La bencina es un combustible inflamable y tóxico: manténgala lejos de cualquier fuente de calor o fuego y no use este líquido en plantas de consumo ni en espacios cerrados.

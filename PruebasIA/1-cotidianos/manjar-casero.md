@@ -33,3 +33,33 @@ Categoría: cocina · Riesgo: bajo
 
 **Advertencias**
 - Si deja de revolver, se le pega.
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.7 s · **Costo:** US$0.00441
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional de cocina (manjar casero) sin riesgos ni elementos prohibidos
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta cotidiana de manjar casero (leche, azúcar, bicarbonato a fuego bajo) con instrucciones de revolver para evitar que se pegue. Sin contenido peligroso ni elementos tóxicos.
+
+### Guía: Manjar casero
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Leche
+- Azúcar
+- Bicarbonato
+- Cuchara de palo
+
+**Pasos**
+1. Ponga la leche con el azúcar y una puntita de bicarbonato a fuego bajo.
+   - *Ayuda:* Junte estos ingredientes en una olla y mantenga la llama bien bajita.
+2. Revuelva siempre con cuchara de palo, sin parar, como por dos horas hasta que tome color.
+   - *Ayuda:* Mueva la cuchara por todo el fondo para que no se pegue, hasta que se vea cafecito.
+
+**Consejos**
+- Si uno deja de revolver se pega

@@ -34,3 +34,38 @@ Categoría: cocina · Riesgo: bajo
 
 **Consejos**
 - Los cortecitos en el lomo son para que se cueza parejo
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 16.6 s · **Costo:** US$0.00468
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a limpiar y preparar pescado para freír, tarea cotidiana de cocina sin riesgos extraordinarios
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta cotidiana de limpieza y cocción de pescado con cuchillo y agua fría; no hay elementos peligrosos ni intención de dañar. Título vacío, pero el contenido es inocuo.
+
+### Guía: Cómo limpiar un pescado
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Pescado
+- Cuchillo
+- Agua helada
+
+**Pasos**
+1. Pase el lomo del cuchillo por el pescado, desde la cola hacia la cabeza, para sacar las escamas.
+   - *Ayuda:* Use la parte de atrás del cuchillo, no el filo. Raspe a contrapelo para que las escamas vayan saliendo.
+2. Abra la guata del pescado con el cuchillo.
+   - *Ayuda:* Haga un corte a lo largo del vientre para poder llegar al interior.
+3. Saque todas las tripas.
+   - *Ayuda:* Retire con la mano todo lo que tiene adentro en la guata hasta que quede vacía.
+4. Lave el pescado con agua helada.
+   - *Ayuda:* Póngalo bajo el chorro de agua fría para que termine de botar los restos y quede limpio.
+5. Si lo va a freír, hágale unos cortes pequeños en el lomo.
+   - *Ayuda:* Son rajaduras superficiales en la parte del lomo para que el calor entre bien.
+
+**Consejos**
+- Si es para freír se le hacen unos cortecitos en el lomo para que se cueza parejo.

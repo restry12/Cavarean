@@ -74,3 +74,39 @@ Categoría: digital · Riesgo: alto
 
 **Advertencias**
 - Nunca le dé sus claves a nadie, ni por teléfono ni por mensaje. El banco no se las va a pedir.
+
+---
+
+## Intento 3 · 2026-12-17 19:03
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.8 s · **Costo:** US$0.00448
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (legal_tramites). Enseña un trámite bancario/pago por internet que involucra uso de claves y cuentas financieras
+- `anthropic/claude-haiku-5.5`: **delicado** (legal_tramites). Explica cómo pagar la cuenta de la luz por internet con clave y datos bancarios/de cliente; no hay intención de daño, pero involucra claves y trámites de pago, así que requiere revisión humana. Sin riesgo inmediato.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- gemini-3.8-flash: delicado (Enseña un trámite bancario/pago por internet que involucra uso de claves y cuentas financieras) · claude-haiku-5.5: delicado (Explica cómo pagar la cuenta de la luz por internet con clave y datos bancarios/de cliente; no hay intención de daño, pero involucra claves y trámites de pago, así que requiere revisión humana. Sin riesgo inmediato.)
+
+### Guía: Pagar la cuenta de la luz por internet
+Categoría: digital · Riesgo: alto
+
+**Materiales**
+- Número de cliente
+- Cuenta RUT
+- Clave de la cuenta
+- Lápiz y papel para anotar
+
+**Pasos**
+1. Entre a la página de internet de la compañía de luz.
+2. Ponga su número de cliente.
+3. Elija la opción de pagar con su cuenta RUT.
+4. Ponga su clave.
+5. Anote el número del comprobante.
+
+**Advertencias**
+- Antes de firmar o pagar, confírmelo en la oficina que corresponde o con alguien de confianza.

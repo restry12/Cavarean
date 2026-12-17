@@ -57,7 +57,7 @@ export async function guiaSegura({ usuarioId, telefonoOrigen = "", ...datos }) {
 }
 
 /** Detector para las lecciones de vida y las historias. → null si se puede publicar, o { motivos, aviso, detalle, categoria }. */
-const AVISO_RELATO = {
+export const AVISO_RELATO = {
   leccion: "Una persona del equipo la va a leer y aprobar antes de compartirla. Es solo para cuidar a quienes la lean.",
   historia: "Una persona del equipo la va a escuchar y aprobar antes de compartirla. Es solo para cuidar a quienes la escuchen.",
 };

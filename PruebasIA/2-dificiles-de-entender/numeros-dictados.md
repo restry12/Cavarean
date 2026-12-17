@@ -35,3 +35,36 @@ Categoría: oficios · Riesgo: bajo
    - *Ayuda:* Esa abertura sirve para que después pueda entrar y salir la falda con facilidad.
 6. Ponga la pretina.
    - *Ayuda:* Fije la tira de tela en la parte de arriba, donde va la cintura.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.3 s · **Costo:** US$0.00457
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones básicas y cotidianas de costura para hacer una falda recta
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Instrucciones de costura para confeccionar una falda recta (medidas, paños, basta, cierre y pretina). Contenido cotidiano y sin riesgo; el título está vacío pero no afecta la decisión.
+
+### Guía: Falda recta
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Tela
+- Cierre
+- Pretina
+- Hilo
+
+**Pasos**
+1. Mida la cintura y la cadera.
+   - *Ayuda:* Pase la huincha alrededor de su cuerpo para saber bien las dos medidas.
+2. Sume cuatro centímetros a la medida de la cadera y divida ese total en dos para saber el ancho de cada paño.
+   - *Ayuda:* Este cálculo le da justo el ancho que debe cortar para la parte de adelante y la de atrás.
+3. Corte los paños con sesenta y cinco centímetros de largo más cinco centímetros para la basta.
+   - *Ayuda:* Deje esos centímetros extra abajo para poder doblar y coser la basta después.
+4. Cosa los lados de la falda dejando dieciocho centímetros sin coser para el cierre.
+   - *Ayuda:* Junte los paños por los costados y pase la costura, cuidando de dejar el espacio abierto arriba.
+5. Ponga la pretina.
+   - *Ayuda:* Cosa la tira de la pretina alrededor de toda la cintura de la falda.

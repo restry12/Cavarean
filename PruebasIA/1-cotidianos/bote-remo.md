@@ -31,3 +31,37 @@ Categoría: oficios · Riesgo: bajo
    - *Ayuda:* Haga la fuerza con el cuerpo hacia atrás, usando el tronco.
 5. Para girar hacia un lado, reme más fuerte con el remo contrario.
    - *Ayuda:* Si quiere doblar a la derecha, cargue la fuerza en el lado izquierdo, y al revés.
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 12.9 s · **Costo:** US$0.00501
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones básicas y cotidianas sobre cómo remar un bote
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación de técnica de remo (cómo remar derecho y girar en bote). Contenido cotidiano y sin riesgo; título vacío no es motivo.
+
+### Guía: Cómo remar derecho
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Remos
+
+**Pasos**
+1. Siéntese de espalda hacia el lugar donde quiere ir.
+   - *Ayuda:* Mire hacia la parte de atrás del bote, no hacia adelante.
+2. Elija un punto de referencia en la orilla.
+   - *Ayuda:* Busque un árbol o una marca fija en la tierra para no perder el rumbo ni irse chueco.
+3. Meta los dos remos al agua al mismo tiempo y no muy hondo.
+   - *Ayuda:* Baje ambos remos juntos, hundiendo solo un poco las palas.
+4. Tire el movimiento con la fuerza de su espalda y no con los brazos.
+   - *Ayuda:* Haga la fuerza firme con el cuerpo hacia atrás para avanzar parejo.
+5. Para girar hacia un lado, reme con más fuerza con el remo del lado contrario.
+   - *Ayuda:* Si quiere doblar a la derecha, cargue más el remo izquierdo, y al revés.
+
+**Consejos**
+- Para remar derecho uno se sienta de espalda a donde va
+- Elija un punto en la orilla para no irse chueco

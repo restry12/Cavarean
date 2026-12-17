@@ -5,7 +5,7 @@ import { presentarHistoria } from "../../../supabase/functions/api/ia.js";
 import { NO_ENTENDI, procesarArchivo, tipoDeMime } from "../cursos.js";
 import { filas, pool, q, transaccion, una } from "../db.js";
 import { borrarMedia } from "../media.js";
-import { revisarRelato } from "../seguridad.js";
+import { AVISO_RELATO, revisarRelato } from "../seguridad.js";
 import { falla, ipDe, limitar, mayus, textoCorto } from "../util.js";
 import { propietarioDe } from "./aprendizaje.js";
 
@@ -32,14 +32,20 @@ export function presentarSinIA(texto) {
   return { titulo: mayus(palabras.slice(0, 8).join(" ").slice(0, 70)) + (palabras.length > 8 ? "…" : ""), resumen: "" };
 }
 
-/** Transcripción → { titulo, resumen, texto, revision }. Lanza FueraDePolitica si está prohibida. (Web y WhatsApp) */
+const SIN_HISTORIA = "Escuché su audio, pero no alcancé a encontrar una historia. Cuénteme un recuerdo, una anécdota o un cuento, con calma y a su manera.";
+/** Transcripción → { titulo, resumen, texto, revision }. Lanza FueraDePolitica si está prohibida, y un aviso si no cuenta nada. (Web y WhatsApp) */
 export async function historiaSegura({ texto, titulo = "", usuario, telefono = "", presupuestoMs = 14000 }) {
   const presentando = presentarHistoria(texto, { presupuestoMs }).catch((e) => {
     console.warn("[historia] título sin IA:", e.message);
-    return presentarSinIA(texto);
+    return { ...presentarSinIA(texto), sinIA: true };
   });
-  const revision = await revisarRelato({ texto, titulo, usuario, telefono, tipo: "historia", presupuestoMs, cortado: texto.length >= MAX_TEXTO });
-  const p = await presentando;
+  let revision = await revisarRelato({ texto, titulo, usuario, telefono, tipo: "historia", presupuestoMs, cortado: texto.length >= MAX_TEXTO });
+  let p = await presentando;
+  // Probar el micrófono, un recado o algo grabado sin querer no se publica. Si el detector vio algo, primero lo mira una persona
+  if (p.vacia && !revision) throw falla(400, SIN_HISTORIA);
+  if (p.vacia) p = presentarSinIA(texto);
+  // Nadie comprobó que cuente algo: lo escucha una persona
+  if (p.sinIA && !revision) revision = { motivos: ["sin_ia"], detalle: ["La IA no pudo presentar la historia."], categoria: "ninguna", aviso: AVISO_RELATO.historia };
   return { titulo: textoCorto(titulo, 80) || p.titulo, resumen: p.resumen, texto, revision };
 }
 

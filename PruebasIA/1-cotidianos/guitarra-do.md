@@ -32,3 +32,31 @@ Categoría: oficios · Riesgo: bajo
 
 **Advertencias**
 - La sexta cuerda no se toca.
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 13.7 s · **Costo:** US$0.00516
+
+### Detector
+- `openai/gpt-5.6-luna`: **normal** (ninguna). Explica cómo tocar el acorde de do mayor en guitarra, un contenido cotidiano y seguro.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación de un acorde de do mayor en guitarra, con posiciones de dedos en cuerdas y trastes. Contenido musical cotidiano, sin riesgo ni elementos prohibidos.
+
+### Guía: Acorde de do mayor en guitarra
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Una guitarra
+
+**Pasos**
+1. Ponga el dedo índice en la segunda cuerda, en el primer espacio del mástil.
+   - *Ayuda:* Cuente las cuerdas desde abajo hacia arriba y presione en el primer casillero con la punta del dedo.
+2. Ponga el dedo del medio en la cuarta cuerda, en el segundo espacio.
+   - *Ayuda:* Colóquelo dos cuerdas más arriba, en el siguiente casillero del brazo de la guitarra.
+3. Ponga el dedo anular en la quinta cuerda, en el tercer espacio.
+   - *Ayuda:* Este dedo va una cuerda más arriba y en el casillero que sigue, afirmando bien la cuerda.
+4. Toque las cuerdas cuidando de no hacer sonar la sexta cuerda.
+   - *Ayuda:* La sexta cuerda es la más gruesa de arriba; esa déjela sin tocar al rasguear.

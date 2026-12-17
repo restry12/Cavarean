@@ -5,14 +5,14 @@
 // Lo que escribió antes del audio, si sirve, queda como título.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import express from "express";
-import { clasificar } from "../../supabase/functions/api/agentes.js";
+import { MENSAJE_RIESGO_PERSONA, clasificar } from "../../supabase/functions/api/agentes.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
 import { borrarMedia, guardarMedia } from "./media.js";
 import { MAX_TEXTO, guardarHistoria, historiaSegura } from "./rutas/historias.js";
-import { FueraDePolitica, guiaSegura } from "./seguridad.js";
-import { dentroDelLimite, norm, primerNombre, textoCorto } from "./util.js";
+import { guiaSegura } from "./seguridad.js";
+import { ErrorAmable, dentroDelLimite, norm, primerNombre, textoCorto } from "./util.js";
 
 const ZAVU = "https://api.zavu.dev/v1";
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -104,6 +104,8 @@ async function crearGuiaWsp(p, antes) {
   const n = guia.pasos?.length || 0, pasos = `${n} ${n === 1 ? "paso" : "pasos"}`;
   const cambiar = " Si no estaba enseñando sino contando una historia, escríbame CAMBIAR.";
   if (g.estado !== "en revisión") return `✅ ¡Listo! Su guía "${guia.titulo}" quedó con ${pasos} en SABERES. Véala aquí: ${link("guia", guia.id)} 💛${cambiar}`;
+  // Alguien que puede estar en peligro: solo la ayuda, sin hablarle de guías
+  if (g.revision.aviso === MENSAJE_RIESGO_PERSONA) return g.revision.aviso;
   // Sin link: nadie la ve hasta que el equipo la apruebe
   return g.dudas.length
     ? `Recibí su guía "${guia.titulo}", pero tengo una duda 🤔 ${g.dudas[0]} Si quiere, mándemela otra vez explicándolo. Mientras tanto, una persona del equipo la va a revisar. 💛${cambiar}`
@@ -123,6 +125,7 @@ async function crearHistoriaWsp(p, antes) {
       media_url: p.media.url, segundos: p.segundos, origen: "whatsapp", telefono: p.tel,
     }, { estado, cliente: c });
   });
+  if (h.revision?.aviso === MENSAJE_RIESGO_PERSONA) return h.revision.aviso;
   const cambiar = " Si quería enseñar a hacer algo, escríbame CAMBIAR.";
   return estado === "publicada"
     ? `✅ ¡Gracias por contarla! Su historia "${fila.titulo}" ya se puede escuchar en SABERES: ${link("historia", fila.id)} 💛${cambiar}`
@@ -213,7 +216,7 @@ async function procesar(evento) {
       throw e;
     }
   } catch (e) {
-    if (e instanceof FueraDePolitica) return decir(e.message);
+    if (e instanceof ErrorAmable) return decir(e.message);
     console.error("[zavu] error con el mensaje:", e);
     return decir("Tuve un problema con su mensaje. ¿Lo intentamos de nuevo? 🙏");
   }

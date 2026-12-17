@@ -83,3 +83,43 @@ Categoría: oficios · Riesgo: bajo
 
 **Advertencias**
 - Corte con el cuchillo siempre para afuera, lejos de la mano.
+
+---
+
+## Intento 3 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.8 s · **Costo:** US$0.00524
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Talla de cuchara con herramientas manuales comunes y medidas básicas de precaución
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato de tallado de una cuchara de madera (raulí) con serrucho, cuchillo y gubia; técnica cotidiana y segura, sin contenido peligroso. Título vacío, pero no afecta la decisión.
+
+### Guía: Cómo tallar una cuchara de madera
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Un palo de raulí
+- Un serrucho
+- Un cuchillo
+- Una gubia
+- Lija
+- Aceite de linaza
+
+**Pasos**
+1. Dibuje la forma de la cuchara en el palo de raulí.
+   - *Ayuda:* Trace las líneas sobre la madera para guiarse bien por dónde va a cortar.
+2. Corte la forma con el serrucho.
+   - *Ayuda:* Corte con cuidado siguiendo el dibujo que hizo para sacar el trozo principal.
+3. Vaya sacando madera con el cuchillo, siempre hacia afuera y lejos de su mano.
+   - *Ayuda:* Mueva el filo en dirección contraria a su cuerpo para ir dándole la forma sin peligro.
+4. Haga el hueco de la cuchara con la gubia.
+   - *Ayuda:* Vaya ahuecando la parte honda con esta herramienta curva poco a poco.
+5. Lije la cuchara.
+   - *Ayuda:* Pase la lija por toda la madera hasta que no queden astillas y se sienta suave al tacto.
+6. Pase aceite de linaza por toda la cuchara.
+   - *Ayuda:* Aplique el aceite para proteger la madera y darle una buena terminación.
+
+**Advertencias**
+- Corte con el cuchillo siempre para afuera, lejos de la mano

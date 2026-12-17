@@ -38,3 +38,40 @@ Categoría: hogar · Riesgo: bajo
 - No la refriegue.
 - No la estruje.
 - No la cuelgue para secar.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 5.3 s · **Costo:** US$0.00432
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejo cotidiano y seguro para el lavado de prendas de lana
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Consejo cotidiano para lavar lana a mano (agua fría, jabón de glicerina, secado acostada). Sin elementos peligrosos ni intención de dañar; el título está vacío pero el contenido es claro.
+
+### Guía: Cómo lavar ropa de lana
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Prenda de lana
+- Agua fría
+- Jabón de glicerina
+- Una toalla
+
+**Pasos**
+1. Ponga la prenda de lana en agua fría con jabón de glicerina.
+   - *Ayuda:* Disuelva el jabón en el agua fría y sumerja la prenda con suavidad.
+2. Deje la lana reposar en el agua un ratito.
+   - *Ayuda:* Solo déjela sumergida sin moverla ni restregarla.
+3. Apriete la lana con una toalla para sacarle el agua.
+   - *Ayuda:* Envuelva la prenda con la toalla y presione despacito, sin retorcerla.
+4. Ponga a secar la lana acostada.
+   - *Ayuda:* Extiéndala sobre una superficie plana, sin colgarla para que no se deforme.
+
+**Advertencias**
+- No use agua caliente.
+- No refriegue la lana.
+- No estruje la lana.
+- No cuelgue la lana para secarla.
