@@ -1222,20 +1222,6 @@ function alMoverseElNavegador(e) {
   if (s.n > pasoNavegador) { pasoNavegador = s.n; return abrir(s.saberes, s.args || {}, { navegador: true }); }
 }
 
-// [data-ir-a]: baja a una parte de la pantalla. Si la pantalla aún está cargando,
-// vuelve a bajar cuando termina (si no, la página todavía es corta y no alcanza a bajar).
-let parteGuardada = null;
-function bajarAParte(id) {
-  parteGuardada = { id, cuando: Date.now() };
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-function irAParteGuardada() {
-  const p = parteGuardada;
-  parteGuardada = null;
-  const destino = p && Date.now() - p.cuando < 8000 && document.getElementById(p.id);
-  if (destino && visible(destino)) requestAnimationFrame(() => destino.scrollIntoView({ behavior: 'instant', block: 'start' }));
-}
-
 /* ---------- Sesión ---------- */
 function guardarSesion() {
   if (PARAMS.get('recorrido') === '1') return;   // el recorrido es de mentira: no deja sesión guardada
@@ -2683,20 +2669,17 @@ async function flujoMiHistoria(g) {
   const verbo = aUsted(fraseSueno(sueno));
   // El título se lo dice SABERES (en «usted»); la cita de abajo («Usted nos contó: …») queda con sus palabras
   $('#f1-titulo').innerHTML = sueno
-    ? `${verbo ? `Usted quería ${esc(verbo)}.` : `Usted soñaba con: ${esc(aUsted(sueno.toLowerCase()))}.`} <span style="color: #8E3717">Nunca es tarde.</span>`
-    : 'Su historia también enseña. <span style="color: #8E3717">Nunca es tarde.</span>';
+    ? `${verbo ? `Usted quería ${esc(verbo)}.` : `Usted soñaba con: ${esc(aUsted(sueno.toLowerCase()))}.`} <em>Nunca es tarde.</em>`
+    : 'Su historia también enseña. <em>Nunca es tarde.</em>';
   $('#f1-cita').innerHTML = sueno
     ? `Usted nos contó: <strong>«${esc(sueno)}.»</strong> ${mias.length ? 'Ya está enseñando. ' : ''}Este es su camino.`
     : 'Cada guía que enseña y cada historia que cuenta acompaña a alguien. Este es su camino.';
   $('#f1-ilus').innerHTML = ilustracion('pizarra', temaPizarra());
   $('#f1-logrados').querySelector('span').textContent = `${logrados} de 5 pasos logrados`;
-  $('#f1-avance').style.width = logrados ? ((logrados - 1) * 20 + (logrados < 5 ? 10 : 0)) + '%' : '0';
   $('#f1-hitos').innerHTML = hitos.map((h, i) => {
     const done = h.estado === 'done', next = h.estado === 'next';
-    const bg = done ? '#5B7B3A' : '#FFFFFF', fg = done ? '#FFFFFF' : next ? '#8E3717' : '#6B5A4C', bd = done ? '#5B7B3A' : next ? '#A9461F' : '#D9C3A5';
-    const pbg = done ? '#E6EEDC' : next ? '#F8E0CC' : '#F3EDE3', pfg = done ? '#2F451A' : next ? '#8E3717' : '#4A3B30';
-    return `<li class="hito"><span class="hito-circulo ${next ? 'pulse' : ''}" style="background: ${bg}; color: ${fg}; border: 4px solid ${bd}">${done ? icono('check', 44, 2.6) : i + 1}</span>
-      <span class="hito-texto">${h.t}</span><span class="pill" style="background: ${pbg}; color: ${pfg}">${done ? 'Logrado' : next ? 'Siguiente' : 'Pendiente'}</span></li>`;
+    return `<li class="hito ${done ? 'hecho' : next ? 'ahora' : ''}"><span class="paso-num">${done ? icono('check', 22, 2.6) : i + 1}</span>
+      <span class="hito-texto">${h.t}</span><span class="hito-estado">${done ? 'Logrado' : next ? 'Siguiente' : 'Pendiente'}</span></li>`;
   }).join('');
   // Si ya grabó una lección, no se le pide «grabar una lección» como si faltara
   $('#f1-sig-titulo').textContent = usuario.leccion ? 'Grabar otra lección de vida' : 'Grabar una lección de vida';
@@ -2709,16 +2692,16 @@ async function flujoMiHistoria(g) {
    ========================================================= */
 function pintarLeccion(l) {
   $('#f2-tarjeta').innerHTML = `
-    <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap">
-      ${avatar(usuario, 88)}
-      <div style="flex-grow: 1"><p style="font-weight: 700; color: #8E3717; font-size: .85em">Lección de vida de ${esc(usuario.nombre)}${usuario.edad ? ', ' + usuario.edad : ''}</p><h1 id="f2-titulo" tabindex="-1" style="font-size: 1.9em; line-height: 1.1">«${esc(l.titulo)}»</h1></div>
-      <div class="row" style="gap: 8px">${(l.etiquetas || []).map(t => `<span class="pill" style="background: #F6EBDA">${esc(t)}</span>`).join('')}</div>
+    <div class="leccion-quien">
+      ${avatar(usuario, 64)}
+      <div><p class="ceja">Lección de vida de ${esc(usuario.nombre)}${usuario.edad ? ', ' + usuario.edad : ''}</p><h1 class="t2" id="f2-titulo" tabindex="-1">«${esc(l.titulo)}»</h1></div>
+      <p class="chips">${(l.etiquetas || []).map(t => `<span>${esc(t)}</span>`).join('')}</p>
     </div>
-    <div class="g2" style="margin-top: 32px; gap: 20px">
-      <section class="bloque" style="background: #F8E0CC"><h2 style="color: #8E3717">1 · Situación</h2><p>${esc(l.situacion)}</p></section>
-      <section class="bloque" style="background: #E6EEDC"><h2 style="color: #2F451A">2 · Qué hice</h2><p>${esc(l.hice)}</p></section>
-      <section class="bloque" style="background: #FBEACB"><h2 style="color: #6B4A0E">3 · Qué aprendí</h2><p>${esc(l.aprendi)}</p></section>
-      <section class="bloque dark" style="background: #2B1D14; color: #FFF8EE"><h2 style="color: #E3A72F">4 · Mi consejo</h2><p style="font-weight: 700">${esc(l.consejo)}</p></section>
+    <div class="bloques">
+      <section class="bloque tono-cocina"><h2 class="ceja">1 · Situación</h2><p>${esc(l.situacion)}</p></section>
+      <section class="bloque tono-huerto"><h2 class="ceja">2 · Qué hice</h2><p>${esc(l.hice)}</p></section>
+      <section class="bloque tono-vida"><h2 class="ceja">3 · Qué aprendí</h2><p>${esc(l.aprendi)}</p></section>
+      <section class="bloque bloque-oscuro"><h2 class="ceja">4 · Mi consejo</h2><p>${esc(l.consejo)}</p></section>
     </div>`;
 }
 
@@ -2757,10 +2740,7 @@ async function flujoLeccion(g) {
     aviso = `${compartida?.error || 'No pude compartir su lección.'} Su lección no se perdió.`;
     await hablar(`${aviso} Toque «Intentar de nuevo».`);
   }
-  const listo = el(`<div class="card fade" style="width: 100%; padding: 28px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; background: #EEF3E6; border-color: #B9CBA0">
-      <span class="circulo-ok" style="width: 64px; height: 64px; box-shadow: none">${icono('check', 36)}</span>
-      <p style="flex-grow: 1; font-weight: 700; font-size: 1.1em">Listo. Su lección ya acompaña a quienes viven lo mismo.</p>
-    </div>`);
+  const listo = el(`<p class="borrador listo leccion-lista-ok">${icono('check', 22, 2.6)}Listo. Su lección ya acompaña a quienes viven lo mismo.</p>`);
   ponerControles(listo);
   await hablar('Listo. Su lección ya acompaña a quienes viven lo mismo.');
   const fin = await elegir([
@@ -2782,17 +2762,17 @@ function pintarCelular(gracias) {
   $('#mg-celular-titulo').textContent = `Lo que le llega ${aQuien(pn)} en su celular`;
   $('#mg-celular').setAttribute('aria-label', g1 ? `Celular con una notificación de WhatsApp: ${g1.nombre} aprendió su ${g1.guia} gracias a usted` : 'Celular sin notificaciones todavía');
   $('#mg-celular').innerHTML = `<div class="celular-bloqueo-pantalla">
-      <p style="font-size: 18px">${esc(fecha)}</p>
-      <p style="font-size: 76px; font-weight: 700; line-height: 1; margin-top: 6px">${hora}</p>
-      ${g1 ? `<div class="notif notificacion" style="margin-top: 36px">
-        <div style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span class="wa-ico">${icono('chat', 16)}</span><span style="font-weight: 700">WhatsApp</span><span style="margin-left: auto">ahora</span></div>
-        <p style="font-weight: 700; margin-top: 10px; font-size: 17px">SABERES</p>
-        <p style="margin-top: 4px; font-size: 18px; font-weight: 700; line-height: 1.25">${esc(g1.nombre)} aprendió su ${esc(g1.guia)} gracias a usted.</p>
-        <p style="margin-top: 8px; font-size: 16px">Le dejó un mensaje: «${esc(g1.mensaje)}»</p>
-      </div>` : `<div class="notificacion" style="margin-top: 36px; background: rgba(255,253,248,.88)"><p style="font-size: 16px">Cuando alguien aprenda de usted, le llegará un WhatsApp aquí.</p></div>`}
-      ${g2 ? `<div class="notif2 notificacion" style="margin-top: 12px; background: rgba(255,253,248,.88); box-shadow: none">
-        <div style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span class="wa-ico">${icono('chat', 16)}</span><span style="font-weight: 700">WhatsApp</span><span style="margin-left: auto">${esc(g2.cuando || '')}</span></div>
-        <p style="margin-top: 8px; font-size: 16px"><strong>SABERES:</strong> ${esc(g2.nombre)}${g2.edad ? ', ' + g2.edad : ''}, también le dio las gracias.</p>
+      <p class="cel-fecha">${esc(fecha)}</p>
+      <p class="cel-hora">${hora}</p>
+      ${g1 ? `<div class="notificacion">
+        <p class="notif-app"><span class="wa-ico">${icono('chat', 16)}</span><b>WhatsApp</b><span>ahora</span></p>
+        <p><b>SABERES</b></p>
+        <p><b>${esc(g1.nombre)} aprendió su ${esc(g1.guia)} gracias a usted.</b></p>
+        <p>Le dejó un mensaje: «${esc(g1.mensaje)}»</p>
+      </div>` : `<div class="notificacion suave"><p>Cuando alguien aprenda de usted, le llegará un WhatsApp aquí.</p></div>`}
+      ${g2 ? `<div class="notificacion suave">
+        <p class="notif-app"><span class="wa-ico">${icono('chat', 16)}</span><b>WhatsApp</b><span>${esc(g2.cuando || '')}</span></p>
+        <p><b>SABERES:</b> ${esc(g2.nombre)}${g2.edad ? ', ' + g2.edad : ''}, también le dio las gracias.</p>
       </div>` : ''}
     </div>`;
 }
@@ -2813,29 +2793,28 @@ async function flujoMisGuias(g) {
   const lista = $('#lista-mis-guias');
   lista.innerHTML = '';
   if (!mias.length) {
-    lista.append(el('<li class="card mi-guia"><p>Todavía no tiene guías. Lo que usted sabe le puede servir a mucha gente.</p></li>'));
-    lista.append(boton('Quiero enseñar', 'btn-p', () => abrir('ensenar'), 'board'));
+    lista.append(el('<li class="curso curso-vacio"><p class="curso-x">Todavía no tiene guías. Lo que usted sabe le puede servir a mucha gente.</p></li>'));
+    lista.append(boton('Quiero enseñar', 'btn-p btn-m', () => abrir('ensenar'), 'board'));
   }
   mias.forEach(guia => {
-    const c = cat(guia);
     const leccion = guia.categoria === 'historias';
     const fecha = guia.estado === 'en revisión' ? 'En revisión' : guia.publicada ? `Publicada el ${guia.publicada}` : 'Publicada hoy';
-    lista.append(el(`<li class="card mi-guia">
-        <span class="icono-caja" style="width: 64px; height: 64px; border-radius: 18px; background: ${c.bg}; color: ${c.fg}">${icono(iconoGuia(guia), 36)}</span>
-        <div style="flex-grow: 1; min-width: 200px"><p style="font-weight: 700; font-size: 1.1em">${esc(guia.titulo)}</p><p style="font-size: .85em">${esc(fecha)}</p></div>
-        <p class="mi-guia-num"><span style="font-size: 1.6em">${Number(guia.aprendieron) || 0}</span><br><span style="font-size: .85em">${Number(guia.aprendieron) === 1 ? (leccion ? 'persona la guardó' : 'persona aprendió') : (leccion ? 'personas la guardaron' : 'personas aprendieron')}</span></p>
-      </li>`));
+    const n = Number(guia.aprendieron) || 0;
+    const li = el(`<li class="curso curso-fila">
+        <div class="curso-arriba"><span class="curso-ico tono-${TONOS[guia.categoria] || 'cocina'}">${icono(iconoGuia(guia), 24)}</span>
+          <div><p class="curso-t">${esc(guia.titulo)}</p><p class="curso-x">${esc(fecha)} · <b>${n}</b> ${n === 1 ? (leccion ? 'persona la guardó' : 'persona aprendió') : (leccion ? 'personas la guardaron' : 'personas aprendieron')}</p></div></div>
+      </li>`);
     // Su guía, tal como la ven quienes aprenden
-    lista.lastElementChild.append(boton('Ver guía', 'btn-s btn-sm', () => abrir('guia-joven', { guia }), 'play'));
+    li.append(boton('Ver guía', 'btn-s btn-m', () => abrir('guia-joven', { guia }), 'play'));
+    lista.append(li);
   });
 
   const gracias = await traerGracias();
   vigente(g);
-  $('#mg-muro').innerHTML = gracias.length ? gracias.map(x => `<article class="card gracia">
-      <div style="display: flex; gap: 14px; align-items: center">${avatar(x, 60)}<p><strong>${esc(x.nombre)}${x.edad ? ', ' + x.edad : ''}</strong>${x.comuna ? ', de ' + esc(x.comuna) : ''}, aprendió su <strong>${esc(x.guia)}</strong> gracias a usted.</p></div>
-      <p class="gracia-msg">«${esc(x.mensaje)}»</p>
-      <p style="font-size: .85em; font-weight: 700; color: #8E3717">${esc(x.cuando)}</p>
-    </article>`).join('') : '<p class="card gracia" style="grid-column: 1 / -1">Cuando alguien aprenda de usted, sus gracias aparecerán aquí.</p>';
+  $('#mg-muro').innerHTML = gracias.length ? gracias.map(x => `<article class="curso gracia">
+      <div class="curso-arriba">${avatar(x, 48)}<p class="curso-x"><b>${esc(x.nombre)}${x.edad ? ', ' + x.edad : ''}</b>${x.comuna ? ', de ' + esc(x.comuna) : ''}, aprendió su <b>${esc(x.guia)}</b> · ${esc(x.cuando)}</p></div>
+      <p class="gracias-cita">«${esc(x.mensaje)}»</p>
+    </article>`).join('') : '<p class="curso curso-vacio curso-x">Cuando alguien aprenda de usted, sus gracias aparecerán aquí.</p>';
   $('#mg-escuchar').onclick = () => hablar(gracias.length ? textoGracias(gracias) : 'Todavía no hay gracias. Cuando alguien aprenda de usted, le avisaremos.', { forzar: true }).catch(() => {});
   pintarCelular(gracias);
 
@@ -2856,44 +2835,42 @@ async function flujoMisCursos(g) {
   const porId = new Map(guias.map(x => [x.id, x]));
   const mias = guias.filter(esMia);
   const nC = certificados.length, nS = mias.length;
-  $('#mc-n-completados').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
-  $('#mc-t-completados').textContent = nC === 1 ? 'curso completado' : 'cursos completados';
-  $('#mc-n-subidos').innerHTML = `<span data-contar="${nS}">${nS}</span>`;
-  $('#mc-t-subidos').textContent = 'Mis guías y gracias';
-  $('#mc-n-cert').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
-  $('#mc-t-cert').textContent = nC === 1 ? 'certificado' : 'certificados';
-  window.EFECTOS?.observar($('#mis-cursos'));
+  const aprendieron = mias.reduce((t, x) => t + (Number(x.aprendieron) || 0), 0);
+  $('#mc-n-completados').textContent = nC;
+  $('#mc-n-subidos').textContent = nS === 1 ? '1 guía' : `${nS} guías`;
+  $('#mc-n-cert').textContent = nC;
 
-  const fila = (guia, titulo, meta, extra = '') => {
-    const c = guia ? cat(guia) : { bg: '#F6EBDA', fg: '#2B1D14' };
-    return el(`<li class="card mc-item">
-        <span class="icono-caja mc-item-ico" style="background: ${c.bg}; color: ${c.fg}">${icono(guia ? iconoGuia(guia) : 'book', 36)}</span>
-        <div class="mc-item-texto"><p class="mc-item-titulo">${esc(titulo)}</p><p class="mc-item-meta">${meta}</p></div>
-        ${extra}
-        <div class="mc-item-acciones"></div>
-      </li>`);
-  };
-
+  // Lo que aprendió: cada curso con «Repasar» y su certificado
   const listaC = $('#mc-lista-completados');
   listaC.innerHTML = '';
-  if (!nC) {
-    listaC.append(el('<li class="card mc-vacio"><p>Todavía no completa ningún curso. Cuando termine uno, aparece aquí con su certificado.</p></li>'));
-    listaC.lastElementChild.append(boton('Elegir algo para aprender', 'btn-p btn-md', () => abrir('aprender'), 'book'));
-  }
+  if (!nC) listaC.append(el('<li class="curso curso-vacio"><p class="curso-x">Todavía no completa ningún curso. Cuando termine uno, aparece aquí con su certificado.</p></li>'));
   certificados.forEach(cert => {
     const guia = porId.get(cert.guiaId);
     const fecha = window.SABERES_CERTIFICADOS?.fechaLarga(cert.emitidoEn) || '';
-    const li = fila(guia, cert.cursoTitulo || guia?.titulo || 'Curso',
-      `Enseñado por <strong>${esc(cert.autor || guia?.autor || '')}</strong>${fecha ? ` · Completado el ${esc(fecha)}` : ''}`,
-      '<span class="pill mc-estado" style="background: #E6EEDC; color: #2F451A">' + icono('check', 18) + 'Completado</span>');
-    const acc = li.querySelector('.mc-item-acciones');
+    const li = el(`<li class="curso">
+        <div class="curso-arriba"><span class="curso-ico tono-huerto">${icono('check', 24, 2.6)}</span>
+          <div><p class="curso-t">${esc(cert.cursoTitulo || guia?.titulo || 'Curso')}</p><p class="curso-x">${fecha ? `Terminado el ${esc(fecha)}` : `Enseñado por ${esc(cert.autor || guia?.autor || '')}`}</p></div></div>
+        <div class="curso-botones"></div>
+      </li>`);
+    const acc = li.querySelector('.curso-botones');
     // Una guía propia se ve como la ven otros (nadie se certifica con su propia guía)
-    if (guia) acc.append(boton('Repasar', 'btn-s btn-sm', () => abrir(esMia(guia) ? 'guia-joven' : 'guia', { guia }), 'repeat'));
-    acc.append(boton('Certificado', 'btn-p btn-sm', () => descargarCertificado(cert), 'download'));
+    if (guia) acc.append(boton('Repasar', 'btn-s btn-m', () => abrir(esMia(guia) ? 'guia-joven' : 'guia', { guia }), 'repeat'));
+    acc.append(boton('Certificado', 'btn-s btn-m', () => descargarCertificado(cert), 'download'));
     listaC.append(li);
   });
 
-  irAParteGuardada();
+  // Lo que enseñó: el resumen (la lista completa está en «Mis guías y gracias»)
+  $('#mc-enseno').innerHTML = nS
+    ? `<p class="mc-cifra"><b>${aprendieron}</b> ${aprendieron === 1 ? 'persona aprendió' : 'personas aprendieron'} con sus guías</p>
+       <p class="chips">${mias.slice(0, 4).map(x => `<span>${esc(x.titulo)}</span>`).join('')}</p>`
+    : '<p class="curso-x">Todavía no enseña ninguna guía. Lo que usted sabe le puede servir a mucha gente.</p>';
+
+  // Sus certificados: el último, como se ve en papel
+  const ultimo = certificados[certificados.length - 1];
+  if (ultimo) pintarCertificadoEntregado($('#mc-cert-ultimo'), ultimo);
+  else $('#mc-cert-ultimo').innerHTML = '<span class="cert-vacio-ico" aria-hidden="true">' + icono('award', 48) + '</span><p class="curso-x">Cada curso que termine le da un certificado con su nombre.</p>';
+  $('#mc-cert-ultimo .cert-bajar')?.remove();
+
   const dicho = nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}.` : 'Todavía no completa cursos.';
   await hablar(dicho + (nC ? ' Puede repasar un curso o ver sus certificados.' : ' Cuando termine uno, aparece aquí con su certificado.') + ' Lo que enseñó está en «Mis guías y gracias».');
 }
@@ -3485,12 +3462,10 @@ function init() {
   // esté escuchando ese campo, antes se recargaba todo y se perdía lo avanzado.
   document.addEventListener('submit', (e) => e.preventDefault(), true);
 
-  // Navegación por data-ir (otra pantalla), data-ir-a (bajar a una parte de la misma) y data-accion
+  // Navegación por data-ir (otra pantalla) y data-accion
   document.addEventListener('click', (e) => {
     const ir = e.target.closest('[data-ir]');
     if (ir) { e.preventDefault(); return abrir(ir.dataset.ir); }
-    const irAParte = e.target.closest('[data-ir-a]');
-    if (irAParte) { e.preventDefault(); return bajarAParte(irAParte.dataset.irA); }
     const acc = e.target.closest('[data-accion]');
     if (acc && acc.dataset.accion === 'registro') return quieroEmpezar();
     if (acc && acc.dataset.accion === 'entrar') return abrir('entrar');

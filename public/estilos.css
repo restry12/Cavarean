@@ -803,6 +803,7 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
 .bloques { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .bloque { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px; border-radius: 28px; font-size: .85em; }
 .bloque-oscuro { background: var(--tinta); color: #FFF8EE; font-weight: 700; }
+.bloque-oscuro .ceja { color: #F5C86A; }
 .j2-autor { display: flex; flex-direction: column; gap: 14px; padding: 24px; position: sticky; top: calc(var(--barra) + 8px); }
 .j2-quien { display: flex; align-items: center; gap: 14px; }
 .j2-nombre { font-weight: 700; }
@@ -899,6 +900,149 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
   .sb .filtros button { flex: none; }
 }
 
+/* ---------- Mis cursos y Mis guías: tres columnas en una pantalla ---------- */
+.mc-cabeza { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.mc-cabeza > div { display: flex; flex-direction: column; gap: 12px; }
+.mc-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 360px; gap: 16px; min-height: 0; }
+.mc-col { display: flex; flex-direction: column; gap: 16px; padding: 28px; min-width: 0; }
+.mc-col h2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mc-num { font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: .06em; color: var(--tinta-2); }
+.mc-lista { display: flex; flex-direction: column; gap: 10px; }
+.curso { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 24px; background: var(--papel); box-shadow: 0 1px 2px rgba(43, 29, 20, .06), 0 16px 32px -28px rgba(43, 29, 20, .5); }
+.curso-vacio { box-shadow: none; background: rgba(255, 255, 255, .55); }
+.curso-arriba { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.curso-arriba .retrato, .curso-arriba .iniciales { width: 48px; height: 48px; flex: none; }
+.curso-ico { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
+.curso-t { font-weight: 700; font-size: .85em; line-height: 1.2; }
+.curso-x { font-size: .7em; color: var(--tinta-2); line-height: 1.35; }
+.curso-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.sb .curso-fila .btn { align-self: flex-start; }
+.gracias-cita { padding: 12px 16px; border-radius: 18px; background: #FFF6EA; font-size: .75em; line-height: 1.4; }
+.mc-col .pildora { margin-top: auto; align-self: flex-start; }
+.mc-col-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sb .mc-col-cabeza .pildora { margin: 0; }
+/* Con A++ la ilustración se achica para que el camino quepa */
+@media (min-width: 761px) {
+  [data-letra="2"] .historia-cabeza { grid-template-columns: minmax(0, 1fr) 260px; }
+  [data-letra="2"] .historia .camino { gap: 12px; padding: 20px 24px; }
+  [data-letra="2"] .historia .hito { padding: 12px; }
+  [data-letra="2"] .historia .siguiente-paso .chico { display: none; }
+}
+.mc-cifra { font-size: .85em; }
+.mc-cifra b { display: block; font-size: 2.4em; font-weight: 400; line-height: 1; letter-spacing: -.02em; }
+.mc-enseno { display: flex; flex-direction: column; gap: 16px; }
+.mc-cert { background: radial-gradient(60% 50% at 70% 20%, rgba(246, 201, 166, .6), rgba(246, 201, 166, 0) 70%), var(--crema-2); }
+.mc-cert-ultimo { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.mc-cert .certificado { width: 100%; rotate: -3deg; margin: 8px 0; }
+.mc-cert .cert-nombre { font-size: 26px; }
+.mc-cert .cert-curso { font-size: 18px; }
+.sb .mc-cert .mc-cifra-cert { margin-top: auto; width: 100%; }
+.pill-oro { display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 24px 0 16px; border-radius: 999px; background: #F5C86A; font-weight: 700; font-size: .8em; }
+/* Mis guías: el celular de Rosa al costado */
+.mg-aside { display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 0; }
+.celular-bloqueo { width: 300px; flex: 1; max-height: 600px; min-height: 420px; padding: 12px; border-radius: 48px; background: var(--tinta); box-shadow: 0 40px 70px -40px rgba(43, 29, 20, .7); }
+.celular-bloqueo-pantalla { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 14px; border-radius: 38px; background: linear-gradient(180deg, #5B4434, #2E2018); color: #FFF8EE; overflow: hidden; text-align: center; }
+.cel-fecha { font-size: 16px; }
+.cel-hora { font-size: 64px; font-weight: 400; line-height: 1; letter-spacing: -.03em; margin-bottom: 16px; }
+.notificacion { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 22px; background: #FFFDF8; color: var(--tinta); text-align: left; font-size: 15px; line-height: 1.35; }
+.notificacion.suave { background: rgba(255, 253, 248, .85); }
+.notif-app { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.notif-app span:last-child { margin-left: auto; }
+
+/* ---------- Mi sueño: el camino en 5 pasos ---------- */
+.historia-cabeza { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 40px; align-items: center; }
+.historia-texto { display: flex; flex-direction: column; gap: 16px; }
+.historia-texto em { font-style: normal; color: var(--terracota-osc); }
+.historia-texto blockquote { padding: 16px 24px; border-radius: 24px; background: var(--papel); box-shadow: var(--sombra-suave); }
+.historia-ilus { max-height: 260px; display: flex; justify-content: center; }
+.historia-ilus svg { width: 100%; height: auto; max-height: 260px; }
+.camino { display: flex; flex-direction: column; gap: 20px; padding: 28px; }
+.camino-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.camino .pill-oro { min-height: 48px; }
+.hitos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.hito { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; border-radius: 24px; background: var(--papel); }
+.hito.hecho { background: #E7EFE0; }
+.hito.hecho .paso-num { background: var(--salvia); color: #FFFFFF; box-shadow: none; }
+.hito.ahora { box-shadow: inset 0 0 0 2px var(--terracota); }
+.hito.ahora .paso-num { background: var(--terracota); color: #FFFFFF; box-shadow: none; }
+.hito-texto { font-weight: 700; font-size: .75em; line-height: 1.25; }
+.hito-estado { margin-top: auto; font-family: var(--mono); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--tinta-2); }
+.siguiente-paso { display: flex; align-items: center; gap: 20px; padding: 16px 16px 16px 20px; border-radius: 28px; background: #FFFFFF; }
+.siguiente-paso > div { flex: 1; min-width: 0; }
+.siguiente-t { font-weight: 700; }
+.sb .siguiente-paso .flecha-circ { width: 56px; height: 56px; background: var(--terracota); }
+
+/* ---------- Lección de vida ---------- */
+.leccion-partes { display: flex; flex-direction: column; gap: 14px; padding: 28px; align-self: center; }
+.leccion-partes ol { display: flex; flex-direction: column; gap: 10px; }
+.leccion-partes li { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 22px; font-weight: 700; font-size: .85em; }
+.leccion-partes .bloque-oscuro .paso-num { background: rgba(255, 255, 255, .15); color: #FFF8EE; box-shadow: none; }
+.leccion-lista { gap: 16px; }
+.leccion-tarjeta { display: flex; flex-direction: column; gap: 20px; padding: 28px; }
+.leccion-quien { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.leccion-quien > div { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 6px; }
+.leccion-quien .retrato, .leccion-quien .iniciales { width: 64px; height: 64px; }
+.leccion-lista-ok { display: inline-flex; gap: 8px; }
+
+@media (max-width: 1100px) {
+  .mc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mc-cert, .mg-aside { grid-column: 1 / -1; }
+  .historia-cabeza { grid-template-columns: minmax(0, 1fr) 260px; }
+  .hitos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .mc-cabeza { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .mc-cabeza .lead { display: none; }
+  .mc-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .mc-col { padding: 14px; gap: 10px; border-radius: 24px; }
+  .mc-col h2 { font-size: .95em; }
+  .mc-lista { gap: 8px; }
+  .curso { padding: 12px 14px; gap: 8px; border-radius: 18px; }
+  .curso-ico, .curso-arriba .retrato, .curso-arriba .iniciales { width: 40px; height: 40px; }
+  .curso-t { font-size: 17px; }
+  .curso-x { font-size: 14px; }
+  .sb .curso .btn { min-height: 48px; padding: 0 14px; font-size: 16px; }
+  .sb .curso-fila .btn { align-self: stretch; }
+  .mc-col > .pildora { display: none; }
+  [data-letra="2"] .historia-texto blockquote { display: none; }
+  .mc-cifra b { display: inline; font-size: 1.4em; }
+  .mc-enseno .chips { display: none; }
+  .mc-cert { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .mc-cert h2 { flex: 1 1 100%; }
+  .mc-cert-ultimo { display: none; }
+  .pill-oro { min-height: 44px; font-size: 15px; }
+  .celular-bloqueo { width: 260px; min-height: 360px; flex: none; }
+  .historia-cabeza { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .historia-ilus { display: none; }
+  .historia-texto { gap: 10px; }
+  .historia-texto blockquote { padding: 12px 16px; font-size: .8em; }
+  .camino-cabeza { flex-wrap: nowrap; }
+  .camino .pill-oro { min-height: 40px; padding: 0 14px 0 10px; font-size: 14px; }
+  .camino { padding: 14px; gap: 12px; border-radius: 24px; }
+  .hitos { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .hito { flex-direction: row; align-items: center; padding: 8px 12px; border-radius: 18px; }
+  .hito .paso-num { width: 32px; height: 32px; font-size: 15px; }
+  .hito-texto { flex: 1; font-size: 16px; }
+  .hito-estado { margin: 0; font-size: 11px; }
+  .siguiente-paso { flex-wrap: wrap; padding: 12px; gap: 10px; }
+  .sb .siguiente-paso .flecha-circ { display: none; }
+  .siguiente-paso .chico { display: none; }
+  .sb .siguiente-paso .btn { width: 100%; }
+  .leccion-partes { padding: 12px; gap: 8px; border-radius: 22px; }
+  .leccion-partes .ceja { display: none; }
+  .leccion-partes ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .leccion-partes li { padding: 8px 10px; gap: 8px; font-size: 15px; border-radius: 16px; }
+  .leccion-partes .paso-num { width: 28px; height: 28px; font-size: 14px; }
+  .leccion-tarjeta { padding: 16px; gap: 12px; border-radius: 24px; }
+  .leccion-quien > div { min-width: 0; }
+  .leccion-quien .chips { display: none; }
+  .leccion-tarjeta .bloques { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .leccion-tarjeta .bloque { padding: 12px 14px; border-radius: 20px; font-size: 15px; }
+  .leccion-tarjeta .bloque .ceja { font-size: 11px; }
+  .leccion-lista .lead { font-size: 16px; }
+  .sb .leccion-lista .controles .btn { white-space: normal; line-height: 1.2; }
+}
+
 /* ---------- Formularios cortos junto a los botones ---------- */.escribir { display: flex; flex-direction: column; gap: 12px; width: 100%; }
 .escribir-chico { font-size: .85em; margin-top: 4px; }
 .escribir-chico .field { min-height: 60px; font-size: 1em; padding: 10px 18px; border-width: 2px; }
@@ -928,16 +1072,9 @@ div.dice { display: flex; gap: 20px; align-items: flex-start; }
 /* Todas las pantallas usan el mismo ancho, centrado (el mismo del logo y el menú):
    así el contenido queda centrado y con los mismos márgenes en todas */
 .focus { width: 100%; max-width: 1200px; margin: 0 auto; padding-left: 40px; padding-right: 40px; }
-.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: start; }
-.side { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
-.side-g { grid-template-columns: minmax(0, 1fr) 400px; }
 .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.g5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
 .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
-.pantalla-col { display: flex; flex-direction: column; gap: 32px; padding-top: 28px; padding-bottom: 72px; }
-.titulo-con-accion { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; }
-#guia .titulo-con-accion { margin-bottom: 0; }
 .controles { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; scroll-margin-bottom: 150px; }
 .controles:empty { display: none; }
 
@@ -945,13 +1082,10 @@ div.dice { display: flex; gap: 20px; align-items: flex-start; }
 .sb .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 999px; border: 2px solid #D9C3A5; background: #FFFFFF; font-weight: 700; transition: 300ms; cursor: pointer; color: #2B1D14; font-family: inherit; }
 .sb .chip:hover { border-color: #2B1D14; }
 .sb .chip.on { background: #2B1D14; color: #FFF8EE; border-color: #2B1D14; }
-.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .8em; line-height: 1.2; }
-.pill-oro { display: inline-flex; align-items: center; gap: 12px; background: #E3A72F; color: #2B1D14; padding: 12px 24px 12px 16px; border-radius: 999px; font-weight: 700; }
 .field { display: block; width: 100%; font: inherit; font-size: 1em; color: #2B1D14; background: #FFFFFF; border: 3px solid #2B1D14; border-radius: 16px; padding: 16px 22px; min-height: 72px; }
 textarea.field { resize: vertical; line-height: 1.4; }
 .puntos { display: flex; gap: 8px; margin-top: 12px; }
 .puntos span { flex-grow: 1; height: 12px; border-radius: 6px; background: #EADBC6; transition: background-color 300ms; }
-.circulo-ok { border-radius: 50%; background: #3F5A24; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 12px #E6EEDC; flex: none; }
 .aviso-error-caja { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding-top: 24px; padding-bottom: 32px; }
 
 /* Retrato y avatar con iniciales */
@@ -963,9 +1097,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
 .fade { animation: fade 300ms ease both; }
 @keyframes fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(860px) rotate(560deg); opacity: 0; } }
-.notif { animation: notif 700ms 700ms cubic-bezier(.2, .9, .25, 1.1) both; }
-.notif2 { animation: notif 700ms 1500ms cubic-bezier(.2, .9, .25, 1.1) both; }
-@keyframes notif { from { opacity: 0; transform: translateY(-36px) scale(.96); } to { opacity: 1; transform: none; } }
 .pulse { position: relative; }
 .pulse::after { content: ""; position: absolute; inset: -7px; border-radius: inherit; border: 4px solid #E3A72F; animation: pulse 1.6s ease-out infinite; pointer-events: none; }
 @keyframes pulse { 0% { opacity: 1; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.22); } }
@@ -996,27 +1127,10 @@ textarea.field { resize: vertical; line-height: 1.4; }
 
 
 /* ---------- F1 · Mi historia ---------- */
-.camino { position: relative; margin-top: 44px; }
-.camino-linea { position: absolute; left: 10%; right: 10%; top: 40px; height: 10px; background: #F3E5D0; border-radius: 6px; }
-.camino-avance { right: auto; width: 0; background: #5B7B3A; }
-.hito { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
-.hito-circulo { width: 90px; height: 90px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.3em; font-weight: 700; }
-.hito-texto { font-weight: 700; line-height: 1.2; font-size: .95em; }
-.siguiente-paso { margin-top: 48px; padding: 32px; display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
 
 /* ---------- F2 · Lección ---------- */
 
 /* ---------- G · Mis guías y gracias ---------- */
-.mi-guia { padding: 20px 24px; display: flex; gap: 20px; align-items: center; }
-.mi-guia > div { min-width: 0 !important; }
-.mi-guia-num { font-weight: 700; color: #3F5A24; text-align: right; flex: none; line-height: 1.15; }
-.mi-guia-num span:last-child { font-size: .7em !important; }
-.gracia { padding: 24px; display: flex; flex-direction: column; gap: 14px; font-size: .9em; }
-.gracia-msg { background: #FFF8EE; border-radius: 14px; padding: 14px 18px; }
-.aside-celular { position: sticky; top: 200px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-.celular-bloqueo { width: 340px; height: 680px; border-radius: 52px; background: #2B1D14; padding: 14px; box-shadow: 0 40px 70px -30px rgba(43, 29, 20, .7); }
-.celular-bloqueo-pantalla { width: 100%; height: 100%; border-radius: 40px; background: #3D2A1E; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 64px 16px 20px; color: #FFF8EE; font-size: 16px; line-height: 1.3; }
-.notificacion { width: 100%; background: #FFFDF8; color: #2B1D14; border-radius: 22px; padding: 16px 18px; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .5); }
 .wa-ico { width: 24px; height: 24px; border-radius: 7px; background: #1F6E42; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 
 /* Vista Aprender (cualquier persona): un poco más chica, pero A+ y A++ también la agrandan */
@@ -1058,8 +1172,7 @@ textarea.field { resize: vertical; line-height: 1.4; }
 
 /* ---------- Pantallas medianas y celular ---------- */
 @media (max-width: 1100px) {
-  .two, .side, .side-g, .side-j2, .jside { grid-template-columns: minmax(0, 1fr); }
-    .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wrap, .focus { padding-left: 28px; padding-right: 28px; }
 }
 @media (max-width: 760px) {
@@ -1074,10 +1187,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
   /* …salvo el botón «Enviar» junto a un campo: a todo el ancho dejaba el campo de 1 cm */
   /* Tarjeta de la guía creada: menos margen interno para que los pasos no queden en una columna angosta */
   /* Mis guías: el título y la fecha quedaban en una columna de 3 palabras; el contador baja a su propia línea */
-  .mi-guia { flex-wrap: wrap; padding: 18px; gap: 14px; }
-  .mi-guia > div { flex: 1 1 0 !important; }
-  .mi-guia-num { flex: 1 1 100%; text-align: left; display: flex; align-items: baseline; gap: 8px; }
-  .mi-guia-num br { display: none; }
   /* Con letra A++ una palabra larga («certificados») era más ancha que la pantalla: se corta en sílabas */
   .sb h1, .sb h2 { overflow-wrap: break-word; hyphens: manual; }
   /* Aviso «¡Nuevo curso!»: a lo ancho (centrado con translate quedaba de 195 px) */
@@ -1088,8 +1197,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
   .wrap { padding-left: 16px; padding-right: 16px; }
   .focus { padding-left: 16px; padding-right: 16px; }
   .sb { --base: 20px; }
-  .camino-linea { display: none; }
-    .celular-bloqueo { transform: scale(.85); transform-origin: top center; }
     .certificado-mini { padding-left: 58px; padding-right: 22px; }
   .certificado-mini-franja { width: 36px; }
   .certificado-mini-marca span, .certificado-mini-autor { display: none; }
@@ -1106,8 +1213,7 @@ textarea.field { resize: vertical; line-height: 1.4; }
 /* Pantallas bajas (laptops): que todo quepa sin hacer scroll, con la misma letra grande.
    Solo se achican espacios, el micrófono y las barras; el texto base no cambia. */
 @media (min-width: 761px) and (max-height: 1100px) {
-      .pantalla-col { gap: 16px; padding-top: 14px; padding-bottom: 24px; }
-  .bubble { padding: 14px 22px; }
+        .bubble { padding: 14px 22px; }
   .bubble h1, .bubble .e1-titulo { font-size: 1.3em; line-height: 1.1; }
   .dice > .speaker, .dice > .speaker-boton { width: 56px; height: 56px; }
                 .escribir { gap: 6px; }
@@ -1134,25 +1240,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
 /* =========================================================
    Mis cursos: completados y subidos
    ========================================================= */
-.mc-caja { padding-top: 28px; padding-bottom: 96px; display: flex; flex-direction: column; gap: 44px; }
-.sb .mc-cifra { display: flex; align-items: center; gap: 22px; padding: 26px 28px; text-align: left; transition: transform 250ms, box-shadow 250ms, border-color 250ms; border: 2px solid #EFDFC8; }
-.sb .mc-cifra:hover { transform: translateY(-3px); border-color: #A9461F; }
-.mc-cifra .icono-caja { width: 72px; height: 72px; border-radius: 20px; }
-.mc-cifra strong { display: block; font-size: 2.1em; line-height: 1; }
-.mc-cifra strong + span { font-weight: 700; color: #5A4636; }
-.mc-lista { display: flex; flex-direction: column; gap: 14px; }
-.mc-item { display: flex; align-items: center; flex-wrap: wrap; gap: 18px 22px; padding: 20px 24px; }
-.mc-item .mc-item-ico { width: 68px; height: 68px; border-radius: 18px; }
-.mc-item-texto { flex: 1 1 260px; min-width: 0; }
-.mc-item-titulo { font-weight: 700; font-size: 1.05em; line-height: 1.2; }
-.mc-item-meta { font-size: .78em; color: #5A4636; margin-top: 4px; }
-.mc-estado { font-size: .65em; }
-.mc-item-acciones { display: flex; gap: 10px; flex-wrap: wrap; }
-.mc-vacio { padding: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
-@media (max-width: 760px) {
-  .mc-item-acciones { flex: 1 1 100%; }
-  .sb .mc-item-acciones .btn { flex: 1 1 0; width: auto; }
-}
 
 /* =========================================================
    Botón «píldora»: reemplaza los enlaces subrayados (btn-ghost)
@@ -1239,10 +1326,6 @@ html[data-intro="vista"] .intro { display: none; }
 .aviso-letras[hidden] { display: none; }
 
 /* Mis cursos: los certificados como tarjeta grande y destacada */
-.sb .mc-cifra-cert { background: linear-gradient(135deg, #FFF6E0 0%, #FCE7B8 100%); border-color: #E3B866; }
-.sb .mc-cifra-cert:hover { border-color: #B8860B; }
-.mc-cifra-ver { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: .75em; font-weight: 700; color: #8E3717; }
-.mc-cifra .mc-cifra-ver { color: #8E3717; }
 
 /* Botón «Quitar» de una guía: área de toque de 44 px (accesibilidad) */
 

@@ -643,7 +643,6 @@ grupo('Inicio con sesión', async (p) => {
     () => siVe(p, '.nav-landing [data-accion="entrar"]')));
 });
 
-const BAJO_A_COMPLETADOS = `scrollY > 0 && (document.getElementById('mc-completados').getBoundingClientRect().top < 300 || Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2)`;
 grupo('Aprender con sesión', async (p) => {
   await portada(p);
   await entrarComoRosa(p);
@@ -677,17 +676,17 @@ grupo('Aprender con sesión', async (p) => {
   await check('14 · Aprender tiene «Explorar guías» y lleva a Explorar con la barra de la app', () => pasos(
     () => clic(p, '.nav-app [data-ir="aprender"]'), () => en(p, 'aprender'),
     () => clic(p, '#aprender [data-ir="jovenes"]'), () => en(p, 'jovenes'), () => barra(p, 'app'), () => siVe(p, '#fila-volver')));
-  await check('30 · Los atajos de Mis cursos funcionan aunque aún esté cargando', async () => {
+  await check('30 · Mis cursos cabe en una pantalla: lo que aprendió, lo que enseñó y sus certificados a la vista', async () => {
     await p.v(`MOCK.sinDemora(false)`);
-    await p.v(`void abrir('mis-cursos'); __t.clic('[data-ir-a="mc-completados"]'); true`);
+    await p.v(`void abrir('mis-cursos'); true`);
     await sleep(1200);
     await p.v(`MOCK.sinDemora(true)`);
-    // Bajó hasta la sección, o hasta el final si la página es corta
-    return (await p.hasta(BAJO_A_COMPLETADOS, 2500)) ? true : falla('que baje a «Cursos que completó»', `quedó a ${await p.v(`Math.round(document.getElementById('mc-completados').getBoundingClientRect().top)`)} px, scrollY ${await p.v('scrollY')}`);
+    if (!await p.hasta(`__t.P() === 'mis-cursos' && document.querySelectorAll('#mc-lista-completados li').length > 0`, 4000)) return 'no cargó la lista';
+    const fuera = await p.v(`[...document.querySelectorAll('#mis-cursos .mc-col')].filter(c => c.getBoundingClientRect().top > innerHeight - 60).length`);
+    return fuera ? falla('las tres columnas a la vista', `${fuera} quedan bajo el borde`) : true;
   });
-  await check('29 · Mis cursos: atajos, certificados y enlace a «Mis guías y gracias»', () => pasos(
+  await check('29 · Mis cursos: certificados y enlace a «Mis guías y gracias»', () => pasos(
     () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
-    async () => { await p.v(`scrollTo(0,0); __t.clic('[data-ir-a="mc-completados"]')`); return (await p.hasta(BAJO_A_COMPLETADOS, 2500)) ? true : 'el atajo no bajó'; },
     () => clic(p, '#mis-cursos .mc-cifra-cert'), () => en(p, 'certificados'),
     () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
     () => clic(p, '#mis-cursos [data-ir="mis-guias"]'), () => en(p, 'mis-guias')));

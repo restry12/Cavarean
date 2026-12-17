@@ -544,82 +544,89 @@
     </section>
 
     <!-- ═════════ F1 · MI HISTORIA ═════════ -->
-    <section id="mi-historia" class="pantalla fade" hidden>
-      <section style="background: #F8E0CC; margin-top: 24px">
-        <div class="wrap two" style="padding-top: 56px; padding-bottom: 56px; align-items: center">
-          <div style="display: flex; flex-direction: column; gap: 22px">
-            <p class="con-icono" style="font-weight: 700; color: #8E3717"><i data-icono="sprout" data-s="28"></i>Mi sueño</p>
-            <h1 id="f1-titulo" tabindex="-1" style="font-size: 2.5em; line-height: 1.06"></h1>
-            <blockquote id="f1-cita" style="background: #FFFFFF; border-radius: 20px; padding: 20px 26px; font-size: 1.05em"></blockquote>
+    <section id="mi-historia" class="pantalla" hidden>
+      <div class="caja historia">
+        <div class="historia-cabeza">
+          <div class="historia-texto">
+            <p class="ceja">Mi sueño</p>
+            <h1 class="t1" id="f1-titulo" tabindex="-1"></h1>
+            <blockquote class="lead" id="f1-cita"></blockquote>
           </div>
-          <div id="f1-ilus" style="max-width: 500px; width: 100%; justify-self: center"></div>
+          <div class="historia-ilus" id="f1-ilus"></div>
         </div>
-      </section>
-      <section class="wrap" style="padding-top: 56px; padding-bottom: 80px" aria-labelledby="camino">
-        <div class="titulo-con-accion">
-          <h2 id="camino" style="font-size: 1.6em">Su camino</h2>
-          <p class="pill-oro" id="f1-logrados"><i data-icono="award" data-s="28"></i><span></span></p>
-        </div>
-        <div class="camino">
-          <div aria-hidden="true" class="camino-linea"></div>
-          <div aria-hidden="true" class="camino-linea camino-avance" id="f1-avance"></div>
-          <ol class="g5" id="f1-hitos" style="position: relative"></ol>
-        </div>
-        <div class="card siguiente-paso">
-          <span class="icono-caja" style="width: 80px; height: 80px; border-radius: 22px; background: #F8E0CC; color: #8E3717"><i data-icono="mic" data-s="44"></i></span>
-          <div style="flex-grow: 1; min-width: 260px"><p style="font-weight: 700; color: #8E3717; font-size: .85em">Siguiente paso</p><p style="font-size: 1.25em; font-weight: 700" id="f1-sig-titulo">Grabar una lección de vida</p><p>Su historia puede acompañar a alguien que hoy vive lo mismo.</p></div>
-          <button type="button" class="btn btn-p" data-ir="leccion" id="f1-sig-boton">Grabar mi lección</button>
-        </div>
-      </section>
+        <section class="panel camino" aria-labelledby="camino">
+          <div class="camino-cabeza">
+            <h2 class="t3" id="camino">Su camino</h2>
+            <p class="pill-oro" id="f1-logrados"><i data-icono="award" data-s="22"></i><span></span></p>
+          </div>
+          <ol class="hitos" id="f1-hitos"></ol>
+          <div class="siguiente-paso">
+            <span class="flecha-circ" aria-hidden="true"><i data-icono="mic" data-s="26"></i></span>
+            <div><p class="ceja">Siguiente paso</p><p class="siguiente-t" id="f1-sig-titulo">Grabar una lección de vida</p><p class="chico">Su historia puede acompañar a alguien que hoy vive lo mismo.</p></div>
+            <button type="button" class="btn btn-p btn-m" data-ir="leccion" id="f1-sig-boton">Grabar mi lección</button>
+          </div>
+        </section>
+      </div>
     </section>
 
     <!-- ═════════ F2 · LECCIÓN DE VIDA ═════════ -->
-    <section id="leccion" class="pantalla fade" hidden>
-      <div id="f2-grabar" class="focus pantalla-col">
-        <p style="font-weight: 700; color: #8E3717">Mi sueño · Lección de vida</p>
-        <div class="dice">
-          <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
-          <div class="bubble" role="status">
-            <h1 tabindex="-1" style="font-size: 1.6em; line-height: 1.15">Cuénteme un momento difícil de su vida y qué aprendió de él.</h1>
-            <p style="margin-top: 10px">Yo lo ordeno en cuatro partes para que cualquier persona lo entienda.</p>
+    <section id="leccion" class="pantalla" hidden>
+      <div id="f2-grabar" class="caja dos">
+        <div class="col-pregunta">
+          <p class="ceja">Mi sueño · Lección de vida</p>
+          <div class="pregunta-texto" data-dicho>
+            <h1 class="t1" tabindex="-1">Cuénteme un momento difícil de su vida y qué aprendió de él.</h1>
+            <p class="lead">Yo lo ordeno en cuatro partes para que cualquier persona lo entienda.</p>
           </div>
+          <div data-zona-voz data-multilinea></div>
         </div>
-        <div data-zona-voz data-multilinea></div>
+        <section class="panel leccion-partes" aria-label="Las cuatro partes de su lección">
+          <p class="ceja">Así la voy a ordenar</p>
+          <ol>
+            <li class="tono-cocina"><span class="paso-num">1</span>Qué pasó</li>
+            <li class="tono-huerto"><span class="paso-num">2</span>Qué hizo usted</li>
+            <li class="tono-vida"><span class="paso-num">3</span>Qué aprendió</li>
+            <li class="bloque-oscuro"><span class="paso-num">4</span>Su consejo</li>
+          </ol>
+        </section>
       </div>
-      <div id="f2-resultado" class="wrap pantalla-col" hidden>
-        <div class="dice" style="max-width: 820px">
-          <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
-          <div class="bubble" role="status"><p class="bubble-titulo">SABERES le dice</p><p style="margin-top: 6px">Así quedó su lección. Le puse el título con sus propias palabras.</p></div>
+      <div id="f2-resultado" class="caja leccion-lista" hidden>
+        <div class="pregunta-texto" data-dicho>
+          <p class="ceja">SABERES le dice</p>
+          <p class="lead">Así quedó su lección. Le puse el título con sus propias palabras.</p>
         </div>
-        <article class="card" style="padding: 40px" aria-labelledby="f2-titulo" id="f2-tarjeta"></article>
+        <article class="panel leccion-tarjeta" aria-labelledby="f2-titulo" id="f2-tarjeta"></article>
         <div class="controles" data-controles></div>
       </div>
     </section>
 
     <!-- ═════════ G · MIS GUÍAS Y GRACIAS ═════════ -->
-    <section id="mis-guias" class="pantalla wrap fade" hidden>
-      <div class="side side-g" style="padding-top: 24px; padding-bottom: 80px">
-        <div style="display: flex; flex-direction: column; gap: 40px">
+    <section id="mis-guias" class="pantalla" hidden>
+      <div class="caja mc">
+        <header class="mc-cabeza">
           <div>
-            <h1 tabindex="-1" style="font-size: 2.3em; line-height: 1.08">Mis guías y gracias</h1>
-            <p class="pill-oro" style="margin-top: 16px"><i data-icono="award" data-s="32"></i><span id="contador-texto"><span id="contador-numero">0</span> personas aprendieron con usted</span></p>
+            <p class="ceja">Lo que enseñó</p>
+            <h1 class="t1" tabindex="-1">Mis guías y gracias</h1>
           </div>
-          <section aria-labelledby="misg">
-            <h2 id="misg" style="font-size: 1.4em">Mis guías</h2>
-            <ul id="lista-mis-guias" style="display: flex; flex-direction: column; gap: 14px; margin-top: 18px"></ul>
+          <p class="pill-oro"><i data-icono="award" data-s="28"></i><span id="contador-texto"><span id="contador-numero">0</span> personas aprendieron con usted</span></p>
+        </header>
+        <div class="mc-grid mg-grid">
+          <section class="panel mc-col" aria-labelledby="misg">
+            <h2 class="t3" id="misg">Mis guías</h2>
+            <ul id="lista-mis-guias" class="mc-lista"></ul>
           </section>
-          <section aria-labelledby="muro">
-            <div class="titulo-con-accion" style="align-items: center">
-              <h2 id="muro" style="font-size: 1.4em">Muro de gracias</h2>
-              <button type="button" class="btn btn-o btn-md" id="mg-escuchar"><i data-icono="speaker" data-s="26"></i>Escuchar mis gracias</button>
+          <section class="panel mc-col" aria-labelledby="muro">
+            <div class="mc-col-cabeza">
+              <h2 class="t3" id="muro">Muro de gracias</h2>
+              <button type="button" class="pildora" id="mg-escuchar"><i data-icono="speaker" data-s="20"></i>Escuchar</button>
             </div>
-            <div class="g2" id="mg-muro" style="margin-top: 18px; gap: 18px"></div>
+            <div class="mc-lista" id="mg-muro"></div>
           </section>
+          <aside class="mg-aside">
+            <p class="ceja" id="mg-celular-titulo">Lo que le llega a su celular</p>
+            <div class="celular-bloqueo" role="img" id="mg-celular" aria-label="Celular con los mensajes de WhatsApp que le llegan"></div>
+          </aside>
         </div>
-        <aside class="aside-celular">
-          <p style="font-weight: 700; text-align: center" id="mg-celular-titulo">Lo que le llega a su celular</p>
-          <div class="celular-bloqueo" role="img" id="mg-celular" aria-label="Celular con los mensajes de WhatsApp que le llegan"></div>
-        </aside>
       </div>
     </section>
 
@@ -722,34 +729,33 @@
     </section>
 
     <!-- ═════════ MIS CURSOS · lo que completó y lo que subió ═════════ -->
-    <section id="mis-cursos" class="pantalla fade" hidden>
-      <div class="wrap mc-caja">
-        <header>
-          <p style="font-weight: 700; color: #8E3717">Su recorrido en SABERES</p>
-          <h1 tabindex="-1" style="font-size: 2.3em; line-height: 1.08">Mis cursos</h1>
-          <p style="margin-top: 8px">Lo que aprendió y sus certificados, en un solo lugar.</p>
-        </header>
-        <div class="g3 mc-cifras">
-          <button type="button" class="card mc-cifra" data-ir-a="mc-completados">
-            <span class="icono-caja" style="background: #E6EEDC; color: #3F5A24"><i data-icono="check" data-s="40"></i></span>
-            <span><strong id="mc-n-completados">0</strong><span id="mc-t-completados">cursos completados</span></span>
-          </button>
-          <button type="button" class="card mc-cifra mc-cifra-cert" data-ir="certificados">
-            <span class="icono-caja" style="background: #E3A72F; color: #2B1D14"><i data-icono="award" data-s="40"></i></span>
-            <span><strong id="mc-n-cert">0</strong><span id="mc-t-cert">certificados</span><span class="mc-cifra-ver">Ver y descargar<i data-icono="next" data-s="18"></i></span></span>
-          </button>
-          <!-- Lo que enseñó vive en «Mis guías y gracias»: aquí solo el camino hacia allá -->
-          <button type="button" class="card mc-cifra" data-ir="mis-guias">
-            <span class="icono-caja" style="background: #F8E0CC; color: #8E3717"><i data-icono="heart" data-s="40"></i></span>
-            <span><strong id="mc-n-subidos">0</strong><span id="mc-t-subidos">Mis guías y gracias</span><span class="mc-cifra-ver">Lo que enseñó<i data-icono="next" data-s="18"></i></span></span>
-          </button>
-        </div>
-        <section id="mc-completados" aria-labelledby="mc-t1">
-          <div class="titulo-con-accion" style="align-items: center">
-            <h2 id="mc-t1" style="font-size: 1.4em">Cursos que completó</h2>
+    <section id="mis-cursos" class="pantalla" hidden>
+      <div class="caja mc">
+        <header class="mc-cabeza">
+          <div>
+            <p class="ceja">Su recorrido en SABERES</p>
+            <h1 class="t1" tabindex="-1">Mis cursos</h1>
           </div>
-          <ul id="mc-lista-completados" class="mc-lista"></ul>
-        </section>
+          <p class="lead">Lo que aprendió, lo que enseñó y sus certificados.</p>
+        </header>
+        <div class="mc-grid">
+          <section class="panel mc-col" id="mc-completados" aria-labelledby="mc-t1">
+            <h2 class="t3" id="mc-t1">Lo que aprendió <span class="mc-num" id="mc-n-completados">0</span></h2>
+            <ul id="mc-lista-completados" class="mc-lista"></ul>
+            <button type="button" class="pildora" data-ir="aprender"><i data-icono="book" data-s="20"></i>Aprender algo nuevo</button>
+          </section>
+          <!-- Lo que enseñó vive en «Mis guías y gracias»: aquí el resumen y el camino hacia allá -->
+          <section class="panel mc-col" aria-labelledby="mc-t2">
+            <h2 class="t3" id="mc-t2">Lo que enseñó <span class="mc-num" id="mc-n-subidos">0</span></h2>
+            <div class="mc-enseno" id="mc-enseno"></div>
+            <button type="button" class="pildora" data-ir="mis-guias"><i data-icono="heart" data-s="20"></i>Mis guías y gracias</button>
+          </section>
+          <section class="panel mc-col mc-cert" aria-labelledby="mc-t3">
+            <h2 class="t3" id="mc-t3">Sus certificados <span class="mc-num" id="mc-n-cert">0</span></h2>
+            <div id="mc-cert-ultimo" class="mc-cert-ultimo"></div>
+            <button type="button" class="btn btn-p btn-m mc-cifra-cert" data-ir="certificados"><i data-icono="award" data-s="22"></i>Ver y descargar</button>
+          </section>
+        </div>
       </div>
     </section>
 
