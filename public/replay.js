@@ -281,7 +281,7 @@ function crearEscena(token) {
     },
     // Registro: SABERES pregunta, Rosa toca el micrófono, habla y se envía la respuesta
     async responder(respuesta) {
-      await c.foco('#registro .bubble');
+      await c.foco('#registro [data-dicho]');
       await espera(900);
       const z = zonaActiva();
       if (!z) return;

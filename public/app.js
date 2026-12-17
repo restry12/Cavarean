@@ -177,7 +177,9 @@ const ESTADOS = {
   reposo: 'SABERES le dijo'
 };
 let ultimoTexto = '';   // lo último que dijo SABERES: siempre se puede leer y volver a escuchar
-let lecturaCerrada = false;   // la persona cerró la barra: vuelve a aparecer cuando SABERES hable de nuevo
+let lecturaCerrada = false;
+const TEXTO_DESPERTANDO = 'El servidor está despertando, un momento…';
+let despertando = false;   // «Pensando…» lleva más de 5 s   // la persona cerró la barra: vuelve a aparecer cuando SABERES hable de nuevo
 
 // La barra de abajo siempre muestra lo último que dijo SABERES y en qué está
 function setEstado(tipo, texto) {
@@ -202,7 +204,7 @@ function setEstado(tipo, texto) {
   sp.innerHTML = estado === 'hablando' ? '<span class="eq"><i></i><i></i><i></i></span>'
     : estado === 'escuchando' ? icono('mic', 30) : estado === 'pensando' ? iconoMicrofono('processing', 30) : icono('speaker', 30);
   $('#lectura-titulo').textContent = ESTADOS[estado];
-  $('#subtitulo').textContent = ultimoTexto;
+  $('#subtitulo').textContent = estado === 'pensando' && despertando ? TEXTO_DESPERTANDO : ultimoTexto;
   $('#btn-detener').hidden = estado !== 'hablando';
   $('#btn-otra-vez').hidden = estado === 'hablando' || !ultimoTexto;
   // Las barras fijas de abajo suben para no quedar tapadas
@@ -229,7 +231,7 @@ function yaEnPantalla(texto) {
     const escrito = normal(h.textContent);
     return escrito.length > 20 && dicho.startsWith(escrito);
   })) return true;
-  return [...document.querySelectorAll('.pantalla:not([hidden]) .dice .bubble, .pantalla:not([hidden]) p.dice')].filter(visible).some(b => {
+  return [...document.querySelectorAll('.pantalla:not([hidden]) :is(.dice .bubble, p.dice, [data-dicho])')].filter(visible).some(b => {
     const escrito = normal(b.matches('p') ? b.textContent : [...b.querySelectorAll('h1, p:not(.bubble-titulo)')].map(e => e.textContent).join(' '));
     return escrito.length > 10 && dicho.includes(escrito);
   }) || [...document.querySelectorAll('.pantalla:not([hidden]) .zona-voz [data-campo]')].filter(visible).some(c => {
@@ -251,9 +253,15 @@ function mostrarSubtitulo(texto) {
 }
 
 // Muestra «Pensando…» mientras espera una respuesta
+// A los 5 segundos se avisa que el servidor está despertando (Render se duerme si nadie lo usa)
 async function pensar(promesa) {
   setEstado('pensando', 'Un momento, por favor…');
-  try { return await promesa; } finally { setEstado(null); }
+  const reloj = setTimeout(() => {
+    despertando = true;
+    setEstado('pensando');
+    document.querySelectorAll('.voz[data-estado="pensando"] [data-mic-etiqueta]').forEach(l => { l.textContent = TEXTO_DESPERTANDO; });
+  }, 5000);
+  try { return await promesa; } finally { clearTimeout(reloj); despertando = false; setEstado(null); }
 }
 
 /* =========================================================
@@ -1569,13 +1577,24 @@ function separarNombreYClave(t) {
 }
 
 // a.aviso: por qué se pide entrar · a.despues: { id, args } a dónde sigue después de entrar
+// Las dos preguntas de Entrar, con lo ya respondido a la vista
+const PREGUNTAS_ENTRAR = [{ corto: 'Su nombre' }, { corto: 'Su palabra clave' }];
+function pintarPasoEntrar(i, nombre = '') {
+  $('#entrar-num').textContent = `Pregunta ${i + 1} de 2`;
+  pintarPuntos($('#entrar-puntos'), 2, i);
+  $('#entrar-q').textContent = PREGUNTAS_ENTRAR[i].corto;
+  pintarListaCuenta($('#entrar-lista'), PREGUNTAS_ENTRAR, i, [nombre]);
+}
+
 async function flujoEntrar(g, a = {}) {
   const dice = $('#entrar-dice');
+  pintarPasoEntrar(0);
   dice.textContent = a.aviso ? `${a.aviso} Dígame su nombre.` : 'Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.';
   await hablar(dice.textContent);
   let r = await pedirRespuesta({ etiqueta: 'O escriba su nombre', boton: 'Seguir' });
   let { nombre, clave } = r.escrito ? { nombre: limpiarRespuesta('nombre', r.texto), clave: '' } : separarNombreYClave(r.texto);
   if (!clave) {
+    pintarPasoEntrar(1, nombre);
     dice.textContent = `Gracias${nombre ? ', ' + primerNombre(nombre) : ''}. ¿Y su palabra clave?`;
     limpiarZona(zonaActiva());
     await hablar(dice.textContent);
@@ -1600,15 +1619,15 @@ async function flujoEntrar(g, a = {}) {
    B · Registro por voz
    ========================================================= */
 const PREGUNTAS_REGISTRO = [
-  { clave: 'nombre', q: '¿Cómo se llama?', h: 'Diga su nombre y su apellido.' },
-  { clave: 'comuna', q: '¿En qué comuna vive?', h: 'Por ejemplo: Maipú, Valparaíso o Temuco.' },
-  { clave: 'oficio', q: '¿A qué se dedicó en su vida?', h: 'Puede ser un oficio, su casa o varios trabajos.' },
-  { clave: 'sueno', q: '¿A qué le hubiera gustado dedicarse?', h: 'Ese sueño que la vida dejó pendiente.' },
-  { clave: 'ensenar', q: '¿Qué sabe hacer que podría enseñar?', h: 'Cocina, oficios, jardín, manualidades… todo vale.' },
+  { clave: 'nombre', corto: 'Su nombre', q: '¿Cómo se llama?', h: 'Diga su nombre y su apellido.' },
+  { clave: 'comuna', corto: 'Su comuna', q: '¿En qué comuna vive?', h: 'Por ejemplo: Maipú, Valparaíso o Temuco.' },
+  { clave: 'oficio', corto: 'A qué se dedicó', q: '¿A qué se dedicó en su vida?', h: 'Puede ser un oficio, su casa o varios trabajos.' },
+  { clave: 'sueno', corto: 'Su sueño', q: '¿A qué le hubiera gustado dedicarse?', h: 'Ese sueño que la vida dejó pendiente.' },
+  { clave: 'ensenar', corto: 'Qué puede enseñar', q: '¿Qué sabe hacer que podría enseñar?', h: 'Cocina, oficios, jardín, manualidades… todo vale.' },
   // confirmar: lo dicho con el micrófono se lee y se pregunta «¿Está bien?». Solo en el número y
   // la palabra clave, donde un error cuesta caro; lo demás se revisa al final en el perfil.
-  { clave: 'telefono', confirmar: true, q: '¿Cuál es su WhatsApp?', h: 'Le avisaremos cuando alguien aprenda con usted. Diga los 9 números, o «no tengo».' },
-  { clave: 'clave', confirmar: true, q: 'Diga una palabra clave para entrar', h: 'Una palabra fácil de recordar, por ejemplo el nombre de una flor. No se la diga a nadie.' }
+  { clave: 'telefono', confirmar: true, corto: 'Su WhatsApp', q: '¿Cuál es su WhatsApp?', h: 'Es para avisarle cuando alguien aprenda con usted o le dé las gracias. Diga o escriba los 9 números (empiezan con 9), o diga «no tengo».' },
+  { clave: 'clave', confirmar: true, corto: 'Su palabra clave', q: 'Diga una palabra clave para entrar', h: 'Una palabra fácil de recordar, por ejemplo el nombre de una flor. No se la diga a nadie.' }
 ];
 
 // Quita «me llamo», «soy de», «fui…», etc.
@@ -1651,6 +1670,15 @@ const CAMPOS_SOLO_LETRAS = ['nombre', 'comuna', 'oficio', 'sueno', 'ensenar', 'c
 function soloLetras(texto, clave) {
   const fuera = clave === 'clave' ? /[^\p{L}]/gu : /[^\p{L}\s.,'-]/gu;
   return String(texto).replace(fuera, '').replace(/\s{2,}/g, ' ');
+}
+
+// Mientras escribe su WhatsApp, junto al micrófono se ve cómo quedó: «+56 9 8765 4321»
+function mostrarTelefonoEscrito(e) {
+  const campo = e.target;
+  if (!campo.matches || !campo.matches('#registro [data-campo]') || PREGUNTAS_REGISTRO[estadoRegistro.paso]?.clave !== 'telefono') return;
+  const linea = campo.closest('.voz')?.querySelector('[data-mic-etiqueta]');
+  const t = telefonoDicho(campo.value);
+  if (linea) linea.textContent = t === 'ninguno' ? 'Sin número' : t ? `Su número: ${telefonoVisible(t)}` : 'Son 9 números, empiezan con 9';
 }
 
 // Mientras se escribe: lo que no es letra no entra, y se avisa con calma
@@ -1720,12 +1748,32 @@ function listaComunas() {
   document.body.append(dl);
 }
 
+// Lista de preguntas (hechas, la de ahora y las que faltan) con lo que respondió
+function pintarListaCuenta(ol, preguntas, i, respuestas) {
+  ol.innerHTML = preguntas.map((p, k) => {
+    const r = respuestas[k], estado = k === i ? 'ahora' : r ? 'hecho' : '';
+    const ver = k === i ? 'Ahora' : r || 'Falta';
+    return `<li class="preg-fila ${estado}"${k === i ? ' aria-current="step"' : ''}><span class="paso-num">${r && k !== i ? icono('check', 18, 3) : k + 1}</span><span><b>${esc(p.corto)}</b><em>${esc(ver)}</em></span></li>`;
+  }).join('');
+}
+
+// +56912345678 → +56 9 1234 5678
+const telefonoVisible = (t) => (/^\+569\d{8}$/.test(t || '') ? `+56 9 ${t.slice(4, 8)} ${t.slice(8)}` : t === 'ninguno' ? 'No dejó un número' : t || '');
+
+function respuestaVisible(clave, v) {
+  if (!v) return '';
+  return clave === 'clave' ? 'Anotada' : clave === 'telefono' ? telefonoVisible(v) : v;
+}
+
 function pintarPregunta(i) {
   const p = PREGUNTAS_REGISTRO[i];
   $('#reg-num').textContent = `Pregunta ${i + 1} de ${PREGUNTAS_REGISTRO.length}`;
   pintarPuntos($('#reg-puntos'), PREGUNTAS_REGISTRO.length, i);
   $('#reg-pregunta').textContent = p.q;
   $('#reg-ayuda').textContent = p.h;
+  pintarListaCuenta($('#reg-lista'), PREGUNTAS_REGISTRO, i, PREGUNTAS_REGISTRO.map(x => respuestaVisible(x.clave, estadoRegistro.respuestas[x.clave])));
+  const campo = zonaActiva()?.querySelector('[data-campo]');
+  if (campo) campo.inputMode = p.clave === 'telefono' ? 'tel' : 'text';
 }
 
 // Hace una pregunta del registro hasta tener una respuesta (confirmada, si la pregunta lo pide)
@@ -1761,20 +1809,23 @@ async function preguntarRegistro(i, intro = '') {
         continue;
       }
     }
+    // Lo escrito ya se ve (el WhatsApp, además, se muestra como +56 9 XXXX XXXX mientras se escribe)
     if (r.escrito || !p.confirmar) { estadoRegistro.respuestas[p.clave] = valor; return; }
     const z = zonaActiva();
     const leido = p.clave === 'telefono'
-      ? (valor === 'ninguno' ? 'Entendí que no quiere dejar un número.' : `Anoté el número ${valor.slice(3).split('').join(' ')}.`)
+      ? (valor === 'ninguno' ? 'Entendí que no quiere dejar un número.' : `Anoté el número ${telefonoVisible(valor)}.`)
       : `Escuché: ${valor}.`;
-    await hablar(p.clave === 'clave' ? 'Anoté su palabra clave. ¿Está bien?' : `${leido} ¿Está bien?`);
+    if (p.clave === 'telefono') $('#reg-ayuda').textContent = `${leido} ¿Está bien?`;
+    await hablar(p.clave === 'clave' ? 'Anoté su palabra clave. ¿Está bien?' : p.clave === 'telefono' ? `Anoté el número ${valor === 'ninguno' ? '' : valor.slice(3).split('').join(' ')}. ¿Está bien?`.replace('número .', 'que no quiere dejar un número.') : `${leido} ¿Está bien?`);
     // Lo escuchado queda en el campo: si la persona lo corrige, vale lo corregido
-    if (await confirmar({ si: 'Sí, está bien', no: 'Repetir', prellenar: valor })) {
-      let corregido = z && limpiarRespuesta(p.clave, z.querySelector('[data-campo]').value);
+    if (await confirmar({ si: 'Sí, está bien', no: 'Repetir', prellenar: p.clave === 'telefono' ? telefonoVisible(valor) : valor })) {
+      let corregido = z && (p.clave === 'telefono' && /^no dej/i.test(z.querySelector('[data-campo]').value) ? 'ninguno' : limpiarRespuesta(p.clave, z.querySelector('[data-campo]').value));
       if (corregido && p.clave === 'comuna') corregido = buscarComuna(corregido) || corregido;
       estadoRegistro.respuestas[p.clave] = corregido || valor;
       return;
     }
     limpiarZona(zonaActiva());
+    $('#reg-ayuda').textContent = p.h;
     await hablar(`Bueno, de nuevo. ${p.q}`);
   }
 }
@@ -1805,13 +1856,14 @@ function textoPerfil(r) {
 const DATOS_PERFIL = {
   nombre: { id: 'perfil-nombre', nombre: 'su nombre', ver: (v) => v },
   comuna: { id: 'perfil-comuna', nombre: 'su comuna', ver: (v) => v },
+  telefono: { id: 'perfil-telefono', nombre: 'su WhatsApp', ver: (v) => telefonoVisible(v) || 'No dejó un número' },
   oficio: { id: 'perfil-oficio', nombre: 'a qué se dedicó', ver: (v) => aUsted(v) },
   sueno: { id: 'perfil-sueno', nombre: 'su sueño', ver: (v) => aUsted(v) },
   ensenar: { id: 'perfil-ensena', nombre: 'lo que puede enseñar', ver: (v) => aUsted(mayus(v)) }
 };
 
 function pintarPerfil(r) {
-  $('#perfil-retrato').innerHTML = avatar({ nombre: r.nombre }, 180);
+  $('#perfil-retrato').innerHTML = avatar({ nombre: r.nombre }, 96);
   for (const [clave, d] of Object.entries(DATOS_PERFIL)) {
     const caja = document.querySelector(`#perfil [data-dato="${clave}"]`);
     caja.querySelector('.editar-dato')?.remove();
@@ -1835,8 +1887,8 @@ function editarDatoPerfil(r, clave, alGuardar) {
   botonCambiar.hidden = true;
   const id = 'editar-' + clave;
   const f = el(`<form class="editar-dato">
-    <label for="${id}" style="font-weight: 700; font-size: .85em">Escriba ${esc(d.nombre)}:</label>
-    <input id="${id}" class="field" type="text" autocomplete="off" ${clave === 'comuna' ? 'list="lista-comunas"' : ''} ${CAMPOS_SOLO_LETRAS.includes(clave) ? `data-solo-letras="${clave}"` : ''}>
+    <label for="${id}">${clave === 'telefono' ? 'Escriba los 9 números de su WhatsApp (empiezan con 9), o «no tengo»:' : `Escriba ${esc(d.nombre)}:`}</label>
+    <input id="${id}" class="field" type="${clave === 'telefono' ? 'tel' : 'text'}" autocomplete="off" ${clave === 'comuna' ? 'list="lista-comunas"' : ''} ${CAMPOS_SOLO_LETRAS.includes(clave) ? `data-solo-letras="${clave}"` : ''}>
     <p class="aviso" role="alert" hidden></p>
     <div class="fila-botones">
       <button type="submit" class="btn btn-p btn-md">${icono('check', 24)}<span>Guardar</span></button>
@@ -1844,13 +1896,13 @@ function editarDatoPerfil(r, clave, alGuardar) {
     </div></form>`);
   const campo = f.querySelector('input');
   const aviso = f.querySelector('.aviso');
-  campo.value = r[clave] || '';
+  campo.value = clave === 'telefono' ? (r.telefono && r.telefono !== 'ninguno' ? telefonoVisible(r.telefono) : '') : r[clave] || '';
   const cerrar = () => { pintarPerfil(r); botonCambiar.focus(); };
   f.querySelector('[data-cancelar]').addEventListener('click', cerrar);
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     let v = limpiarRespuesta(clave, campo.value);
-    if (!v) { aviso.hidden = false; aviso.textContent = clave === 'nombre' ? 'Escriba su nombre con letras, por favor, o toque «Cancelar».' : 'Escriba algo, por favor, o toque «Cancelar».'; campo.focus(); return; }
+    if (!v) { aviso.hidden = false; aviso.textContent = clave === 'nombre' ? 'Escriba su nombre con letras, por favor, o toque «Cancelar».' : clave === 'telefono' ? 'Ese número no me cuadra: son 9 números y empiezan con 9. Por ejemplo: 9 8765 4321.' : 'Escriba algo, por favor, o toque «Cancelar».'; campo.focus(); return; }
     if (clave === 'comuna') {
       const c = buscarComuna(v);
       if (!c) { aviso.hidden = false; aviso.textContent = `No encontré la comuna «${v}». Elija una de la lista que aparece al escribir.`; campo.focus(); return; }
@@ -1872,6 +1924,7 @@ function datoDicho(t) {
   if (!/\b(cambi|corregi|corrij|arregl|esta mal|no es)/.test(n)) return null;
   if (/\bnombre|llamo\b/.test(n)) return 'editar:nombre';
   if (/\bcomuna|vivo\b/.test(n)) return 'editar:comuna';
+  if (/\b(whatsapp|telefono|numero|celular)\b/.test(n)) return 'editar:telefono';
   if (/\b(dedic|oficio|trabaj)/.test(n)) return 'editar:oficio';
   if (/\bsue(n|ñ)o/.test(n)) return 'editar:sueno';
   if (/\bensen/.test(n)) return 'editar:ensenar';
@@ -1880,7 +1933,7 @@ function datoDicho(t) {
 
 // Del perfil a los datos de la sesión (lo que puede enseñar se guarda como lista)
 function datosDePerfil(r) {
-  return { nombre: r.nombre, comuna: r.comuna, oficio: r.oficio, sueno: r.sueno, saberes: String(r.ensenar || '').split(/\s*,\s*/).filter(Boolean) };
+  return { nombre: r.nombre, comuna: r.comuna, telefono: r.telefono === 'ninguno' ? '' : r.telefono, oficio: r.oficio, sueno: r.sueno, saberes: String(r.ensenar || '').split(/\s*,\s*/).filter(Boolean) };
 }
 
 async function flujoPerfil(g) {
@@ -1889,11 +1942,14 @@ async function flujoPerfil(g) {
   // docs/API.md no tiene una ruta para cambiar el perfil: queda en la sesión de este navegador.
   const miPerfil = !!usuario && !r.nombre;
   if (!usuario && !r.nombre) return abrir('entrar', { aviso: AVISO_ENTRAR, despues: { id: 'perfil', args: {} } });
-  if (miPerfil) Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
+  if (miPerfil) Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, telefono: usuario.telefono || 'ninguno', oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
   const alGuardar = miPerfil ? () => actualizarUsuario(datosDePerfil(r)) : null;
   listaComunas();
   pintarPerfil(r);
   document.querySelectorAll('#perfil [data-editar]').forEach(b => { b.onclick = () => editarDatoPerfil(r, b.dataset.editar, alGuardar); });
+  $('#perfil-dice').textContent = miPerfil
+    ? 'Si algo está mal, toque «Cambiar» al lado. Lo que cambie queda guardado.'
+    : 'Así quedó su perfil. ¿Está todo bien? Si algo está mal, toque «Cambiar» al lado.';
   await hablar(miPerfil
     ? `Este es su perfil, ${primerNombre(r.nombre)}. Si algo está mal, toque «Cambiar» al lado. Cuando termine, toque «Listo».`
     : textoPerfil(r));
@@ -1986,14 +2042,12 @@ function temaPizarra() {
 
 async function flujoTransicion(g) {
   if (!requiereUsuario()) return;
-  const sec = $('#transicion');
   const verbo = aUsted(fraseSueno(usuario.sueno));
   const sueno = verbo || 'cumplir un sueño';
   const titulo = `${primerNombre(usuario.nombre)}, nunca es tarde para ${sueno}.`;
   // El sueño, en otro color
   $('#bt-titulo').innerHTML = `${esc(primerNombre(usuario.nombre))}, nunca es tarde para <span class="bt-sueno">${esc(sueno)}</span>.`;
   $('#bt-ilus').innerHTML = ilustracion('pizarra', temaPizarra());
-  lanzarConfeti(sec);
   // La cuenta ya existe: el registro queda cerrado
   estadoRegistro = { paso: 0, respuestas: {} };
   await hablar(`${titulo} Aquí puede enseñar desde hoy.`);
@@ -3485,6 +3539,7 @@ function init() {
   marcarBarra();
   prepararMenusBarra();
   document.addEventListener('input', filtrarAlEscribir, true);
+  document.addEventListener('input', mostrarTelefonoEscrito);
   $('#btn-detener').addEventListener('click', () => { callar(); setEstado(null); });
   $('#btn-cerrar-lectura').addEventListener('click', () => { lecturaCerrada = true; callar(); setEstado(null); });
   $('#btn-otra-vez').addEventListener('click', () => { if (ultimoTexto) hablar(ultimoTexto, { forzar: true }).catch(() => {}); });

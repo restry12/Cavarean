@@ -900,7 +900,7 @@ grupo('WhatsApp con número', async (p) => {
 grupo('Recorrido', async (p) => {
   const SELECTORES = {
     bienvenida: ['.lp-h1', '#bienvenida .lp-botones', '#bienvenida [data-accion="registro"]'],
-    registro: ['#registro .bubble'],
+    registro: ['#registro [data-dicho]'],
     perfil: ['#perfil .perfil-card', '#perfil [data-dato="nombre"]', '#perfil .dato-perfil[data-dato="oficio"]', '#perfil .dato-perfil[data-dato="sueno"]', '#perfil .dato-perfil[data-dato="ensenar"]'],
     ensenar: ['#ensenar .grabadora-cabeza', '#e1-mic', '#ensenar .grabadora', '#transcripcion', '#btn-terminar'],
     ordenando: ['#e2-tareas'],

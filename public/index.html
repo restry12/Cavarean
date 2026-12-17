@@ -262,67 +262,81 @@
     </section>
 
     <!-- ═════════ ENTRAR CON LA VOZ ═════════ -->
-    <section id="entrar" class="pantalla focus fade pantalla-col" hidden>
-      <h1 tabindex="-1" style="font-size: 2em; line-height: 1.1">Entrar a SABERES</h1>
-      <div class="dice">
-        <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
-        <div class="bubble" role="status"><p class="bubble-titulo">SABERES le dice</p><p id="entrar-dice" style="font-size: 1.15em; margin-top: 6px">Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.</p></div>
+    <section id="entrar" class="pantalla" hidden>
+      <div class="cielo" aria-hidden="true"></div>
+      <div class="caja dos cuenta-caja">
+        <aside class="cuenta-lista vidrio" aria-labelledby="entrar-lista-t">
+          <h2 class="ceja" id="entrar-lista-t">Entrar · 2 preguntas</h2>
+          <ol id="entrar-lista"></ol>
+          <p class="cuenta-pie">¿Primera vez? <button type="button" class="enlace" data-accion="registro">Crear una cuenta</button></p>
+        </aside>
+        <div class="pregunta">
+          <div class="pregunta-num"><span id="entrar-num">Pregunta 1 de 2</span><span class="segmentos" id="entrar-puntos" aria-hidden="true"></span></div>
+          <div class="pregunta-texto" data-dicho>
+            <h1 class="t0" id="entrar-q" tabindex="-1">Su nombre</h1>
+            <p class="lead" id="entrar-dice" role="status">Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.</p>
+          </div>
+          <div data-zona-voz></div>
+          <p class="pregunta-pie solo-m"><button type="button" class="pildora" data-accion="registro">Crear una cuenta</button></p>
+        </div>
       </div>
-      <div data-zona-voz></div>
     </section>
 
     <!-- ═════════ B · REGISTRO POR VOZ ═════════ -->
-    <section id="registro" class="pantalla focus fade pantalla-col" hidden>
-      <div>
-        <p id="reg-num" style="font-weight: 700; color: #8E3717">Pregunta 1 de 7</p>
-        <div class="puntos" id="reg-puntos" aria-hidden="true"></div>
-      </div>
-      <div class="dice">
-        <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
-        <div class="bubble" role="status">
-          <p class="bubble-titulo">SABERES le pregunta</p>
-          <h1 id="reg-pregunta" tabindex="-1" style="font-size: 1.9em; line-height: 1.12; margin-top: 6px">¿Cómo se llama?</h1>
-          <p id="reg-ayuda" style="margin-top: 10px"></p>
+    <section id="registro" class="pantalla" hidden>
+      <div class="cielo" aria-hidden="true"></div>
+      <div class="caja dos cuenta-caja">
+        <aside class="cuenta-lista vidrio" aria-labelledby="reg-lista-t">
+          <h2 class="ceja" id="reg-lista-t">Crear su cuenta · 7 preguntas</h2>
+          <ol id="reg-lista"></ol>
+          <p class="cuenta-pie">¿Ya tiene cuenta? <button type="button" class="enlace" data-accion="entrar">Entrar</button></p>
+        </aside>
+        <div class="pregunta">
+          <div class="pregunta-num"><span id="reg-num">Pregunta 1 de 7</span><span class="segmentos" id="reg-puntos" aria-hidden="true"></span></div>
+          <div class="pregunta-texto" data-dicho>
+            <h1 class="t0" id="reg-pregunta" tabindex="-1">¿Cómo se llama?</h1>
+            <p class="lead" id="reg-ayuda" role="status"></p>
+          </div>
+          <div data-zona-voz></div>
+          <p class="pregunta-pie solo-m"><button type="button" class="pildora" data-accion="entrar">Ya tengo cuenta</button></p>
         </div>
       </div>
-      <div data-zona-voz></div>
     </section>
 
     <!-- ═════════ B2 · SU PERFIL ═════════ -->
-    <section id="perfil" class="pantalla wrap fade pantalla-col" hidden>
-      <div class="dice">
-        <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
-        <div class="bubble" role="status"><p class="bubble-titulo">SABERES le dice</p><p style="font-size: 1.15em; margin-top: 6px">Así quedó su perfil. ¿Está todo bien? Si algo está mal, toque «Cambiar» al lado.</p></div>
-      </div>
-      <section class="card perfil-card" aria-labelledby="perfil-nombre">
-        <span id="perfil-retrato"></span>
-        <div>
-          <p style="font-size: .85em; font-weight: 700; color: #8E3717">Su perfil</p>
+    <section id="perfil" class="pantalla" hidden>
+      <div class="caja dos perfil-caja">
+        <section class="perfil-card" aria-labelledby="perfil-nombre">
+          <p class="ceja">Su perfil</p>
           <!-- Cada dato se corrige ahí mismo con «Cambiar» (no hay que repetir el registro) -->
-          <div class="perfil-fila" data-dato="nombre"><h1 id="perfil-nombre" tabindex="-1" style="font-size: 2.1em; line-height: 1.1"></h1><button type="button" class="cambiar" data-editar="nombre" aria-label="Cambiar su nombre"><i data-icono="edit" data-s="22"></i>Cambiar</button></div>
-          <div class="perfil-fila" data-dato="comuna" style="margin-top: 8px"><p class="con-icono"><i data-icono="pin" data-s="28"></i><span id="perfil-comuna"></span></p><button type="button" class="cambiar" data-editar="comuna" aria-label="Cambiar su comuna"><i data-icono="edit" data-s="22"></i>Cambiar</button></div>
-          <dl class="g3" style="margin-top: 32px; gap: 16px">
-            <div class="dato-perfil" data-dato="oficio" style="background: #FFF8EE"><dt><i data-icono="scissors" data-s="24"></i>Se dedicó a</dt><dd id="perfil-oficio"></dd><button type="button" class="cambiar" data-editar="oficio" aria-label="Cambiar a qué se dedicó"><i data-icono="edit" data-s="22"></i>Cambiar</button></div>
-            <div class="dato-perfil" data-dato="sueno" style="background: #FBEACB"><dt><i data-icono="cap" data-s="24"></i>Su sueño</dt><dd id="perfil-sueno"></dd><button type="button" class="cambiar" data-editar="sueno" aria-label="Cambiar su sueño"><i data-icono="edit" data-s="22"></i>Cambiar</button></div>
-            <div class="dato-perfil" data-dato="ensenar" style="background: #E6EEDC"><dt><i data-icono="bread" data-s="24"></i>Puede enseñar</dt><dd id="perfil-ensena"></dd><button type="button" class="cambiar" data-editar="ensenar" aria-label="Cambiar lo que puede enseñar"><i data-icono="edit" data-s="22"></i>Cambiar</button></div>
+          <div class="perfil-fila perfil-quien" data-dato="nombre"><span id="perfil-retrato"></span><h1 class="t1" id="perfil-nombre" tabindex="-1"></h1><button type="button" class="cambiar" data-editar="nombre" aria-label="Cambiar su nombre"><i data-icono="edit" data-s="20"></i>Cambiar</button></div>
+          <dl class="perfil-datos">
+            <div class="perfil-fila" data-dato="comuna"><dt><i data-icono="pin" data-s="22"></i>Comuna</dt><dd id="perfil-comuna"></dd><button type="button" class="cambiar" data-editar="comuna" aria-label="Cambiar su comuna"><i data-icono="edit" data-s="20"></i>Cambiar</button></div>
+            <div class="perfil-fila" data-dato="telefono"><dt><i data-icono="chat" data-s="22"></i>WhatsApp</dt><dd id="perfil-telefono"></dd><button type="button" class="cambiar" data-editar="telefono" aria-label="Cambiar su WhatsApp"><i data-icono="edit" data-s="20"></i>Cambiar</button></div>
           </dl>
-        </div>
-      </section>
-      <div class="controles" data-controles></div>
+          <p class="lead dice" id="perfil-dice" role="status">Así quedó su perfil. ¿Está todo bien? Si algo está mal, toque «Cambiar» al lado.</p>
+          <div class="controles" data-controles></div>
+        </section>
+        <dl class="perfil-tarjetas">
+          <div class="dato-perfil tono-cocina" data-dato="oficio"><dt class="ceja">Se dedicó a</dt><dd id="perfil-oficio"></dd><button type="button" class="cambiar" data-editar="oficio" aria-label="Cambiar a qué se dedicó"><i data-icono="edit" data-s="20"></i>Cambiar</button></div>
+          <div class="dato-perfil tono-vida" data-dato="sueno"><dt class="ceja">Su sueño</dt><dd id="perfil-sueno"></dd><button type="button" class="cambiar" data-editar="sueno" aria-label="Cambiar su sueño"><i data-icono="edit" data-s="20"></i>Cambiar</button></div>
+          <div class="dato-perfil tono-huerto" data-dato="ensenar"><dt class="ceja">Puede enseñar</dt><dd id="perfil-ensena"></dd><button type="button" class="cambiar" data-editar="ensenar" aria-label="Cambiar lo que puede enseñar"><i data-icono="edit" data-s="20"></i>Cambiar</button></div>
+        </dl>
+      </div>
     </section>
 
     <!-- ═════════ TRANSICIÓN EMOTIVA ═════════ -->
-    <section id="transicion" class="pantalla dark fade-slow transicion" hidden>
-      <div class="confetti" aria-hidden="true"></div>
-      <!-- Sin «Volver»: la cuenta ya está creada (volver al perfil la crearía de nuevo) -->
-      <div class="wrap two bt-cuerpo">
-        <div class="bt-texto">
-          <p class="bt-listo"><i data-icono="check" data-s="22"></i>Su perfil está listo</p>
-          <h1 id="bt-titulo" tabindex="-1"></h1>
-          <p class="bt-sub">Aquí puede enseñar desde hoy. Lo que usted sabe <strong>vale</strong>, y hay personas esperando aprenderlo.</p>
+    <!-- Sin «Volver»: la cuenta ya está creada (volver al perfil la crearía de nuevo) -->
+    <section id="transicion" class="pantalla" hidden>
+      <div class="cielo" aria-hidden="true"></div>
+      <div class="caja logro transicion">
+        <div class="logro-texto">
+          <p class="borrador listo">Su perfil está listo</p>
+          <h1 class="t0" id="bt-titulo" tabindex="-1"></h1>
+          <p class="lead">Aquí puede enseñar desde hoy. Lo que usted sabe <strong>vale</strong>, y hay personas esperando aprenderlo.</p>
           <div class="controles" data-controles></div>
         </div>
-        <div class="bt-ilus-caja"><div class="bt-ilus" id="bt-ilus"></div></div>
+        <div class="logro-cert"><div class="bt-ilus papel" id="bt-ilus"></div></div>
       </div>
     </section>
 

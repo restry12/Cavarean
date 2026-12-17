@@ -646,6 +646,90 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
   .lectura-cerrar { width: 44px; height: 44px; }
 }
 
+/* ---------- Entrar y crear la cuenta: la lista de preguntas al costado ---------- */
+.cuenta-caja { grid-template-columns: 400px minmax(0, 1fr); gap: 56px; align-items: center; }
+.cuenta-lista { display: flex; flex-direction: column; gap: 12px; padding: 28px 20px 20px; border-radius: var(--radio-xl); }
+.cuenta-lista .ceja { padding-left: 12px; }
+.cuenta-lista ol { display: flex; flex-direction: column; gap: 4px; }
+.preg-fila { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 14px 6px 8px; border-radius: 999px; font-size: 17px; line-height: 1.25; }
+.preg-fila .paso-num { width: 36px; height: 36px; font-size: 15px; }
+.preg-fila span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.preg-fila b { font-weight: 700; }
+.preg-fila em { font-style: normal; color: var(--tinta-3); overflow-wrap: anywhere; }
+.preg-fila.hecho .paso-num { background: var(--salvia); color: #FFFFFF; box-shadow: none; }
+.preg-fila.ahora { background: #FFFFFF; box-shadow: 0 1px 2px rgba(43, 29, 20, .08), 0 12px 24px -18px rgba(43, 29, 20, .6); }
+.preg-fila.ahora .paso-num { background: var(--terracota); color: #FFFFFF; box-shadow: none; }
+.cuenta-pie { padding: 8px 12px 0; font-size: 17px; }
+.sb .enlace { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: var(--terracota-osc); min-height: 44px; }
+.pregunta { display: flex; flex-direction: column; gap: 20px; }
+.pregunta-num { display: flex; align-items: center; gap: 16px; font-weight: 700; font-size: .8em; }
+.pregunta-texto { display: flex; flex-direction: column; gap: 16px; }
+.pregunta .lead { max-width: 40ch; }
+.pregunta .voz { margin-top: 8px; }
+
+/* ---------- Su perfil ---------- */
+.perfil-caja { align-items: stretch; }
+.perfil-card { display: flex; flex-direction: column; gap: 20px; justify-content: center; }
+.perfil-fila { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.perfil-quien .t1 { flex: 1; min-width: 0; }
+.perfil-quien .retrato, .perfil-quien .iniciales { width: 96px; height: 96px; }
+.perfil-datos { display: flex; flex-direction: column; border-radius: 28px; background: var(--crema-2); }
+.perfil-datos .perfil-fila { min-height: 76px; padding: 8px 12px 8px 24px; }
+.perfil-datos .perfil-fila + .perfil-fila { box-shadow: inset 0 1px 0 rgba(43, 29, 20, .08); }
+.perfil-datos dt { display: flex; align-items: center; gap: 8px; width: 150px; font-size: .75em; font-weight: 700; color: var(--tinta-2); }
+.perfil-datos dd { flex: 1; min-width: 0; font-weight: 700; }
+.sb .cambiar { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px; border-radius: 999px; background: rgba(255, 255, 255, .85); font-size: 17px; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(43, 29, 20, .1); }
+.sb .cambiar:hover { background: #FFFFFF; box-shadow: inset 0 0 0 2px var(--tinta); }
+.perfil-tarjetas { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sb .dato-perfil { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 4px 16px; padding: 20px 20px 20px 28px; border-radius: 28px; box-shadow: var(--sombra-suave); }
+.dato-perfil .ceja { grid-column: 1; }
+.dato-perfil dd { grid-column: 1; font-size: 1.15em; font-weight: 400; letter-spacing: -.01em; line-height: 1.2; overflow-wrap: break-word; }
+.dato-perfil .cambiar, .dato-perfil .editar-dato { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.dato-perfil .editar-dato { grid-column: 1 / -1; grid-row: auto; }
+.editar-dato { flex: 1 1 100%; display: flex; flex-direction: column; gap: 10px; }
+.editar-dato label { font-size: .75em; font-weight: 700; }
+.editar-dato .field { width: 100%; min-width: 0; min-height: 60px; padding: 0 20px; border: 0; border-radius: 999px; background: #FFFFFF; font: inherit; box-shadow: inset 0 0 0 2px var(--tinta); }
+.editar-dato .fila-botones { gap: 8px; }
+.sb .editar-dato .btn { min-height: 56px; padding: 0 20px; font-size: 17px; }
+.editar-dato .aviso { color: var(--terracota-osc); font-weight: 700; font-size: .75em; }
+
+/* ---------- Transición «nunca es tarde» ---------- */
+.borrador.listo { background: #E3EEDB; box-shadow: inset 0 0 0 1.5px #9DBB86; color: #2E4419; }
+#bt-titulo .bt-sueno { color: var(--terracota); }
+.bt-ilus { width: 440px; max-width: 100%; padding: 24px; border-radius: 50%; rotate: -2deg; }
+
+@media (max-width: 1100px) {
+  .cuenta-caja, .perfil-caja { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .cuenta-lista { display: none; }
+}
+@media (max-width: 760px) {
+  /* La pregunta al centro de la pantalla (arriba quedaba un hueco grande abajo) */
+  .cuenta-caja { align-content: center; padding-bottom: 48px; }
+  .pregunta { gap: 14px; }
+  .pregunta-texto { gap: 10px; }
+  .pregunta .t0 { font-size: 1.9em; }
+  .pregunta-num { justify-content: space-between; white-space: nowrap; }
+  .pregunta-num .segmentos i { width: 20px; }
+  .pregunta-pie { margin-top: auto; display: flex; justify-content: center; }
+  .pregunta-pie .pildora { font-size: 16px; padding: 0 18px; min-height: 52px; }
+  .perfil-card { gap: 12px; }
+  .perfil-quien { gap: 12px; }
+  .perfil-quien .retrato, .perfil-quien .iniciales { width: 56px; height: 56px; }
+  .perfil-quien .t1 { font-size: 1.5em; }
+  .perfil-datos .perfil-fila { padding: 8px 8px 8px 16px; min-height: 64px; gap: 4px 12px; }
+  .perfil-datos dt { width: auto; font-size: .7em; }
+  .perfil-datos dt .ico { display: none; }
+  .perfil-datos dd { font-size: .9em; }
+  .sb .cambiar { min-height: 44px; padding: 0 14px; font-size: 16px; }
+  .perfil-tarjetas { grid-template-rows: none; gap: 8px; }
+  .sb .dato-perfil { padding: 8px 8px 8px 18px; border-radius: 22px; gap: 2px 12px; }
+  .dato-perfil dd { font-size: .95em; }
+  .perfil-caja .lead { font-size: .85em; }
+  .perfil-caja { gap: 12px; }
+  .transicion .logro-cert { order: -1; }
+  .bt-ilus { width: 220px; padding: 12px; }
+}
+
 /* ---------- Formularios cortos junto a los botones ---------- */.escribir { display: flex; flex-direction: column; gap: 12px; width: 100%; }
 .escribir-chico { font-size: .85em; margin-top: 4px; }
 .escribir-chico .field { min-height: 60px; font-size: 1em; padding: 10px 18px; border-width: 2px; }
@@ -721,7 +805,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
 
 /* ---------- Movimiento ---------- */
 .fade { animation: fade 300ms ease both; }
-.fade-slow { animation: fade 700ms ease both; }
 @keyframes fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
 .confetti i { position: absolute; top: -30px; height: 16px; border-radius: 3px; animation: fall 3.6s cubic-bezier(.25, .6, .4, 1) both; }
@@ -740,46 +823,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
 /* ---------- A · Portada ---------- */
 .corazon { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #8E3717; }
 
-/* ---------- B2 · Perfil ---------- */
-.perfil-card { padding: 44px; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 40px; align-items: center; }
-.dato-perfil { border-radius: 16px; padding: 20px; display: flex; flex-direction: column; }
-.perfil-fila { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-/* «Cambiar»: corrige un dato del perfil ahí mismo */
-.sb .cambiar { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 2px solid #D9C3A5; background: #FFFFFF; color: #2B1D14; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
-.sb .cambiar:hover { border-color: #2B1D14; background: #FCEBD9; }
-.sb .cambiar:focus-visible { outline: 3px solid #E3A72F; outline-offset: 3px; }
-/* Las tres tarjetas miden lo mismo: «Cambiar» queda abajo y a la misma altura en todas */
-.dato-perfil dd { margin-bottom: 16px; }
-.dato-perfil .cambiar { align-self: flex-start; margin-top: auto; }
-.editar-dato { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 6px; }
-.editar-dato .field { width: 100%; min-width: 0; }
-.editar-dato .fila-botones { display: flex; gap: 10px; flex-wrap: wrap; }
-.editar-dato .aviso { color: #8E3717; font-weight: 700; font-size: .85em; }
-.dato-perfil dt { display: flex; align-items: center; gap: 8px; font-size: .85em; font-weight: 700; }
-.dato-perfil dd { font-size: 1.05em; font-weight: 700; margin-top: 6px; line-height: 1.25; overflow-wrap: break-word; hyphens: auto; }
-
-/* ---------- Transición emotiva ---------- */
-/* Transición «nunca es tarde»: cálida, con luz suave y la ilustración flotando */
-.transicion { position: relative; min-height: 100vh; min-height: 100dvh; color: #FFF8EE; display: flex; flex-direction: column; overflow: hidden;
-  background: radial-gradient(circle at 82% 22%, rgba(227, 167, 47, .35) 0, transparent 42%),
-              radial-gradient(circle at 8% 95%, rgba(110, 38, 12, .55) 0, transparent 50%), #A9461F; }
-.bt-cuerpo { flex-grow: 1; align-items: center; padding-top: 56px; padding-bottom: 72px; }
-.bt-texto { display: flex; flex-direction: column; gap: 22px; }
-.bt-listo { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px 8px 12px; border-radius: 999px;
-  background: rgba(255, 248, 238, .14); border: 2px solid rgba(255, 248, 238, .35); font-weight: 700; font-size: .85em; }
-.bt-listo .ico { background: #E3A72F; color: #2B1D14; border-radius: 50%; padding: 3px; }
-#bt-titulo { font-size: 2.7em; line-height: 1.05; letter-spacing: -.01em; }
-#bt-titulo .bt-sueno { color: #FFD27A; }
-.bt-sub { font-size: 1.25em; line-height: 1.4; max-width: 30ch; color: #FCEBD9; }
-.bt-sub strong { color: #FFF8EE; }
-.transicion .controles { margin-top: 12px; }
-.transicion .controles .btn { box-shadow: 0 14px 30px -12px rgba(43, 29, 20, .6); }
-.bt-ilus-caja { display: flex; justify-content: center; }
-.bt-ilus { background: #FFF8EE; border-radius: 50%; padding: 28px; max-width: 500px; width: 100%;
-  box-shadow: 0 0 0 18px rgba(255, 248, 238, .12), 0 0 0 42px rgba(255, 248, 238, .06), 0 30px 60px -20px rgba(43, 29, 20, .5);
-  animation: flotar 6s ease-in-out infinite; }
-@keyframes flotar { 50% { transform: translateY(-10px); } }
-@media (prefers-reduced-motion: reduce) { .bt-ilus { animation: none; } }
 
 /* ---------- Certificados ---------- */
 .certificados-caja { padding-top: 16px; padding-bottom: 80px; }
@@ -886,7 +929,7 @@ textarea.field { resize: vertical; line-height: 1.4; }
 
 /* ---------- Pantallas medianas y celular ---------- */
 @media (max-width: 1100px) {
-  .two, .side, .side-g, .side-j2, .jside, .perfil-card { grid-template-columns: minmax(0, 1fr); }
+  .two, .side, .side-g, .side-j2, .jside { grid-template-columns: minmax(0, 1fr); }
     .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wrap, .focus { padding-left: 28px; padding-right: 28px; }
   .aside-celular, .j2-autor { position: static; }
@@ -917,7 +960,7 @@ textarea.field { resize: vertical; line-height: 1.4; }
   .wrap { padding-left: 16px; padding-right: 16px; }
   .focus { padding-left: 16px; padding-right: 16px; }
   .sb { --base: 20px; }
-          .perfil-card, .j3-card { padding: 28px 22px; }
+          .j3-card { padding: 28px 22px; }
   .camino-linea { display: none; }
     .celular-bloqueo { transform: scale(.85); transform-origin: top center; }
   .j-buscar { flex-direction: column; }
