@@ -230,7 +230,7 @@ Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
 `multipart/form-data` con `archivo` (audio/* o video/*), y opcionales `titulo`, `autor`, `comuna` (la cuenta sale del token).
 → Guía en **borrador** (igual que `ensenar`), con `media`. Después la página llama a `publicar` o `descartar`.
 - **Tamaño:** por Vercel, la página solo deja subir hasta **4 MB**; lo más grande se manda por WhatsApp. Si se quiere subir más, el backend puede entregar una URL firmada de subida directa al almacenamiento.
-- Transcribir con OpenRouter (modelo con audio, `OPENROUTER_MODEL_AUDIO`), luego `estructurarGuia`. Si no se entendió nada, responder `400 { error: "No alcancé a entender la grabación. ¿La intentamos de nuevo?" }`: **no** inventar un relato.
+- Transcribir con ElevenLabs Scribe (`ELEVENLABS_MODELO_AUDIO`; si falla, Gemini con `OPENROUTER_MODEL_AUDIO`), luego `estructurarGuia`. Si no se entendió nada, responder `400 { error: "No alcancé a entender la grabación. ¿La intentamos de nuevo?" }`: **no** inventar un relato.
 - Referencia: `crearCurso()` en `backend-referencia/whatsapp/curso.js`.
 
 ### Cursos por WhatsApp (webhook de Zavu, no pasa por la página)

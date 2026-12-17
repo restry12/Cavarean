@@ -141,7 +141,7 @@ npm run probar-certificado   # genera un PDF de prueba y valida su estructura
 
 ## 📱 Crear un curso por WhatsApp
 
-Una persona mayor crea un curso **solo con WhatsApp**: manda el nombre del curso como texto y después un audio o video explicando. El backend lo transcribe (OpenRouter), lo ordena en pasos (el mismo `estructurarGuia` de `/api/ensenar`) y le responde con el link `https://saberesdetodos.cl/?guia=<id>`.
+Una persona mayor crea un curso **solo con WhatsApp**: manda el nombre del curso como texto y después un audio o video explicando. El backend lo transcribe (ElevenLabs), lo ordena en pasos (el mismo `estructurarGuia` de `/api/ensenar`) y le responde con el link `https://saberesdetodos.cl/?guia=<id>`.
 
 - **Frontend (listo):** las guías con audio o video muestran el reproductor; Explorar y la portada revisan `/api/guias` cada 5 s y avisan «¡Nuevo curso!»; `/?guia=<id>` abre esa guía directo; en Enseñar, «Subir un audio o video» usa `POST /api/subir-curso`.
 - **Backend (lo arma el equipo de backend):** el webhook de Zavu, la transcripción y la subida. Código de referencia listo para reutilizar en [`backend-referencia/whatsapp/`](backend-referencia/whatsapp/README.md); el contrato, en [`docs/API.md`](docs/API.md).

@@ -3,7 +3,7 @@
 Cumple el contrato de [`docs/API.md`](../docs/API.md): si este backend corre, la página funciona sin tocar el frontend.
 
 - **Node 20+ y Express**, con **Postgres** (Supabase u otro) por `DATABASE_URL`.
-- **IA:** OpenRouter, con el código de `supabase/functions/api/ia.js` (ordenar guías y lecciones, explicar pasos, responder dudas, transcribir audio). Si la IA falla, siempre hay respaldo sin IA.
+- **IA:** OpenRouter, con el código de `supabase/functions/api/ia.js` (ordenar guías y lecciones, explicar pasos, responder dudas) y ElevenLabs (hablar y transcribir audios). Qué modelo hace cada cosa: [`docs/AGENTES.md`](../docs/AGENTES.md). Si la IA falla, siempre hay respaldo sin IA.
 - **WhatsApp:** Zavu, con `supabase/functions/api/avisos.js` (el "gracias" en hitos) y el webhook `POST /webhooks/zavu` (cursos por WhatsApp).
 - **Sesión:** `registro` y `entrar` devuelven un token aleatorio de 32 bytes; en la base se guarda solo su hash (vence a los 180 días). La palabra clave se guarda con **scrypt**. Al navegador nunca vuelve ni la clave ni su hash.
 

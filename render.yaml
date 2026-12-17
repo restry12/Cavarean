@@ -47,6 +47,8 @@ services:
         value: PFIHlfMr2oOjR5RKVg2N
       - key: ELEVENLABS_MODELO
         value: eleven_multilingual_v2
+      - key: ELEVENLABS_MODELO_AUDIO
+        value: scribe_v3
       - key: ZAVUDEV_API_KEY
         sync: false
       - key: ZAVU_WEBHOOK_SECRET

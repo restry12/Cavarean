@@ -364,8 +364,65 @@ Responde SOLO este JSON:
 }
 
 // ---------- Transcribir un audio (cursos por WhatsApp o subidos) ----------
+// Primero Scribe, de ElevenLabs (solo transcribe: no conversa ni razona). Si falla, no hay llave o se acabaron
+// los créditos, Gemini por OpenRouter.
+// Medido en dic. 2026 (scribe_v3): con puro ruido a veces oye un «Sí.» o un «Ah.», con seguridad de 0,52 a 0,66;
+// con voces (generadas), sobre 0,97. Nunca inventó un relato.
+
+// Palabras que un modelo general podría no conocer: se le avisan para que las reconozca si suenan.
+// No las agrega si no se dijeron. Recargo de 20 %; con más de 100 palabras se cobra un mínimo de 20 s.
+export const PALABRAS_CHILENAS = `gásfiter, uslero, almácigo, guagua, guata, agüita, chancaca, sopaipillas, calzones rotos, pebre, pino de empanada,
+porotos con riendas, charquicán, cochayuyo, luche, piures, cholgas, machas, digüeñes, changles, nalca, milcao, chapalele, curanto, chuchoca,
+mote con huesillo, harina tostada, merquén, cazuela, humitas, pastel de choclo, zapallo, choclo, ají de color, chicha, chuica, kuchen, coligüe,
+mimbre, greda, adobe, totora, witral, ñirewe, machitún, lamngen, kofke, trapelacucha, chamanto, huaso, cueca, volantín, emboque, trompo,
+matico, boldo, cedrón, ruda, llantén, calefont, salamandra, balón de gas, llave de paso, lavaplatos, chuzo, chupalla, CESFAM, Conaf, cuenta RUT,
+Ñuble, Chiloé, Quellón, Pomaire, Lota, Maipú, Ñuñoa, Curicó, Chillán, Temuco, Aysén`.split(/,\s*/);
+
+// Bajo esto Scribe no está seguro de lo que oyó: se le pide otra opinión a Gemini
+const SEGURIDAD_MIN = 0.75;
+// Con menos palabras no se enseña nada: es un ruido, o alguien que apretó sin querer
+const MIN_PALABRAS = 3;
+async function escucharConScribe(audioBase64, key, presupuestoMs) {
+  const f = new FormData();
+  f.append("model_id", env("ELEVENLABS_MODELO_AUDIO") || "scribe_v3");
+  f.append("file", new Blob([Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0))]), "audio.mp3");
+  f.append("language_code", "es");
+  f.append("tag_audio_events", "false"); // sin "(risas)" ni "(pasos)"
+  f.append("temperature", "0");
+  for (const p of PALABRAS_CHILENAS) f.append("keyterms", p);
+  const r = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
+    method: "POST", headers: { "xi-api-key": key }, body: f, signal: AbortSignal.timeout(Math.round(presupuestoMs)),
+  });
+  if (!r.ok) throw new Error(`Scribe ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  const j = await r.json();
+  if (typeof j.text !== "string") throw new Error("Scribe no devolvió texto");
+  const seguridad = (j.words || []).filter((p) => p.type === "word" && Number.isFinite(p.logprob)).map((p) => Math.exp(p.logprob));
+  const texto = j.text.replace(/\s+/g, " ").trim().slice(0, 6000);
+  if (palabrasDe(texto).length < MIN_PALABRAS) return { texto: "", seguro: true };
+  return {
+    texto,
+    seguro: !seguridad.length || seguridad.reduce((a, b) => a + b, 0) / seguridad.length >= SEGURIDAD_MIN,
+  };
+}
+
 // audioBase64: el audio (idealmente mp3 mono 16 kHz). Devuelve el texto dicho, o "" si no se entendió nada.
-// Usa OPENROUTER_MODEL_AUDIO: debe ser un modelo que acepte input_audio (p. ej. google/gemini-3.8-flash).
+export async function transcribirAudio(audioBase64, { formato = "mp3", presupuestoMs = 60000 } = {}) {
+  const inicio = Date.now();
+  const key = env("ELEVENLABS_API_KEY");
+  if (key) {
+    try {
+      // Deja tiempo para que Gemini alcance a responder si Scribe no contesta
+      const r = await escucharConScribe(audioBase64, key, presupuestoMs * 0.5);
+      if (r.seguro || !hayIA()) return r.seguro ? r.texto : "";
+      console.info("[transcribir] Scribe no está seguro: opina Gemini");
+    } catch (e) {
+      console.warn("[transcribir]", e.message);
+    }
+  }
+  return transcribirConGemini(audioBase64, { formato, presupuestoMs: Math.max(1000, presupuestoMs - (Date.now() - inicio)) });
+}
+
+// OPENROUTER_MODEL_AUDIO debe ser un modelo que acepte input_audio (p. ej. google/gemini-3.8-flash).
 async function escucharUnaVez(audioBase64, formato, presupuestoMs) {
   const modelo = env("OPENROUTER_MODEL_AUDIO") || "google/gemini-3.8-flash";
   const txt = await pedirIA({
@@ -396,13 +453,13 @@ export function parecido(a, b) {
   return (2 * comunes) / (x.length + y.length);
 }
 
-// Con una grabación sin voz (ruido de una pieza, un bolsillo) la IA INVENTA relatos enteros, aunque se le
+// Con una grabación sin voz (ruido de una pieza, un bolsillo) Gemini INVENTA relatos enteros, aunque se le
 // pida que no. Pero cada vez inventa algo distinto, y una voz de verdad sale casi igual. Por eso se escucha
 // dos veces a la vez y solo vale lo que coincide; si no coinciden (o una falla), una tercera desempata.
 // Medido con `npm run probar-transcripcion` (dic. 2026): inventos, hasta 0,4; voces reales, más de 0,9.
 // En audios largos a veces una escucha trae palabras de más (se parece 0,6-0,7 a la buena): tampoco pasa.
 const PARECIDO_MIN = 0.8;
-export async function transcribirAudio(audioBase64, { formato = "mp3", presupuestoMs = 60000 } = {}) {
+async function transcribirConGemini(audioBase64, { formato, presupuestoMs }) {
   const inicio = Date.now();
   const escuchar = () => escucharUnaVez(audioBase64, formato, Math.max(1000, presupuestoMs - (Date.now() - inicio)));
   const oidas = (await Promise.allSettled([escuchar(), escuchar()])).filter((r) => r.status === "fulfilled").map((r) => r.value);
@@ -420,6 +477,15 @@ export const MAX_CARACTERES_VOZ = 600;
 // Voz: ElevenLabs si hay ELEVENLABS_API_KEY (la voz de SABERES); si no, OpenRouter.
 export const hayVoz = () => Boolean(env("ELEVENLABS_API_KEY") || env("OPENROUTER_API_KEY"));
 
+// Un 200 con un mensaje adentro no es voz: como cada frase se guarda, quedaría muda para siempre
+async function soloAudio(r, quien) {
+  const tipo = r.headers.get("Content-Type") || "";
+  if (!/^(audio\/|application\/octet-stream)/i.test(tipo)) throw new Error(`${quien} no devolvió audio (${tipo || "sin tipo"})`);
+  const audio = new Uint8Array(await r.arrayBuffer());
+  if (!audio.length) throw new Error(`${quien} devolvió un audio vacío`);
+  return audio;
+}
+
 // ElevenLabs: POST /v1/text-to-speech/{voz}. La llave puede ser restringida a "Text to Speech".
 async function vozElevenLabs(t, key, presupuestoMs) {
   const voz = env("ELEVENLABS_VOZ") || "PFIHlfMr2oOjR5RKVg2N";
@@ -436,9 +502,7 @@ async function vozElevenLabs(t, key, presupuestoMs) {
     signal: AbortSignal.timeout(presupuestoMs),
   });
   if (!r.ok) throw new Error(`ElevenLabs voz ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const audio = new Uint8Array(await r.arrayBuffer());
-  if (!audio.length) throw new Error("ElevenLabs devolvió un audio vacío");
-  return audio;
+  return soloAudio(r, "ElevenLabs");
 }
 
 export async function sintetizarVoz(textoVoz, { presupuestoMs = 8000 } = {}) {
@@ -461,7 +525,5 @@ export async function sintetizarVoz(textoVoz, { presupuestoMs = 8000 } = {}) {
     signal: AbortSignal.timeout(presupuestoMs),
   });
   if (!r.ok) throw new Error(`OpenRouter voz ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const audio = new Uint8Array(await r.arrayBuffer());
-  if (!audio.length) throw new Error("OpenRouter voz devolvió un audio vacío");
-  return audio;
+  return soloAudio(r, "OpenRouter voz");
 }

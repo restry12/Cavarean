@@ -1,10 +1,10 @@
 // transcribirAudio: solo vale lo que dos escuchas oyen igual (sin llamar a la red)
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { parecido, transcribirAudio } from "../../supabase/functions/api/ia.js";
+import { PALABRAS_CHILENAS, parecido, transcribirAudio } from "../../supabase/functions/api/ia.js";
 
 const original = globalThis.fetch;
-const llave = process.env.OPENROUTER_API_KEY;
+const llave = process.env.OPENROUTER_API_KEY, eleven = process.env.ELEVENLABS_API_KEY;
 let pedidos;
 // Cada respuesta: un texto, o null si esa llamada falla
 function responder(...respuestas) {
@@ -14,10 +14,11 @@ function responder(...respuestas) {
     return t === null ? new Response("", { status: 500 }) : Response.json({ choices: [{ message: { content: t } }] });
   };
 }
-beforeEach(() => { process.env.OPENROUTER_API_KEY = "llave-prueba"; });
+beforeEach(() => { process.env.OPENROUTER_API_KEY = "llave-prueba"; delete process.env.ELEVENLABS_API_KEY; });
 afterEach(() => {
   globalThis.fetch = original;
   if (llave === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = llave;
+  if (eleven === undefined) delete process.env.ELEVENLABS_API_KEY; else process.env.ELEVENLABS_API_KEY = eleven;
 });
 
 test("transcribirAudio: si las dos escuchas coinciden, no pide una tercera", async () => {
@@ -63,4 +64,66 @@ test("transcribirAudio: si la IA está caída lanza error, no devuelve texto", a
 test("parecido: ignora tildes, mayúsculas y puntuación", () => {
   assert.equal(parecido("Cañería, rápido.", "caneria rapido"), 1);
   assert.equal(parecido("pan amasado", "cambiar una goma"), 0);
+});
+
+// ---------- Scribe (ElevenLabs) primero, Gemini de respaldo ----------
+const palabra = (text, p) => ({ text, type: "word", logprob: Math.log(p) });
+function conScribe(scribe, gemini = "Amase bien la masa") {
+  process.env.ELEVENLABS_API_KEY = "eleven-prueba";
+  const vistos = [];
+  globalThis.fetch = async (url, op) => {
+    const esScribe = String(url).includes("elevenlabs");
+    vistos.push({ quien: esScribe ? "scribe" : "gemini", op });
+    if (esScribe) return scribe();
+    return gemini === null ? new Response("", { status: 500 }) : Response.json({ choices: [{ message: { content: gemini } }] });
+  };
+  return vistos;
+}
+
+test("Scribe: una sola escucha, en español y con las palabras chilenas", async () => {
+  const vistos = conScribe(() => Response.json({ text: " Junte los  digüeñes. ", words: [palabra("Junte", 0.99), palabra("digüeñes", 0.95)] }));
+  assert.equal(await transcribirAudio(btoa("audio")), "Junte los digüeñes.");
+  assert.deepEqual(vistos.map((v) => v.quien), ["scribe"]);
+  const f = vistos[0].op.body;
+  assert.equal(vistos[0].op.headers["xi-api-key"], "eleven-prueba");
+  assert.equal(f.get("model_id"), "scribe_v3");
+  assert.equal(f.get("language_code"), "es");
+  assert.equal(await f.get("file").text(), "audio");
+  assert.ok(f.getAll("keyterms").includes("gásfiter"));
+});
+
+test("Scribe: si no hay voz devuelve nada, sin preguntarle a Gemini", async () => {
+  const vistos = conScribe(() => Response.json({ text: "", words: [] }));
+  assert.equal(await transcribirAudio("eA=="), "");
+  assert.equal(vistos.length, 1);
+});
+
+test("Scribe: un «Sí.» suelto en una pieza vacía no es un relato", async () => {
+  const vistos = conScribe(() => Response.json({ text: "Sí.", words: [palabra("Sí.", 0.57)] }));
+  assert.equal(await transcribirAudio("eA=="), "");
+  assert.equal(vistos.length, 1);
+});
+
+test("Scribe caído, sin créditos o con una respuesta rara: transcribe Gemini", async () => {
+  for (const mala of [() => new Response("sin créditos", { status: 401 }), () => new Response("", { status: 500 }), () => Response.json({ hola: 1 }), () => { throw new Error("sin red"); }]) {
+    const vistos = conScribe(mala);
+    assert.equal(await transcribirAudio("eA=="), "Amase bien la masa");
+    assert.deepEqual(vistos.map((v) => v.quien), ["scribe", "gemini", "gemini"]);
+  }
+});
+
+test("Scribe inseguro: decide Gemini", async () => {
+  conScribe(() => Response.json({ text: "algo raro se oye", words: [palabra("algo", 0.7), palabra("raro", 0.6), palabra("se", 0.7), palabra("oye", 0.6)] }));
+  assert.equal(await transcribirAudio("eA=="), "Amase bien la masa");
+});
+
+test("Scribe y Gemini caídos: lanza error, para avisar que la falla es nuestra y no de la grabación", async () => {
+  conScribe(() => new Response("", { status: 500 }), null);
+  await assert.rejects(transcribirAudio("eA=="));
+});
+
+test("palabras chilenas: dentro de los límites de ElevenLabs", () => {
+  assert.ok(PALABRAS_CHILENAS.length <= 100); // con más se cobra un mínimo por audio
+  assert.equal(new Set(PALABRAS_CHILENAS).size, PALABRAS_CHILENAS.length);
+  for (const p of PALABRAS_CHILENAS) assert.ok(p && p.length <= 50 && p.split(" ").length <= 5 && !/[<>{}[\]\\\n]/.test(p), p);
 });

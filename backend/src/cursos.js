@@ -1,5 +1,5 @@
 // SABERES · Audio o video → curso (lo comparten /api/subir-curso y WhatsApp)
-// archivo → ffmpeg (mp3 mono 16 kHz) → almacenamiento + transcripción (OpenRouter) → estructurarGuia
+// archivo → ffmpeg (mp3 mono 16 kHz) → almacenamiento + transcripción (ElevenLabs Scribe; si falla, Gemini) → estructurarGuia
 // Si no se entendió nada, NO se inventa un relato: se le pide a la persona que lo intente de nuevo.
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";

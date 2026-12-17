@@ -1,4 +1,4 @@
-// Prueba la transcripción de audios (WhatsApp y «Subir un audio o video») contra OpenRouter real,
+// Prueba la transcripción de audios (WhatsApp y «Subir un audio o video») contra la IA real (Scribe de ElevenLabs; Gemini de respaldo),
 // con el mismo código del backend: ffmpeg → mp3 → transcribirAudio.
 //
 //   npm run probar-transcripcion                          audios de muestra generados (ElevenLabs u OpenRouter)
@@ -6,7 +6,7 @@
 //
 // Si junto al archivo hay un .txt con el mismo nombre (audio.ogg → audio.txt) con lo que se dice,
 // también mide los errores. Los audios reales son datos personales: no subirlos al repo.
-// Necesita `npm install` en backend/ y OPENROUTER_API_KEY en backend/.env. Gasta un poco de saldo.
+// Necesita `npm install` en backend/ y ELEVENLABS_API_KEY u OPENROUTER_API_KEY en backend/.env. Gasta un poco de saldo.
 // Todo lo que genera queda en la carpeta temporal del sistema (la muestra al final).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -23,7 +23,7 @@ process.env.SUPABASE_URL = "";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "";
 process.env.MEDIA_DIR = path.join(CARPETA, "media");
 dotenv.config({ path: new URL(".env", BACKEND).pathname, quiet: true });
-if (!process.env.OPENROUTER_API_KEY) { console.error("Falta OPENROUTER_API_KEY en backend/.env"); process.exit(1); }
+if (!process.env.ELEVENLABS_API_KEY && !process.env.OPENROUTER_API_KEY) { console.error("Falta ELEVENLABS_API_KEY u OPENROUTER_API_KEY en backend/.env"); process.exit(1); }
 
 const ffmpeg = createRequire(new URL("package.json", BACKEND))("ffmpeg-static");
 const { procesarArchivo } = await import("../backend/src/cursos.js");
@@ -35,10 +35,11 @@ const MIMES = { ".ogg": "audio/ogg", ".opus": "audio/ogg", ".mp3": "audio/mpeg",
   ".wav": "audio/wav", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm" };
 
 // Cada respuesta de OpenRouter trae su costo: se anota al pasar
-let costo = 0;
+let costo = 0, creditos = 0;
 const fetchReal = globalThis.fetch;
 globalThis.fetch = async (url, op) => {
   const r = await fetchReal(url, op);
+  if (String(url).includes("elevenlabs.io")) creditos += Number(r.headers.get("character-cost")) || 0;
   if (String(url).includes("openrouter.ai") && /json/.test(r.headers.get("content-type") || "")) {
     const j = await r.clone().json().catch(() => null);
     costo += Number(j?.usage?.cost) || 0;
@@ -118,18 +119,19 @@ const casos = propios.length
   })
   : await muestras();
 
-console.log(`Modelo: ${process.env.OPENROUTER_MODEL_AUDIO || "google/gemini-3.8-flash"}\n`);
+console.log(`Modelo: ${process.env.ELEVENLABS_API_KEY ? `${process.env.ELEVENLABS_MODELO_AUDIO || "scribe_v3"}, con respaldo en ` : ""}${process.env.OPENROUTER_MODEL_AUDIO || "google/gemini-3.8-flash"}\n`);
 let fallas = 0, total = 0;
 for (const { nombre, archivo, dicho, sinIA } of casos) {
   const mime = MIMES[path.extname(archivo).toLowerCase()] || "audio/ogg";
   const seg = duracion(archivo);
-  const llave = process.env.OPENROUTER_API_KEY;
-  if (sinIA) process.env.OPENROUTER_API_KEY = "llave-mala";
+  const { OPENROUTER_API_KEY: llave = "", ELEVENLABS_API_KEY: eleven = "" } = process.env;
+  if (sinIA) process.env.OPENROUTER_API_KEY = process.env.ELEVENLABS_API_KEY = "llave-mala";
   costo = 0;
   const inicio = Date.now();
   const r = await procesarArchivo({ datos: readFileSync(archivo), tipo: mime.startsWith("video/") ? "video" : "audio", mime, presupuestoMs: 120000 });
   const ms = Date.now() - inicio;
   process.env.OPENROUTER_API_KEY = llave;
+  process.env.ELEVENLABS_API_KEY = eleven;
   total += costo;
 
   const problemas = [];
@@ -149,5 +151,6 @@ for (const { nombre, archivo, dicho, sinIA } of casos) {
   console.log(`    ${r.texto ? `«${r.texto.length > 600 ? r.texto.slice(0, 600) + "…" : r.texto}»` : "(sin texto)"}\n`);
 }
 console.log(`${casos.length - fallas}/${casos.length} bien · costo total US$${total.toFixed(5)} (sin contar la voz de las muestras)`);
+if (creditos) console.log(`Créditos de ElevenLabs: ${creditos}`);
 console.log(`Archivos de la prueba: ${CARPETA}`);
 process.exit(fallas ? 1 : 0);
