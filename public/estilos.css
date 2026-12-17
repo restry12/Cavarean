@@ -1382,3 +1382,8 @@ body[data-barra="landing"] .herr-escuchar.on .ico { color: inherit; }
 /* Aviso de conexión: una franja arriba, a la vista, hasta que el servidor vuelve a responder */
 .aviso-conexion { position: fixed; z-index: 70; top: 12px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 14px 22px; border-radius: 16px; background: #FFF1D6; border: 3px solid #B7791F; color: #2B1D14; font-weight: 700; font-size: 18px; box-shadow: 0 14px 30px -14px rgba(43, 29, 20, .5); }
 .aviso-conexion[hidden] { display: none; }
+
+/* WhatsApp en la portada: «muy pronto» o el número con su enlace */
+.lp-panel-nota { font-size: 1.1em; font-weight: 600; color: rgba(255, 255, 255, .94); max-width: 30ch; }
+.lp-wa-enlace { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.lp-wa-enlace:hover { text-decoration-thickness: 3px; }

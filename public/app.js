@@ -1509,6 +1509,19 @@ function anunciarNuevas(nuevas) {
 /* =========================================================
    A · Portada
    ========================================================= */
+// La portada promete WhatsApp solo si hay un número (WHATSAPP_NUMERO, arriba del todo).
+// El HTML trae el texto de «muy pronto»; con número se cambia por el número y su enlace.
+function pintarWhatsApp() {
+  const numero = String(WHATSAPP_NUMERO || '').replace(/\D/g, '');
+  if (!numero) return;
+  const legible = numero.replace(/^56(9)(\d{4})(\d{4})$/, '+56 $1 $2 $3');
+  const enlace = (texto) => `<a class="lp-wa-enlace" href="https://wa.me/${numero}" target="_blank" rel="noopener">${esc(texto)}</a>`;
+  $('#lp-h1-wa').textContent = 'Enseñe con un audio por WhatsApp.';
+  $('#wa-panel-nota').innerHTML = `Escríbanos al ${enlace(legible)}`;
+  $('#wa-tarjeta-nota').innerHTML = enlace(legible);
+  $('#wa-pregunta-nota').innerHTML = `El número es el ${enlace(legible)}.`;
+}
+
 async function flujoBienvenida(g) {
   const guias = (await traerGuias()).filter(x => x.estado !== 'en revisión');
   vigente(g);
@@ -3486,6 +3499,8 @@ function init() {
   $('#demo-cerrar').addEventListener('click', cerrarDemo);
   $('#demo').addEventListener('click', (e) => { if (e.target.id === 'demo') cerrarDemo(); });
   document.addEventListener('keydown', teclado);
+
+  pintarWhatsApp();
 
   // La sesión se lee una sola vez, aquí (el recorrido siempre parte sin sesión)
   const enRecorrido = PARAMS.get('recorrido') === '1';

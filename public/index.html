@@ -121,7 +121,7 @@
         </div>
         <div class="wrap lp-hero-texto" data-efecto="aparecer">
           <p class="lp-ceja-mono"><span class="lp-cuadro" aria-hidden="true"></span>Hecho en Chile · para personas de 50+</p>
-          <h1 tabindex="-1" class="lp-h1">Lo que usted sabe vale. <span class="lp-h1-2">Enseñe con un audio por WhatsApp.</span></h1>
+          <h1 tabindex="-1" class="lp-h1">Lo que usted sabe vale. <span class="lp-h1-2" id="lp-h1-wa">Enseñe lo que sabe, solo hablando.</span></h1>
           <p class="lp-bajada">Aprenda paso a paso y comparta lo que sabe, con su voz. Gratis.</p>
           <div class="lp-botones">
             <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span><i data-icono="next" data-s="26"></i></button>
@@ -158,6 +158,8 @@
         <div class="lp-panel-texto" data-efecto="aparecer">
           <p class="lp-ceja-mono lp-ceja-clara"><span class="lp-cuadro" aria-hidden="true"></span>Enseñe por WhatsApp</p>
           <h2 id="wa-t" class="lp-titulo">Mande un audio. <span class="lp-linea">Nosotros armamos su guía.</span></h2>
+          <!-- Lo completa app.js según WHATSAPP_NUMERO: «muy pronto» o el número con su enlace -->
+          <p class="lp-panel-nota" id="wa-panel-nota">Muy pronto por WhatsApp. Mientras tanto, enseñe aquí mismo, solo hablando.</p>
           <p class="sr-only">Ejemplo: Rosa manda un audio de 42 segundos por WhatsApp. SABERES le responde: «¡Listo, Rosa! Su guía Pan amasado ya está publicada». Y más tarde: «Tomás aprendió su pan amasado gracias a usted».</p>
         </div>
         <div class="lp-celular" aria-hidden="true" data-efecto="aparecer">
@@ -214,7 +216,7 @@
           </details>
           <details class="lp-pregunta">
             <summary><span>¿Cómo enseño por WhatsApp?</span><span class="lp-mas" aria-hidden="true"></span></summary>
-            <p>Mande el nombre de lo que quiere enseñar y después un audio contándolo, como se lo explicaría a un nieto. Lo ordenamos en una guía con su nombre y le respondemos con el enlace. El número se publica muy pronto.</p>
+            <p>Mande el nombre de lo que quiere enseñar y después un audio contándolo, como se lo explicaría a un nieto. Lo ordenamos en una guía con su nombre y le respondemos con el enlace. <span id="wa-pregunta-nota">Esto llega muy pronto por WhatsApp; mientras tanto, puede enseñar aquí mismo, hablando.</span></p>
           </details>
           <details class="lp-pregunta">
             <summary><span>¿Qué pasa con mis datos?</span><span class="lp-mas" aria-hidden="true"></span></summary>
@@ -235,7 +237,7 @@
         <div class="lp-tarjeta" data-efecto="aparecer">
           <i data-logo data-s="72"></i>
           <p class="lp-tarjeta-t">Mándenos un audio por WhatsApp</p>
-          <p class="lp-tarjeta-sub">El número llega muy pronto.</p>
+          <p class="lp-tarjeta-sub" id="wa-tarjeta-nota">Muy pronto por WhatsApp.</p>
         </div>
       </section>
 
