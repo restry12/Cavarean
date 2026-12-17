@@ -19,11 +19,14 @@ const env = (k) => process.env[k];
 const zavuAuth = () => ({ Authorization: `Bearer ${env("ZAVUDEV_API_KEY")}` });
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// "t=<unix>,v2=<hex>"; v2 = HMAC-SHA256(`${t}.${cuerpoCrudo}`, ZAVU_WEBHOOK_SECRET), 5 min de tolerancia
+// "t=<unix>,v2=<hex>"; v2 = HMAC-SHA256(`${t}.${cuerpoCrudo}`, ZAVU_WEBHOOK_SECRET).
+// Como pide Zavu: se rechaza si tiene más de 5 min o viene más de 1 min «del futuro».
+// Solo v2: el webhook de Zavu tiene que estar en v2 (el valor por defecto de los nuevos).
 export function firmaValida(cabecera, cuerpo, secreto, ahora = Date.now() / 1000) {
   const partes = Object.fromEntries(String(cabecera || "").split(",").map((p) => p.trim().split("=")));
   const t = Number(partes.t);
-  if (!t || !partes.v2 || Math.abs(ahora - t) > 300) return false;
+  const edad = ahora - t;
+  if (!t || !partes.v2 || edad > 300 || edad < -60) return false;
   const esperado = createHmac("sha256", secreto).update(`${t}.`).update(cuerpo).digest();
   const recibido = Buffer.from(partes.v2, "hex");
   return recibido.length === esperado.length && timingSafeEqual(recibido, esperado);

@@ -3,6 +3,9 @@
 // El "gracias" llega solo en hitos (la primera persona, 10, 50, 100 y luego
 // cada 100) para no saturar a la persona con un mensaje por cada aprendiz.
 // Se envía por WhatsApp a través de Zavu. Si falla, queda en consola.
+// WhatsApp solo deja mandar texto libre si la persona escribió en las últimas 24 h.
+// Con ZAVU_PLANTILLA_GRACIAS (id «tpl_…» de una plantilla aprobada por Meta) se usa la
+// plantilla, que llega siempre (Meta la cobra aparte). Sin ella, texto libre. Issue #10.
 // Nunca lanza errores.
 // Funciona en Deno (Edge Function) y en Node (pruebas locales).
 // =========================================================
@@ -29,14 +32,37 @@ export function textoGracias({ autor, titulo, aprendiz, aprendieron, nota }) {
   return `${hola} 💌 ${quien} es la primera persona que aprendió «${titulo}» gracias a usted.${dice}${cierre}`;
 }
 
-async function enviarZavu(to, texto) {
+// Plantilla sugerida (categoría utilidad, español):
+//   «Hola {{1}}, {{2}} aprendió «{{3}}» gracias a usted. Ya son {{4}} personas. ¡Gracias por enseñar en SABERES!»
+// Las variables no pueden traer saltos de línea ni tabulaciones (Zavu responde 400).
+const variable = (v, max = 60) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max) || "-";
+
+export function cuerpoZavu(to, texto, datos = {}, plantilla = env("ZAVU_PLANTILLA_GRACIAS")) {
+  if (!plantilla) return { to, text: texto, channel: "whatsapp" };
+  const n = Number(datos.aprendieron);
+  return {
+    to,
+    messageType: "template",
+    content: {
+      templateId: plantilla,
+      templateVariables: {
+        1: variable(String(datos.autor || "").split(" ")[0], 40),
+        2: variable(datos.aprendiz || "Alguien", 40),
+        3: variable(datos.titulo, 80),
+        4: String(Number.isFinite(n) && n > 0 ? n : 1),
+      },
+    },
+  };
+}
+
+async function enviarZavu(to, texto, aviso) {
   const llave = env("ZAVUDEV_API_KEY");
   if (!llave) throw new Error("falta ZAVUDEV_API_KEY");
   if (!to) throw new Error("no hay teléfono ni NUMERO_DEMO");
   const r = await fetch("https://api.zavu.dev/v1/messages", {
     method: "POST",
     headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ to, text: texto, channel: "whatsapp" }),
+    body: JSON.stringify(cuerpoZavu(to, texto, aviso)),
     signal: AbortSignal.timeout(TIEMPO_MAXIMO),
   });
   const datos = await r.json().catch(() => ({}));
@@ -64,7 +90,7 @@ export async function avisarGracias({ telefono, autor, titulo, aprendiz, aprendi
 
   for (const canal of ["zavu"]) {
     try {
-      const id = await CANALES[canal](to, texto);
+      const id = await CANALES[canal](to, texto, { autor, titulo, aprendiz, aprendieron: n });
       console.info(`[aviso] enviado por ${canal}: ${texto}`);
       return { ok: true, enviado: true, canal, texto, id, errores };
     } catch (e) {
