@@ -355,7 +355,7 @@ grupo('Portada sin sesión', async (p) => {
     return malos.length ? falla('«Quiero empezar»', 'dicen: ' + malos.join(' | ')) : true;
   });
   await check('23b · Todo lo que lleva a Explorar guías se llama «Explorar guías»', async () => {
-    const malos = await p.v(`[...document.querySelectorAll('[data-ir="jovenes"]')].map(b => b.textContent.replace(/\\s+/g, ' ').trim()).filter(t => !/^Explorar( guías)?$/.test(t))`);
+    const malos = await p.v(`[...document.querySelectorAll('[data-ir="jovenes"]')].map(b => (b.querySelector('.if-titulo') || b).textContent.replace(/\\s+/g, ' ').trim()).filter(t => !/^Explorar( guías)?$/.test(t))`);
     return malos.length ? falla('«Explorar guías»', 'dicen: ' + malos.join(' | ')) : true;
   });
   await check('23c · El logo sin sesión dice que va a la portada', async () => {
