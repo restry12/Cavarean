@@ -1031,7 +1031,6 @@ function irA(idPantalla) {
   if (idPantalla !== pantallaPrevia) { ultimoTexto = ''; setEstado(null); }
   pantallaPrevia = idPantalla;
   window.scrollTo({ top: 0, behavior: 'instant' });
-  alCambiarPantalla();
   const titulo = document.querySelector(`#${idPantalla} [tabindex="-1"]`);
   if (titulo) titulo.focus({ preventScroll: true });
 }
@@ -1381,22 +1380,15 @@ async function flujoBienvenida(g) {
     caja.closest('section').hidden = !lista.length;
     const enlaceGuias = document.querySelector('.nav-landing a[href="#guias"]');
     if (enlaceGuias) enlaceGuias.style.display = lista.length ? '' : 'none';
-    orden.slice(0, 5).forEach(guia => caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }))));
-    const mas = el(`<div class="lp-mas">
-        <p class="lp-mas-t">¿Quiere ver más guías?</p>
-        <p>Hay ${lista.length === 1 ? '1 guía' : lista.length + ' guías'} contadas por personas mayores. Cualquier persona puede aprender.</p>
-      </div>`);
-    mas.append(boton('Explorar guías', 'btn-p btn-md', () => abrir('jovenes'), 'next', true));
-    caja.append(mas);
+    orden.slice(0, 3).forEach(guia => caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }))));
     window.EFECTOS?.observar(caja.parentElement);
 
     // La cifra de la portada sale de las guías reales, no de números inventados
     const cifra = $('#lp-cifra');
     cifra.hidden = !lista.length;
     const aprendieron = lista.reduce((t, x) => t + (Number(x.aprendieron) || 0), 0);
-    cifra.innerHTML = `<strong><span data-contar="${lista.length}">${lista.length}</span> ${lista.length === 1 ? 'guía' : 'guías'}</strong> contadas por personas mayores` +
-      (aprendieron ? `<br>y <strong><span data-contar="${aprendieron}">${aprendieron.toLocaleString('es-CL')}</span> ${aprendieron === 1 ? 'vez' : 'veces'}</strong> que alguien aprendió con ellas.` : '.');
-    window.EFECTOS?.observar(cifra);
+    cifra.innerHTML = `Ya hay <strong>${lista.length} ${lista.length === 1 ? 'guía' : 'guías'}</strong>` +
+      (aprendieron ? `, y <strong>${aprendieron.toLocaleString('es-CL')} ${aprendieron === 1 ? 'vez' : 'veces'}</strong> que alguien aprendió con ellas.` : '.');
   };
   pintar(guias);
   vigilarGuiasNuevas(g, guias, (nuevas, todas) => { pintar(todas); anunciarNuevas(nuevas); });
@@ -1943,24 +1935,19 @@ async function flujoInicio(g) {
   const guias = await traerGuias();
   vigente(g);
   const mias = guias.filter(esMia);
-  const { logrados, siguiente, total } = calcularHitos(mias);
-  const logro = $('#c-logro');
-  logro.hidden = !total;
-  logro.querySelector('span').textContent = `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted`;
+  const { logrados, total } = calcularHitos(mias);
+  $('#c-logro').textContent = total
+    ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted`
+    : 'Lo que enseñó y quién le dio las gracias';
 
-  // Últimos gracias
-  const gracias = (await traerGracias()).slice(0, 2);
+  // Su sueño: el avance como subtítulo de la fila
+  $('#c-sueno-pasos').textContent = logrados >= 5 ? '¡Completó su camino!' : `${logrados} de 5 pasos`;
+
+  // El último gracias, como una nota (si no hay, no se muestra nada)
+  const [ultimo] = await traerGracias();
   vigente(g);
-  $('#c-gracias-card').hidden = !gracias.length;
-  $('#c-gracias').innerHTML = gracias.map(x => `<li class="gracias-item">${avatar(x, 56)}<div><p style="font-weight: 700">${esc(x.nombre)}${x.edad ? ', ' + x.edad : ''}</p><p>«${esc(x.mensaje)}»</p></div></li>`).join('');
-
-  // Su sueño
-  const sueno = aUsted(fraseSueno(usuario.sueno) || (usuario.sueno ? usuario.sueno.toLowerCase() : ''));
-  $('#c-sueno-titulo').textContent = sueno ? `Su sueño: ${sueno}` : 'Su camino';
-  $('#c-sueno-pasos').textContent = `${logrados} de 5 pasos logrados`;
-  $('#c-sueno-barra').style.width = (logrados / 5 * 100) + '%';
-  $('#c-sueno-barra-caja').setAttribute('aria-label', `Progreso: ${logrados} de 5 pasos`);
-  $('#c-sueno-sig').textContent = siguiente ? `Siguiente: ${siguiente.t.charAt(0).toLowerCase() + siguiente.t.slice(1)}.` : '¡Completó su camino!';
+  $('#c-gracias-card').hidden = !ultimo;
+  if (ultimo) $('#c-gracias').innerHTML = `<strong>${esc(ultimo.nombre)}</strong> le escribió: «${esc(ultimo.mensaje)}»`;
 
   await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias.`);
   while (true) {
@@ -3146,22 +3133,6 @@ function alternarLectura() {
   btns.forEach(b => { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); });
 }
 
-/* Herramientas de letra: abiertas al principio para que se descubran; se pliegan (y se recuerda)
-   cuando la persona toca «Listo», cuando cambió la letra y siguió a otra pantalla, o después de
-   recorrer 3 pantallas sin tocarlas. Plegadas queda solo «Aa Letra» para volver a abrirlas. */
-let letraTocada = false, pantallasSinTocar = 0;
-function plegarHerramientas(plegar, { recordar = true, enfocar = false } = {}) {
-  $('#app').classList.toggle('herramientas-plegadas', plegar);
-  $('#btn-letra').setAttribute('aria-expanded', String(!plegar));
-  if (recordar) guardarLocal('saberes-herramientas', plegar ? 'plegadas' : 'abiertas');
-  if (enfocar) (plegar ? $('#btn-letra') : $('.fsbtn.on'))?.focus();
-  document.documentElement.style.setProperty('--alto-lectura', ($('#subtitulos').hidden ? 0 : $('#subtitulos').offsetHeight) + 'px');
-}
-function alCambiarPantalla() {
-  if ($('#app').classList.contains('herramientas-plegadas')) return;
-  if (letraTocada || ++pantallasSinTocar > 3) plegarHerramientas(true);
-}
-
 function ponerTamano(i) {
   $('#app').style.fontSize = `calc(var(--base) * ${ESCALAS[i] || 1})`;
   document.querySelectorAll('[data-fs]').forEach(b => {
@@ -3310,6 +3281,10 @@ function init() {
   $('#btn-marca-joven').addEventListener('click', irAPortada);
   $('#btn-soy-mayor').addEventListener('click', () => abrir(usuario ? 'inicio' : 'bienvenida'));
   document.querySelectorAll('[data-escuchar-pagina]').forEach(b => b.addEventListener('click', alternarLectura));
+  // Portada: la barra flota sobre el cielo y toma un fondo de vidrio al bajar
+  const marcarBarra = () => document.body.classList.toggle('barra-sobre', window.scrollY > 24);
+  window.addEventListener('scroll', marcarBarra, { passive: true });
+  marcarBarra();
   prepararMenusBarra();
   document.addEventListener('input', filtrarAlEscribir, true);
   $('#btn-detener').addEventListener('click', () => { callar(); setEstado(null); });
@@ -3323,10 +3298,7 @@ function init() {
   });
   hacerParlantesTocables();
   seguirAltoLectura();
-  document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => { letraTocada = true; ponerTamano(Number(b.dataset.fs)); }));
-  $('#btn-letra').addEventListener('click', () => { letraTocada = false; pantallasSinTocar = 0; plegarHerramientas(false, { enfocar: true }); });
-  $('#btn-letra-listo').addEventListener('click', () => plegarHerramientas(true, { enfocar: true }));
-  if (leerLocal('saberes-herramientas') === 'plegadas') plegarHerramientas(true, { recordar: false });
+  document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => ponerTamano(Number(b.dataset.fs))));
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
   // Sugerencias rápidas: rellenan el buscador
