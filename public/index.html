@@ -374,10 +374,10 @@
         </nav>
         <!-- Lo demás: cuatro atajos a la vista -->
         <ul class="atajos" aria-label="También puede">
-          <li><button type="button" class="atajo" data-ir="mis-guias"><svg class="puntos-ico" data-puntos="corazon" style="color: #A9461F"></svg><span class="atajo-txt"><span class="atajo-t">Mis guías y gracias</span><span class="atajo-x" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
-          <li><button type="button" class="atajo" data-ir="mis-cursos"><svg class="puntos-ico" data-puntos="estrella" style="color: #3F5A24"></svg><span class="atajo-txt"><span class="atajo-t">Mis cursos y certificados</span><span class="atajo-x">Lo que aprendió y sus certificados</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
-          <li><button type="button" class="atajo" data-ir="mi-historia"><svg class="puntos-ico" data-puntos="brote" style="color: #8A6514"></svg><span class="atajo-txt"><span class="atajo-t">Mi sueño</span><span class="atajo-x" id="c-sueno-pasos">Su camino, paso a paso</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
-          <li><button type="button" class="atajo" data-ir="jovenes"><svg class="puntos-ico" data-puntos="lupa" style="color: #2F5A82"></svg><span class="atajo-txt"><span class="atajo-t">Explorar guías</span><span class="atajo-x">Las guías de otras personas</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" data-ir="mis-guias"><svg class="puntos-ico" data-puntos="corazon"></svg><span class="atajo-txt"><span class="atajo-t">Mis guías y gracias</span><span class="atajo-x" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" data-ir="mis-cursos"><svg class="puntos-ico" data-puntos="estrella"></svg><span class="atajo-txt"><span class="atajo-t">Mis cursos y certificados</span><span class="atajo-x">Lo que aprendió y sus certificados</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" data-ir="mi-historia"><svg class="puntos-ico" data-puntos="brote"></svg><span class="atajo-txt"><span class="atajo-t">Mi sueño</span><span class="atajo-x" id="c-sueno-pasos">Su camino, paso a paso</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" data-ir="jovenes"><svg class="puntos-ico" data-puntos="lupa"></svg><span class="atajo-txt"><span class="atajo-t">Explorar guías</span><span class="atajo-x">Las guías de otras personas</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
         </ul>
         <div class="voz barra-voz" data-estado="reposo">
           <form id="c-escribir" class="voz-pill">
@@ -519,13 +519,13 @@
           </header>
           <div id="e3-media" hidden></div>
           <section class="panel mats" aria-labelledby="mat"><h2 class="ceja" id="mat">Materiales</h2><ul id="e3-mats"></ul></section>
-          <div class="e3-extra" id="e3-extra"></div>
           <div class="acciones barra-acciones controles" data-controles></div>
         </div>
         <section class="pasos-panel panel" aria-labelledby="pasos-t">
           <h2 class="ceja" id="pasos-t">Pasos · así quedó ordenado</h2>
           <ol id="e3-pasos"></ol>
         </section>
+        <div class="e3-extra" id="e3-extra"></div>
       </div>
     </section>
 
@@ -787,7 +787,7 @@
   <div id="subtitulos" class="dark lectura" role="status" aria-live="polite" hidden>
     <div class="wrap lectura-fila">
       <span class="speaker" aria-hidden="true" id="estado"><span class="eq"><i></i><i></i><i></i></span></span>
-      <div style="flex-grow: 1"><p id="lectura-titulo" class="lectura-titulo">SABERES está leyendo en voz alta</p><p id="subtitulo" class="subtitulo"></p></div>
+      <div><p id="lectura-titulo" class="lectura-titulo">SABERES está leyendo en voz alta</p><p id="subtitulo" class="subtitulo"></p></div>
       <button type="button" class="btn btn-w btn-md" id="btn-detener"><i data-icono="pause" data-s="24"></i>Detener</button>
       <button type="button" class="btn btn-w btn-md" id="btn-otra-vez" hidden><i data-icono="speaker" data-s="24"></i>Escuchar</button>
       <button type="button" class="lectura-cerrar" id="btn-cerrar-lectura" aria-label="Cerrar la lectura" title="Cerrar"><i data-icono="x" data-s="26"></i></button>
@@ -813,16 +813,15 @@
   </dialog>
 
   <div class="demo-overlay" id="demo" hidden>
-    <div class="card fade" role="dialog" aria-modal="true" aria-labelledby="demo-t" style="width: 100%; max-width: 1080px; padding: 36px; font-size: 18px">
-      <div style="display: flex; align-items: center; gap: 16px">
-        <span class="icono-caja" style="width: 48px; height: 48px; border-radius: 14px; background: #2B1D14; color: #FFF8EE"><i data-icono="grid" data-s="26"></i></span>
-        <div style="flex-grow: 1"><h2 id="demo-t" style="font-size: 26px">Menú de demo</h2><p style="font-size: 16px">Tecla D para abrir o cerrar · Esc para cerrar · Barra espaciadora activa el micrófono</p></div>
-        <button type="button" class="btn btn-s btn-sm" id="demo-cerrar"><i data-icono="x" data-s="20"></i>Cerrar</button>
+    <div class="panel papel demo-caja" role="dialog" aria-modal="true" aria-labelledby="demo-t">
+      <div class="demo-cabeza">
+        <div><h2 class="t3" id="demo-t">Menú de demo</h2><p class="chico">Tecla D para abrir o cerrar · Esc para cerrar · Barra espaciadora activa el micrófono</p></div>
+        <button type="button" class="pildora" id="demo-cerrar"><i data-icono="x" data-s="20"></i>Cerrar</button>
       </div>
-      <h3 style="font-size: 18px; margin-top: 28px">Recorrido del pitch</h3>
-      <ol class="row" id="demo-recorrido" style="gap: 8px; margin-top: 12px"></ol>
-      <h3 style="font-size: 18px; margin-top: 28px">Todas las pantallas</h3>
-      <div class="g3" id="demo-grupos" style="margin-top: 12px; gap: 20px"></div>
+      <p class="ceja">Recorrido del pitch</p>
+      <ol class="chips demo-recorrido" id="demo-recorrido"></ol>
+      <p class="ceja">Todas las pantallas</p>
+      <div class="demo-grupos" id="demo-grupos"></div>
     </div>
   </div>
 </div>

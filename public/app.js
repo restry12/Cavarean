@@ -231,8 +231,8 @@ function yaEnPantalla(texto) {
     const escrito = normal(h.textContent);
     return escrito.length > 20 && dicho.startsWith(escrito);
   })) return true;
-  return [...document.querySelectorAll('.pantalla:not([hidden]) :is(.dice .bubble, p.dice, [data-dicho])')].filter(visible).some(b => {
-    const escrito = normal(b.matches('p') ? b.textContent : [...b.querySelectorAll('h1, p:not(.bubble-titulo)')].map(e => e.textContent).join(' '));
+  return [...document.querySelectorAll('.pantalla:not([hidden]) :is(p.dice, [data-dicho])')].filter(visible).some(b => {
+    const escrito = normal(b.matches('p') ? b.textContent : [...b.querySelectorAll('h1, p')].map(e => e.textContent).join(' '));
     return escrito.length > 10 && dicho.includes(escrito);
   }) || [...document.querySelectorAll('.pantalla:not([hidden]) .zona-voz [data-campo]')].filter(visible).some(c => {
     // «Escuché: Vicente Rodríguez. ¿Está bien?» con «Vicente Rodríguez» ya escrito en el campo
@@ -1862,7 +1862,7 @@ function editarDatoPerfil(r, clave, alGuardar) {
   const id = 'editar-' + clave;
   const f = el(`<form class="editar-dato">
     <label for="${id}">${clave === 'telefono' ? 'Escriba los 9 números de su WhatsApp (empiezan con 9), o «no tengo»:' : `Escriba ${esc(d.nombre)}:`}</label>
-    <input id="${id}" class="field" type="${clave === 'telefono' ? 'tel' : 'text'}" autocomplete="off" ${clave === 'comuna' ? 'list="lista-comunas"' : ''} ${CAMPOS_SOLO_LETRAS.includes(clave) ? `data-solo-letras="${clave}"` : ''}>
+    <input id="${id}" class="campo" type="${clave === 'telefono' ? 'tel' : 'text'}" autocomplete="off" ${clave === 'comuna' ? 'list="lista-comunas"' : ''} ${CAMPOS_SOLO_LETRAS.includes(clave) ? `data-solo-letras="${clave}"` : ''}>
     <p class="aviso" role="alert" hidden></p>
     <div class="fila-botones">
       <button type="submit" class="btn btn-p btn-md">${icono('check', 24)}<span>Guardar</span></button>
@@ -2710,7 +2710,7 @@ async function flujoLeccion(g) {
   $('#f2-grabar').hidden = false;
   $('#f2-resultado').hidden = true;
   await hablar('Cuénteme un momento difícil de su vida y qué aprendió de él. Yo lo ordeno en cuatro partes para que cualquier persona lo entienda. Cuando termine, toque el micrófono.');
-  const r = await pedirRespuesta({ etiqueta: 'O escriba su historia', boton: 'Ordenar mi historia', continuo: true });
+  const r = await pedirRespuesta({ etiqueta: 'O escriba su historia', boton: esCelular() ? 'Ordenar' : 'Ordenar mi historia', continuo: true });
   const leccion = await pensar(post('/api/lecciones', { relato: r.texto }));
   vigente(g);
   if (!leccion || leccion.error) {
@@ -3304,7 +3304,7 @@ function textoDePantalla() {
   const vistos = new Set();
   const partes = [];
   for (const e of sec.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, .steprow, button, a')) {
-    if (!visible(e) || !e.getClientRects().length || e.closest('[aria-hidden="true"], label, .speaker-boton')) continue;
+    if (!visible(e) || !e.getClientRects().length || e.closest('[aria-hidden="true"], label')) continue;
     const esControl = e.matches('button, a');
     // Un botón o link solo se lee si es una tarjeta con descripción (ej. «Quiero aprender · Le enseño…»)
     if (esControl && e.innerText.trim().split(/\s+/).length < 5) continue;
@@ -3357,24 +3357,6 @@ function teclado(e) {
   }
 }
 
-// El parlante junto a cada globo «SABERES le dice» lee ese mensaje en voz alta
-function hacerParlantesTocables() {
-  document.querySelectorAll('.dice > .speaker').forEach(sp => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'speaker speaker-boton';
-    b.innerHTML = sp.innerHTML;
-    b.setAttribute('aria-label', 'Escuchar este mensaje');
-    b.title = 'Escuchar este mensaje';
-    b.addEventListener('click', () => {
-      const burbuja = b.parentElement.querySelector('.bubble');
-      const texto = [...burbuja.querySelectorAll('h1, p:not(.bubble-titulo)')].map(e => e.textContent.trim()).filter(Boolean).join(' ');
-      if (texto) hablar(texto, { forzar: true }).catch(() => {});
-    });
-    sp.replaceWith(b);
-  });
-}
-
 /* =========================================================
    Menú de demo (tecla D) para presentar frente al jurado
    ========================================================= */
@@ -3425,15 +3407,15 @@ function alternarDemo() {
   const actual = pantallaActual && pantallaActual.id;
   $('#demo-recorrido').innerHTML = '';
   RECORRIDO_DEMO.forEach(([id, l], i) => {
-    const li = el(`<li><button type="button" class="chip ${id === actual ? 'on' : ''}" style="font-size: 15px; min-height: 44px">${i + 1} · ${l}</button></li>`);
+    const li = el(`<li><button type="button" class="chip ${id === actual ? 'on' : ''}">${i + 1} · ${l}</button></li>`);
     li.querySelector('button').addEventListener('click', () => irDemo(id));
     $('#demo-recorrido').append(li);
   });
   $('#demo-grupos').innerHTML = '';
   GRUPOS_DEMO.forEach(gr => {
-    const caja = el(`<div style="background: #FFF8EE; border-radius: 16px; padding: 14px"><p style="font-weight: 700; font-size: 14px; letter-spacing: .04em; color: #8E3717; padding: 0 14px 6px">${gr.g}</p></div>`);
+    const caja = el(`<div class="demo-grupo"><p class="ceja">${gr.g}</p></div>`);
     gr.items.forEach(([id, l]) => {
-      const b = el(`<button type="button" class="demo-item" style="${id === actual ? 'background: #2B1D14; color: #FFF8EE' : ''}">${l}</button>`);
+      const b = el(`<button type="button" class="demo-item" aria-current="${id === actual}">${l}</button>`);
       b.addEventListener('click', () => irDemo(id));
       caja.append(b);
     });
@@ -3448,7 +3430,6 @@ function alternarDemo() {
 function init() {
   pintarDibujos();
   document.querySelectorAll('[data-zona-voz]').forEach(construirZona);
-  $('#e1-onda').innerHTML = Array.from({ length: 52 }, (_, i) => `<i style="height:${28 + (i * 53) % 72}%;animation-delay:${((i * 0.093) % 1.2).toFixed(2)}s"></i>`).join('');
   micEstado($('#e1-mic'), 'idle');
   $('#c-mic').innerHTML = MIC_INTERIOR;
   $('#e1-mic').innerHTML = MIC_INTERIOR;
@@ -3506,7 +3487,6 @@ function init() {
     const t = textoDePantalla();
     if (t) { hablar(t, { forzar: true }).catch(() => {}); b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
   });
-  hacerParlantesTocables();
   seguirAltoLectura();
   document.querySelectorAll('[data-fs]').forEach(b => b.addEventListener('click', () => ponerTamano(Number(b.dataset.fs))));
   document.querySelectorAll('[data-letra-ciclo]').forEach(b => b.addEventListener('click', () => ponerTamano((tamanoLetra + 1) % ESCALAS.length)));
