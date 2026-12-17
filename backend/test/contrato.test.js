@@ -295,3 +295,17 @@ test("voz: sin texto → 400; sin llave o con falla → JSON (la página usa la 
   if (r.ok) assert.equal(r.headers.get("content-type"), "audio/mpeg"); // hay llave: llega el MP3
   else assert.match(r.headers.get("content-type"), /^application\/json/);
 });
+
+// ---------- Historias (sin audio: la transcripción de verdad se prueba con probar-transcripcion) ----------
+test("historias: sin sesión no se sube, y lo que no es audio se rechaza", async () => {
+  const subir = async (token, tipo) => {
+    const f = new FormData();
+    f.append("archivo", new Blob(["hola"], { type: tipo }), "x");
+    return (await fetch(`${BASE}/api/subir-historia`, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: f })).status;
+  };
+  assert.equal(await subir("", "audio/ogg"), 401);
+  assert.equal(await subir(rosa.token, "text/plain"), 400);
+  assert.ok(Array.isArray((await api("GET", "historias")).datos));
+  for (const ruta of ["publicar-historia", "borrar-historia"]) assert.equal((await api("POST", ruta, { body: { id: "h-no" }, token: rosa.token })).status, 404);
+  assert.equal((await api("POST", "me-gusta", { body: { historiaId: "h-no", propietarioClave: "navegador:x" } })).status, 404);
+});

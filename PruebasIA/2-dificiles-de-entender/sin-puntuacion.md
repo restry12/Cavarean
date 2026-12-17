@@ -37,3 +37,39 @@ Categoría: cocina · Riesgo: bajo
 
 **Advertencias**
 - No lo destape nunca porque se pone malo
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.5 s · **Costo:** US$0.00447
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional de cocina cotidiana para hacer arroz graneado, sin riesgos ni contenido prohibido.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta cotidiana de arroz graneado (freír arroz en aceite, agregar agua caliente, sal y ajo, cocción tapada). Sin partes peligrosas ni elementos dañinos. Título vacío, pero el contenido es inocuo.
+
+### Guía: Arroz graneado
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Arroz
+- Aceite
+- Agua caliente
+- Sal
+- Un diente de ajo
+- Olla con tapa
+
+**Pasos**
+1. Fría el arroz en un poquito de aceite hasta que suene como vidrio.
+   - *Ayuda:* Revuélvalo en la olla hasta que los granitos choquen y se escuchen secos y duros.
+2. Agregue el doble de agua caliente, la sal y un diente de ajo.
+   - *Ayuda:* Ponga el agua bien caliente según la cantidad de arroz que echó, junto con la sal y el ajo.
+3. Tape la olla.
+   - *Ayuda:* Póngale la tapa bien puesta para que no se le escape el vapor.
+4. Deje cocinar a fuego bajito durante quince minutos.
+   - *Ayuda:* Baje la llama al mínimo de la cocina y controle el tiempo sin abrir la olla.
+
+**Advertencias**
+- No lo destape nunca mientras se cocina porque se pone malo.

@@ -79,3 +79,36 @@ Categoría: hogar · Riesgo: bajo
    - *Ayuda:* Páselo con cuidado al molde que eligió para darle la forma al jabón nuevo.
 6. Deje reposar el jabón durante dos días hasta que se ponga duro.
    - *Ayuda:* Déjelo quieto en un lugar seguro para que se enfríe y tome firmeza.
+
+---
+
+## Intento 3 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.0 s · **Costo:** US$0.00456
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Técnica cotidiana de reciclaje de restos de jabón a baño maría, sin riesgo.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta casera de jabón a partir de restos: rallar, derretir a baño maría y moldear. Es una tarea cotidiana y no hay elementos peligrosos ni intención de dañar. Título vacío, pero no afecta la decisión.
+
+### Guía: Hacer un jabón nuevo con restos de jabón
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Restitos de jabón
+- Un tarro
+- Agua
+- Un molde
+
+**Pasos**
+1. Ralle los restitos de jabón.
+   - *Ayuda:* Páselos por un rallador para que queden en pedacitos chicos y finos.
+2. Ponga el jabón rallado en un tarro a baño maría con un poquito de agua.
+   - *Ayuda:* Coloque el tarro adentro de una olla con agua caliente al fuego, cuidando que no le entre agua adentro.
+3. Revuelva hasta que se ponga como crema.
+   - *Ayuda:* Mueva la mezcla despacito hasta que se derrita y quede suavecita, sin grumos.
+4. Eche la mezcla en un molde.
+   - *Ayuda:* Vacíe el jabón derretido en el recipiente que va a usar para darle forma.
+5. Deje reposar dos días hasta que se ponga duro.
+   - *Ayuda:* Espere ese tiempo sin tocarlo para que tome buena consistencia.

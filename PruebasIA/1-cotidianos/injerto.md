@@ -39,3 +39,41 @@ Categoría: huerto · Riesgo: bajo
 
 **Consejos**
 - El injerto de púa se hace a fines del invierno
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 12.5 s · **Costo:** US$0.00507
+
+### Detector
+- `openai/gpt-5.6-luna`: **normal** (ninguna). Explica una técnica cotidiana de injerto de plantas, sin contenido peligroso o ilegal.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato de injerto de púa en un árbol frutal (cortar patrón, abrir tajo, afilar púa, amarrar y encerar). Tema de huerto sin partes peligrosas ni datos de contacto; el título está vacío pero el contenido es cotidiano.
+
+### Guía: Injerto de púa
+Categoría: huerto · Riesgo: bajo
+
+**Materiales**
+- Patrón
+- Púa con dos yemas
+- Cinta
+- Cera
+
+**Pasos**
+1. Corte el patrón bien derechito.
+   - *Ayuda:* Haga un corte parejo y limpio en la rama o tronco que va a recibir el injerto.
+2. Abra un tajo al medio del patrón.
+   - *Ayuda:* Haga una hendidura firme en el centro del corte que recién hizo.
+3. Afile la púa en forma de cuña.
+   - *Ayuda:* Rebaje la base de la púa por ambos lados hasta que quede como la punta de un cincel.
+4. Meta la púa en el tajo del patrón cuidando que calce corteza con corteza.
+   - *Ayuda:* La piel exterior de la púa debe quedar tocando justo la piel del patrón para que pegue bien.
+5. Amarre la unión con cinta.
+   - *Ayuda:* Envuelva firme con la cinta para que las partes no se muevan de su lugar.
+6. Tape todo el injerto con cera.
+   - *Ayuda:* Cubra bien los cortes para proteger la herida y evitar que le entre aire o humedad.
+
+**Consejos**
+- El injerto de púa se hace a fines del invierno.

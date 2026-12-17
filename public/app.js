@@ -358,6 +358,7 @@ async function decir(trozo, turno) {
 
 function callar() {
   turnoHabla++;
+  pausarHistoria();
   if (audioActual) { audioActual.audio.pause(); audioActual.fin(); }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
@@ -1029,7 +1030,9 @@ const PANTALLAS = {
   jovenes: { barra: 'joven', joven: 'explorar', volver: false, conSesion: CON_APP('aprender'), recarga: true },
   'guia-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
   'gracias-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
-  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('mi-historia'), reemplaza: 'leccion', recarga: true }
+  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('mi-historia'), reemplaza: 'leccion', recarga: true },
+  historias: { barra: 'joven', joven: 'historias', volver: false, conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
+  'contar-historia': { barra: 'app', seccion: 'historias', angosta: true, sesion: 'si' }
 };
 
 // La configuración que vale ahora (con o sin sesión)
@@ -1111,6 +1114,7 @@ function cancelarTodo() {
   soltarEsperaMic();
   grabando = false;
   clearInterval(relojGrabacion);
+  soltarGrabadora?.();
   callar();
   detenerEscucha();
   pendientes.forEach(cancelar => cancelar());
@@ -1153,7 +1157,9 @@ const ENTRADAS = {
   jovenes: (g, a) => flujoJovenes(g, a),
   'guia-joven': (g, a) => flujoGuiaJoven(g, a),
   'gracias-joven': (g, a) => flujoGraciasJoven(g, a),
-  experiencia: (g) => flujoExperiencia(g)
+  experiencia: (g) => flujoExperiencia(g),
+  historias: (g, a) => flujoHistorias(g, a),
+  'contar-historia': (g) => flujoContarHistoria(g)
 };
 
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
@@ -2032,6 +2038,8 @@ function interpretarMenu(t) {
   if (/ensen/.test(n)) return { id: 'ensenar' };
   if (/certific|diploma/.test(n)) return { id: 'certificados' };
   if (/(mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
+  if (/(contar|grabar).*(histori|anecdot|recuerdo)/.test(n)) return { id: 'contar-historia' };
+  if (/(histori|anecdot|podcast)/.test(n) && !/mi historia/.test(n)) return { id: 'historias' };
   if (/(suen|histori|leccion|camino)/.test(n)) return { id: 'mi-historia' };
   if (/(gracias|mis guias)/.test(n)) return { id: 'mis-guias' };
   if (/(explor|todas las guias|ver (las )?guias)/.test(n)) return { id: 'jovenes' };
@@ -2117,16 +2125,16 @@ async function flujoInicio(g) {
   $('#c-gracias-card').hidden = !ultimo;
   if (ultimo) $('#c-gracias').innerHTML = `<strong>${esc(ultimo.nombre)}</strong> le escribió: «${esc(ultimo.mensaje)}»`;
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías.`);
   let aviso = '';
   while (true) {
     const t = await escucharBarraInicio({ aviso });
     const destino = interpretarMenu(t);
     if (destino) return abrir(destino.id, destino.args || {});
     // Lo que no se entendió se dice y también queda escrito junto al micrófono
-    aviso = `No le entendí «${t}». Pruebe con: aprender, enseñar o mi sueño. O toque una opción.`;
+    aviso = `No le entendí «${t}». Pruebe con: aprender, enseñar, historias o mi sueño. O toque una opción.`;
     $('#c-voz-linea').textContent = aviso;
-    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías. También puede tocar una opción.');
+    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, historias, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías. También puede tocar una opción.');
   }
 }
 
@@ -2385,10 +2393,10 @@ async function flujoEnsenar(g, { trasFalla = false, relato: previo = null, aviso
 // Vercel no deja pasar más de ~4,5 MB por petición: archivos más grandes se mandan por WhatsApp
 const LIMITE_SUBIDA_MB = 4;
 
-function enviarArchivo(datos, alTerminarSubida) {
+function enviarArchivo(datos, alTerminarSubida, url = '/api/subir-curso') {
   return new Promise((res, rej) => {
     const x = new XMLHttpRequest();
-    x.open('POST', '/api/subir-curso');
+    x.open('POST', url);
     if (usuario?.token) x.setRequestHeader('Authorization', `Bearer ${usuario.token}`);
     x.upload.onload = alTerminarSubida;
     x.onload = () => { try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error('Respuesta ' + x.status)); } };
@@ -3388,7 +3396,8 @@ const GRUPOS_DEMO = [
   { g: 'INICIO Y APRENDER', items: [['inicio', 'C · Inicio'], ['aprender', 'D1 · ¿Qué quiere aprender?'], ['guia', 'D2 · Paso a paso'], ['logro', 'D3 · ¡Lo logró!']] },
   { g: 'ENSEÑAR', items: [['ensenar', 'E1 · Grabar'], ['ordenando', 'E2 · Ordenando'], ['guia-creada', 'E3 · Guía creada'], ['publicada', 'E4 · Publicada']] },
   { g: 'MI HISTORIA Y GRACIAS', items: [['mi-historia', 'F1 · Mi sueño'], ['leccion', 'F2 · Lección de vida'], ['mis-guias', 'G · Guías y gracias']] },
-  { g: 'VISTA APRENDER', items: [['jovenes', 'J1 · Explorar'], ['guia-joven', 'J2 · Guía'], ['gracias-joven', 'J3 · Dar las gracias'], ['certificados', 'J4 · Mis certificados'], ['experiencia', 'J5 · Por experiencia']] }
+  { g: 'VISTA APRENDER', items: [['jovenes', 'J1 · Explorar'], ['guia-joven', 'J2 · Guía'], ['gracias-joven', 'J3 · Dar las gracias'], ['certificados', 'J4 · Mis certificados'], ['experiencia', 'J5 · Por experiencia']] },
+  { g: 'HISTORIAS', items: [['historias', 'H1 · Escuchar'], ['contar-historia', 'H2 · Contar']] }
 ];
 const RECORRIDO_DEMO = [['bienvenida', 'Portada'], ['registro', 'Registro'], ['perfil', 'Perfil'], ['inicio', 'Inicio'], ['ensenar', 'Enseñar'],
   ['guia-creada', 'Guía creada'], ['publicada', 'Publicada'], ['jovenes', 'Alguien explora'], ['gracias-joven', 'Da las gracias'], ['mis-guias', 'WhatsApp'], ['mi-historia', 'Su sueño']];
@@ -3397,7 +3406,7 @@ async function irDemo(id) {
   $('#demo').hidden = true;
   $('#demo-fab').setAttribute('aria-expanded', 'false');
   focoAntesDemo = null;
-  const necesitaUsuario = !['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia'].includes(id);
+  const necesitaUsuario = !['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'].includes(id);
   if (necesitaUsuario && !usuario) { usuario = window.MOCK.usuarioDemo(); pintarBarraUsuario(); }
   if (id === 'registro') estadoRegistro = { paso: 0, respuestas: {} };
   const guias = await traerGuias();
@@ -3450,9 +3459,10 @@ function alternarDemo() {
 function init() {
   pintarDibujos();
   document.querySelectorAll('[data-zona-voz]').forEach(construirZona);
-  $('#e1-onda').innerHTML = Array.from({ length: 52 }, (_, i) => `<i style="height:${28 + (i * 53) % 72}%;animation-delay:${((i * 0.093) % 1.2).toFixed(2)}s"></i>`).join('');
+  $('#e1-onda').innerHTML = $('#h2-onda').innerHTML = Array.from({ length: 52 }, (_, i) => `<i style="height:${28 + (i * 53) % 72}%;animation-delay:${((i * 0.093) % 1.2).toFixed(2)}s"></i>`).join('');
   micEstado($('#e1-mic'), 'idle');
   micEstado($('#c-mic'), 'idle');
+  micEstado($('#h2-mic'), 'idle');
   ponerTamano(Number(leerLocal('saberes-letra')) || 0);
 
   // Ningún formulario recarga la página: si alguien aprieta Enter antes de que la app
@@ -3539,6 +3549,8 @@ function init() {
   anotarNavegador('bienvenida', {}, false);
   irA('bienvenida');
   // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
+  const idHistoria = PARAMS.get('historia');   // /?historia=<id> abre esa historia
+  if (idHistoria) return abrir('historias', { id: idHistoria });
   const idGuia = PARAMS.get('guia');
   if (idGuia) {
     traerGuias().then(guias => {

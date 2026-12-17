@@ -38,3 +38,42 @@ Categoría: oficios · Riesgo: bajo
 
 **Consejos**
 - Hacer el trabajo en un lugar con harto aire y sin polvo.
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.7 s · **Costo:** US$0.00471
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones básicas y seguras para barnizar madera
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana sobre cómo barnizar una superficie: lijar, limpiar con paño húmedo, aplicar dos manos con brocha y ventilar. Sin contenido peligroso ni tóxico para dañar a nadie; el título está vacío pero el contenido es inocuo.
+
+### Guía: Cómo barnizar madera
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Madera
+- Barniz
+- Lija
+- Lija fina
+- Paño húmedo
+- Brocha
+
+**Pasos**
+1. Busque un lugar con harto aire y sin polvo para trabajar.
+   - *Ayuda:* Póngase donde corra vientecito y no se levante tierra.
+2. Lije la madera antes de barnizar.
+   - *Ayuda:* Pase la lija pareja por encima para emparejar la superficie.
+3. Saque todo el polvo con un paño húmedo.
+   - *Ayuda:* Pase el trapito humedecido para que no quede nada de tierrita suelta.
+4. Aplique la primera mano delgadita de barniz con brocha, siguiendo la veta.
+   - *Ayuda:* Pinte con poca cantidad y estire la brocha hacia donde van las líneas de la madera.
+5. Deje secar la primera mano.
+   - *Ayuda:* Espere hasta que toque y ya no se pegue en los dedos.
+6. Pase la lija fina por encima.
+   - *Ayuda:* Haga una pasada suave para asentar la primera capa.
+7. Aplique la segunda mano de barniz.
+   - *Ayuda:* Vuelva a pasar la brocha con barniz sobre la superficie.

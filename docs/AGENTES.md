@@ -22,13 +22,26 @@ El revisor es de otra empresa que el armador a propósito: si uno tiene un punto
 
 El código está en `supabase/functions/api/agentes.js` (detector, revisor y quien los coordina) y `ia.js` (transcriptor y armador). `backend/src/seguridad.js` los conecta con la base.
 
+## Por WhatsApp: el clasificador
+
+La persona manda **un audio y nada más**. Antes de los agentes 2, 3 y 4 hay uno muy corto que responde una sola pregunta: **¿enseña algo (guía) o cuenta algo (historia)?**
+
+- Modelo: **Gemini 3.8 Flash**; si falla, **GPT-5.6 Luna**. Si no responde ninguno, se trata como guía y queda esperando a una persona.
+- No decide si se puede publicar: las guías y las historias pasan igual por el detector.
+- También mira lo que la persona escribió antes del audio: si sirve de título lo usa, y un «hola» lo ignora.
+- **Si se equivoca, la persona escribe `CAMBIAR`** y lo último que mandó (en 24 h) pasa a la otra sección, sin volver a transcribir.
+- Máximo 10 audios o cambios por teléfono cada hora.
+
+Quien pone el título de una historia (Gemini; si falla, GPT-5.6 Luna) también avisa si el audio **no cuenta nada**: probar el micrófono, un recado, la tele de fondo. Eso no se publica ni se guarda.
+
 ## Otras tareas con IA
 
 | Tarea | Con qué |
 |---|---|
 | Leer en voz alta («Escuchar») | ElevenLabs **Multilingual v2**. Si falla, la voz del navegador. Cada frase se paga una vez y queda guardada |
 | Responder dudas y explicar un paso | Gemini 3.8 Flash |
-| Ordenar una historia de vida | Gemini 3.8 Flash, y pasa por el detector |
+| **Historias para escuchar** | El transcriptor pasa a texto hasta 10 minutos, el detector lee todo y Gemini 3.8 Flash propone título y resumen. Nadie reescribe lo que contó. Un título cambiado a mano también pasa por el detector |
+| Ordenar una lección de vida | Gemini 3.8 Flash, y pasa por el detector |
 | Revisar los mensajes de «gracias», el título, el nombre y la comuna | El detector |
 | Entender a quien **habla directo en la página** | El navegador. El transcriptor solo trabaja con archivos de audio o video |
 
@@ -100,6 +113,8 @@ delete from guias where id = 'g-…';
 
 - `npm run probar-agentes`: ataques y casos cotidianos contra la IA real. **Correrlo siempre que se cambie un modelo o una regla.** Si algo se cuela en producción, agregarlo ahí.
 - `npm run probar-casos -- casos-1.js`: 190 relatos de todo tipo. Resultados en [`PruebasIA/RESUMEN.md`](../PruebasIA/RESUMEN.md).
+- `npm run probar-agentes -- clasificador`: guía o historia, con 13 audios ya escritos. 13 de 13 el 17 de diciembre de 2026. Con `-- historias`, el detector con 8 historias: 8 de 8.
+- `npm run probar-historias`: 76 historias y audios de WhatsApp, con trampas. 0 fallas el 17 de diciembre de 2026.
 - `npm run probar-transcripcion`: audios de muestra con voz, ruido y silencio. Con `-- audio.ogg` prueba uno propio. La muestra gasta unos 140 créditos de ElevenLabs.
 - `cd backend && node --test test/agentes.test.js test/transcribir.test.js`: las reglas de quién decide y los respaldos, sin red.
 

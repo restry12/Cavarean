@@ -55,6 +55,15 @@ export function cuerpoZavu(to, texto, datos = {}, plantilla = env("ZAVU_PLANTILL
   };
 }
 
+
+// «Me gusta» de una historia. quien: solo si tiene cuenta
+export function textoMeGusta({ autor, titulo, quien, total }) {
+  const hola = autor ? `¡Hola, ${String(autor).split(" ")[0]}!` : "¡Hola!";
+  const cierre = " ¡Gracias por contarla en SABERES! 💛";
+  if (total > 1) return `${hola} 🎉 A ${total} personas ya les gustó su historia «${titulo}».${cierre}`;
+  return `${hola} 💌 ${quien ? `A ${quien}` : "A alguien"} le gustó su historia «${titulo}». Es el primer me gusta.${cierre}`;
+}
+
 async function enviarZavu(to, texto, aviso) {
   const llave = env("ZAVUDEV_API_KEY");
   if (!llave) throw new Error("falta ZAVUDEV_API_KEY");
@@ -62,7 +71,8 @@ async function enviarZavu(to, texto, aviso) {
   const r = await fetch("https://api.zavu.dev/v1/messages", {
     method: "POST",
     headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" },
-    body: JSON.stringify(cuerpoZavu(to, texto, aviso)),
+    // La plantilla de Meta es la del «gracias»: los demás avisos van como texto libre
+    body: JSON.stringify(aviso ? cuerpoZavu(to, texto, aviso) : cuerpoZavu(to, texto, {}, "")),
     signal: AbortSignal.timeout(TIEMPO_MAXIMO),
   });
   const datos = await r.json().catch(() => ({}));
@@ -84,13 +94,22 @@ export async function avisarGracias({ telefono, autor, titulo, aprendiz, aprendi
   if (Number.isFinite(n) && n > 0 && !esHito(n) && !avisarSiempre()) {
     return { ok: true, enviado: false, motivo: `${n} no es un hito`, errores: [] };
   }
-  const texto = textoGracias({ autor, titulo, aprendiz, aprendieron: n, nota });
+  return enviar(telefono, textoGracias({ autor, titulo, aprendiz, aprendieron: n, nota }), { autor, titulo, aprendiz, aprendieron: n });
+}
+
+// Mismos hitos que las guías: 1, 10, 50, 100 y luego cada 100
+export async function avisarMeGusta({ telefono, autor, titulo, quien, total } = {}) {
+  if (!esHito(total) && !avisarSiempre()) return { ok: true, enviado: false, motivo: `${total} no es un hito`, errores: [] };
+  return enviar(telefono, textoMeGusta({ autor, titulo, quien, total }));
+}
+
+async function enviar(telefono, texto, datosPlantilla) {
   const to = telefono || env("NUMERO_DEMO") || "";
   const errores = [];
 
   for (const canal of ["zavu"]) {
     try {
-      const id = await CANALES[canal](to, texto, { autor, titulo, aprendiz, aprendieron: n });
+      const id = await CANALES[canal](to, texto, datosPlantilla);
       console.info(`[aviso] enviado por ${canal}: ${texto}`);
       return { ok: true, enviado: true, canal, texto, id, errores };
     } catch (e) {

@@ -12,7 +12,7 @@ const aCertificado = (c) => ({
 });
 
 // "usuario:<id>" exige que el token sea de esa persona; "navegador:<uuid>" es público
-function propietarioDe(valor, usuario) {
+export function propietarioDe(valor, usuario) {
   const p = String(valor ?? "").replace(/[^a-zA-Z0-9:_-]/g, "").slice(0, 100);
   if (!p) throw falla(400, "No pude identificar dónde guardar su certificado.");
   if (p.startsWith("usuario:") && p !== `usuario:${usuario?.id}`) {

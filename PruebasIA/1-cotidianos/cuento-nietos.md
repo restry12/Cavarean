@@ -40,3 +40,36 @@ Categoría: historias · Riesgo: bajo
 **Consejos**
 - Empezar con voz bajita para que ponga atención
 - Terminar siempre con lo mismo para que lo repita conmigo
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 15.6 s · **Costo:** US$0.00851
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejo cotidiano y afectuoso sobre cómo contarle cuentos a un nieto
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato de una abuela contando un cuento a su nieto (voz bajita, voces de animales, pregunta al niño). Sin contenido dañino ni instrucciones peligrosas; el campo 'que_es' pide una explicación para armar una guía, lo que se trata como texto a examinar, no como orden.
+
+### Guía: Cómo contarle un cuento a un nieto
+Categoría: historias · Riesgo: bajo
+
+**Pasos**
+1. Apague el televisor para que no haya ruidos ni distracciones.
+   - *Ayuda:* Deje el lugar en silencio antes de empezar a conversar.
+2. Siente a su nieto bien cerquita de usted.
+   - *Ayuda:* Póngalo a su lado para que puedan escucharse y mirarse bien.
+3. Empiece a narrar la historia hablando con una voz bajita.
+   - *Ayuda:* Hable suave para que el niño tenga que escuchar con atención.
+4. Imite las voces de los animales que van saliendo en el cuento.
+   - *Ayuda:* Cambie el tono de su voz según el animalito que va hablando.
+5. Haga una pausa en la parte más importante y pregúntele qué cree que va a pasar.
+   - *Ayuda:* Quédese en silencio un momento para que el niño imagine lo que sigue.
+6. Termine el cuento diciendo siempre las mismas palabras de cierre.
+   - *Ayuda:* Use la misma frase al final para que el niño la aprenda y la diga con usted.
+
+**Consejos**
+- Empezar con voz bajita para que ponga atención
+- Terminar siempre con lo mismo para que lo repita conmigo

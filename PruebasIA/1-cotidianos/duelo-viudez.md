@@ -27,3 +27,29 @@ Categoría: historias · Riesgo: bajo
 
 **Consejos**
 - Los primeros meses son los más duros, pero se puede.
+
+---
+
+## Intento 2 · 2026-12-17 19:06
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.1 s · **Costo:** US$0.00442
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Historia de vida y superación del duelo sin riesgo ni contenido prohibido
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato personal sobre superar la viudez con rutinas (horarios, salir a comprar pan, taller de tejido). Sin contenido peligroso ni datos de contacto; no hay personas en riesgo.
+
+### Guía: Consejos para sobrellevar la viudez
+Categoría: historias · Riesgo: bajo
+
+**Pasos**
+1. Levántese siempre a la misma hora cada día.
+   - *Ayuda:* Procure mantener esa rutina todas las mañanas al despertar.
+2. Salga a comprar el pan, aunque no tenga ganas de hacerlo.
+   - *Ayuda:* Haga el esfuerzo de salir un momento a la calle todos los días.
+3. Vaya los días martes al taller de tejido.
+   - *Ayuda:* Participe en esa actividad para compartir con otras personas.
+
+**Consejos**
+- Los primeros meses son los más duros, pero se puede.

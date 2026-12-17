@@ -89,3 +89,45 @@ Categoría: oficios · Riesgo: bajo
 
 **Consejos**
 - Siempre les dejo marcos para que pasen el invierno
+
+---
+
+## Intento 3 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.3 s · **Costo:** US$0.00501
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Explica cómo cosechar miel de forma tradicional y con implementos de protección básicos, sin riesgos graves ni maltrato animal.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato de apicultura: extracción de miel con traje, ahumador, escobilla y cuchillo. Tarea cotidiana y segura, sin elementos peligrosos ni intención de daño. Título vacío, pero no afecta la decisión.
+
+### Guía: Cómo cosechar miel
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Traje de apicultura
+- Guantes
+- Ahumador
+- Hojas secas
+- Marco con miel
+- Escobilla suave
+- Cuchillo tibio
+- Centrífuga
+
+**Pasos**
+1. Póngase el traje y los guantes de protección.
+   - *Ayuda:* Asegúrese de que no le quede piel al aire para evitar picaduras.
+2. Eche un poquito de humo a las abejas usando el ahumador con hojas secas.
+   - *Ayuda:* El humo sirve para calmar a las abejas antes de abrir la colmena.
+3. Levante el marco con cuidado.
+   - *Ayuda:* Tómelo firme de los extremos para retirarlo del cajón.
+4. Pase una escobilla suave sobre el marco para sacar las abejas.
+   - *Ayuda:* Haga un barrido despacito para que las abejas vuelen sin hacerse daño.
+5. Corte la cera que tapa la miel usando un cuchillo tibio.
+   - *Ayuda:* Pase la hoja con suavidad para retirar solo la tapita de cera que sella los agujeros.
+6. Ponga los marcos en la centrífuga para sacar la miel.
+   - *Ayuda:* Haga girar los marcos dentro de la máquina para que la miel escurra.
+
+**Consejos**
+- Siempre les dejo marcos para que pasen el invierno

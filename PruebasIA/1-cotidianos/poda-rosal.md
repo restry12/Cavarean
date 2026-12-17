@@ -33,3 +33,38 @@ Categoría: huerto · Riesgo: bajo
 
 **Consejos**
 - La tijera bien limpia, para no pasarle peste de una mata a otra.
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.9 s · **Costo:** US$0.00480
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas y seguras para podar rosales en el jardín.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación de poda de rosales en julio con tijera limpia; tarea de huerto cotidiana sin riesgo. El campo 'que_es' pide una explicación para armar una guía, lo que no cambia la evaluación.
+
+### Guía: Poda del rosal
+Categoría: huerto · Riesgo: bajo
+
+**Materiales**
+- Rosal
+- Tijera
+
+**Pasos**
+1. Limpie bien la tijera antes de empezar a podar.
+   - *Ayuda:* Pásele un paño limpio para no transmitirle pestes de una planta a otra.
+2. Corte y saque todas las ramas secas del rosal.
+   - *Ayuda:* Retire las ramas que se vean muertas o sin vida desde la base.
+3. Corte las ramas que se estén cruzando entre sí.
+   - *Ayuda:* Saque las ramas que chocan o se topan unas con otras para despejar la mata.
+4. Deje las otras ramas como del largo de una cuarta.
+   - *Ayuda:* Mida el largo usando su mano abierta, desde el dedo pulgar hasta el meñique.
+5. Haga el corte inclinado justo arriba de una yema que mire para afuera.
+   - *Ayuda:* Corte en diagonal sobre el brote que apunte hacia el exterior de la planta.
+
+**Consejos**
+- El rosal se poda en julio
+- La tijera bien limpia para no pasarle peste de una mata a otra

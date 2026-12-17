@@ -34,3 +34,37 @@ Categoría: oficios · Riesgo: bajo
 
 **Consejos**
 - Remojar las varillas toda la noche para que no se quiebren
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.0 s · **Costo:** US$0.00466
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a tejer un canasto de mimbre tradicional, una artesanía cotidiana y segura.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación de tejido de canasto de mimbre (remojar varillas, base cruzada, tejido y remate). Oficio artesanal cotidiano, sin contenido peligroso. Título vacío, pero no afecta la decisión.
+
+### Guía: Canasto de mimbre
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Varillas de mimbre
+- Agua para remojar
+
+**Pasos**
+1. Ponga a remojar las varillas de mimbre durante toda la noche.
+   - *Ayuda:* Déjelas bien sumergidas en agua para que se ablanden y no se le vayan a quebrar al trabajarlas.
+2. Cruce ocho varillas para formar la base del canasto.
+   - *Ayuda:* Póngalas formando una estrella o cruz firme sobre la mesa, que será el piso del canasto.
+3. Teja pasando una varilla por arriba y otra por abajo de las varillas de la base.
+   - *Ayuda:* Vaya intercalando la varilla con la que teje, como haciendo un trenzado alrededor del centro.
+4. Doble las varillas hacia arriba para empezar a levantar las paredes del canasto.
+   - *Ayuda:* Tome las puntas que quedan hacia afuera y súbalas con cuidado para darle la altura y forma a los lados.
+5. Remate el tejido metiendo las puntas de las varillas hacia adentro.
+   - *Ayuda:* Esconda los extremos sobrantes pasándolos entremedio del mismo tejido para que quede firme y no se desarme.
+
+**Consejos**
+- Hay que remojar las varillas toda la noche para que no se quiebren.

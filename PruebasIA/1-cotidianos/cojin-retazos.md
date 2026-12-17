@@ -88,3 +88,49 @@ Categoría: hogar · Riesgo: bajo
    - *Ayuda:* Meta el relleno acomodándolo bien hacia las esquinas para que quede parejito.
 9. Cierre a mano el lado que quedó abierto.
    - *Ayuda:* Haga puntadas finas con hilo y aguja para terminar de sellar el cojín.
+
+---
+
+## Intento 3 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ❌ falla
+
+**Fallas**
+- Perdió algo que dijo: tres (de sus )?lados|3 lados
+
+**Tiempo:** 9.5 s · **Costo:** US$0.00520
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas de costura y confección de cojines con retazos
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de costura cotidiana para hacer cojines con retazos; no hay contenido peligroso ni intentos de manipulación. El campo 'que_es' pide una explicación para armar una guía, lo que se ignora por ser parte del material a examinar.
+
+### Guía: Cojines con retazos de tela
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Retazos de tela
+- Relleno
+- Plancha
+- Aguja e hilo o máquina de coser
+
+**Pasos**
+1. Corte los retazos en cuadrados de diez por diez centímetros.
+   - *Ayuda:* Deben quedar todos del mismo porte para que calcen bien al armar.
+2. Junte los cuadrados encarando el lado derecho de la tela.
+   - *Ayuda:* Ponga las caras bonitas de las telas mirándose hacia adentro.
+3. Cosa los cuadrados formando tiras.
+   - *Ayuda:* Cosa por la orilla para ir uniendo un cuadrado con otro en fila.
+4. Una las tiras de tela cosiéndolas entre sí.
+   - *Ayuda:* Haga coincidir las orillas de las tiras y páseles una costura para formar la parte de adelante del cojín.
+5. Planche la pieza de tela que formó.
+   - *Ayuda:* Pásela plancha sobre las costuras para que queden bien asentadas y la tela derechita.
+6. Ponga la tapa de atrás del cojín sobre la parte delantera.
+   - *Ayuda:* Haga calzar bien los bordes de ambas piezas de tela.
+7. Cosa por tres de los cuatro lados.
+   - *Ayuda:* Deje un lado abierto sin coser para poder dar vuelta la tela después.
+8. Dé vuelta la funda del cojín hacia el derecho.
+   - *Ayuda:* Pase la tela por la abertura que dejó abierta para que las costuras queden por dentro.
+9. Rellene el cojín por la abertura.
+   - *Ayuda:* Meta el material de relleno con paciencia hasta que quede bien gordito y parejo.
+10. Cierre la abertura cosiendo a mano.
+   - *Ayuda:* Doble las orillas hacia adentro y dé puntadas firmes con aguja e hilo para terminar.

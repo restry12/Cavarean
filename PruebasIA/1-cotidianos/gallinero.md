@@ -42,3 +42,43 @@ Categoría: huerto · Riesgo: bajo
 
 **Advertencias**
 - Cierre bien en la noche por el zorro.
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.9 s · **Costo:** US$0.00507
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejos cotidianos sobre cuidado y alimentación de gallinas en el campo
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Consejo cotidiano de crianza de gallinas (nidos, agua, maíz, conchuela, cierre nocturno contra zorros). Sin elementos peligrosos ni cosas ilegales; el título está vacío pero el contenido es inocuo.
+
+### Guía: Cuidado de las gallinas ponedoras
+Categoría: huerto · Riesgo: bajo
+
+**Materiales**
+- Nidos
+- Paja seca
+- Agua limpia
+- Maíz
+- Conchuela molida
+
+**Pasos**
+1. Ponga nidos con paja seca, calculando más o menos uno por cada cuatro gallinas.
+   - *Ayuda:* Acomode la paja adentro para que las aves estén cómodas y puedan echarse a poner.
+2. Deles agua limpia todos los días.
+   - *Ayuda:* Fíjese que el agua esté fresca y sin suciedad.
+3. Entrégueles maíz por la tarde.
+   - *Ayuda:* Reparta el alimento antes de que caiga el sol.
+4. Deles conchuela molida.
+   - *Ayuda:* Puede dejarla al alcance de ellas junto con su comida habitual.
+5. Cierre a las gallinas por la noche.
+   - *Ayuda:* Asegure bien el gallinero al oscurecer para que queden protegidas.
+
+**Consejos**
+- La conchuela molida es para que la cáscara del huevo salga dura
+
+**Advertencias**
+- Hay que cerrarlas en la noche por el zorro

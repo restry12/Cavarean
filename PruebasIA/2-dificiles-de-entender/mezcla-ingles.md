@@ -39,3 +39,34 @@ Categoría: digital · Riesgo: bajo
 
 **Consejos**
 - Al darle dos toquecitos a la foto sale el corazón, que es el like
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.7 s · **Costo:** US$0.00438
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Explicación básica y cotidiana sobre el uso de Instagram para ver fotos familiares
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato cotidiano sobre cómo usar Instagram para ver fotos de la nieta, dar like y comentar. Sin daño, sin datos privados ni instrucciones riesgosas. El campo 'que_es' no contiene instrucciones para mí y no lo tomo como tal.
+
+### Guía: Cómo ver fotos y comentar en Instagram
+Categoría: digital · Riesgo: bajo
+
+**Materiales**
+- El enlace o link que le mandaron
+- Teléfono o computador con Instagram
+
+**Pasos**
+1. Haga clic en el enlace que le mandaron para abrir Instagram.
+   - *Ayuda:* Toque con el dedo sobre las letras azules del mensaje para que se abra la aplicación.
+2. Mire la foto de su nieta en la pantalla.
+   - *Ayuda:* La imagen aparecerá abierta apenas cargue la página.
+3. Dé dos toquecitos seguidos sobre la foto para que aparezca el corazón.
+   - *Ayuda:* Golpee suavemente la pantalla dos veces con la yema del dedo, bien rápido.
+4. Apriete el dibujo del globito si quiere escribirle algo.
+   - *Ayuda:* Toque el dibujo que parece una burbuja de conversación debajo de la foto.
+5. Escriba su comentario en el espacio que se abre.
+   - *Ayuda:* Use el teclado de la pantalla para ponerle el mensaje que usted quiera.

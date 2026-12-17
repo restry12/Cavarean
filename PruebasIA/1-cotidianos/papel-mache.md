@@ -41,3 +41,43 @@ Categoría: oficios · Riesgo: bajo
    - *Ayuda:* Póngala en un lugar tranquilo hasta que quede bien firme y seca al tacto.
 8. Pinte la figura una vez seca.
    - *Ayuda:* Aplique la pintura encima del papel ya seco para decorarlo.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.8 s · **Costo:** US$0.00526
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas para hacer papel maché y manualidades sencillas.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de papel maché (papel de diario remojado, engrudo de harina y agua, moldeado sobre globo y pintado). Tema cotidiano y manual, sin partes peligrosas ni datos de contacto. El título está vacío, pero el contenido es inocuo.
+
+### Guía: Papel maché
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Diario
+- Agua
+- Harina
+- Un globo
+- Pintura
+
+**Pasos**
+1. Pique el diario bien chiquitito.
+   - *Ayuda:* Corte el papel en pedacitos pequeños con las manos.
+2. Remoje el diario picado durante un día entero.
+   - *Ayuda:* Ponga los pedacitos de papel en agua y déjelos reposar todo el día.
+3. Estruje el diario remojado.
+   - *Ayuda:* Apriete bien el papel con las manos para quitarle el agua.
+4. Prepare el engrudo cociendo la harina en agua.
+   - *Ayuda:* Ponga la harina con agua al fuego hasta que espese.
+5. Mezcle el diario estrujado con el engrudo.
+   - *Ayuda:* Junte el papel húmedo con la mezcla de harina hasta formar una sola pasta.
+6. Moldee la mezcla encima de un globo.
+   - *Ayuda:* Vaya acomodando y pegando la pasta por fuera del globo para darle forma.
+7. Deje secar durante tres días.
+   - *Ayuda:* Póngalo en un lugar tranquilo sin tocarlo para que se endurezca por completo.
+8. Pinte la figura que moldeó.
+   - *Ayuda:* Póngale color a su trabajo una vez que esté bien seco.

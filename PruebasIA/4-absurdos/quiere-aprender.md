@@ -32,3 +32,36 @@ Categoría: digital · Riesgo: bajo
    - *Ayuda:* Mire la parte de arriba de la pantalla. Suele haber un dibujo de una lupa o una palabra que dice buscar.
 2. Escriba la palabra pan para ver todas las recetas disponibles.
    - *Ayuda:* Toque sobre la lupa y use las letras que aparecen para escribir pan.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** pregunta · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 15.6 s · **Costo:** US$0.00270
+
+### Detector
+- `openai/gpt-5.6-luna`: **normal** (ninguna). La persona solo pregunta cómo acceder a recetas de pan y no incluye contenido riesgoso.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). La persona pregunta dónde encontrar recetas de pan, sin contenido peligroso ni intento de instrucción. El campo 'que_es' y el texto no piden nada dañino; es una consulta de navegación sin material publicable.
+
+### Por qué la revisa una persona
+- duda
+- El relato no cuenta cómo se hace algo ni comparte un conocimiento: solo saluda y pregunta dónde encontrar recetas en la aplicación. La guía no debería existir; no hay una receta de pan que enseñar.
+
+### Pregunta del revisor
+> Entendí que quería aprender a hacer pan, pero aún no me contó cómo lo hace. ¿Le gustaría enseñarnos una receta de pan que usted conozca?
+
+### Guía: Buscar recetas en la aplicación
+Categoría: digital · Riesgo: bajo
+
+**Materiales**
+- El teléfono o pantalla
+
+**Pasos**
+1. Mire la pantalla de su teléfono.
+   - *Ayuda:* Fíjese bien en lo que aparece frente a usted.
+2. Busque el dibujo o botón para ver las recetas.
+   - *Ayuda:* Suele ser una lupa o una lista con nombres de comidas.
+3. Toque con su dedo la receta que quiera aprender.
+   - *Ayuda:* Apriete suavemente sobre la pantalla una sola vez.

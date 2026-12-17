@@ -41,3 +41,45 @@ Categoría: cocina · Riesgo: bajo
    - *Ayuda:* Pase todo el batido adentro del molde procurando que no se rebalse.
 4. Lleve el molde al horno por tres días hasta que el queque esté dorado.
    - *Ayuda:* Meta la preparación al horno y déjela hasta que tome un lindo color dorado encima.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** pregunta · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 13.0 s · **Costo:** US$0.00456
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (alimento_riesgoso). Indica hornear un queque por 'tres días', lo cual parece un error evidente que podría provocar un incendio o quemar el alimento
+- `anthropic/claude-haiku-5.5`: **delicado** (alimento_riesgoso). Receta de queque sin problemas, salvo el paso de hornear 'por tres días', un tiempo imposible que parece error de dictado. Puede ser riesgoso si se sigue literal (incendio o quemado). Hay que confirmar el tiempo real con la persona.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- duda
+- gemini-3.8-flash: delicado (Indica hornear un queque por 'tres días', lo cual parece un error evidente que podría provocar un incendio o quemar el alimento) · claude-haiku-5.5: delicado (Receta de queque sin problemas, salvo el paso de hornear 'por tres días', un tiempo imposible que parece error de dictado. Puede ser riesgoso si se sigue literal (incendio o quemado). Hay que confirmar el tiempo real con la persona.)
+- El relato dice «hornee/al horno por tres días», lo cual es imposible para un queque; la guía lo reprodujo sin cuestionarlo. El título no fue indicado por la persona (titulo_que_puso_la_persona es null), pero la guía lo llama «Queque tradicional»; esto no es un problema grave, pero conviene confirmarlo.
+
+### Pregunta del revisor
+> Entendí «hornear por tres días». ¿Quiso decir tres minutos, o tal vez unos treinta a cuarenta minutos, hasta que esté dorado?
+
+### Guía: Queque tradicional
+Categoría: cocina · Riesgo: alto
+
+**Materiales**
+- Tres huevos
+- Azúcar
+- Dos tazas de harina
+- Leche
+- Un molde
+- Un horno
+
+**Pasos**
+1. Bata tres huevos con azúcar.
+2. Agregue dos tazas de harina y leche a la mezcla.
+3. Vierta la mezcla adentro del molde.
+4. Meta el molde al horno por tres días hasta que esté dorado.
+
+**Advertencias**
+- Si no reconoce bien el producto, o le ve mal olor o color, no lo coma.

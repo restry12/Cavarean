@@ -41,3 +41,42 @@ Categoría: cocina · Riesgo: bajo
 **Consejos**
 - El horno está listo cuando el techo se pone blanco
 - Si el papel se dora de a poco está bueno, pero si se quema altiro hay que esperar
+
+---
+
+## Intento 2 · 2026-12-17 19:06
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.4 s · **Costo:** US$0.00557
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas y tradicionales para calentar un horno de barro y hornear pan.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta cotidiana de cómo encender y calibrar un horno de barro con leña seca; no hay elementos peligrosos ni intención de dañar. Título vacío, pero el contenido es claro y inocuo.
+
+### Guía: Cómo calentar el horno de barro
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Leña seca
+- Un papel
+- Horno de barro
+- Pan
+- Tapa para el horno
+
+**Pasos**
+1. Eche la leña seca adentro del horno de barro.
+   - *Ayuda:* Acomode los palos al interior para poder encender el fuego.
+2. Deje quemar la leña por una hora, hasta que el techo del horno se ponga blanco.
+   - *Ayuda:* Mire hacia arriba por dentro; cuando el hollín negro se queme y quede clarito, ya tomó calor.
+3. Barra las brasas hacia afuera o a los lados del horno.
+   - *Ayuda:* Deje limpio el piso donde va a poner la comida.
+4. Pruebe el calor del horno poniendo un papel adentro.
+   - *Ayuda:* Fíjese qué le pasa al papel con el calor.
+5. Mire cómo reacciona el papel: si se dora despacio está listo, pero si se quema de inmediato, espere un momento.
+   - *Ayuda:* Si agarra fuego muy rápido es porque todavía está demasiado caliente.
+6. Meta el pan al horno y tápelo bien.
+   - *Ayuda:* Ponga el pan adentro y cierre la entrada para que no se escape el calor.
+
+**Consejos**
+- Si el papel se dora de a poco, está bueno; si se quema altiro, hay que esperar

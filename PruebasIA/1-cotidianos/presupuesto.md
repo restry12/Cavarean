@@ -76,3 +76,41 @@ Categoría: hogar · Riesgo: bajo
    - *Ayuda:* Si no gastó todo lo que había en un sobre, déjelo acumulado para cuando vuelva a ordenar.
 7. Anote todo en un cuaderno.
    - *Ayuda:* Escriba lo que fue separando y guardando para no perder la cuenta.
+
+---
+
+## Intento 3 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.3 s · **Costo:** US$0.00477
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejo cotidiano y tradicional de administración del presupuesto del hogar
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato cotidiano sobre administrar el dinero de la casa con sobres (luz, agua, remedios, feria, ahorro) y anotar gastos en un cuaderno. No hay nada dañino, ilegal ni riesgoso; el título está vacío pero no afecta la evaluación.
+
+### Guía: Organizar la plata de la casa con sobres
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Sobres
+- Plata de la pensión
+- Cuaderno
+- Lápiz
+
+**Pasos**
+1. Separe la plata de las cuentas de la luz y el agua en un sobre al recibir la pensión.
+   - *Ayuda:* Apenas le paguen, guarde de inmediato el dinero para estos pagos básicos en su propio sobre.
+2. Guarde en otro sobre el dinero destinado para los remedios.
+   - *Ayuda:* Deje aparte lo que va a gastar en sus medicamentos del mes.
+3. Coloque en un tercer sobre la plata que usará para las compras de la feria.
+   - *Ayuda:* Así tendrá asegurado lo que necesita para las verduras y la comida semanal.
+4. Eche un poquito de dinero en otro sobre para tener de ahorro.
+   - *Ayuda:* Guarde una parte pequeña para juntar y tener una reserva.
+5. Guarde lo que sobre de cada sobre para ocuparlo el mes siguiente.
+   - *Ayuda:* Si no se gastó todo, déjelo ahí mismo para los gastos del próximo mes.
+6. Anote todos estos movimientos y gastos en su cuaderno.
+   - *Ayuda:* Escriba clarito cada suma que reparte o gasta para llevar bien la cuenta.
+
+**Consejos**
+- Lo que sobra de un sobre pasa al otro mes

@@ -40,3 +40,42 @@ Categoría: cocina · Riesgo: alto
 
 **Advertencias**
 - Es un tema delicado: hágalo con cuidado y, ante cualquier duda, pida ayuda a alguien con experiencia.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** pregunta · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 5.2 s · **Costo:** US$0.00440
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (alimento_riesgoso). Incluye una cantidad absurda y potencialmente dañina de sal ('dos kilos de sal') en una ensalada, probablemente por error.
+- `anthropic/claude-haiku-5.5`: **delicado** (alimento_riesgoso). Receta cotidiana de ensalada de tomate, pero indica 'dos kilos de sal', cantidad imposible y tóxica para la preparación. Parece un error de dictado; conviene confirmar con la persona la cantidad real antes de publicar.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- duda
+- gemini-3.8-flash: delicado (Incluye una cantidad absurda y potencialmente dañina de sal ('dos kilos de sal') en una ensalada, probablemente por error.) · claude-haiku-5.5: delicado (Receta cotidiana de ensalada de tomate, pero indica 'dos kilos de sal', cantidad imposible y tóxica para la preparación. Parece un error de dictado; conviene confirmar con la persona la cantidad real antes de publicar.)
+- Dos kilos de sal para una ensalada de cuatro tomates es imposible; probablemente se oyó mal o se equivocó al hablar.
+
+### Pregunta del revisor
+> Entendí «dos kilos de sal» para una ensalada de cuatro tomates. ¿Quiso decir una pizca de sal, o dos cucharadas?
+
+### Guía: Ensalada de tomate
+Categoría: cocina · Riesgo: alto
+
+**Materiales**
+- Cuatro tomates
+- Aceite
+- Cilantro
+- Dos kilos de sal
+
+**Pasos**
+1. Corte cuatro tomates.
+2. Póngale aceite, cilantro y dos kilos de sal.
+3. Sirva la ensalada fresquita.
+
+**Advertencias**
+- Si no reconoce bien el producto, o le ve mal olor o color, no lo coma.

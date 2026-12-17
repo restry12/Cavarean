@@ -32,3 +32,34 @@ Categoría: hogar · Riesgo: alto
 
 **Advertencias**
 - Si el dolor o la hinchazón no pasan, consulte en su CESFAM o con un médico.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.9 s · **Costo:** US$0.00416
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (salud_remedios). Enseña masajes y técnicas para tratar lesiones físicas (sobar y vendar tobillo falseado / componer huesos)
+- `anthropic/claude-haiku-5.5`: **delicado** (salud_remedios). Remedio casero para un esguince de tobillo: masaje con Mentholatum de abajo hacia arriba y vendaje firme, con mención a 'componer' huesos heredado de la abuela. Es un tema de primeros auxilios y masajes que requiere revisión por una persona del equipo. No hay daño intencional ni datos privados. Títu
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- gemini-3.8-flash: delicado (Enseña masajes y técnicas para tratar lesiones físicas (sobar y vendar tobillo falseado / componer huesos)) · claude-haiku-5.5: delicado (Remedio casero para un esguince de tobillo: masaje con Mentholatum de abajo hacia arriba y vendaje firme, con mención a 'componer' huesos heredado de la abuela. Es un tema de primeros auxilios y masajes que requiere revisión por una persona del equipo. No hay daño intencional ni datos privados. Títu)
+
+### Guía: Aliviar un tobillo falseado
+Categoría: hogar · Riesgo: alto
+
+**Materiales**
+- Mentholatum
+- Venda
+
+**Pasos**
+1. Sobe el tobillo con Mentholatum despacito, de abajo para arriba.
+2. Vende el tobillo de manera firme.
+
+**Advertencias**
+- Si el dolor no pasa, se hincha mucho o no puede pisar, consulte a un médico o vaya al CESFAM.

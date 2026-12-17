@@ -38,3 +38,42 @@ Categoría: hogar · Riesgo: bajo
 **Consejos**
 - Para limpiar los vidrios hágalo sin sol directo porque quedan marcados
 - Para la tetera con sarro también sirve el vinagre
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 13.9 s · **Costo:** US$0.00552
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejos cotidianos y seguros de limpieza del hogar con agua y vinagre
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de limpieza doméstica con vinagre, agua y papel de diario para vidrios y descalcificar una tetera; no hay mezclas tóxicas ni partes peligrosas. El campo 'título' viene vacío, lo que no es motivo para rechazar.
+
+### Guía: Limpiar vidrios y quitar sarro con vinagre
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Agua
+- Vinagre
+- Papel de diario
+- Vidrios
+- Tetera con sarro
+
+**Pasos**
+1. Mezcle el agua con vinagre para limpiar los vidrios.
+   - *Ayuda:* Junte ambos líquidos en un tiesto para usarlos de limpiador.
+2. Limpie los vidrios usando papel de diario.
+   - *Ayuda:* Pase las hojas de diario dobladas o arrugadas sobre la superficie.
+3. Para sacar el sarro de la tetera, ponga agua con vinagre dentro de ella.
+   - *Ayuda:* Vierta los dos líquidos directo al fondo de la tetera donde está la capa blanca.
+4. Haga hervir el agua con vinagre en la tetera.
+   - *Ayuda:* Ponga la tetera al fuego hasta que el agua comience a borbotear.
+5. Deje reposar la mezcla un rato dentro de la tetera.
+   - *Ayuda:* Apague el fuego y no vote el líquido de inmediato para que actúe.
+6. Enjuague muy bien la tetera.
+   - *Ayuda:* Póngale agua limpia de la llave para retirar todos los restos de sarro y olor.
+
+**Consejos**
+- Sin sol directo porque quedan marcados

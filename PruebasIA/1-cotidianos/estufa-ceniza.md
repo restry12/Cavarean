@@ -76,3 +76,35 @@ Categoría: hogar · Riesgo: bajo
 
 **Consejos**
 - Sale todo lo negro.
+
+---
+
+## Intento 3 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.2 s · **Costo:** US$0.00447
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejo tradicional y seguro para limpiar vidrios de estufa usando ceniza fría y papel de diario.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Consejo doméstico sobre limpiar el vidrio de una salamandra con ceniza fría y diario húmedo. Sin daño ni elementos peligrosos; el contenido es cotidiano y de prevención básica.
+
+### Guía: Limpiar el vidrio de la estufa con ceniza
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Ceniza bien fría de la salamandra
+- Tarro de lata con tapa
+- Vidrio de la estufa
+- Papel de diario
+- Agua
+
+**Pasos**
+1. Junte la ceniza bien fría de la salamandra en un tarro de lata con tapa.
+   - *Ayuda:* Asegúrese de que no queden restos calientes antes de guardarla.
+2. Moje un papel de diario.
+   - *Ayuda:* Páselo por agua de manera que quede húmedo pero que no se desarme.
+3. Unte el papel de diario mojado en la ceniza.
+   - *Ayuda:* Apoye el papel húmedo sobre la ceniza para que se le pegue una capa.
+4. Frote el vidrio de la estufa con el papel con ceniza hasta sacar todo lo negro.
+   - *Ayuda:* Pase el diario con fuerza pareja sobre las manchas oscuras para que se vayan soltando.

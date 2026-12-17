@@ -54,6 +54,7 @@
         <button type="button" class="navlink" data-ir="inicio" data-seccion="inicio"><i data-icono="home" data-s="28"></i><span>Inicio</span></button>
         <button type="button" class="navlink" data-ir="aprender" data-seccion="aprender"><i data-icono="book" data-s="28"></i><span>Aprender</span></button>
         <button type="button" class="navlink" data-ir="ensenar" data-seccion="ensenar"><i data-icono="board" data-s="28"></i><span>Enseñar</span></button>
+        <button type="button" class="navlink" data-ir="historias" data-seccion="historias"><i data-icono="audifonos" data-s="28"></i><span>Historias</span></button>
         <button type="button" class="navlink" data-ir="mi-historia" data-seccion="mi-historia"><i data-icono="sprout" data-s="28"></i><span>Mi sueño</span></button>
         <button type="button" class="navlink" data-ir="mis-cursos" data-seccion="mis-cursos"><i data-icono="cap" data-s="28"></i><span>Mis cursos</span></button>
       </nav>
@@ -94,6 +95,7 @@
       <button type="button" class="marca" id="btn-marca-joven" aria-label="SABERES, ir a la portada"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
       <nav aria-label="Aprender" class="nav-joven">
         <button type="button" class="navlink" data-ir="jovenes" data-seccion-joven="explorar" style="min-height: 48px">Explorar<span class="hide-m"> guías</span></button>
+        <button type="button" class="navlink" data-ir="historias" data-seccion-joven="historias" style="min-height: 48px">Historias</button>
         <button type="button" class="navlink" data-ir="experiencia" data-seccion-joven="experiencia" style="min-height: 48px">Por experiencia</button>
         <button type="button" class="navlink" data-ir="certificados" data-seccion-joven="certificados" style="min-height: 48px"><span class="hide-m">Mis certificados</span><span class="solo-m">Certificados</span></button>
       </nav>
@@ -353,6 +355,11 @@
           <!-- Lo demás: una lista simple -->
           <h2 class="inicio-tambien" id="tambien-t">También puede</h2>
           <ul class="inicio-lista" aria-labelledby="tambien-t">
+            <li><button type="button" class="inicio-fila" data-ir="historias">
+              <span class="if-ico" style="background: #FCE7B8; color: #6B4A0E"><i data-icono="audifonos" data-s="28"></i></span>
+              <span class="if-texto"><span class="if-titulo">Historias para escuchar</span><span class="if-sub">Recuerdos y anécdotas; también puede contar la suya</span></span>
+              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+            </button></li>
             <li><button type="button" class="inicio-fila" data-ir="mis-guias">
               <span class="if-ico" style="background: #F8E0CC; color: #8E3717"><i data-icono="heart" data-s="28"></i></span>
               <span class="if-texto"><span class="if-titulo">Mis guías y gracias</span><span class="if-sub" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span>
@@ -666,7 +673,7 @@
             <span class="j-exp-ico" aria-hidden="true"><i data-icono="quote" data-s="22"></i></span>
             <span class="j-exp-titulo">Por experiencia</span>
             <span class="j-exp-texto">Historias de personas que vivieron lo mismo que usted.</span>
-            <span class="j-exp-ir">Ver historias<i data-icono="next" data-s="18"></i></span>
+            <span class="j-exp-ir">Ver lecciones<i data-icono="next" data-s="18"></i></span>
           </button>
         </aside>
         <div>
@@ -788,6 +795,95 @@
       </div>
     </section>
 
+    <!-- ═════════ H1 · HISTORIAS PARA ESCUCHAR ═════════ -->
+    <section id="historias" class="pantalla fade joven" hidden>
+      <section class="j-hero">
+        <div class="wrap j-hero-grid j-centro">
+          <div class="j-hero-texto">
+            <p class="lp-ceja">Historias</p>
+            <h1 tabindex="-1" class="lp-h2 j-h1">Póngase cómodo y <em class="lp-serif">escuche</em></h1>
+            <p class="j-bajada">Recuerdos, anécdotas y aventuras, en la voz de quien las vivió.</p>
+            <button type="button" class="btn btn-p" id="hist-contar" style="margin-top: 8px"><i data-icono="mic" data-s="30"></i>Contar una historia</button>
+          </div>
+        </div>
+      </section>
+      <div class="wrap hist-wrap">
+        <section id="hist-mias-caja" aria-labelledby="hist-mias-t" hidden>
+          <h2 id="hist-mias-t" class="hist-h2">Mis historias</h2>
+          <div class="hist-lista" id="hist-mias"></div>
+        </section>
+        <section aria-labelledby="hist-todas-t">
+          <h2 id="hist-todas-t" class="hist-h2">Para escuchar</h2>
+          <p id="hist-cuenta" style="font-weight: 700"></p>
+          <div class="hist-lista" id="hist-lista"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ═════════ H2 · CONTAR UNA HISTORIA ═════════ -->
+    <section id="contar-historia" class="pantalla focus fade" hidden>
+      <div id="h2-parte-grabar" class="pantalla-col">
+        <div class="dice">
+          <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
+          <div class="bubble" role="status">
+            <h1 tabindex="-1" class="e1-titulo">Cuénteme una historia.</h1>
+            <p style="margin-top: 10px">Un recuerdo, una anécdota, lo que quiera. Otras personas van a escuchar su voz, tal como usted la cuente.</p>
+          </div>
+        </div>
+        <section class="card grabadora">
+          <div class="grabadora-cabeza">
+            <button type="button" class="mic idle" id="h2-mic" aria-label="Grabar. Toque el micrófono para empezar o pausar"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><span class="mic-ico"></span></button>
+            <div class="grabadora-tiempo" role="timer" aria-live="off">
+              <span id="h2-tiempo" class="tiempo">0:00</span>
+              <span class="con-icono" style="gap: 8px"><span class="recdot" id="h2-punto" aria-hidden="true" hidden></span><span id="h2-estado" style="font-weight: 700">Listo para grabar</span></span>
+            </div>
+            <div class="wave" id="h2-onda" aria-hidden="true"></div>
+          </div>
+          <p style="font-size: .85em">Puede hacer pausas. Tiene hasta 10 minutos. Mejor no diga teléfonos ni direcciones.</p>
+          <p id="h2-aviso" class="aviso-suave" role="status" hidden></p>
+        </section>
+        <div class="row" style="justify-content: center">
+          <button type="button" class="btn btn-p" id="h2-terminar" hidden><i data-icono="check" data-s="28"></i>Terminé</button>
+          <button type="button" class="btn btn-s" id="h2-grabar"></button>
+          <button type="button" class="btn btn-ghost" id="h2-reiniciar" hidden>Empezar de nuevo</button>
+        </div>
+        <div class="subir-curso" id="h2-subir-caja">
+          <p style="font-weight: 700">¿Ya la tiene grabada?</p>
+          <label class="btn btn-s" for="h2-archivo"><i data-icono="upload" data-s="28"></i><span>Subir un audio</span></label>
+          <input type="file" id="h2-archivo" accept="audio/*" class="sr-only">
+        </div>
+      </div>
+      <div id="h2-parte-espera" class="pantalla-col" style="align-items: center; text-align: center" hidden>
+        <span class="tarea-ico tarea-ahora spin" aria-hidden="true" style="width: 72px; height: 72px"></span>
+        <h1 tabindex="-1" style="font-size: 1.8em; line-height: 1.15">Estoy escuchando su historia…</h1>
+        <p role="status">Tómese un tecito mientras tanto. Demoro menos de un minuto.</p>
+      </div>
+      <div id="h2-parte-lista" class="pantalla-col" hidden>
+        <h1 tabindex="-1" style="font-size: 1.9em; line-height: 1.1">Así quedó su historia</h1>
+        <article class="card hist-previa">
+          <label for="h2-titulo" style="font-weight: 700">¿Cómo se llama? <span style="font-weight: 400">Puede cambiarlo.</span></label>
+          <input id="h2-titulo" class="field" type="text" maxlength="80" autocomplete="off">
+          <div id="h2-reproductor"></div>
+          <details class="hist-leer"><summary>Leer lo que entendí</summary><p id="h2-texto"></p></details>
+        </article>
+        <p id="h2-revision" class="hist-aviso" hidden></p>
+        <p id="h2-aviso2" class="hist-aviso" role="status" hidden></p>
+        <div class="row" style="justify-content: center">
+          <button type="button" class="btn btn-p" id="h2-publicar"><i data-icono="check" data-s="28"></i>Publicar mi historia</button>
+          <button type="button" class="btn btn-s" id="h2-otra"><i data-icono="repeat" data-s="26"></i>Grabarla de nuevo</button>
+        </div>
+      </div>
+      <div id="h2-parte-fin" class="pantalla-col" style="align-items: center; text-align: center" hidden>
+        <span class="circulo-ok" aria-hidden="true"><i data-icono="check" data-s="64"></i></span>
+        <h1 tabindex="-1" id="h2-fin-titulo" style="font-size: 2em; line-height: 1.1"></h1>
+        <p id="h2-fin-texto"></p>
+        <div class="row" style="justify-content: center">
+          <button type="button" class="btn btn-p" data-ir="historias"><i data-icono="audifonos" data-s="28"></i>Ir a Historias</button>
+          <button type="button" class="btn btn-s" data-ir="inicio"><i data-icono="home" data-s="28"></i>Volver al inicio</button>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- Sin conexión con el servidor (lo muestra app.js; se esconde solo cuando vuelve) -->
@@ -844,6 +940,7 @@
 <script src="mock.js"></script>
 <script src="certificados.js"></script>
 <script src="efectos.js"></script>
+<script src="historias.js"></script>
 <script src="app.js"></script>
 <script src="replay.js"></script>
 </body>

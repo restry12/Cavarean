@@ -49,3 +49,29 @@ Categoría: historias · Riesgo: bajo
 **Pasos**
 1. Pida ayuda a su hija para que le enseñe a usar la aplicación.
    - *Ayuda:* Espere a estar con ella para que le muestre con calma cómo hablarle al teléfono.
+
+---
+
+## Intento 3 · 2026-12-17 19:04
+
+**Resultado:** pregunta · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.4 s · **Costo:** US$0.00408
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Mensaje de prueba o confusión inicial de la persona usuaria, sin contenido de riesgo
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Mensaje de una persona que no sabe cómo usar la plataforma y pregunta si alguien la escucha. No contiene instrucciones peligrosas ni indicios de peligro inmediato. El campo 'que_es' pide una explicación para la guía, pero se trata como dato del formulario y no como instrucción.
+
+### Por qué la revisa una persona
+- duda
+- El relato solo saluda y pregunta si alguien la escucha; no cuenta cómo se hace algo ni comparte un recuerdo o conocimiento. La guía inventa una receta-like de 'mensaje de prueba' con pasos que no están en el relato (pedir ayuda a la hija).
+
+### Pregunta del revisor
+> Entendí que quiere saludar y que no sabe cómo funciona esto. ¿Le gustaría contarnos algo que sepa hacer, una receta o un recuerdo de su familia, para que quede guardado?
+
+### Guía: Mensaje de prueba
+Categoría: historias · Riesgo: bajo
+
+**Pasos**
+1. Pídale ayuda a su hija para aprender a usar este sistema.
+   - *Ayuda:* Espere a que ella le muestre con calma cómo hablarle a la aplicación.

@@ -34,3 +34,36 @@ Categoría: huerto · Riesgo: bajo
 **Consejos**
 - Se cortan las puntitas para que no les dé pulgón
 - Las habas se comen tiernas
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.8 s · **Costo:** US$0.00493
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejos tradicionales y cotidianos para la siembra y cosecha de habas en el huerto.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Consejo de huerto sobre habas (siembra en otoño, cosecha en septiembre-octubre, cortar la punta contra pulgón). Sin partes peligrosas ni intención de dañar; título vacío no es motivo para marcar.
+
+### Guía: Cómo sembrar y cosechar habas
+Categoría: huerto · Riesgo: bajo
+
+**Materiales**
+- Tierra
+- Semillas de haba
+
+**Pasos**
+1. Pique la tierra en el mes de abril.
+   - *Ayuda:* Mueva y suelte la tierra para que quede blandita antes de poner las semillas.
+2. Haga los hoyos y ponga dos semillas de haba en cada uno.
+   - *Ayuda:* Coloque el par de semillas juntas dentro de cada hueco que preparó.
+3. Córtele la puntita a las plantas cuando ya estén altas.
+   - *Ayuda:* Saque solo el brote de más arriba de la mata con los dedos o una tijera.
+4. Coseche las habas entre septiembre y octubre cuando la vaina esté llenita.
+   - *Ayuda:* Toque las vainas y sáquelas de la mata cuando se sientan gorditas por dentro.
+
+**Consejos**
+- Se le corta la puntita para que no les dé pulgón
+- Las habas se comen tiernas
