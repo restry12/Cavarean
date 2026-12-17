@@ -54,7 +54,7 @@
         <button type="button" class="navlink" data-ir="inicio" data-seccion="inicio"><i data-icono="home" data-s="28"></i><span>Inicio</span></button>
         <button type="button" class="navlink" data-ir="aprender" data-seccion="aprender"><i data-icono="book" data-s="28"></i><span>Aprender</span></button>
         <button type="button" class="navlink" data-ir="ensenar" data-seccion="ensenar"><i data-icono="board" data-s="28"></i><span>Enseñar</span></button>
-        <button type="button" class="navlink" data-ir="mi-historia" data-seccion="mi-historia"><i data-icono="sprout" data-s="28"></i><span>Mi historia</span></button>
+        <button type="button" class="navlink" data-ir="mi-historia" data-seccion="mi-historia"><i data-icono="sprout" data-s="28"></i><span>Mi sueño</span></button>
         <button type="button" class="navlink" data-ir="mis-cursos" data-seccion="mis-cursos"><i data-icono="cap" data-s="28"></i><span>Mis cursos</span></button>
       </nav>
       <nav class="solo-landing nav-landing" aria-label="Principal">
@@ -125,7 +125,7 @@
           <p class="lp-bajada">Aprenda paso a paso y comparta lo que sabe, con su voz. Gratis.</p>
           <div class="lp-botones">
             <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span><i data-icono="next" data-s="26"></i></button>
-            <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Aprender de otros</button>
+            <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Explorar guías</button>
           </div>
           <button type="button" class="lp-recorrido" data-recorrido><span class="lp-recorrido-play" aria-hidden="true"><i data-icono="play" data-s="18"></i></span>Ver cómo funciona en un minuto</button>
         </div>
@@ -194,7 +194,7 @@
               <h2 id="dest-t" class="lp-titulo">Guías contadas por personas mayores</h2>
               <p class="lp-cifra" id="lp-cifra" hidden></p>
             </div>
-            <button type="button" class="lp-pildora" data-ir="jovenes">Ver todas las guías<i data-icono="next" data-s="22"></i></button>
+            <button type="button" class="lp-pildora" data-ir="jovenes">Explorar guías<i data-icono="next" data-s="22"></i></button>
           </div>
           <div class="lp-guias" id="destacadas" data-revelar></div>
         </div>
@@ -366,6 +366,11 @@
               <span class="if-texto"><span class="if-titulo">Mi sueño</span><span class="if-sub" id="c-sueno-pasos">Su camino, paso a paso</span></span>
               <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
             </button></li>
+            <li><button type="button" class="inicio-fila" data-ir="jovenes">
+              <span class="if-ico" style="background: #E3E8EC; color: #2B1D14"><i data-icono="search" data-s="28"></i></span>
+              <span class="if-texto"><span class="if-titulo">Explorar guías</span><span class="if-sub">Todas las guías de otras personas mayores</span></span>
+              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+            </button></li>
           </ul>
         </nav>
         <!-- El último gracias, solo si hay uno -->
@@ -406,6 +411,7 @@
         <section aria-labelledby="sug">
           <h2 id="sug" style="font-size: 1.2em">O elija una de las que más están aprendiendo</h2>
           <div class="g4 sugerencias" id="sugerencias"></div>
+          <button type="button" class="btn btn-s aprender-todas" data-ir="jovenes"><i data-icono="search" data-s="26"></i>Explorar guías</button>
         </section>
       </div>
     </section>
@@ -549,7 +555,7 @@
       <section style="background: #F8E0CC; margin-top: 24px">
         <div class="wrap two" style="padding-top: 56px; padding-bottom: 56px; align-items: center">
           <div style="display: flex; flex-direction: column; gap: 22px">
-            <p class="con-icono" style="font-weight: 700; color: #8E3717"><i data-icono="sprout" data-s="28"></i>Mi historia</p>
+            <p class="con-icono" style="font-weight: 700; color: #8E3717"><i data-icono="sprout" data-s="28"></i>Mi sueño</p>
             <h1 id="f1-titulo" tabindex="-1" style="font-size: 2.5em; line-height: 1.06"></h1>
             <blockquote id="f1-cita" style="background: #FFFFFF; border-radius: 20px; padding: 20px 26px; font-size: 1.05em"></blockquote>
           </div>
@@ -577,7 +583,7 @@
     <!-- ═════════ F2 · LECCIÓN DE VIDA ═════════ -->
     <section id="leccion" class="pantalla fade" hidden>
       <div id="f2-grabar" class="focus pantalla-col">
-        <p style="font-weight: 700; color: #8E3717">Mi historia · Lección de vida</p>
+        <p style="font-weight: 700; color: #8E3717">Mi sueño · Lección de vida</p>
         <div class="dice">
           <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
           <div class="bubble" role="status">
@@ -708,7 +714,7 @@
           <div id="j3-certificado" class="certificado-entregado" style="width: 100%"></div>
           <div class="row" style="justify-content: center; margin-top: 6px">
             <button type="button" class="btn btn-p btn-sm" data-ir="experiencia" style="min-height: 60px"><i data-icono="users" data-s="22"></i>Personas que vivieron lo mismo que usted</button>
-            <button type="button" class="btn btn-s btn-sm" data-ir="jovenes" style="min-height: 60px">Seguir explorando</button>
+            <button type="button" class="btn btn-s btn-sm" data-ir="jovenes" style="min-height: 60px">Explorar guías</button>
           </div>
         </section>
       </div>

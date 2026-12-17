@@ -1371,3 +1371,6 @@ body[data-barra="landing"] .herr-escuchar.on .ico { color: inherit; }
   .sb #inicio .c-escribir .btn { min-height: 52px !important; }
   .sb #inicio .field-sm { min-height: 52px; }
 }
+
+/* Aprender: debajo de las sugerencias, el camino a todas las guías */
+.aprender-todas { margin-top: 22px; }
