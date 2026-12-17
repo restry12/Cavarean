@@ -8,6 +8,7 @@ import "dotenv/config";
 import express from "express";
 import { pool } from "./db.js";
 import { CARPETA_LOCAL, hayAlmacenamiento } from "./media.js";
+import * as admin from "./rutas/admin.js";
 import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as guias from "./rutas/guias.js";
 import * as lecciones from "./rutas/lecciones.js";
@@ -64,6 +65,9 @@ api.post("/lecciones", conSesion, r(lecciones.crear));
 api.post("/publicar-leccion", conSesion, r(lecciones.publicar));
 api.post("/subir-curso", conSesion, r(recibirArchivo), r(subirCurso));
 api.post("/voz", r(voz));
+// Panel del equipo (public/admin.html): solo con ADMIN_CLAVE
+api.get("/admin", admin.soloEquipo, r(admin.panel));
+api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
@@ -88,7 +92,7 @@ app.listen(PORT, (error) => {
     console.error(`No pude iniciar el backend: ${error.message}`);
     process.exit(1);
   }
-  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA", "SABERES_PROXY_KEY"].filter((k) => !process.env[k]);
+  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA", "SABERES_PROXY_KEY", "ADMIN_CLAVE"].filter((k) => !process.env[k]);
   console.log(`SABERES backend en http://localhost:${PORT}`
     + (faltan.length ? ` · sin ${faltan.join(", ")} (funciona con respaldos)` : "")
     + (hayAlmacenamiento() ? "" : " · media en carpeta local (solo desarrollo)"));

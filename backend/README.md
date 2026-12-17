@@ -71,16 +71,7 @@ La IP es la primera de `X-Forwarded-For`, que pone el proxy del frontend. Ojo: a
 
 Cómo deciden los agentes, las alarmas y las consultas para revisar: [`docs/AGENTES.md`](../docs/AGENTES.md).
 
-Por ahora, directo en Supabase (*SQL editor*):
-
-```sql
--- Ver las que esperan revisión
-select id, titulo, autor, creado_en from guias where estado = 'en revisión' order by creado_en;
--- Aprobar
-update guias set estado = 'publicada', publicada_en = now() where id = 'g-…';
--- Rechazar
-delete from guias where id = 'g-…';
-```
+Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la llave `ADMIN_CLAVE` (ponerla en Render; generarla con `openssl rand -hex 24` y compartirla solo con el equipo). Ahí se aprueban o rechazan las guías y lecciones en revisión (con el audio o video, la transcripción y por qué quedaron en espera), se atienden las alarmas y se puede ocultar una guía ya publicada. Rutas: `GET /api/admin` y `POST /api/admin-accion` (ver `docs/API.md`, *Moderación*).
 
 ## Limpieza automática (cada hora)
 

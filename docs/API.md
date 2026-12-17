@@ -104,6 +104,8 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/publicar-leccion` | **obligatoria** | no |
 | `POST /api/subir-curso` | **obligatoria** | **sí** |
 | `POST /api/voz` | — | opcional |
+| `GET /api/admin` | **llave del equipo** | no |
+| `POST /api/admin-accion` | **llave del equipo** | no |
 
 ### `POST /api/registro`
 ```json
@@ -262,9 +264,18 @@ Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `
 - `nota` (mensaje del aprendiz): máx. 200 caracteres y **sin links ni teléfonos** (si los trae, se manda vacía).
 - ⚠️ **Para producción:** con llave `zv_live_`, WhatsApp solo entrega texto libre si la persona escribió en las últimas 24 h. Para avisar a autores reales hay que **aprobar una plantilla** (template) en Zavu/Meta y enviar con ella.
 
-## Moderación
+## Moderación: panel del equipo (`/admin.html`)
 
-Las guías `en revisión` necesitan que alguien del equipo las apruebe (pasar a `publicada`) o las rechace (borrar). Mínimo: hacerlo directo en la base; ideal: una página interna protegida.
+Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
+
+- Cabecera: `Authorization: Admin <ADMIN_CLAVE>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
+- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
+- `POST /api/admin-accion` `{ accion, tipo, id }`:
+  - `aprobar` (`tipo`: `guia` | `leccion`): `en revisión` → `publicada`.
+  - `rechazar`: borra la guía o lección en revisión (y su audio o video). Una guía con la que ya aprendió alguien no se borra (`409`): queda oculta.
+  - `ocultar`: una guía o lección publicada vuelve a `en revisión` (deja de verse en la página).
+  - `atender` (sin `tipo`): marca la alarma `id` como atendida.
+  - Si ya alguien lo decidió → `404`.
 
 ## Implementación
 
