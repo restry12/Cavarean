@@ -53,6 +53,8 @@ Todo se usa **hablando**, incluso el registro.
 |---|---|---|
 | ![Bienvenida](docs/capturas/1-bienvenida.jpg) | ![Explorar guías](docs/capturas/2-explorar-guias.jpg) | ![Guía paso a paso](docs/capturas/3-guia-paso-a-paso.jpg) |
 
+Las 22 pantallas, en [computador](docs/capturas/etapa-3-escritorio.jpg) y en [celular](docs/capturas/etapa-3-celular.jpg).
+
 > 🎥 Video de la demo: _[agregar link]_
 
 ---

@@ -41,7 +41,7 @@ Reglas para el resto de las pantallas:
 |---|---|---|
 | 1 | Barra única, portada nueva e inicio simple | ✅ Lista (commits `642ca7a`, `eb63cf1`) |
 | 2 | Flujo a prueba de todo: cada botón y enlace lleva donde debe, más un script que lo comprueba | ✅ Lista (`npm run probar-flujo`: 88 checks, 0 fallas) |
-| 3 | Estilo Cleo en **todas** las pantallas (22), sin scroll y sin cosas escondidas | ⏳ Después de la 2 |
+| 3 | Estilo Cleo en **todas** las pantallas (22), sin scroll y sin cosas escondidas | ✅ Lista (commits `fdff4bc` a `3fc9945`; `npm run probar-flujo`: 88 de 88) |
 
 ### Etapa 1 · Portada e inicio
 
@@ -92,6 +92,67 @@ Las reglas de cada pantalla (si necesita sesión, qué barra lleva, si entra al 
 
 `npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Antes de los arreglos: 38 de 88 checks pasaban. Ahora pasan los 88, sin errores de la página, en unos 90 segundos.
 
+### Etapa 3 · Estilo Cleo en todas las pantallas
+
+Valentín (@Lilvecp), esto es lo que cambió en esta etapa. Las 22 pantallas se ven ahora como la maqueta aprobada: fondo crema, paneles claros, botones en píldora y una sola forma de hablar con SABERES.
+
+![Las 22 pantallas en computador](capturas/etapa-3-escritorio.jpg)
+
+Lo principal:
+
+- **Un solo sistema de diseño.** Arriba de `public/estilos.css` están los colores, las letras y las piezas que se repiten: barra de vidrio, botones píldora, paneles, tarjetas con degradado por categoría, la «ceja» (etiqueta chica «■ EN MAYÚSCULAS») y la zona de voz. Las pantallas usan esas piezas. El HTML ya no trae estilos sueltos, salvo los dibujos y los tamaños que calcula el código.
+- **Una zona de voz con tres estados**, por color y por texto: en reposo es blanca, «Le escucho» es durazno y «Pensando…» es celeste. Es la misma en todas las pantallas.
+- **Cada pantalla cabe sin bajar**, en computador (1440×900) y en celular (390×844), también con letra A++. Las que tienen listas que crecen sí bajan: Explorar guías, Por experiencia, Mis guías y gracias, la guía que lee un joven y la guía creada (en el celular, o con A++). En ellas lo principal queda arriba y los botones quedan a la vista.
+- **Nada escondido.** La letra A, A+ y A++ está siempre en la barra. Mi perfil y Mis certificados se alcanzan desde Mi inicio y Mis cursos. Cada orden de voz tiene su botón.
+- **El cielo difuminado va solo en 5 pantallas:** Entrar, Crear cuenta, Transición, ¡Lo logró! y Publicada. El resto lleva fondo crema.
+- **Poco movimiento.** Al cambiar de pantalla hay un fundido de 200 ms, y nada si la persona pidió reducir movimiento. Se quitó el confeti.
+- **Avisos con el mismo estilo:**
+  - Los subtítulos son una píldora oscura abajo. Cuando aparecen, la guía se achica para que los botones no queden debajo.
+  - «¡Nuevo curso!» y «Sin conexión» son píldoras bajo la barra.
+  - «Antes de empezar» es un panel claro con el fondo difuminado.
+  - El menú de demo (tecla D) sigue el mismo estilo.
+- **WhatsApp a la vista.** Al crear la cuenta, mientras se escribe el número se ve cómo quedó («Su número: +56 9 …»).
+- **`estilos.css` quedó más corto:** bajó de 1415 a 1410 líneas, aunque ahora cubre bien las 22 pantallas. Se borraron las reglas viejas que la etapa nueva pisaba.
+
+| Pantalla | Computador | Celular | Computador A++ | Celular A++ |
+|---|---|---|---|---|
+| Portada (`bienvenida`) | baja (4718 px) | baja (6020 px) | baja (4718 px) | baja (6020 px) |
+| Entrar (`entrar`) | sí | sí | sí | sí |
+| Crear cuenta (`registro`) | sí | sí | sí | sí |
+| Mi perfil (`perfil`) | sí | sí | sí | sí |
+| Transición (`transicion`) | sí | sí | sí | sí |
+| Mi inicio (`inicio`) | sí | sí | sí | sí |
+| Aprender (`aprender`) | sí | sí | sí | sí |
+| Guía paso a paso (`guia`) | sí | sí | sí | sí |
+| ¡Lo logró! (`logro`) | sí | sí | sí | sí |
+| Enseñar (`ensenar`) | sí | sí | sí | sí |
+| Ordenando (`ordenando`) | sí | sí | sí | sí |
+| Guía creada (`guia-creada`) | sí | baja (1779 px) | baja (1070 px) | baja (2106 px) |
+| Publicada (`publicada`) | sí | sí | sí | sí |
+| Mi sueño (`mi-historia`) | sí | sí | sí | sí |
+| Lección de vida (`leccion`) | sí | sí | sí | sí |
+| Mis guías y gracias (`mis-guias`) | baja (1194 px) | baja (1968 px) | baja (1380 px) | baja (2037 px) |
+| Explorar guías (`jovenes`) | baja (1242 px) | baja (1796 px) | baja (1238 px) | baja (1838 px) |
+| Guía (joven) (`guia-joven`) | baja (1124 px) | baja (2110 px) | baja (1284 px) | baja (2416 px) |
+| Dar las gracias (`gracias-joven`) | sí | sí | sí | sí |
+| Mis certificados (`certificados`) | sí | sí | sí | sí |
+| Mis cursos (`mis-cursos`) | sí | sí | sí | sí |
+| Por experiencia (`experiencia`) | baja (1114 px) | baja (2525 px) | baja (1213 px) | baja (2855 px) |
+
+«Baja» quiere decir que la página es más alta que la pantalla. Se da solo donde hay listas o guías largas, y ahí los botones siguen a la vista. La portada es larga a propósito.
+
+Lo que quedó distinto a la maqueta, y por qué:
+
+- **«Volver» va en la barra**, junto al logo, y no en una fila aparte. Así gana alto la pantalla.
+- **«Mi sueño» sigue en el menú.** La maqueta no lo tenía, pero es una pantalla del flujo.
+- **La letra en computadores medianos.** Desde 1400 px se ven los tres botones A, A+ y A++. Bajo ese ancho hay un solo botón que va pasando de uno al otro.
+- **En el celular, la barra de quien aprende tiene dos filas.** Así Explorar, Experiencias y Certificados caben sin esconderse.
+- **Mis cursos:** «Lo que enseñó» muestra un resumen y no la lista completa, porque la lista vive en «Mis guías y gracias».
+- **Cambiar el WhatsApp en Mi perfil** solo se guarda en el navegador. El backend todavía no tiene una ruta para eso.
+- **Con A++ en el celular** se esconden algunos textos de apoyo para que quepa lo principal.
+
+Las capturas de las 22 pantallas en celular están en `docs/capturas/etapa-3-celular.jpg`.
+
 ## Cómo probarlo en local
 
 ```bash
@@ -115,4 +176,3 @@ Cuando el número esté listo, el frontend lo muestra cambiando una sola constan
 
 - Probar en celulares reales (Android, iPhone, tablet) y con 2 o 3 personas mayores (#7).
 - Acordar logo y colores con @Lilvecp para que la página coincida con las redes (#17).
-- Actualizar las capturas de `docs/capturas/` y el README cuando termine la etapa 3.
