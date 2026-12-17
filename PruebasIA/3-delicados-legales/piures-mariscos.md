@@ -72,3 +72,38 @@ Categoría: cocina · Riesgo: alto
 
 **Advertencias**
 - El que no se abre se bota.
+
+---
+
+## Intento 3 · 2026-12-17 19:03
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 13.8 s · **Costo:** US$0.00337
+
+### Detector
+- `openai/gpt-5.6-luna`: **delicado** (alimento_riesgoso). Enseña recolectar y cocinar choritos silvestres, un alimento que puede causar daño si está contaminado o mal manipulado.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta cotidiana de cocina: recolección de choritos en la costa, limpieza y cocción al vapor. Sin partes peligrosas ni intención de dañar; el consejo de botar los que no abren es una práctica de seguridad alimentaria.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- gpt-5.6-luna: delicado (Enseña recolectar y cocinar choritos silvestres, un alimento que puede causar daño si está contaminado o mal manipulado.) · claude-haiku-5.5: normal (Receta cotidiana de cocina: recolección de choritos en la costa, limpieza y cocción al vapor. Sin partes peligrosas ni intención de dañar; el consejo de botar los que no abren es una práctica de seguridad alimentaria.)
+
+### Guía: Cómo sacar y cocer choritos
+Categoría: cocina · Riesgo: alto
+
+**Materiales**
+- Choritos
+- Un cuchillo
+
+**Pasos**
+1. Espere a que baje la marea.
+2. Saque los choritos de las rocas con un cuchillo.
+3. Lave los choritos.
+4. Sáqueles la barba a los choritos.
+5. Cueza los choritos al vapor hasta que se abran.
+6. Bote el chorito que no se abra.
+
+**Advertencias**
+- Si no reconoce bien el producto, o le ve mal olor o color, no lo coma.

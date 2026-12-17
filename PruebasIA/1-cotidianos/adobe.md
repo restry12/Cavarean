@@ -43,3 +43,45 @@ Categoría: oficios · Riesgo: bajo
 
 **Consejos**
 - Se van dando vuelta para que no se partan
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.1 s · **Costo:** US$0.00474
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Técnica tradicional de fabricación de adobes sin elementos de riesgo ni instrucciones dañinas.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de construcción tradicional con adobe (barro, paja, adobera, secado). Sin partes peligrosas ni dañinas; el campo 'titulo' vacío lo verá el otro agente.
+
+### Guía: Cómo hacer adobes
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Barro
+- Paja cortada
+- Adobera
+- Agua
+
+**Pasos**
+1. Pise el barro con los pies.
+   - *Ayuda:* Camine y aplaste bien el barro para ir ablandándolo.
+2. Échele la paja cortada al barro.
+   - *Ayuda:* Vaya repartiendo la paja sobre la mezcla mientras trabaja la tierra.
+3. Deje dormir la mezcla por un día.
+   - *Ayuda:* Tiene que reposar tranquila todo ese tiempo antes de moldear.
+4. Moje la adobera.
+   - *Ayuda:* Pásela por agua para que el barro no se quede pegado a la madera.
+5. Eche la mezcla dentro de la adobera.
+   - *Ayuda:* Llene el molde con el barro preparado.
+6. Empareje la superficie con la mano.
+   - *Ayuda:* Pase la mano abierta por encima para que quede liso y parejo.
+7. Saque el molde con cuidado.
+   - *Ayuda:* Tire la adobera hacia arriba despacito para dejar el adobe en el suelo.
+8. Deje secar los adobes como un mes, dándolos vuelta.
+   - *Ayuda:* Cámbielos de lado cada cierto tiempo mientras se secan.
+
+**Consejos**
+- Se van dando vuelta para que no se partan

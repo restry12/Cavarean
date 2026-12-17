@@ -1,7 +1,7 @@
 // SABERES · Lecciones de vida: un momento difícil y qué aprendió, en 4 partes
 import { ETIQUETAS_LECCION, ordenarLeccion } from "../../../supabase/functions/api/ia.js";
 import { filas, una } from "../db.js";
-import { revisarLeccion } from "../seguridad.js";
+import { revisarRelato } from "../seguridad.js";
 import { falla, limitar, mayus, norm } from "../util.js";
 
 // Respaldo sin IA (el mismo armarLeccion de public/mock.js)
@@ -42,7 +42,7 @@ export async function crear(req, res) {
     console.warn("[lección] sin IA:", e.message);
     return armarLeccion(relato);
   });
-  const revision = await revisarLeccion({ texto: relato, usuario: u });
+  const revision = await revisarRelato({ texto: relato, usuario: u });
   const l = await ordenando;
   const etiquetas = ETIQUETAS_LECCION.includes(l.etiquetas?.[0]) ? l.etiquetas : ["Cambié de rumbo"];
   const fila = await una(

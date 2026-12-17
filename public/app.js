@@ -5,8 +5,14 @@
    ========================================================= */
 'use strict';
 
+// WhatsApp de SABERES. Mientras sea null, la portada dice «muy pronto por WhatsApp»;
+// con un número (solo dígitos, con 56), muestra el número y el enlace https://wa.me/<número>.
+const WHATSAPP_NUMERO = null;
+
 // ---------- Estado global (mínimo) ----------
+// La sesión es este único objeto. Se guarda en localStorage («saberes-sesion») y se lee una vez al arrancar.
 let usuario = null;        // persona mayor con sesión
+const CLAVE_SESION = 'saberes-sesion';
 let velocidadVoz = 0.9;    // rate de la voz; «más lento» la baja a 0.75
 let guiaActual = null;     // guía que se está siguiendo
 
@@ -352,6 +358,7 @@ async function decir(trozo, turno) {
 
 function callar() {
   turnoHabla++;
+  pausarHistoria();
   if (audioActual) { audioActual.audio.pause(); audioActual.fin(); }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
@@ -635,12 +642,17 @@ function boton(texto, clase, accion, nombreIcono, despues = false) {
   return b;
 }
 
-// Deja los botones a la vista y muestra que la app también escucha
+// Deja los botones a la vista. El micrófono solo aparenta escuchar si de verdad escucha
+// (con ?voz=auto); si no, queda en reposo y dice que hay que tocarlo.
 function mostrarControles(caja) {
   const z = caja.closest('.zona-voz');
   if (z) {
     const mic = z.querySelector('[data-mic]');
-    if (mic.classList.contains('idle')) micEstado(mic, micOk ? 'listening' : 'idle', micOk ? 'La escucho. También puede tocar un botón.' : 'Toque un botón para responder.');
+    const escucha = micOk && VOZ_AUTO;
+    if (mic.classList.contains('idle') || !escucha) {
+      micEstado(mic, escucha ? 'listening' : 'idle',
+        escucha ? 'La escucho. También puede tocar un botón.' : micOk ? 'Toque el micrófono para responder' : 'Toque un botón para responder.');
+    }
   }
   const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   caja.scrollIntoView({ block: 'nearest', behavior: suave ? 'smooth' : 'auto' });
@@ -670,7 +682,8 @@ function formularioRespuesta(etiqueta, textoBoton, alEnviar, alEscribir) {
 // prellenar: el campo de la zona muestra ese texto para corregirlo; Enter (o «Sí») lo confirma
 // Con botones, la casilla «O escriba su respuesta» no aporta (y confunde): por defecto no se muestra.
 // sinCampo: false la muestra (se puede responder escribiendo «sí», «no»…)
-function elegir(opciones, { clasificar = null, prellenar = null, sinCampo = true } = {}) {
+// aviso: un error que queda escrito sobre los botones (no solo dicho en voz alta)
+function elegir(opciones, { clasificar = null, prellenar = null, sinCampo = true, aviso = '' } = {}) {
   const g = generacion;
   return cancelable((resolver) => {
     let hecho = false, escribiendo = false;
@@ -704,6 +717,7 @@ function elegir(opciones, { clasificar = null, prellenar = null, sinCampo = true
     const zona = caja && caja.closest('.zona-voz');
     if (caja) {
       caja.innerHTML = '';
+      if (aviso) caja.append(el(`<div class="aviso-error" role="alert"><p>${esc(aviso)}</p></div>`));
       opciones.forEach(o => caja.append(boton(o.texto, o.clase, () => fin(o.valor), o.icono, o.despues)));
       if (zona) {
         // En las pantallas con micrófono, el campo de la zona sirve para responder
@@ -749,11 +763,11 @@ function clasificarSiNo(t) {
   return null;
 }
 
-function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat', vozSi = [], vozNo = [], prellenar = null } = {}) {
+function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat', vozSi = [], vozNo = [], prellenar = null, aviso = '' } = {}) {
   return elegir([
     { texto: si, clase: 'btn-p', icono: iconoSi, valor: true, voz: vozSi },
     { texto: no, clase: 'btn-s', icono: iconoNo, valor: false, voz: vozNo }
-  ], { clasificar: clasificarSiNo, prellenar });
+  ], { clasificar: clasificarSiNo, prellenar, aviso });
 }
 
 /* ---------- Esperar una orden: Listo, Repita, Más lento, No entendí ---------- */
@@ -893,9 +907,9 @@ function grabarHastaQueToque() {
       resolver(t);
     };
 
-    caja.value = '';
+    // Lo que ya estaba escrito se conserva (flujoEnsenar decide si parte en blanco)
     caja.readOnly = false;
-    btnT.disabled = true;
+    btnT.disabled = !caja.value.trim();
     $('#ensenar-aviso-mic').hidden = micOk;
     pintarTiempo();
     pintarEstado();
@@ -935,10 +949,12 @@ async function pedirApi(metodo, url, body) {
     const datos = await res.json().catch(() => null);
     avisoConexion(false);
     if (res.status === 401 && usuario) {
-      // La sesión venció: se pide entrar de nuevo, sin perder la calma
-      usuario = null;
-      pintarBarraUsuario();
-      return { error: 'Su sesión se cerró. Por favor, entre de nuevo con su nombre y su palabra clave.', sesionVencida: true };
+      // La sesión venció: se pide entrar de nuevo, sin perder la calma, y después sigue donde estaba
+      const aviso = 'Su sesión se cerró. Por favor, entre de nuevo con su nombre y su palabra clave.';
+      const donde = pantallaActual;
+      cerrarSesion();
+      abrir('entrar', { aviso, despues: donde && PANTALLAS[donde.id]?.recarga ? { id: donde.id, args: {} } : null });
+      return { error: aviso, sesionVencida: true };
     }
     if (res.ok && datos) return datos;
     if (res.status < 500 && datos && datos.error) return datos;   // error «normal», p. ej. clave equivocada
@@ -981,38 +997,61 @@ async function traerGuias() {
 /* =========================================================
    Navegación
    ========================================================= */
-// «Volver» solo en pantallas internas: las que tienen su pestaña arriba no lo necesitan
+// Cada pantalla, en un solo lugar:
+//   barra       qué barra de arriba lleva (landing, app, joven, simple o ninguna)
+//   seccion     qué pestaña queda marcada · joven: ídem en la barra de Explorar
+//   volver      false = sin la fila «Volver» (tiene su pestaña, o volver no tiene sentido)
+//   sesion      'si' = solo con sesión (sin ella pide entrar y después sigue ahí)
+//               'no' = solo sin sesión (con sesión lleva a Mi inicio)
+//   conSesion   cómo cambia la pantalla cuando hay sesión (p. ej. Explorar con la barra de la app)
+//   sinHistorial  de paso: «Volver» y Atrás nunca regresan a ella
+//   reemplaza   al llegar desde esa pantalla, la saca del historial (ya no tiene sentido volver)
+//   recarga     al recargar el navegador se puede abrir de nuevo sola
+const CON_APP = (seccion) => ({ barra: 'app', seccion, joven: null, volver: true });
 const PANTALLAS = {
-  bienvenida: { barra: 'landing', volver: false },
-  entrar: { barra: 'simple', angosta: true },
-  registro: { barra: 'simple', angosta: true },
-  perfil: { barra: 'simple' },
-  transicion: { barra: 'ninguna', volver: false, sinHistorial: true },
-  inicio: { barra: 'app', seccion: 'inicio', volver: false },
-  aprender: { barra: 'app', seccion: 'aprender', volver: false },
-  guia: { barra: 'app', seccion: 'aprender' },
-  logro: { barra: 'app', seccion: 'aprender' },
-  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true, volver: false },
-  ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sinHistorial: true },
-  'guia-creada': { barra: 'app', seccion: 'ensenar' },
-  publicada: { barra: 'app', seccion: 'ensenar' },
-  'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false },
-  leccion: { barra: 'app', seccion: 'mi-historia' },
-  'mis-guias': { barra: 'app', seccion: 'inicio' },
-  'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false },
-  certificados: { barra: 'joven', joven: 'certificados', volver: false },
-  jovenes: { barra: 'joven', joven: 'explorar', volver: false },
-  'guia-joven': { barra: 'joven', joven: 'explorar' },
-  'gracias-joven': { barra: 'joven', joven: 'explorar' },
-  experiencia: { barra: 'joven', joven: 'experiencia', volver: false }
+  bienvenida: { barra: 'landing', volver: false, recarga: true },
+  entrar: { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
+  registro: { barra: 'simple', angosta: true, sesion: 'no' },
+  perfil: { barra: 'simple', volver: false, conSesion: CON_APP(null), recarga: true },
+  transicion: { barra: 'ninguna', volver: false, sinHistorial: true, sesion: 'si' },
+  inicio: { barra: 'app', seccion: 'inicio', volver: false, sesion: 'si', recarga: true },
+  aprender: { barra: 'app', seccion: 'aprender', volver: false, sesion: 'si', recarga: true },
+  guia: { barra: 'app', seccion: 'aprender', sesion: 'si' },
+  logro: { barra: 'app', seccion: 'aprender', volver: false, sesion: 'si', sinHistorial: true, reemplaza: 'guia' },
+  ensenar: { barra: 'app', seccion: 'ensenar', angosta: true, volver: false, sesion: 'si', recarga: true },
+  ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sesion: 'si', sinHistorial: true },
+  'guia-creada': { barra: 'app', seccion: 'ensenar', sesion: 'si' },
+  publicada: { barra: 'app', seccion: 'ensenar', volver: false, sesion: 'si', reemplaza: 'guia-creada' },
+  'mi-historia': { barra: 'app', seccion: 'mi-historia', volver: false, sesion: 'si', recarga: true },
+  leccion: { barra: 'app', seccion: 'mi-historia', sesion: 'si', recarga: true },
+  'mis-guias': { barra: 'app', seccion: 'inicio', sesion: 'si', recarga: true },
+  'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', recarga: true },
+  certificados: { barra: 'joven', joven: 'certificados', volver: false, conSesion: CON_APP('mis-cursos'), recarga: true },
+  jovenes: { barra: 'joven', joven: 'explorar', volver: false, conSesion: CON_APP('aprender'), recarga: true },
+  'guia-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
+  'gracias-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
+  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('mi-historia'), reemplaza: 'leccion', recarga: true },
+  historias: { barra: 'joven', joven: 'historias', volver: false, conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
+  'contar-historia': { barra: 'app', seccion: 'historias', angosta: true, sesion: 'si' }
 };
+
+// La configuración que vale ahora (con o sin sesión)
+function configDe(id) {
+  const base = PANTALLAS[id] || {};
+  return usuario && base.conSesion ? Object.assign({}, base, base.conSesion) : base;
+}
+
+// Lo que depende de la sesión fuera de las pantallas: el logo y los botones de la portada (por CSS)
+function marcarSesion() {
+  document.body.dataset.sesion = usuario ? 'si' : 'no';
+  const etiqueta = usuario ? 'SABERES, ir a mi inicio' : 'SABERES, ir a la portada';
+  ['#btn-marca', '#btn-marca-joven'].forEach(s => $(s)?.setAttribute('aria-label', etiqueta));
+}
 
 let pantallaPrevia = null;
 function irA(idPantalla) {
-  const base = PANTALLAS[idPantalla] || {};
-  const cfg = idPantalla === 'certificados' && usuario
-    ? Object.assign({}, base, { barra: 'app', seccion: 'mis-cursos', joven: null, volver: true })   // con sesión se abre desde Mis cursos: es interior
-    : base;
+  const cfg = configDe(idPantalla);
+  marcarSesion();
   document.querySelectorAll('.pantalla').forEach(s => { s.hidden = s.id !== idPantalla; });
   const eraJoven = document.body.dataset.barra === 'joven';
   document.body.dataset.barra = cfg.barra || 'simple';
@@ -1042,12 +1081,30 @@ function medirVolver() {
   document.documentElement.style.setProperty('--alto-volver', (volver.hidden ? 0 : volver.offsetHeight) + 'px');
 }
 
-function irAPantalla(id, args = {}) {
-  if (pantallaActual && pantallaActual.id !== id && !PANTALLAS[pantallaActual.id].sinHistorial) {
-    historial.push(pantallaActual);
+// El historial de la app y el del navegador van juntos: cada pantalla anotada en «historial»
+// es una entrada del navegador, así Atrás del celular hace lo mismo que «Volver».
+let pasoNavegador = 0;   // n de la entrada del navegador en la que está la app
+function anotarNavegador(id, args, nueva) {
+  try {
+    if (nueva) history.pushState({ saberes: id, n: ++pasoNavegador, args }, '');
+    else history.replaceState({ saberes: id, n: pasoNavegador, args }, '');
+  } catch (e) {   // args que el navegador no sabe copiar: se anota sin ellos
+    if (nueva) history.replaceState({ saberes: id, n: pasoNavegador }, '');
+    else history.replaceState({ saberes: id, n: pasoNavegador }, '');
+  }
+}
+
+// Cambia de pantalla dentro de un flujo y la anota en el historial.
+// navegador: el navegador ya se movió (Adelante), no hay que anotar otra entrada.
+function irAPantalla(id, args = {}, { navegador = false } = {}) {
+  const actual = pantallaActual;
+  const anota = actual && actual.id !== id && !PANTALLAS[actual.id]?.sinHistorial && PANTALLAS[id]?.reemplaza !== actual.id;
+  if (anota) {
+    historial.push(actual);
     historial = historial.slice(-40);
   }
   pantallaActual = { id, args };
+  if (!navegador) anotarNavegador(id, args, anota);
   irA(id);
 }
 
@@ -1057,6 +1114,7 @@ function cancelarTodo() {
   soltarEsperaMic();
   grabando = false;
   clearInterval(relojGrabacion);
+  soltarGrabadora?.();
   callar();
   detenerEscucha();
   pendientes.forEach(cancelar => cancelar());
@@ -1079,7 +1137,7 @@ function ejecutar(flujo) {
 
 const ENTRADAS = {
   bienvenida: (g) => flujoBienvenida(g),
-  entrar: (g) => flujoEntrar(g),
+  entrar: (g, a) => flujoEntrar(g, a),
   registro: (g) => flujoRegistro(g),
   perfil: (g) => flujoPerfil(g),
   transicion: (g) => flujoTransicion(g),
@@ -1087,7 +1145,7 @@ const ENTRADAS = {
   aprender: (g, a) => flujoAprender(g, a),
   guia: (g, a) => correrGuia(g, a.guia),
   logro: (g, a) => flujoLogro(g, a.guia),
-  ensenar: (g) => flujoEnsenar(g),
+  ensenar: (g, a) => flujoEnsenar(g, a),
   ordenando: (g, a) => flujoOrdenando(g, a),
   'guia-creada': (g, a) => flujoGuiaCreada(g, a),
   publicada: (g, a) => flujoPublicada(g, a),
@@ -1099,73 +1157,159 @@ const ENTRADAS = {
   jovenes: (g, a) => flujoJovenes(g, a),
   'guia-joven': (g, a) => flujoGuiaJoven(g, a),
   'gracias-joven': (g, a) => flujoGraciasJoven(g, a),
-  experiencia: (g) => flujoExperiencia(g)
+  experiencia: (g) => flujoExperiencia(g),
+  historias: (g, a) => flujoHistorias(g, a),
+  'contar-historia': (g) => flujoContarHistoria(g)
 };
 
-function abrir(id, args = {}, { desdeVolver = false } = {}) {
+// Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
+// entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
+const AVISO_ENTRAR = 'Para ver eso, primero entre con su nombre y su palabra clave.';
+function destinoPermitido(id, args) {
+  const cfg = PANTALLAS[id] || {};
+  if (cfg.sesion === 'si' && !usuario) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
+  if (cfg.sesion === 'no' && usuario) return ['inicio', {}];
+  return [id, args];
+}
+
+function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false } = {}) {
+  const [id, args] = destinoPermitido(idPedido, argsPedidos);
   return ejecutar(async (g) => {
-    if (desdeVolver) { pantallaActual = { id, args }; irA(id); } else irAPantalla(id, args);
+    if (desdeVolver) { pantallaActual = { id, args }; anotarNavegador(id, args, false); irA(id); } else irAPantalla(id, args, { navegador });
     if (ENTRADAS[id]) await ENTRADAS[id](g, args);
   });
 }
 
-function volver() {
-  // En el registro, «Volver» retrocede una pregunta
+function volver({ navegador = false } = {}) {
+  // En el registro, «Volver» retrocede una pregunta (y Atrás del navegador también)
   if (pantallaActual && pantallaActual.id === 'registro' && estadoRegistro.paso > 0) {
     estadoRegistro.paso--;
+    if (navegador) history.pushState({ saberes: 'registro', n: ++pasoNavegador }, '');
     return abrir('registro', {}, { desdeVolver: true });
   }
   const prev = historial.pop();
   if (prev) return abrir(prev.id, prev.args, { desdeVolver: true });
-  // Sin historial: al inicio que corresponda (y si ya está ahí, a la portada o a su Inicio)
-  let destino = pantallaInicio();
-  if (pantallaActual && destino === pantallaActual.id) destino = usuario ? 'inicio' : 'bienvenida';
+  // Sin historial: al inicio que corresponda (si ya está ahí, no se mueve)
+  const destino = pantallaInicio();
+  if (pantallaActual && destino === pantallaActual.id) return;
   return abrir(destino, {}, { desdeVolver: true });
 }
 
-/* =========================================================
-   Aviso suave antes de entrar o crear la cuenta
-   ========================================================= */
-const AVISOS_ANTES = {
-  registro: {
-    titulo: 'Antes de empezar',
-    texto: 'Le haremos unas pocas preguntas, una por una, para armar su perfil. Toma unos 3 minutos.',
-    lista: ['Su nombre y su comuna', 'A qué se dedicó y qué le gustaría aprender', 'Qué sabe hacer que podría enseñar', 'Su WhatsApp, si quiere', 'Una palabra clave para volver a entrar'],
-    si: 'Comenzar', otro: '¿Ya tiene cuenta? Entrar', destino: 'entrar'
-  },
-  entrar: {
-    titulo: 'Qué gusto verle de nuevo',
-    texto: 'Para entrar solo le pediremos dos cosas:',
-    lista: ['Su nombre', 'Su palabra clave'],
-    si: 'Entrar', otro: '¿Es su primera vez? Crear mi cuenta', destino: 'registro'
-  }
-};
-
-function irDirecto(accion) {
-  if (accion === 'registro') { estadoRegistro = { paso: 0, respuestas: {} }; usuario = null; }
-  abrir(accion);
+// El botón «Volver»: si hay una entrada del navegador que retroceder, se usa Atrás (y popstate
+// hace el resto), así los dos historiales no se separan
+function tocarVolver() {
+  const enRegistro = pantallaActual && pantallaActual.id === 'registro' && estadoRegistro.paso > 0;
+  if (!enRegistro && historial.length && pasoNavegador > 0) return history.back();
+  return volver();
 }
 
-function avisarAntes(accion) {
+function alMoverseElNavegador(e) {
+  const s = e.state;
+  if (!s || !s.saberes) return;   // un ancla de la portada (#como, #guias…): el navegador baja solo
+  if (s.n < pasoNavegador) { pasoNavegador = s.n; return volver({ navegador: true }); }
+  if (s.n > pasoNavegador) { pasoNavegador = s.n; return abrir(s.saberes, s.args || {}, { navegador: true }); }
+}
+
+// [data-ir-a]: baja a una parte de la pantalla. Si la pantalla aún está cargando,
+// vuelve a bajar cuando termina (si no, la página todavía es corta y no alcanza a bajar).
+let parteGuardada = null;
+function bajarAParte(id) {
+  parteGuardada = { id, cuando: Date.now() };
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function irAParteGuardada() {
+  const p = parteGuardada;
+  parteGuardada = null;
+  const destino = p && Date.now() - p.cuando < 8000 && document.getElementById(p.id);
+  if (destino && visible(destino)) requestAnimationFrame(() => destino.scrollIntoView({ behavior: 'instant', block: 'start' }));
+}
+
+/* ---------- Sesión ---------- */
+function guardarSesion() {
+  if (PARAMS.get('recorrido') === '1') return;   // el recorrido es de mentira: no deja sesión guardada
+  try { usuario ? localStorage.setItem(CLAVE_SESION, JSON.stringify(usuario)) : localStorage.removeItem(CLAVE_SESION); } catch (e) { /* modo privado */ }
+}
+
+function leerSesion() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_SESION) || 'null'); } catch (e) { return null; }
+}
+
+function iniciarSesion(datos) {
+  usuario = datos;
+  historial = [];   // lo de antes de entrar (portada, registro) ya no es a donde volver
+  guardarSesion();
+  pintarBarraUsuario();
+  marcarSesion();
+}
+
+// Solo «Salir» (o una sesión vencida) cierra la sesión
+function cerrarSesion() {
+  usuario = null;
+  estadoRegistro = { paso: 0, respuestas: {} };
+  historial = [];
+  guardarSesion();
+  marcarSesion();
+}
+
+// Cualquier cambio a los datos de la persona (p. ej. desde Mi perfil) queda guardado
+function actualizarUsuario(cambios) {
+  if (!usuario) return;
+  Object.assign(usuario, cambios);
+  guardarSesion();
+  pintarBarraUsuario();
+}
+
+/* =========================================================
+   Aviso suave antes de crear la cuenta (consentimiento, issue #14).
+   «Entrar» no lleva aviso: va directo a pedir el nombre.
+   ========================================================= */
+const AVISO_REGISTRO = {
+  titulo: 'Antes de empezar',
+  texto: 'Le haremos unas pocas preguntas, una por una, para armar su perfil. Toma unos 3 minutos.',
+  lista: ['Su nombre y su comuna', 'A qué se dedicó y qué le gustaría aprender', 'Qué sabe hacer que podría enseñar', 'Su WhatsApp, si quiere', 'Una palabra clave para volver a entrar'],
+  si: 'Empezar', otro: '¿Ya tiene cuenta? Entrar'
+};
+
+function empezarRegistro({ seguir = false } = {}) {
+  if (!seguir) estadoRegistro = { paso: 0, respuestas: {} };
+  abrir('registro');
+}
+
+// Con sesión, «Quiero empezar» ya no crea otra cuenta: lleva a Mi inicio
+function quieroEmpezar() {
+  if (usuario) return abrir('inicio');
+  avisarAntes();
+}
+
+function avisarAntes() {
   const d = $('#antes');
-  const cfg = AVISOS_ANTES[accion];
-  if (!d || !cfg || typeof d.showModal !== 'function') return irDirecto(accion);
-  $('#antes-t').textContent = cfg.titulo;
-  $('#antes-texto').textContent = cfg.texto;
+  if (!d || typeof d.showModal !== 'function') return empezarRegistro();
+  // Si ya respondió algunas preguntas, puede seguir donde quedó (no se borra nada)
+  const respondidas = Object.keys(estadoRegistro.respuestas).length;
+  $('#antes-t').textContent = AVISO_REGISTRO.titulo;
+  $('#antes-texto').textContent = respondidas
+    ? `Ya respondió ${respondidas} de ${PREGUNTAS_REGISTRO.length} preguntas. Puede seguir donde quedó.`
+    : AVISO_REGISTRO.texto;
   const lista = $('#antes-lista');
   lista.innerHTML = '';
-  cfg.lista.forEach(t => { const li = document.createElement('li'); li.textContent = t; lista.append(li); });
-  $('#antes-si').textContent = cfg.si;
-  $('#antes-si').onclick = () => { d.close(); irDirecto(accion); };
-  $('#antes-otro').textContent = cfg.otro;
-  $('#antes-otro').onclick = () => { d.close(); avisarAntes(cfg.destino); };
+  if (!respondidas) AVISO_REGISTRO.lista.forEach(t => { const li = document.createElement('li'); li.textContent = t; lista.append(li); });
+  lista.hidden = !!respondidas;
+  $('#antes-si').textContent = respondidas ? 'Seguir donde quedó' : AVISO_REGISTRO.si;
+  $('#antes-si').onclick = () => { d.close(); empezarRegistro({ seguir: !!respondidas }); };
+  $('#antes-otro').textContent = AVISO_REGISTRO.otro;
+  $('#antes-otro').onclick = () => { d.close(); abrir('entrar'); };
   if (!d.open) d.showModal();
   $('#antes-si').focus();
 }
 
 function pantallaInicio() {
-  if (document.body.dataset.barra === 'joven') return 'jovenes';
-  return usuario ? 'inicio' : 'bienvenida';
+  if (usuario) return 'inicio';
+  return document.body.dataset.barra === 'joven' ? 'jovenes' : 'bienvenida';
+}
+
+// Lo que dice un botón según a dónde lleva: el mismo destino, siempre el mismo nombre
+function volverA(destino) {
+  return { inicio: 'Volver a mi inicio', bienvenida: 'Volver a la portada', jovenes: 'Volver a Explorar guías' }[destino] || 'Volver';
 }
 
 function manejarError(e) {
@@ -1173,20 +1317,20 @@ function manejarError(e) {
   setEstado(null);
   const aviso = el('<div class="aviso-error" role="alert"><p>Disculpe, algo no funcionó. No es su culpa.</p></div>');
   const destino = pantallaInicio();
-  const caja = ponerControles(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
+  const caja = ponerControles(aviso, boton(volverA(destino), 'btn-p', () => abrir(destino), 'home'));
   if (!caja) {
     const sec = document.querySelector('.pantalla:not([hidden])');
     const cajaError = el('<div class="wrap aviso-error-caja"></div>');
-    cajaError.append(aviso, boton('Volver al inicio', 'btn-p', () => abrir(destino), 'home'));
+    cajaError.append(aviso, boton(volverA(destino), 'btn-p', () => abrir(destino), 'home'));
     if (sec) sec.append(cajaError);
   }
-  hablar('Disculpe, algo no funcionó. No es su culpa. Puede volver al inicio cuando quiera.').catch(() => {});
+  hablar('Disculpe, algo no funcionó. No es su culpa. Puede volver cuando quiera.').catch(() => {});
 }
 
-// Pantallas que necesitan una persona con sesión
+// Red de seguridad: abrir() ya manda a Entrar a quien no tiene sesión
 function requiereUsuario() {
   if (usuario) return true;
-  abrir('bienvenida');
+  abrir('entrar', { aviso: AVISO_ENTRAR });
   return false;
 }
 
@@ -1227,9 +1371,7 @@ function prepararMenusBarra() {
     cerrarMenusBarra();
     const que = b.dataset.perfil;
     if (que === 'salir') {
-      usuario = null;
-      estadoRegistro = { paso: 0, respuestas: {} };
-      historial = [];
+      cerrarSesion();
       return abrir('bienvenida');
     }
     if (que === 'perfil') estadoRegistro = { paso: 0, respuestas: {} };
@@ -1360,15 +1502,33 @@ function anunciarNuevas(nuevas) {
   const n = nuevas[0];
   document.querySelector('.aviso-nuevo')?.remove();
   anunciar(`Nuevo curso: ${n.titulo}, de ${n.autor}.`);
-  const aviso = el(`<button type="button" class="aviso-nuevo"><span class="aviso-nuevo-tit">¡Nuevo curso!</span><span>${esc(n.titulo)} · de ${esc(n.autor)}</span></button>`);
-  aviso.addEventListener('click', () => { aviso.remove(); abrir('guia-joven', { guia: n }); });
+  // 20 segundos (con 8 no alcanzaba a leerse) y una X para cerrarlo antes
+  const aviso = el(`<div class="aviso-nuevo" role="status">
+      <button type="button" class="aviso-nuevo-abrir"><span class="aviso-nuevo-tit">¡Nuevo curso!</span><span>${esc(n.titulo)} · de ${esc(n.autor)}</span></button>
+      <button type="button" class="aviso-nuevo-cerrar" aria-label="Cerrar el aviso">${icono('x', 26)}</button>
+    </div>`);
+  aviso.querySelector('.aviso-nuevo-abrir').addEventListener('click', () => { aviso.remove(); abrir('guia-joven', { guia: n }); });
+  aviso.querySelector('.aviso-nuevo-cerrar').addEventListener('click', () => aviso.remove());
   $('#app').append(aviso);
-  setTimeout(() => aviso.remove(), 8000);
+  setTimeout(() => aviso.remove(), 20000);
 }
 
 /* =========================================================
    A · Portada
    ========================================================= */
+// La portada promete WhatsApp solo si hay un número (WHATSAPP_NUMERO, arriba del todo).
+// El HTML trae el texto de «muy pronto»; con número se cambia por el número y su enlace.
+function pintarWhatsApp() {
+  const numero = String(WHATSAPP_NUMERO || '').replace(/\D/g, '');
+  if (!numero) return;
+  const legible = numero.replace(/^56(9)(\d{4})(\d{4})$/, '+56 $1 $2 $3');
+  const enlace = (texto) => `<a class="lp-wa-enlace" href="https://wa.me/${numero}" target="_blank" rel="noopener">${esc(texto)}</a>`;
+  $('#lp-h1-wa').textContent = 'Enseñe con un audio por WhatsApp.';
+  $('#wa-panel-nota').innerHTML = `Escríbanos al ${enlace(legible)}`;
+  $('#wa-tarjeta-nota').innerHTML = enlace(legible);
+  $('#wa-pregunta-nota').innerHTML = `El número es el ${enlace(legible)}.`;
+}
+
 async function flujoBienvenida(g) {
   const guias = (await traerGuias()).filter(x => x.estado !== 'en revisión');
   vigente(g);
@@ -1404,9 +1564,10 @@ function separarNombreYClave(t) {
   return { nombre, clave };
 }
 
-async function flujoEntrar(g) {
+// a.aviso: por qué se pide entrar · a.despues: { id, args } a dónde sigue después de entrar
+async function flujoEntrar(g, a = {}) {
   const dice = $('#entrar-dice');
-  dice.textContent = 'Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.';
+  dice.textContent = a.aviso ? `${a.aviso} Dígame su nombre.` : 'Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.';
   await hablar(dice.textContent);
   let r = await pedirRespuesta({ etiqueta: 'O escriba su nombre', boton: 'Seguir' });
   let { nombre, clave } = r.escrito ? { nombre: limpiarRespuesta('nombre', r.texto), clave: '' } : separarNombreYClave(r.texto);
@@ -1422,19 +1583,13 @@ async function flujoEntrar(g) {
   if (!datos || datos.error) {
     dice.textContent = `${datos?.error || 'No encontré una cuenta con ese nombre y esa palabra clave.'} No se preocupe. ¿Lo intentamos de nuevo?`;
     await hablar(dice.textContent);
-    const otraVez = await confirmar({ si: 'Intentar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozSi: ['intent', 'de nuevo', 'otra vez'], vozNo: ['volver', 'inicio'] });
-    return otraVez ? flujoEntrar(g) : abrir('bienvenida');
+    const otraVez = await confirmar({ si: 'Intentar de nuevo', no: volverA('bienvenida'), iconoNo: 'home', vozSi: ['intent', 'de nuevo', 'otra vez'], vozNo: ['volver', 'portada'] });
+    return otraVez ? flujoEntrar(g, a) : abrir('bienvenida');
   }
-  usuario = datos;
-  pintarBarraUsuario();
-  const z = zonaActiva();
-  if (z) micEstado(z.querySelector('[data-mic]'), 'done', `La reconocí, ${primerNombre(usuario.nombre)}.`);
-  dice.textContent = `La reconocí, ${primerNombre(usuario.nombre)}. Qué bueno tenerle de vuelta.`;
-  await hablar(dice.textContent);
-  const ok = await confirmar({ si: 'Entrar', no: 'No soy yo', iconoSi: 'next', iconoNo: 'repeat', vozSi: ['entrar', 'entra'], vozNo: ['no soy'] });
-  if (!ok) { usuario = null; return flujoEntrar(g); }
-  irAPantalla('inicio');
-  await flujoInicio(g);
+  // La reconoció: directo a Mi inicio (o a donde quería ir), sin otro toque
+  iniciarSesion(datos);
+  if (a.despues && PANTALLAS[a.despues.id]) return abrir(a.despues.id, a.despues.args || {});
+  return abrir('inicio');
 }
 
 /* =========================================================
@@ -1446,8 +1601,10 @@ const PREGUNTAS_REGISTRO = [
   { clave: 'oficio', q: '¿A qué se dedicó en su vida?', h: 'Puede ser un oficio, su casa o varios trabajos.' },
   { clave: 'sueno', q: '¿A qué le hubiera gustado dedicarse?', h: 'Ese sueño que la vida dejó pendiente.' },
   { clave: 'ensenar', q: '¿Qué sabe hacer que podría enseñar?', h: 'Cocina, oficios, jardín, manualidades… todo vale.' },
-  { clave: 'telefono', q: '¿Cuál es su WhatsApp?', h: 'Le avisaremos cuando alguien aprenda con usted. Diga los 9 números, o «no tengo».' },
-  { clave: 'clave', q: 'Diga una palabra clave para entrar', h: 'Una palabra fácil de recordar, por ejemplo el nombre de una flor. No se la diga a nadie.' }
+  // confirmar: lo dicho con el micrófono se lee y se pregunta «¿Está bien?». Solo en el número y
+  // la palabra clave, donde un error cuesta caro; lo demás se revisa al final en el perfil.
+  { clave: 'telefono', confirmar: true, q: '¿Cuál es su WhatsApp?', h: 'Le avisaremos cuando alguien aprenda con usted. Diga los 9 números, o «no tengo».' },
+  { clave: 'clave', confirmar: true, q: 'Diga una palabra clave para entrar', h: 'Una palabra fácil de recordar, por ejemplo el nombre de una flor. No se la diga a nadie.' }
 ];
 
 // Quita «me llamo», «soy de», «fui…», etc.
@@ -1567,7 +1724,7 @@ function pintarPregunta(i) {
   $('#reg-ayuda').textContent = p.h;
 }
 
-// Hace una pregunta del registro hasta tener una respuesta confirmada
+// Hace una pregunta del registro hasta tener una respuesta (confirmada, si la pregunta lo pide)
 async function preguntarRegistro(i, intro = '') {
   estadoRegistro.paso = i;
   const p = PREGUNTAS_REGISTRO[i];
@@ -1600,7 +1757,7 @@ async function preguntarRegistro(i, intro = '') {
         continue;
       }
     }
-    if (r.escrito) { estadoRegistro.respuestas[p.clave] = valor; return; }
+    if (r.escrito || !p.confirmar) { estadoRegistro.respuestas[p.clave] = valor; return; }
     const z = zonaActiva();
     const leido = p.clave === 'telefono'
       ? (valor === 'ninguno' ? 'Entendí que no quiere dejar un número.' : `Anoté el número ${valor.slice(3).split('').join(' ')}.`)
@@ -1661,8 +1818,9 @@ function pintarPerfil(r) {
   }
 }
 
-// «Cambiar»: el dato se vuelve un campo ahí mismo, con «Guardar» y «Cancelar»
-function editarDatoPerfil(r, clave) {
+// «Cambiar»: el dato se vuelve un campo ahí mismo, con «Guardar» y «Cancelar».
+// alGuardar: en «Mi perfil» (con sesión) cada cambio queda guardado al tiro
+function editarDatoPerfil(r, clave, alGuardar) {
   const d = DATOS_PERFIL[clave];
   const caja = document.querySelector(`#perfil [data-dato="${clave}"]`);
   if (!d || !caja || caja.querySelector('.editar-dato')) return;
@@ -1695,6 +1853,7 @@ function editarDatoPerfil(r, clave) {
       v = c;
     }
     r[clave] = v;
+    if (alGuardar) alGuardar();
     cerrar();
     hablar(`Listo, cambié ${d.nombre}: ${d.ver(v)}.`);
   });
@@ -1715,37 +1874,49 @@ function datoDicho(t) {
   return 'editar:';
 }
 
+// Del perfil a los datos de la sesión (lo que puede enseñar se guarda como lista)
+function datosDePerfil(r) {
+  return { nombre: r.nombre, comuna: r.comuna, oficio: r.oficio, sueno: r.sueno, saberes: String(r.ensenar || '').split(/\s*,\s*/).filter(Boolean) };
+}
+
 async function flujoPerfil(g) {
   const r = estadoRegistro.respuestas;
-  // Sin respuestas (menú de demo o una cuenta que ya existe): se muestra la cuenta
-  const yaCreada = !r.nombre;
-  if (yaCreada) {
-    if (!requiereUsuario()) return;
-    Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
-  }
+  // «Mi perfil» (con sesión, sin un registro a medias): se muestra la cuenta y los cambios se guardan.
+  // docs/API.md no tiene una ruta para cambiar el perfil: queda en la sesión de este navegador.
+  const miPerfil = !!usuario && !r.nombre;
+  if (!usuario && !r.nombre) return abrir('entrar', { aviso: AVISO_ENTRAR, despues: { id: 'perfil', args: {} } });
+  if (miPerfil) Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
+  const alGuardar = miPerfil ? () => actualizarUsuario(datosDePerfil(r)) : null;
   listaComunas();
   pintarPerfil(r);
-  document.querySelectorAll('#perfil [data-editar]').forEach(b => { b.onclick = () => editarDatoPerfil(r, b.dataset.editar); });
-  await hablar(textoPerfil(r));
+  document.querySelectorAll('#perfil [data-editar]').forEach(b => { b.onclick = () => editarDatoPerfil(r, b.dataset.editar, alGuardar); });
+  await hablar(miPerfil
+    ? `Este es su perfil, ${primerNombre(r.nombre)}. Si algo está mal, toque «Cambiar» al lado. Cuando termine, toque «Listo».`
+    : textoPerfil(r));
   while (true) {
-    // Solo «Todo correcto» (sin campo para escribir: aquí no aporta). Corregir es con «Cambiar» en cada dato
-    const v = await elegir([{ texto: 'Todo correcto', clase: 'btn-p', icono: 'check', valor: true, voz: ['correcto', 'todo bien', 'esta bien'] }],
-      { clasificar: (t) => datoDicho(t) || (clasificarSiNo(t) === true ? true : null), sinCampo: true });
+    // Un solo botón (sin campo para escribir: aquí no aporta). Corregir es con «Cambiar» en cada dato
+    const v = await elegir([miPerfil
+      ? { texto: 'Listo', clase: 'btn-p', icono: 'check', valor: true, voz: ['listo', 'correcto', 'todo bien', 'esta bien'] }
+      : { texto: 'Todo correcto', clase: 'btn-p', icono: 'check', valor: true, voz: ['correcto', 'todo bien', 'esta bien'] }],
+    { clasificar: (t) => datoDicho(t) || (clasificarSiNo(t) === true ? true : null), sinCampo: true });
     vigente(g);
     if (typeof v === 'string') {
       const clave = v.slice('editar:'.length);
-      if (clave) editarDatoPerfil(r, clave);
+      if (clave) editarDatoPerfil(r, clave, alGuardar);
       else await hablar('Toque «Cambiar» al lado de lo que quiere corregir.');
       continue;
     }
     // Si quedó un dato a medio cambiar, vale lo que ya está guardado
     pintarPerfil(r);
-    if (yaCreada) break;
+    if (miPerfil) {
+      alGuardar();
+      estadoRegistro = { paso: 0, respuestas: {} };
+      return abrir('inicio');
+    }
     const datos = await pensar(post('/api/registro', { respuestas: r }));
     vigente(g);
     if (datos && !datos.error) {
-      usuario = Object.assign({ oficio: r.oficio, sueno: r.sueno }, datos);
-      pintarBarraUsuario();
+      iniciarSesion(Object.assign({ oficio: r.oficio, sueno: r.sueno }, datos));
       break;
     }
     // El servidor rechazó una respuesta (p. ej. palabra clave repetida): se vuelve a preguntar solo esa
@@ -1867,17 +2038,22 @@ function interpretarMenu(t) {
   if (/ensen/.test(n)) return { id: 'ensenar' };
   if (/certific|diploma/.test(n)) return { id: 'certificados' };
   if (/(mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
+  if (/(contar|grabar).*(histori|anecdot|recuerdo)/.test(n)) return { id: 'contar-historia' };
+  if (/(histori|anecdot|podcast)/.test(n) && !/mi historia/.test(n)) return { id: 'historias' };
   if (/(suen|histori|leccion|camino)/.test(n)) return { id: 'mi-historia' };
   if (/(gracias|mis guias)/.test(n)) return { id: 'mis-guias' };
+  if (/(explor|todas las guias|ver (las )?guias)/.test(n)) return { id: 'jovenes' };
   if (/(aprend|como se|quiero (ver|hacer|saber|usar|pagar))/.test(n)) {
+    // «quiero aprender a tejer» ya trae el tema: basta una palabra
     const resto = n.replace(/\b(quiero|quisiera|me gustaria|aprender|a)\b/g, '').trim();
-    return { id: 'aprender', args: resto.split(' ').length >= 2 ? { pregunta: t } : {} };
+    return { id: 'aprender', args: resto ? { pregunta: t } : {} };
   }
   return null;
 }
 
-// Barra de voz de abajo: micrófono y campo para escribir, siempre juntos
-function escucharBarraInicio() {
+// Barra de voz de abajo: micrófono y campo para escribir, siempre juntos.
+// aviso: lo que se muestra al lado del micrófono (p. ej. «No le entendí…»)
+function escucharBarraInicio({ aviso = '' } = {}) {
   const g = generacion;
   const mic = $('#c-mic'), linea = $('#c-voz-linea'), form = $('#c-escribir'), campo = $('#c-in');
   return cancelable((resolver) => {
@@ -1920,7 +2096,7 @@ function escucharBarraInicio() {
     form.onsubmit = (e) => { e.preventDefault(); const v = campo.value.trim(); if (v) fin(v); else campo.focus(); };
     campo.value = '';
     micEstado(mic, 'idle');
-    linea.textContent = micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí.';
+    linea.textContent = aviso || (micOk ? 'O dígame qué quiere hacer' : 'El micrófono no está disponible. Escriba aquí.');
     if (micOk && VOZ_AUTO) oir();
   });
 }
@@ -1949,12 +2125,16 @@ async function flujoInicio(g) {
   $('#c-gracias-card').hidden = !ultimo;
   if (ultimo) $('#c-gracias').innerHTML = `<strong>${esc(ultimo.nombre)}</strong> le escribió: «${esc(ultimo.mensaje)}»`;
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías.`);
+  let aviso = '';
   while (true) {
-    const t = await escucharBarraInicio();
+    const t = await escucharBarraInicio({ aviso });
     const destino = interpretarMenu(t);
     if (destino) return abrir(destino.id, destino.args || {});
-    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, mi sueño, mis cursos, mis certificados o mis gracias. También puede tocar una opción.');
+    // Lo que no se entendió se dice y también queda escrito junto al micrófono
+    aviso = `No le entendí «${t}». Pruebe con: aprender, enseñar, historias o mi sueño. O toque una opción.`;
+    $('#c-voz-linea').textContent = aviso;
+    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, historias, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías. También puede tocar una opción.');
   }
 }
 
@@ -2173,7 +2353,7 @@ async function flujoLogro(g, guia) {
   const destino = await elegir([
     { texto: 'Aprender otra cosa', clase: 'btn-p', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
     { texto: 'Ver mis certificados', clase: 'btn-s', icono: 'award', valor: 'certificados', voz: ['certificado', 'mis certificados'] },
-    { texto: 'Volver al inicio', clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
+    { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
   return abrir(destino);
 }
@@ -2182,20 +2362,26 @@ async function flujoLogro(g, guia) {
    E1 · Enseñar (grabar)
    ========================================================= */
 // trasFalla: se vuelve aquí después de una subida que falló (sin repetir la introducción ni borrar lo escrito)
-async function flujoEnsenar(g, { trasFalla = false } = {}) {
+// relato: lo que ya contó (para corregirlo o grabar de nuevo sin perderlo) · aviso: queda escrito arriba del botón
+async function flujoEnsenar(g, { trasFalla = false, relato: previo = null, aviso = '' } = {}) {
   if (!requiereUsuario()) return;
   // Puede enseñar lo que quiera: no se da por hecho el tema que dijo al registrarse
   $('#e1-tema').textContent = 'Enseñar lo que usted sabe';
   $('#e1-tiempo').textContent = '00:00';
   $('#e1-estado').textContent = 'Listo para grabar';
-  if (!trasFalla) $('#transcripcion').value = '';
+  if (previo !== null) $('#transcripcion').value = previo;
+  else if (!trasFalla) $('#transcripcion').value = '';
   $('#btn-terminar').disabled = !normal($('#transcripcion').value);
+  $('#e1-aviso').hidden = !aviso;
+  $('#e1-aviso').textContent = aviso;
   micEstado($('#e1-mic'), 'idle');
-  if (!trasFalla) await hablar('Cuénteme qué quiere enseñar y cómo se hace, como si se lo explicara a un nieto. Puede ser cualquier cosa que sepa hacer. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
+  if (aviso) await hablar(aviso);
+  else if (!trasFalla && previo === null) await hablar('Cuénteme qué quiere enseñar y cómo se hace, como si se lo explicara a un nieto. Puede ser cualquier cosa que sepa hacer. No se preocupe si se equivoca o se sale del tema. Yo ordeno todo después. Toque «Empezar a grabar» cuando esté listo, y «Terminé» cuando acabe.');
   const relato = await grabarHastaQueToque();
+  $('#e1-aviso').hidden = true;
   if (normal(relato).split(' ').filter(Boolean).length < 4) {
-    await hablar('No alcancé a escuchar lo suficiente. Probemos otra vez, con calma.');
-    return flujoEnsenar(g);
+    // Lo escrito se conserva: solo falta contar un poco más
+    return flujoEnsenar(g, { relato, aviso: 'No alcancé a escuchar lo suficiente. Cuente un poco más (cómo se hace, paso a paso) y toque «Terminé».' });
   }
   irAPantalla('ordenando', { relato });
   await flujoOrdenando(g, { relato });
@@ -2207,10 +2393,10 @@ async function flujoEnsenar(g, { trasFalla = false } = {}) {
 // Vercel no deja pasar más de ~4,5 MB por petición: archivos más grandes se mandan por WhatsApp
 const LIMITE_SUBIDA_MB = 4;
 
-function enviarArchivo(datos, alTerminarSubida) {
+function enviarArchivo(datos, alTerminarSubida, url = '/api/subir-curso') {
   return new Promise((res, rej) => {
     const x = new XMLHttpRequest();
-    x.open('POST', '/api/subir-curso');
+    x.open('POST', url);
     if (usuario?.token) x.setRequestHeader('Authorization', `Bearer ${usuario.token}`);
     x.upload.onload = alTerminarSubida;
     x.onload = () => { try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error('Respuesta ' + x.status)); } };
@@ -2317,10 +2503,14 @@ async function flujoOrdenando(g, { relato }) {
   // Va en contra de las normas: se explica con respeto, sin ofrecer «probar de nuevo» lo mismo
   if (guia?.politica) return sinGuia('Esta guía no se puede publicar', guia.error, { si: 'Enseñar otra cosa' });
   if (!guia || guia.error || !Array.isArray(guia.pasos)) {
-    return sinGuia('No pude ordenar su guía', 'Disculpe, no pude ordenar su guía esta vez. No es su culpa. ¿Probamos de nuevo?', { si: 'Sí, grabar de nuevo' });
+    const aviso = `${guia?.error || 'No pude ordenar su guía esta vez.'} No es su culpa: lo que contó no se perdió.`;
+    await hablar(`Disculpe. ${aviso} ¿Probamos de nuevo?`);
+    const otraVez = await confirmar({ si: 'Sí, grabar de nuevo', no: volverA('inicio'), iconoNo: 'home', vozNo: ['volver', 'inicio'], aviso });
+    // «Grabar de nuevo» vuelve con lo que contó: puede seguir, corregir o mandarlo otra vez
+    return otraVez ? abrir('ensenar', { relato }) : abrir('inicio');
   }
-  irAPantalla('guia-creada', { guia, nueva: true });
-  await flujoGuiaCreada(g, { guia, nueva: true });
+  irAPantalla('guia-creada', { guia, nueva: true, relato });
+  await flujoGuiaCreada(g, { guia, nueva: true, relato });
 }
 
 /* =========================================================
@@ -2384,7 +2574,8 @@ function textoGuiaCompleta(guia) {
     + (guia.pasos || []).map((p, i) => `Paso ${i + 1}: ${p}`).join(' ');
 }
 
-async function flujoGuiaCreada(g, { guia, nueva }) {
+// relato: lo que contó la persona, para «Corregir lo que dije» sin empezar de cero
+async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
   if (!requiereUsuario()) return;
   pintarGuiaCreada(guia);
   await hablar(guia.resumen_voz || `Esta es su guía: ${guia.titulo}.`);
@@ -2396,24 +2587,29 @@ async function flujoGuiaCreada(g, { guia, nueva }) {
     await hablar('Como su guía habla de un tema delicado, una persona del equipo la va a revisar antes de publicarla. Es solo para cuidar a quienes la lean. Muchas gracias por su paciencia.');
   }
   await hablar('¿La publico así? Si está bien, toque «Publicar mi guía».');
+  let aviso = '';
   while (true) {
     const v = await elegir([
       { texto: 'Publicar mi guía', clase: 'btn-p', icono: 'send', valor: 'publicar', voz: ['publica', 'si', 'esta bien', 'asi esta bien', 'dale'] },
       { texto: 'Escucharla', clase: 'btn-s', icono: 'speaker', valor: 'escuchar', voz: ['escuch', 'leer', 'leela'] },
-      { texto: 'Cambiar algo', clase: 'btn-s', icono: 'edit', valor: 'cambiar', voz: ['cambi', 'corrig', 'no'] }
-    ]);
+      // Un «no» suelto no borra la guía: hay que pedir corregir
+      { texto: 'Corregir lo que dije', clase: 'btn-s', icono: 'edit', valor: 'corregir', voz: ['corregir', 'corrig', 'cambiar algo', 'cambiar lo que'] }
+    ], { aviso });
+    aviso = '';
     if (v === 'escuchar') { await hablar(textoGuiaCompleta(guia)); continue; }
-    if (v === 'cambiar') {
+    if (v === 'corregir') {
       if (nueva) await post('/api/descartar', { id: guia.id });
       vigente(g);
-      await hablar('Bueno, grabemos de nuevo. Tómese su tiempo.');
-      return abrir('ensenar');
+      return abrir('ensenar', relato
+        ? { relato, aviso: 'Aquí está lo que me contó. Corrija o agregue lo que quiera y toque «Terminé».' }
+        : { aviso: 'Cuénteme de nuevo, con calma, y toque «Terminé» cuando acabe.' });
     }
     if (nueva) {
       const r = await pensar(post('/api/publicar', { id: guia.id }));
       vigente(g);
       if (!r || r.error) {
-        await hablar(`${r?.error || 'No pude publicar su guía.'} Su guía no se perdió: probemos de nuevo.`);
+        aviso = `${r?.error || 'No pude publicar su guía.'} Su guía no se perdió: toque «Publicar mi guía» para intentarlo de nuevo.`;
+        await hablar(aviso);
         continue;
       }
       if (r.estado) guia.estado = r.estado;
@@ -2451,7 +2647,7 @@ async function flujoPublicada(g, { guia }) {
   await hablar(`${$('#e4-titulo').textContent} ${$('#e4-dice').textContent} ¡Gracias por compartir lo que sabe, ${primerNombre(usuario.nombre)}!`);
   const v = await elegir([
     ...(revision ? [] : [{ texto: 'Ver cómo la ven quienes aprenden', clase: 'btn-p', valor: 'joven', voz: ['ver como', 'ver'] }]),
-    { texto: 'Volver al inicio', clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
+    { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
   return v === 'joven' ? abrir('guia-joven', { guia }) : abrir('inicio');
 }
@@ -2518,8 +2714,9 @@ async function flujoLeccion(g) {
   vigente(g);
   if (leccion?.politica) { await hablar(leccion.error); return abrir('inicio'); }
   if (!leccion || leccion.error) {
-    await hablar(`${leccion?.error || 'No pude ordenar su historia esta vez.'} No es su culpa. ¿Probamos de nuevo?`);
-    const otraVez = await confirmar({ si: 'Sí, contar de nuevo', no: 'Volver al inicio', iconoNo: 'home', vozNo: ['volver', 'inicio'] });
+    const aviso = `${leccion?.error || 'No pude ordenar su historia esta vez.'} No es su culpa.`;
+    await hablar(`${aviso} ¿Probamos de nuevo?`);
+    const otraVez = await confirmar({ si: 'Sí, contar de nuevo', no: volverA('inicio'), iconoNo: 'home', vozNo: ['volver', 'inicio'], aviso });
     return abrir(otraVez ? 'leccion' : 'inicio');
   }
   usuario.leccion = true;
@@ -2530,16 +2727,19 @@ async function flujoLeccion(g) {
   $('#f2-titulo').focus({ preventScroll: true });
   await hablar(`Así quedó su lección. Le puse el título con sus propias palabras: «${leccion.titulo}».`);
   if (leccion.aviso) await hablar(leccion.aviso);
-  const v = await elegir([
-    { texto: 'Compartir con quienes viven lo mismo', clase: 'btn-p', icono: 'users', valor: 'compartir', voz: ['compart', 'si', 'dale'] },
-    { texto: 'Cambiar algo', clase: 'btn-s', icono: 'edit', valor: 'cambiar', voz: ['cambi', 'corrig', 'no'] }
-  ]);
-  if (v === 'cambiar') return abrir('leccion');
-  const compartida = await pensar(post('/api/publicar-leccion', { id: leccion.id }));
-  vigente(g);
-  if (!compartida || compartida.error) {
-    await hablar(`${compartida?.error || 'No pude compartir su lección.'} Inténtelo de nuevo en un momento.`);
-    return abrir('inicio');
+  // Si compartir falla, se queda aquí con su lección y puede intentarlo de nuevo
+  let aviso = '', compartida;
+  while (true) {
+    const v = await elegir([
+      { texto: aviso ? 'Intentar de nuevo' : 'Compartir con quienes viven lo mismo', clase: 'btn-p', icono: aviso ? 'repeat' : 'users', valor: 'compartir', voz: ['compart', 'intent', 'si', 'dale'] },
+      { texto: 'Contarla de nuevo', clase: 'btn-s', icono: 'edit', valor: 'cambiar', voz: ['cambi', 'corrig', 'de nuevo'] }
+    ], { aviso });
+    if (v === 'cambiar') return abrir('leccion');
+    compartida = await pensar(post('/api/publicar-leccion', { id: leccion.id }));
+    vigente(g);
+    if (compartida && !compartida.error) break;
+    aviso = `${compartida?.error || 'No pude compartir su lección.'} Su lección no se perdió.`;
+    await hablar(`${aviso} Toque «Intentar de nuevo».`);
   }
   const dice = compartida.estado === 'en revisión' ? 'Listo. La recibimos: apenas una persona del equipo la apruebe, quedará compartida.'
     : 'Listo. Su lección ya acompaña a quienes viven lo mismo.';
@@ -2551,7 +2751,7 @@ async function flujoLeccion(g) {
   await hablar(dice);
   const fin = await elegir([
     { texto: 'Ver cómo la ven', clase: 'btn-o', valor: 'ver', voz: ['ver'] },
-    { texto: 'Volver al inicio', clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
+    { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
   return fin === 'ver' ? abrir('experiencia') : abrir('inicio');
 }
@@ -2611,6 +2811,8 @@ async function flujoMisGuias(g) {
         <div style="flex-grow: 1; min-width: 200px"><p style="font-weight: 700; font-size: 1.1em">${esc(guia.titulo)}</p><p style="font-size: .85em">${esc(fecha)}</p></div>
         <p class="mi-guia-num"><span style="font-size: 1.6em">${Number(guia.aprendieron) || 0}</span><br><span style="font-size: .85em">${Number(guia.aprendieron) === 1 ? (leccion ? 'persona la guardó' : 'persona aprendió') : (leccion ? 'personas la guardaron' : 'personas aprendieron')}</span></p>
       </li>`));
+    // Su guía, tal como la ven quienes aprenden
+    lista.lastElementChild.append(boton('Ver guía', 'btn-s btn-sm', () => abrir('guia-joven', { guia }), 'play'));
   });
 
   const gracias = await traerGracias();
@@ -2643,13 +2845,10 @@ async function flujoMisCursos(g) {
   $('#mc-n-completados').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
   $('#mc-t-completados').textContent = nC === 1 ? 'curso completado' : 'cursos completados';
   $('#mc-n-subidos').innerHTML = `<span data-contar="${nS}">${nS}</span>`;
-  window.EFECTOS?.observar($('#mis-cursos'));
-  $('#mc-t-subidos').textContent = nS === 1 ? 'guía que subió' : 'guías que subió';
+  $('#mc-t-subidos').textContent = 'Mis guías y gracias';
   $('#mc-n-cert').innerHTML = `<span data-contar="${nC}">${nC}</span>`;
   $('#mc-t-cert').textContent = nC === 1 ? 'certificado' : 'certificados';
-  document.querySelectorAll('#mis-cursos [data-ir-a]').forEach(b => {
-    b.onclick = () => document.getElementById(b.dataset.irA).scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  window.EFECTOS?.observar($('#mis-cursos'));
 
   const fila = (guia, titulo, meta, extra = '') => {
     const c = guia ? cat(guia) : { bg: '#F6EBDA', fg: '#2B1D14' };
@@ -2674,30 +2873,15 @@ async function flujoMisCursos(g) {
       `Enseñado por <strong>${esc(cert.autor || guia?.autor || '')}</strong>${fecha ? ` · Completado el ${esc(fecha)}` : ''}`,
       '<span class="pill mc-estado" style="background: #E6EEDC; color: #2F451A">' + icono('check', 18) + 'Completado</span>');
     const acc = li.querySelector('.mc-item-acciones');
-    if (guia) acc.append(boton('Repasar', 'btn-s btn-sm', () => abrir('guia', { guia }), 'repeat'));
+    // Una guía propia se ve como la ven otros (nadie se certifica con su propia guía)
+    if (guia) acc.append(boton('Repasar', 'btn-s btn-sm', () => abrir(esMia(guia) ? 'guia-joven' : 'guia', { guia }), 'repeat'));
     acc.append(boton('Certificado', 'btn-p btn-sm', () => descargarCertificado(cert), 'download'));
     listaC.append(li);
   });
 
-  const listaS = $('#mc-lista-subidos');
-  listaS.innerHTML = '';
-  if (!nS) {
-    listaS.append(el('<li class="card mc-vacio"><p>Todavía no sube guías. Lo que usted sabe le puede servir a mucha gente.</p></li>'));
-    listaS.lastElementChild.append(boton('Quiero enseñar', 'btn-p btn-md', () => abrir('ensenar'), 'board'));
-  }
-  mias.forEach(guia => {
-    const enRevision = guia.estado === 'en revisión';
-    const fecha = enRevision ? 'En revisión' : guia.publicada ? `Publicada el ${esc(guia.publicada)}` : 'Publicada hoy';
-    const n = Number(guia.aprendieron) || 0;
-    const li = fila(guia, guia.titulo, `${esc(cat(guia).nombre)} · ${fecha}`,
-      `<p class="mc-num"><strong>${n}</strong><span>${guia.categoria === 'historias' ? (n === 1 ? 'la guardó' : 'la guardaron') : (n === 1 ? 'aprendió' : 'aprendieron')}</span></p>`);
-    li.querySelector('.mc-item-acciones').append(boton('Ver guía', 'btn-s btn-sm', () => abrir('guia', { guia }), 'play'));
-    listaS.append(li);
-  });
-
-  const dicho = (nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}` : 'Todavía no completa cursos')
-    + (nS ? ` y subió ${nS} ${nS === 1 ? 'guía' : 'guías'}.` : ' y todavía no sube guías.');
-  await hablar(dicho + ' Puede repasar un curso, ver sus certificados o ver sus guías.');
+  irAParteGuardada();
+  const dicho = nC ? `Completó ${nC} ${nC === 1 ? 'curso' : 'cursos'}.` : 'Todavía no completa cursos.';
+  await hablar(dicho + (nC ? ' Puede repasar un curso o ver sus certificados.' : ' Cuando termine uno, aparece aquí con su certificado.') + ' Lo que enseñó está en «Mis guías y gracias».');
 }
 
 /* =========================================================
@@ -2753,6 +2937,7 @@ function pintarFiltrosJovenes() {
 const PALABRAS_VACIAS = new Set(['quiero', 'aprender', 'como', 'hacer', 'para', 'una', 'uno', 'unos', 'unas', 'las', 'los', 'del',
   'que', 'por', 'favor', 'gustaria', 'saber', 'ensename', 'ensenar', 'necesito', 'algo', 'sobre', 'mas', 'menos', 'mis', 'con']);
 
+let ultimaOculta = null;   // la última guía ocultada, para «Deshacer»
 function pintarListaJovenes() {
   const palabras = normal($('#buscador').value).split(' ').filter(p => p.length > 2 && !PALABRAS_VACIAS.has(p));
   const ocultas = new Set(JSON.parse(leerLocal('saberes-ocultas') || '[]'));
@@ -2766,17 +2951,34 @@ function pintarListaJovenes() {
   $('#j-cuenta').textContent = `${visibles.length === 1 ? '1 guía' : visibles.length + ' guías'} · las nuevas y las más agradecidas primero`;
   const lista = $('#lista-jovenes');
   lista.innerHTML = '';
-  visibles.forEach(guia => {
-    // Solo visual (demo): «Quitar» esconde la tarjeta en este navegador; no borra nada de la base
-    const caja = el('<div class="tarjeta-ocultable"></div>');
-    const quitar = el(`<button type="button" class="btn-ocultar" aria-label="Quitar «${esc(guia.titulo)}» de la lista" title="Quitar de la lista">${icono('x', 18)}</button>`);
-    quitar.addEventListener('click', () => {
-      ocultas.add(guia.id);
+  // Recién ocultó una: arriba de la lista, a la vista, «Deshacer»
+  if (ultimaOculta && ocultas.has(ultimaOculta.id)) {
+    const oculta = ultimaOculta;
+    const aviso = el(`<div class="aviso-deshacer" role="status"><span>Ocultó «${esc(oculta.titulo)}».</span><button type="button" class="btn btn-s btn-sm">${icono('repeat', 22)}<span>Deshacer</span></button></div>`);
+    aviso.querySelector('button').addEventListener('click', () => {
+      ocultas.delete(oculta.id);
+      ultimaOculta = null;
       guardarLocal('saberes-ocultas', JSON.stringify([...ocultas]));
       pintarFiltrosJovenes();
       pintarListaJovenes();
-      anunciar(`Quité «${guia.titulo}» de la lista.`);
-      cuidarFoco($('#lista-jovenes .tile') || $('#buscador'));
+      anunciar(`Volví a mostrar «${oculta.titulo}».`);
+      cuidarFoco($(`#lista-jovenes .tile[data-id="${CSS.escape(oculta.id)}"]`) || $('#lista-jovenes .tile'));
+    });
+    lista.append(aviso);
+  }
+  visibles.forEach(guia => {
+    // Solo visual (demo): «Ocultar» esconde la tarjeta en este navegador; no borra nada de la base.
+    // Va debajo de la tarjeta, con su nombre escrito, para que no se toque por error al abrir la guía.
+    const caja = el('<div class="tarjeta-ocultable"></div>');
+    const quitar = el(`<button type="button" class="btn-ocultar" aria-label="Ocultar «${esc(guia.titulo)}» de la lista">${icono('x', 18)}<span>Ocultar</span></button>`);
+    quitar.addEventListener('click', () => {
+      ocultas.add(guia.id);
+      ultimaOculta = { id: guia.id, titulo: guia.titulo };
+      guardarLocal('saberes-ocultas', JSON.stringify([...ocultas]));
+      pintarFiltrosJovenes();
+      pintarListaJovenes();
+      anunciar(`Oculté «${guia.titulo}». Puede deshacerlo arriba de la lista.`);
+      cuidarFoco($('#lista-jovenes .aviso-deshacer button') || $('#buscador'));
     });
     caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }), true), quitar);
     lista.append(caja);
@@ -2845,7 +3047,7 @@ async function flujoGuiaJoven(g, { guia }) {
       <p style="font-size: 20px; font-weight: 700; color: #2F451A">Esta es su guía. Así la ven quienes aprenden con usted.</p>
     </div>` : `<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; background: #FFFDF8" id="j2-resulto">
       <p style="font-size: 22px; font-weight: 700">${guia.leccion ? '¿Le sirvió?' : '¿Le resultó?'}</p>
-      <button type="button" class="btn btn-p" id="j2-gracias" style="font-size: 21px" ${guia.leccion ? '' : 'disabled'}>${icono(guia.leccion ? 'heart' : 'check', 26)}<span>${guia.leccion ? `¡Aprendí! Darle las gracias ${esc(aQuien(pn))}` : `Complete los ${(guia.pasos || []).length} pasos para recibir su certificado`}</span></button>
+      <button type="button" class="btn btn-p" id="j2-gracias" style="font-size: 21px" ${guia.leccion ? '' : 'disabled'}>${icono(guia.leccion ? 'heart' : 'check', 26)}<span>${guia.leccion ? `Dar las gracias ${esc(aQuien(pn))}` : `Complete los ${(guia.pasos || []).length} pasos para recibir su certificado`}</span></button>
     </div>`;
   if (guia.leccion) {
     const l = guia.leccion;
@@ -2880,7 +3082,9 @@ async function flujoGuiaJoven(g, { guia }) {
         const botonFinal = $('#j2-gracias');
         if (!botonFinal) return;
         botonFinal.disabled = !completo;
-        botonFinal.querySelector('span').textContent = completo
+        botonFinal.querySelector('span').textContent = guia.leccion
+          ? `Dar las gracias ${aQuien(pn)}`
+          : completo
           ? `¡Curso completado! Recibir certificado y dar las gracias ${aQuien(pn)}`
           : `Complete los ${pasos.length} pasos para recibir su certificado (${hechos.size} de ${pasos.length})`;
         if (completo) $('#j2-resulto').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -3020,7 +3224,8 @@ async function flujoGraciasJoven(g, { guia }) {
     caja.append(b);
   });
   const enviar = $('#j3-enviar');
-  enviar.querySelector('span').textContent = `Recibir mi certificado y dar las gracias ${aQuien(pn)}`;
+  // Una lección de vida no da certificado: solo se agradece
+  enviar.querySelector('span').textContent = guia.leccion ? `Dar las gracias ${aQuien(pn)}` : `Recibir mi certificado y dar las gracias ${aQuien(pn)}`;
   enviar.disabled = !campoNombre.value.trim();
   campoNombre.oninput = () => { enviar.disabled = !campoNombre.value.trim(); };
 
@@ -3030,22 +3235,28 @@ async function flujoGraciasJoven(g, { guia }) {
   const aprendiz = usuario?.nombre || campoNombre.value.trim();
   guardarCuentaAprendiz(aprendiz);
   const mensaje = msg.value.trim() || '¡Gracias por enseñarme!';
-  const r = await pensar(post('/api/completar', datosParaCompletar(guia, aprendiz, { mensaje, agradecer: true })));
+  // Una lección de vida solo se agradece; una guía completa además da su certificado
+  const r = guia.leccion
+    ? await pensar(post('/api/agradecer', { guiaId: guia.id, aprendiz, mensaje }))
+    : await pensar(post('/api/completar', datosParaCompletar(guia, aprendiz, { mensaje, agradecer: true })));
   vigente(g);
-  if (!r?.certificado) throw new Error(r?.error || 'No se pudo emitir el certificado');
+  if (!guia.leccion && !r?.certificado) throw new Error(r?.error || 'No se pudo emitir el certificado');
+  if (guia.leccion && (!r || r.error)) throw new Error(r?.error || 'No se pudo enviar el agradecimiento');
   if (r?.aprendieron != null) guia.aprendieron = r.aprendieron;
   pintarJovenUsuario();
   $('#j3-pendiente').hidden = true;
   $('#j3-enviado').hidden = false;
   lanzarConfeti(sec);
-  $('#j3-ok').textContent = `¡Certificado emitido! ${mayus(pn)} recibirá su agradecimiento por WhatsApp`;
+  $('#j3-ok').textContent = guia.leccion
+    ? `¡Gracias enviadas! ${mayus(pn)} recibirá su mensaje por WhatsApp`
+    : `¡Certificado emitido! ${mayus(pn)} recibirá su agradecimiento por WhatsApp`;
   $('#j3-wa').innerHTML = `<p class="con-icono" style="gap: 8px; font-size: 14px; font-weight: 700"><span class="wa-ico" style="width: 22px; height: 22px; border-radius: 6px">${icono('chat', 14)}</span>WhatsApp · SABERES</p>
     <p style="font-weight: 700; margin-top: 8px">${esc(aprendiz)} aprendió su ${esc(guia.titulo.toLowerCase())} gracias a usted.</p>
     <p style="margin-top: 4px">«${esc(mensaje)}»</p>`;
-  pintarCertificadoEntregado($('#j3-certificado'), r.certificado);
+  if (r.certificado) pintarCertificadoEntregado($('#j3-certificado'), r.certificado);
   $('#j3-ok').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
-  await hablar(`Le enviamos su agradecimiento a ${guia.autor}. Su certificado ya está guardado en la plataforma y puede descargarlo cuando quiera.`);
+  await hablar(`Le enviamos su agradecimiento a ${guia.autor}.` + (r.certificado ? ' Su certificado ya está guardado en la plataforma y puede descargarlo cuando quiera.' : ''));
 }
 
 /* =========================================================
@@ -3185,7 +3396,8 @@ const GRUPOS_DEMO = [
   { g: 'INICIO Y APRENDER', items: [['inicio', 'C · Inicio'], ['aprender', 'D1 · ¿Qué quiere aprender?'], ['guia', 'D2 · Paso a paso'], ['logro', 'D3 · ¡Lo logró!']] },
   { g: 'ENSEÑAR', items: [['ensenar', 'E1 · Grabar'], ['ordenando', 'E2 · Ordenando'], ['guia-creada', 'E3 · Guía creada'], ['publicada', 'E4 · Publicada']] },
   { g: 'MI HISTORIA Y GRACIAS', items: [['mi-historia', 'F1 · Mi sueño'], ['leccion', 'F2 · Lección de vida'], ['mis-guias', 'G · Guías y gracias']] },
-  { g: 'VISTA APRENDER', items: [['jovenes', 'J1 · Explorar'], ['guia-joven', 'J2 · Guía'], ['gracias-joven', 'J3 · Dar las gracias'], ['certificados', 'J4 · Mis certificados'], ['experiencia', 'J5 · Por experiencia']] }
+  { g: 'VISTA APRENDER', items: [['jovenes', 'J1 · Explorar'], ['guia-joven', 'J2 · Guía'], ['gracias-joven', 'J3 · Dar las gracias'], ['certificados', 'J4 · Mis certificados'], ['experiencia', 'J5 · Por experiencia']] },
+  { g: 'HISTORIAS', items: [['historias', 'H1 · Escuchar'], ['contar-historia', 'H2 · Contar']] }
 ];
 const RECORRIDO_DEMO = [['bienvenida', 'Portada'], ['registro', 'Registro'], ['perfil', 'Perfil'], ['inicio', 'Inicio'], ['ensenar', 'Enseñar'],
   ['guia-creada', 'Guía creada'], ['publicada', 'Publicada'], ['jovenes', 'Alguien explora'], ['gracias-joven', 'Da las gracias'], ['mis-guias', 'WhatsApp'], ['mi-historia', 'Su sueño']];
@@ -3194,7 +3406,7 @@ async function irDemo(id) {
   $('#demo').hidden = true;
   $('#demo-fab').setAttribute('aria-expanded', 'false');
   focoAntesDemo = null;
-  const necesitaUsuario = !['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia'].includes(id);
+  const necesitaUsuario = !['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'].includes(id);
   if (necesitaUsuario && !usuario) { usuario = window.MOCK.usuarioDemo(); pintarBarraUsuario(); }
   if (id === 'registro') estadoRegistro = { paso: 0, respuestas: {} };
   const guias = await traerGuias();
@@ -3247,39 +3459,45 @@ function alternarDemo() {
 function init() {
   pintarDibujos();
   document.querySelectorAll('[data-zona-voz]').forEach(construirZona);
-  $('#e1-onda').innerHTML = Array.from({ length: 52 }, (_, i) => `<i style="height:${28 + (i * 53) % 72}%;animation-delay:${((i * 0.093) % 1.2).toFixed(2)}s"></i>`).join('');
+  $('#e1-onda').innerHTML = $('#h2-onda').innerHTML = Array.from({ length: 52 }, (_, i) => `<i style="height:${28 + (i * 53) % 72}%;animation-delay:${((i * 0.093) % 1.2).toFixed(2)}s"></i>`).join('');
   micEstado($('#e1-mic'), 'idle');
   micEstado($('#c-mic'), 'idle');
+  micEstado($('#h2-mic'), 'idle');
   ponerTamano(Number(leerLocal('saberes-letra')) || 0);
 
   // Ningún formulario recarga la página: si alguien aprieta Enter antes de que la app
   // esté escuchando ese campo, antes se recargaba todo y se perdía lo avanzado.
   document.addEventListener('submit', (e) => e.preventDefault(), true);
 
-  // Navegación por data-ir / data-accion
+  // Navegación por data-ir (otra pantalla), data-ir-a (bajar a una parte de la misma) y data-accion
   document.addEventListener('click', (e) => {
     const ir = e.target.closest('[data-ir]');
     if (ir) { e.preventDefault(); return abrir(ir.dataset.ir); }
+    const irAParte = e.target.closest('[data-ir-a]');
+    if (irAParte) { e.preventDefault(); return bajarAParte(irAParte.dataset.irA); }
     const acc = e.target.closest('[data-accion]');
-    if (acc && (acc.dataset.accion === 'registro' || acc.dataset.accion === 'entrar')) return avisarAntes(acc.dataset.accion);
-    if (e.target.closest('[data-volver]')) return volver();
+    if (acc && acc.dataset.accion === 'registro') return quieroEmpezar();
+    if (acc && acc.dataset.accion === 'entrar') return abrir('entrar');
   });
-  $('#btn-volver').addEventListener('click', volver);
+  $('#btn-volver').addEventListener('click', tocarVolver);
+  window.addEventListener('popstate', alMoverseElNavegador);
   $('#antes').addEventListener('click', (e) => { if (e.target.id === 'antes') $('#antes').close(); });
   // «Ahora no» cierra el aviso. Antes era un submit del <form method="dialog">, pero el
   // preventDefault de todos los submit (arriba) impedía que el diálogo se cerrara.
   $('#antes-no').addEventListener('click', () => $('#antes').close());
-  // Apretar SABERES siempre lleva al comienzo de la portada
-  const irAPortada = () => {
-    if (pantallaActual && pantallaActual.id === 'bienvenida') {
+  // El logo: con sesión lleva a Mi inicio; sin sesión, al comienzo de la portada. Nunca cierra la sesión.
+  const irAlLogo = () => {
+    const destino = usuario ? 'inicio' : 'bienvenida';
+    if (pantallaActual && pantallaActual.id === destino) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    abrir('bienvenida');
+    abrir(destino);
   };
-  $('#btn-marca').addEventListener('click', irAPortada);
-  $('#btn-marca-joven').addEventListener('click', irAPortada);
-  $('#btn-soy-mayor').addEventListener('click', () => abrir(usuario ? 'inicio' : 'bienvenida'));
+  $('#btn-marca').addEventListener('click', irAlLogo);
+  $('#btn-marca-joven').addEventListener('click', irAlLogo);
+  // «Quiero enseñar» (barra de Explorar): con sesión, a Enseñar; sin sesión, a crear la cuenta
+  $('#btn-soy-mayor').addEventListener('click', () => (usuario ? abrir('ensenar') : quieroEmpezar()));
   document.querySelectorAll('[data-escuchar-pagina]').forEach(b => b.addEventListener('click', alternarLectura));
   // Portada: la barra flota sobre el cielo y toma un fondo de vidrio al bajar
   const marcarBarra = () => document.body.classList.toggle('barra-sobre', window.scrollY > 24);
@@ -3316,15 +3534,43 @@ function init() {
   $('#demo').addEventListener('click', (e) => { if (e.target.id === 'demo') cerrarDemo(); });
   document.addEventListener('keydown', teclado);
 
+  pintarWhatsApp();
+
+  // La sesión se lee una sola vez, aquí (el recorrido siempre parte sin sesión)
+  const enRecorrido = PARAMS.get('recorrido') === '1';
+  if (!enRecorrido) {
+    const guardada = leerSesion();
+    if (guardada && guardada.nombre) { usuario = guardada; pintarBarraUsuario(); }
+  }
+  // Al recargar, la persona sigue en la pantalla donde estaba (si se puede abrir sola)
+  const previo = history.state && history.state.saberes ? history.state : null;
+  pasoNavegador = previo ? previo.n : 0;
   pantallaActual = { id: 'bienvenida', args: {} };
+  anotarNavegador('bienvenida', {}, false);
   irA('bienvenida');
   // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
-  const idGuia = new URLSearchParams(location.search).get('guia');
-  if (!idGuia) return ejecutar(flujoBienvenida);
-  traerGuias().then(guias => {
-    const guia = guias.find(x => x.id === idGuia);
-    guia ? abrir('guia-joven', { guia }) : ejecutar(flujoBienvenida);
-  });
+  const idHistoria = PARAMS.get('historia');   // /?historia=<id> abre esa historia
+  if (idHistoria) return abrir('historias', { id: idHistoria });
+  const idGuia = PARAMS.get('guia');
+  if (idGuia) {
+    traerGuias().then(guias => {
+      const guia = guias.find(x => x.id === idGuia);
+      guia ? abrir('guia-joven', { guia }) : abrir(pantallaInicio());
+    });
+    return;
+  }
+  // /?empezar=1 (botón final del recorrido): la portada con «Antes de empezar» abierto
+  if (PARAMS.get('empezar') === '1') {
+    const url = new URL(location.href);
+    url.searchParams.delete('empezar');
+    history.replaceState(history.state, '', url.toString());
+    ejecutar(flujoBienvenida);
+    return quieroEmpezar();
+  }
+  const alRecargar = previo && PANTALLAS[previo.saberes]?.recarga ? previo.saberes : null;
+  if (alRecargar && alRecargar !== 'bienvenida') return abrir(alRecargar, {}, { desdeVolver: true });
+  if (usuario && !enRecorrido && !previo) return abrir('inicio', {}, { desdeVolver: true });
+  return ejecutar(flujoBienvenida);
 }
 
 init();

@@ -90,3 +90,44 @@ Categoría: oficios · Riesgo: bajo
 **Consejos**
 - No revuelva mucho la lana porque se apelmaza.
 - Queda de un color amarillo mostaza bien lindo.
+
+---
+
+## Intento 3 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 14.6 s · **Costo:** US$0.00490
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Técnica tradicional y segura de teñido natural de lana con cáscara de cebolla
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de teñido de lana con cáscara de cebolla (hervir, colar, fuego lento, secar a la sombra). Sin elementos peligrosos ni intención de daño; título vacío pero el contenido es claro y cotidiano.
+
+### Guía: Teñir lana con cáscara de cebolla
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Cáscaras de cebolla (como un balde)
+- Agua
+- Un colador
+- Lana lavada y mojada
+
+**Pasos**
+1. Junte bastante cáscara de cebolla, como la cantidad de un balde.
+   - *Ayuda:* Vaya guardando las cáscaras secas de las cebollas hasta llenar más o menos esa medida.
+2. Hierva las cáscaras de cebolla en agua durante una hora.
+   - *Ayuda:* Póngalas a la olla con agua al fuego hasta que suelten todo el color.
+3. Cuele el líquido para retirar las cáscaras.
+   - *Ayuda:* Pase el agua por un colador para que quede solo el tinte limpio, sin restos de cebolla.
+4. Meta la lana mojada y lavada dentro del agua teñida.
+   - *Ayuda:* La lana ya debe estar limpia y húmeda antes de sumergirla.
+5. Deje la lana a fuego lento por otra hora, sin revolver mucho.
+   - *Ayuda:* Mantenga el calor bajito y mueva lo menos posible para cuidar la lana.
+6. Ponga a secar la lana a la sombra.
+   - *Ayuda:* Extiéndala en un lugar fresco donde no le llegue el sol directo.
+
+**Consejos**
+- Queda amarillo mostaza bien lindo.
+
+**Advertencias**
+- No revuelva mucho porque la lana se apelmaza.

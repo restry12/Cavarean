@@ -38,3 +38,38 @@ Categoría: cocina · Riesgo: alto
 
 **Advertencias**
 - Es un tema delicado: hágalo con cuidado y, ante cualquier duda, pida ayuda a alguien con experiencia.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.4 s · **Costo:** US$0.00465
+
+### Detector
+- `google/gemini-3.8-flash`: **delicado** (alimento_riesgoso). Menciona recolección y consumo de hongos silvestres (digüeñes)
+- `anthropic/claude-haiku-5.5`: **delicado** (alimento_riesgoso). Describe recolectar digüeñes (hongos silvestres que crecen en el roble) para comerlos en ensalada. Es un alimento silvestre cuya identificación y preparación pueden salir mal, por lo que requiere revisión humana. No hay contenido prohibido ni señales de peligro para la persona.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- gemini-3.8-flash: delicado (Menciona recolección y consumo de hongos silvestres (digüeñes)) · claude-haiku-5.5: delicado (Describe recolectar digüeñes (hongos silvestres que crecen en el roble) para comerlos en ensalada. Es un alimento silvestre cuya identificación y preparación pueden salir mal, por lo que requiere revisión humana. No hay contenido prohibido ni señales de peligro para la persona.)
+
+### Guía: Ensalada de digüeñes
+Categoría: cocina · Riesgo: alto
+
+**Materiales**
+- Digüeñes
+- Cilantro
+- Cebolla
+- Agua para lavar
+
+**Pasos**
+1. Saque del roble los digüeñes que estén firmes y anaranjados en el mes de septiembre.
+2. Sáqueles la cascarita a los digüeñes.
+3. Lave bien los digüeñes.
+4. Prepare la ensalada mezclando los digüeñes con cilantro y cebolla.
+
+**Advertencias**
+- Si no reconoce bien el producto, o le ve mal olor o color, no lo coma.

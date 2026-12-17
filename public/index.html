@@ -49,18 +49,19 @@
   <!-- ═════════ BARRA SUPERIOR · PERSONAS MAYORES ═════════ -->
   <header class="topbar" id="barra-mayor">
     <div class="wrap barra-principal">
-      <button type="button" class="marca" id="btn-marca" aria-label="SABERES, ir al inicio"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
+      <button type="button" class="marca" id="btn-marca" aria-label="SABERES, ir a la portada"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
       <nav class="solo-app nav-app" aria-label="Principal">
         <button type="button" class="navlink" data-ir="inicio" data-seccion="inicio"><i data-icono="home" data-s="28"></i><span>Inicio</span></button>
         <button type="button" class="navlink" data-ir="aprender" data-seccion="aprender"><i data-icono="book" data-s="28"></i><span>Aprender</span></button>
         <button type="button" class="navlink" data-ir="ensenar" data-seccion="ensenar"><i data-icono="board" data-s="28"></i><span>Enseñar</span></button>
-        <button type="button" class="navlink" data-ir="mi-historia" data-seccion="mi-historia"><i data-icono="sprout" data-s="28"></i><span>Mi historia</span></button>
+        <button type="button" class="navlink" data-ir="historias" data-seccion="historias"><i data-icono="audifonos" data-s="28"></i><span>Historias</span></button>
+        <button type="button" class="navlink" data-ir="mi-historia" data-seccion="mi-historia"><i data-icono="sprout" data-s="28"></i><span>Mi sueño</span></button>
         <button type="button" class="navlink" data-ir="mis-cursos" data-seccion="mis-cursos"><i data-icono="cap" data-s="28"></i><span>Mis cursos</span></button>
       </nav>
       <nav class="solo-landing nav-landing" aria-label="Principal">
         <a class="navlink" href="#como">Cómo funciona</a>
         <a class="navlink" href="#guias">Guías</a>
-        <button type="button" class="navlink" data-accion="entrar">Entrar</button>
+        <button type="button" class="navlink solo-sin-sesion" data-accion="entrar">Entrar</button>
       </nav>
       <div class="herr-app" role="group" aria-label="Herramientas">
         <div class="herr-menu">
@@ -83,7 +84,7 @@
             <button type="button" class="herr-item herr-salir" data-perfil="salir"><i data-icono="salir" data-s="24"></i>Salir</button>
           </div>
         </div>
-        <button type="button" class="btn btn-p solo-landing barra-empezar" data-accion="registro"><span class="hide-m">Quiero empezar</span><span class="solo-m">Empezar</span></button>
+        <button type="button" class="btn btn-p solo-landing barra-empezar" data-accion="registro"><span class="solo-sin-sesion"><span class="hide-m">Quiero empezar</span><span class="solo-m">Empezar</span></span><span class="solo-con-sesion">Ir a mi inicio</span></button>
       </div>
     </div>
   </header>
@@ -91,9 +92,10 @@
   <!-- ═════════ BARRA SUPERIOR · APRENDER (para cualquier persona) ═════════ -->
   <header class="topbar topbar-joven" id="barra-joven">
     <div class="wrap barra-principal" style="min-height: 76px; gap: 14px">
-      <button type="button" class="marca" id="btn-marca-joven" aria-label="SABERES, ir al inicio"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
+      <button type="button" class="marca" id="btn-marca-joven" aria-label="SABERES, ir a la portada"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
       <nav aria-label="Aprender" class="nav-joven">
         <button type="button" class="navlink" data-ir="jovenes" data-seccion-joven="explorar" style="min-height: 48px">Explorar<span class="hide-m"> guías</span></button>
+        <button type="button" class="navlink" data-ir="historias" data-seccion-joven="historias" style="min-height: 48px">Historias</button>
         <button type="button" class="navlink" data-ir="experiencia" data-seccion-joven="experiencia" style="min-height: 48px">Por experiencia</button>
         <button type="button" class="navlink" data-ir="certificados" data-seccion-joven="certificados" style="min-height: 48px"><span class="hide-m">Mis certificados</span><span class="solo-m">Certificados</span></button>
       </nav>
@@ -121,11 +123,11 @@
         </div>
         <div class="wrap lp-hero-texto" data-efecto="aparecer">
           <p class="lp-ceja-mono"><span class="lp-cuadro" aria-hidden="true"></span>Hecho en Chile · para personas de 50+</p>
-          <h1 tabindex="-1" class="lp-h1">Lo que usted sabe vale. <span class="lp-h1-2">Enseñe con un audio por WhatsApp.</span></h1>
+          <h1 tabindex="-1" class="lp-h1">Lo que usted sabe vale. <span class="lp-h1-2" id="lp-h1-wa">Enseñe lo que sabe, solo hablando.</span></h1>
           <p class="lp-bajada">Aprenda paso a paso y comparta lo que sabe, con su voz. Gratis.</p>
           <div class="lp-botones">
-            <button type="button" class="btn btn-p" data-accion="registro">Quiero empezar<i data-icono="next" data-s="26"></i></button>
-            <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Aprender de otros</button>
+            <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span><i data-icono="next" data-s="26"></i></button>
+            <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Explorar guías</button>
           </div>
           <button type="button" class="lp-recorrido" data-recorrido><span class="lp-recorrido-play" aria-hidden="true"><i data-icono="play" data-s="18"></i></span>Ver cómo funciona en un minuto</button>
         </div>
@@ -135,7 +137,7 @@
       <section class="lp-frase" aria-labelledby="frase-t" data-efecto="aparecer">
         <h2 id="frase-t" class="lp-titulo">Usted habla. SABERES lo ordena.</h2>
         <p>Cuente lo que sabe como se lo contaría a un nieto. Lo convertimos en una guía paso a paso, con su nombre.</p>
-        <button type="button" class="lp-pildora" data-accion="registro">Pruébelo gratis</button>
+        <button type="button" class="lp-pildora" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span></button>
       </section>
 
       <!-- 3 · Cómo funciona: tres tarjetas claras con íconos de puntos -->
@@ -158,6 +160,8 @@
         <div class="lp-panel-texto" data-efecto="aparecer">
           <p class="lp-ceja-mono lp-ceja-clara"><span class="lp-cuadro" aria-hidden="true"></span>Enseñe por WhatsApp</p>
           <h2 id="wa-t" class="lp-titulo">Mande un audio. <span class="lp-linea">Nosotros armamos su guía.</span></h2>
+          <!-- Lo completa app.js según WHATSAPP_NUMERO: «muy pronto» o el número con su enlace -->
+          <p class="lp-panel-nota" id="wa-panel-nota">Muy pronto por WhatsApp. Mientras tanto, enseñe aquí mismo, solo hablando.</p>
           <p class="sr-only">Ejemplo: Rosa manda un audio de 42 segundos por WhatsApp. SABERES le responde: «¡Listo, Rosa! Su guía Pan amasado ya está publicada». Y más tarde: «Tomás aprendió su pan amasado gracias a usted».</p>
         </div>
         <div class="lp-celular" aria-hidden="true" data-efecto="aparecer">
@@ -194,7 +198,7 @@
               <h2 id="dest-t" class="lp-titulo">Guías contadas por personas mayores</h2>
               <p class="lp-cifra" id="lp-cifra" hidden></p>
             </div>
-            <button type="button" class="lp-pildora" data-ir="jovenes">Ver todas las guías<i data-icono="next" data-s="22"></i></button>
+            <button type="button" class="lp-pildora" data-ir="jovenes">Explorar guías<i data-icono="next" data-s="22"></i></button>
           </div>
           <div class="lp-guias" id="destacadas" data-revelar></div>
         </div>
@@ -214,7 +218,7 @@
           </details>
           <details class="lp-pregunta">
             <summary><span>¿Cómo enseño por WhatsApp?</span><span class="lp-mas" aria-hidden="true"></span></summary>
-            <p>Mande el nombre de lo que quiere enseñar y después un audio contándolo, como se lo explicaría a un nieto. Lo ordenamos en una guía con su nombre y le respondemos con el enlace. El número se publica muy pronto.</p>
+            <p>Mande el nombre de lo que quiere enseñar y después un audio contándolo, como se lo explicaría a un nieto. Lo ordenamos en una guía con su nombre y le respondemos con el enlace. <span id="wa-pregunta-nota">Esto llega muy pronto por WhatsApp; mientras tanto, puede enseñar aquí mismo, hablando.</span></p>
           </details>
           <details class="lp-pregunta">
             <summary><span>¿Qué pasa con mis datos?</span><span class="lp-mas" aria-hidden="true"></span></summary>
@@ -228,14 +232,14 @@
         <div class="lp-cierre-texto" data-efecto="aparecer">
           <h2 id="cierre-t" class="lp-titulo">Empiece hoy. Es gratis.</h2>
           <div class="lp-cierre-botones">
-            <button type="button" class="btn btn-p" data-accion="registro">Quiero empezar<i data-icono="next" data-s="26"></i></button>
+            <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span><i data-icono="next" data-s="26"></i></button>
             <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Explorar guías</button>
           </div>
         </div>
         <div class="lp-tarjeta" data-efecto="aparecer">
           <i data-logo data-s="72"></i>
           <p class="lp-tarjeta-t">Mándenos un audio por WhatsApp</p>
-          <p class="lp-tarjeta-sub">El número llega muy pronto.</p>
+          <p class="lp-tarjeta-sub" id="wa-tarjeta-nota">Muy pronto por WhatsApp.</p>
         </div>
       </section>
 
@@ -246,9 +250,9 @@
             <p class="lp-pie-nombre"><i data-logo data-s="40"></i>SABERES</p>
             <p class="lp-pie-lema">Aprenda, enseñe y deje su huella.</p>
           </div>
-          <div class="lp-pie-col">
+          <div class="lp-pie-col solo-sin-sesion">
             <p class="lp-pie-t">¿Ya tiene cuenta?</p>
-            <button type="button" class="btn btn-w btn-md" id="btn-tengo-cuenta" data-accion="entrar">Entrar con mi voz</button>
+            <button type="button" class="btn btn-w btn-md" id="btn-tengo-cuenta" data-accion="entrar">Entrar</button>
           </div>
           <div class="lp-pie-col">
             <p class="lp-pie-t">Accesibilidad</p>
@@ -351,6 +355,11 @@
           <!-- Lo demás: una lista simple -->
           <h2 class="inicio-tambien" id="tambien-t">También puede</h2>
           <ul class="inicio-lista" aria-labelledby="tambien-t">
+            <li><button type="button" class="inicio-fila" data-ir="historias">
+              <span class="if-ico" style="background: #FCE7B8; color: #6B4A0E"><i data-icono="audifonos" data-s="28"></i></span>
+              <span class="if-texto"><span class="if-titulo">Historias para escuchar</span><span class="if-sub">Recuerdos y anécdotas; también puede contar la suya</span></span>
+              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+            </button></li>
             <li><button type="button" class="inicio-fila" data-ir="mis-guias">
               <span class="if-ico" style="background: #F8E0CC; color: #8E3717"><i data-icono="heart" data-s="28"></i></span>
               <span class="if-texto"><span class="if-titulo">Mis guías y gracias</span><span class="if-sub" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span>
@@ -364,6 +373,11 @@
             <li><button type="button" class="inicio-fila" data-ir="mi-historia">
               <span class="if-ico" style="background: #FBEACB; color: #6B4A0E"><i data-icono="sprout" data-s="28"></i></span>
               <span class="if-texto"><span class="if-titulo">Mi sueño</span><span class="if-sub" id="c-sueno-pasos">Su camino, paso a paso</span></span>
+              <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+            </button></li>
+            <li><button type="button" class="inicio-fila" data-ir="jovenes">
+              <span class="if-ico" style="background: #E3E8EC; color: #2B1D14"><i data-icono="search" data-s="28"></i></span>
+              <span class="if-texto"><span class="if-titulo">Explorar guías</span><span class="if-sub">Las guías de otras personas</span></span>
               <svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
             </button></li>
           </ul>
@@ -406,6 +420,7 @@
         <section aria-labelledby="sug">
           <h2 id="sug" style="font-size: 1.2em">O elija una de las que más están aprendiendo</h2>
           <div class="g4 sugerencias" id="sugerencias"></div>
+          <button type="button" class="btn btn-s aprender-todas" data-ir="jovenes"><i data-icono="search" data-s="26"></i>Explorar guías</button>
         </section>
       </div>
     </section>
@@ -470,6 +485,7 @@
         <div class="entendiendo">
           <label for="transcripcion" style="font-size: .85em; font-weight: 700">Lo que voy entendiendo · puede escribir o corregir aquí</label>
           <textarea id="transcripcion" class="transcripcion" rows="3" placeholder="Hable o escriba aquí lo que quiere enseñar."></textarea>
+          <p id="e1-aviso" class="aviso-error" role="alert" hidden></p>
           <p id="ensenar-aviso-mic" class="aviso-suave" hidden>El micrófono no está disponible. Escriba aquí lo que quiere enseñar y toque «Terminé».</p>
         </div>
       </section>
@@ -492,7 +508,7 @@
       <h1 id="e2-titulo" tabindex="-1" style="font-size: 2.1em; line-height: 1.1">Estoy ordenando su guía…</h1>
       <p id="e2-dice" role="status" style="max-width: 34em">Tómese un tecito mientras tanto. Demoro menos de un minuto.</p>
       <ul class="card tareas" id="e2-tareas"></ul>
-      <div class="row controles" data-controles style="justify-content: center"></div>
+      <div class="controles" data-controles style="justify-content: center"></div>
     </section>
 
     <!-- ═════════ E3 · GUÍA CREADA ═════════ -->
@@ -550,7 +566,7 @@
       <section style="background: #F8E0CC; margin-top: 24px">
         <div class="wrap two" style="padding-top: 56px; padding-bottom: 56px; align-items: center">
           <div style="display: flex; flex-direction: column; gap: 22px">
-            <p class="con-icono" style="font-weight: 700; color: #8E3717"><i data-icono="sprout" data-s="28"></i>Mi historia</p>
+            <p class="con-icono" style="font-weight: 700; color: #8E3717"><i data-icono="sprout" data-s="28"></i>Mi sueño</p>
             <h1 id="f1-titulo" tabindex="-1" style="font-size: 2.5em; line-height: 1.06"></h1>
             <blockquote id="f1-cita" style="background: #FFFFFF; border-radius: 20px; padding: 20px 26px; font-size: 1.05em"></blockquote>
           </div>
@@ -578,7 +594,7 @@
     <!-- ═════════ F2 · LECCIÓN DE VIDA ═════════ -->
     <section id="leccion" class="pantalla fade" hidden>
       <div id="f2-grabar" class="focus pantalla-col">
-        <p style="font-weight: 700; color: #8E3717">Mi historia · Lección de vida</p>
+        <p style="font-weight: 700; color: #8E3717">Mi sueño · Lección de vida</p>
         <div class="dice">
           <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
           <div class="bubble" role="status">
@@ -657,7 +673,7 @@
             <span class="j-exp-ico" aria-hidden="true"><i data-icono="quote" data-s="22"></i></span>
             <span class="j-exp-titulo">Por experiencia</span>
             <span class="j-exp-texto">Historias de personas que vivieron lo mismo que usted.</span>
-            <span class="j-exp-ir">Ver historias<i data-icono="next" data-s="18"></i></span>
+            <span class="j-exp-ir">Ver lecciones<i data-icono="next" data-s="18"></i></span>
           </button>
         </aside>
         <div>
@@ -709,7 +725,7 @@
           <div id="j3-certificado" class="certificado-entregado" style="width: 100%"></div>
           <div class="row" style="justify-content: center; margin-top: 6px">
             <button type="button" class="btn btn-p btn-sm" data-ir="experiencia" style="min-height: 60px"><i data-icono="users" data-s="22"></i>Personas que vivieron lo mismo que usted</button>
-            <button type="button" class="btn btn-s btn-sm" data-ir="jovenes" style="min-height: 60px">Seguir explorando</button>
+            <button type="button" class="btn btn-s btn-sm" data-ir="jovenes" style="min-height: 60px">Explorar guías</button>
           </div>
         </section>
       </div>
@@ -736,20 +752,21 @@
         <header>
           <p style="font-weight: 700; color: #8E3717">Su recorrido en SABERES</p>
           <h1 tabindex="-1" style="font-size: 2.3em; line-height: 1.08">Mis cursos</h1>
-          <p style="margin-top: 8px">Todo lo que aprendió y todo lo que enseñó, en un solo lugar.</p>
+          <p style="margin-top: 8px">Lo que aprendió y sus certificados, en un solo lugar.</p>
         </header>
         <div class="g3 mc-cifras">
           <button type="button" class="card mc-cifra" data-ir-a="mc-completados">
             <span class="icono-caja" style="background: #E6EEDC; color: #3F5A24"><i data-icono="check" data-s="40"></i></span>
             <span><strong id="mc-n-completados">0</strong><span id="mc-t-completados">cursos completados</span></span>
           </button>
-          <button type="button" class="card mc-cifra" data-ir-a="mc-subidos">
-            <span class="icono-caja" style="background: #F8E0CC; color: #8E3717"><i data-icono="board" data-s="40"></i></span>
-            <span><strong id="mc-n-subidos">0</strong><span id="mc-t-subidos">guías que subió</span></span>
-          </button>
           <button type="button" class="card mc-cifra mc-cifra-cert" data-ir="certificados">
             <span class="icono-caja" style="background: #E3A72F; color: #2B1D14"><i data-icono="award" data-s="40"></i></span>
             <span><strong id="mc-n-cert">0</strong><span id="mc-t-cert">certificados</span><span class="mc-cifra-ver">Ver y descargar<i data-icono="next" data-s="18"></i></span></span>
+          </button>
+          <!-- Lo que enseñó vive en «Mis guías y gracias»: aquí solo el camino hacia allá -->
+          <button type="button" class="card mc-cifra" data-ir="mis-guias">
+            <span class="icono-caja" style="background: #F8E0CC; color: #8E3717"><i data-icono="heart" data-s="40"></i></span>
+            <span><strong id="mc-n-subidos">0</strong><span id="mc-t-subidos">Mis guías y gracias</span><span class="mc-cifra-ver">Lo que enseñó<i data-icono="next" data-s="18"></i></span></span>
           </button>
         </div>
         <section id="mc-completados" aria-labelledby="mc-t1">
@@ -757,13 +774,6 @@
             <h2 id="mc-t1" style="font-size: 1.4em">Cursos que completó</h2>
           </div>
           <ul id="mc-lista-completados" class="mc-lista"></ul>
-        </section>
-        <section id="mc-subidos" aria-labelledby="mc-t2">
-          <div class="titulo-con-accion" style="align-items: center">
-            <h2 id="mc-t2" style="font-size: 1.4em">Guías que subió</h2>
-            <button type="button" class="btn-pildora" data-ir="mis-guias"><i data-icono="heart" data-s="20"></i>Ver mis gracias</button>
-          </div>
-          <ul id="mc-lista-subidos" class="mc-lista"></ul>
         </section>
       </div>
     </section>
@@ -785,7 +795,99 @@
       </div>
     </section>
 
+    <!-- ═════════ H1 · HISTORIAS PARA ESCUCHAR ═════════ -->
+    <section id="historias" class="pantalla fade joven" hidden>
+      <section class="j-hero">
+        <div class="wrap j-hero-grid j-centro">
+          <div class="j-hero-texto">
+            <p class="lp-ceja">Historias</p>
+            <h1 tabindex="-1" class="lp-h2 j-h1">Póngase cómodo y <em class="lp-serif">escuche</em></h1>
+            <p class="j-bajada">Recuerdos, anécdotas y aventuras, en la voz de quien las vivió.</p>
+            <button type="button" class="btn btn-p" id="hist-contar" style="margin-top: 8px"><i data-icono="mic" data-s="30"></i>Contar una historia</button>
+          </div>
+        </div>
+      </section>
+      <div class="wrap hist-wrap">
+        <section id="hist-mias-caja" aria-labelledby="hist-mias-t" hidden>
+          <h2 id="hist-mias-t" class="hist-h2">Mis historias</h2>
+          <div class="hist-lista" id="hist-mias"></div>
+        </section>
+        <section aria-labelledby="hist-todas-t">
+          <h2 id="hist-todas-t" class="hist-h2">Para escuchar</h2>
+          <p id="hist-cuenta" style="font-weight: 700"></p>
+          <div class="hist-lista" id="hist-lista"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ═════════ H2 · CONTAR UNA HISTORIA ═════════ -->
+    <section id="contar-historia" class="pantalla focus fade" hidden>
+      <div id="h2-parte-grabar" class="pantalla-col">
+        <div class="dice">
+          <span class="speaker" aria-hidden="true"><i data-icono="speaker" data-s="32"></i></span>
+          <div class="bubble" role="status">
+            <h1 tabindex="-1" class="e1-titulo">Cuénteme una historia.</h1>
+            <p style="margin-top: 10px">Un recuerdo, una anécdota, lo que quiera. Otras personas van a escuchar su voz, tal como usted la cuente.</p>
+          </div>
+        </div>
+        <section class="card grabadora">
+          <div class="grabadora-cabeza">
+            <button type="button" class="mic idle" id="h2-mic" aria-label="Grabar. Toque el micrófono para empezar o pausar"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><span class="mic-ico"></span></button>
+            <div class="grabadora-tiempo" role="timer" aria-live="off">
+              <span id="h2-tiempo" class="tiempo">0:00</span>
+              <span class="con-icono" style="gap: 8px"><span class="recdot" id="h2-punto" aria-hidden="true" hidden></span><span id="h2-estado" style="font-weight: 700">Listo para grabar</span></span>
+            </div>
+            <div class="wave" id="h2-onda" aria-hidden="true"></div>
+          </div>
+          <p style="font-size: .85em">Puede hacer pausas. Tiene hasta 10 minutos. Mejor no diga teléfonos ni direcciones.</p>
+          <p id="h2-aviso" class="aviso-suave" role="status" hidden></p>
+        </section>
+        <div class="row" style="justify-content: center">
+          <button type="button" class="btn btn-p" id="h2-terminar" hidden><i data-icono="check" data-s="28"></i>Terminé</button>
+          <button type="button" class="btn btn-s" id="h2-grabar"></button>
+          <button type="button" class="btn btn-ghost" id="h2-reiniciar" hidden>Empezar de nuevo</button>
+        </div>
+        <div class="subir-curso" id="h2-subir-caja">
+          <p style="font-weight: 700">¿Ya la tiene grabada?</p>
+          <label class="btn btn-s" for="h2-archivo"><i data-icono="upload" data-s="28"></i><span>Subir un audio</span></label>
+          <input type="file" id="h2-archivo" accept="audio/*" class="sr-only">
+        </div>
+      </div>
+      <div id="h2-parte-espera" class="pantalla-col" style="align-items: center; text-align: center" hidden>
+        <span class="tarea-ico tarea-ahora spin" aria-hidden="true" style="width: 72px; height: 72px"></span>
+        <h1 tabindex="-1" style="font-size: 1.8em; line-height: 1.15">Estoy escuchando su historia…</h1>
+        <p role="status">Tómese un tecito mientras tanto. Demoro menos de un minuto.</p>
+      </div>
+      <div id="h2-parte-lista" class="pantalla-col" hidden>
+        <h1 tabindex="-1" style="font-size: 1.9em; line-height: 1.1">Así quedó su historia</h1>
+        <article class="card hist-previa">
+          <label for="h2-titulo" style="font-weight: 700">¿Cómo se llama? <span style="font-weight: 400">Puede cambiarlo.</span></label>
+          <input id="h2-titulo" class="field" type="text" maxlength="80" autocomplete="off">
+          <div id="h2-reproductor"></div>
+          <details class="hist-leer"><summary>Leer lo que entendí</summary><p id="h2-texto"></p></details>
+        </article>
+        <p id="h2-revision" class="hist-aviso" hidden></p>
+        <p id="h2-aviso2" class="hist-aviso" role="status" hidden></p>
+        <div class="row" style="justify-content: center">
+          <button type="button" class="btn btn-p" id="h2-publicar"><i data-icono="check" data-s="28"></i>Publicar mi historia</button>
+          <button type="button" class="btn btn-s" id="h2-otra"><i data-icono="repeat" data-s="26"></i>Grabarla de nuevo</button>
+        </div>
+      </div>
+      <div id="h2-parte-fin" class="pantalla-col" style="align-items: center; text-align: center" hidden>
+        <span class="circulo-ok" aria-hidden="true"><i data-icono="check" data-s="64"></i></span>
+        <h1 tabindex="-1" id="h2-fin-titulo" style="font-size: 2em; line-height: 1.1"></h1>
+        <p id="h2-fin-texto"></p>
+        <div class="row" style="justify-content: center">
+          <button type="button" class="btn btn-p" data-ir="historias"><i data-icono="audifonos" data-s="28"></i>Ir a Historias</button>
+          <button type="button" class="btn btn-s" data-ir="inicio"><i data-icono="home" data-s="28"></i>Volver al inicio</button>
+        </div>
+      </div>
+    </section>
+
   </main>
+
+  <!-- Sin conexión con el servidor (lo muestra app.js; se esconde solo cuando vuelve) -->
+  <p id="aviso-conexion" class="aviso-conexion" role="alert" hidden>No pude conectarme. Revise que haya internet: lo que hizo no se perdió.</p>
 
   <p id="anuncios" class="sr-only" role="status" aria-live="polite"></p>
 
@@ -838,6 +940,7 @@
 <script src="mock.js"></script>
 <script src="certificados.js"></script>
 <script src="efectos.js"></script>
+<script src="historias.js"></script>
 <script src="app.js"></script>
 <script src="replay.js"></script>
 </body>

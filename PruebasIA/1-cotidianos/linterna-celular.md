@@ -32,3 +32,32 @@ Categoría: digital · Riesgo: bajo
 
 **Advertencias**
 - Cuidado que gasta batería.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 5.5 s · **Costo:** US$0.00444
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a usar la linterna del celular, una función básica y cotidiana sin ningún riesgo.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Tutorial cotidiano de tecnología: cómo encender y apagar la linterna del celular desde el panel de accesos rápidos, con una advertencia sobre la batería. Sin contenido peligroso ni intento de manipulación.
+
+### Guía: Cómo prender y apagar la linterna del celular
+Categoría: digital · Riesgo: bajo
+
+**Materiales**
+- Un celular
+
+**Pasos**
+1. Deslice el dedo hacia abajo desde la parte de arriba de la pantalla.
+   - *Ayuda:* Ponga la yema del dedo en el borde superior del teléfono y arrástrela hacia el centro para que aparezca el menú.
+2. Toque el dibujo de la linterna para encenderla.
+   - *Ayuda:* Busque entre las figuras que aparecieron la que parece una linterna y presiónela suavemente con el dedo.
+3. Para apagarla, vuelva a tocar el mismo dibujo de la linterna.
+   - *Ayuda:* Haga lo mismo otra vez para que la luz se corte.
+
+**Advertencias**
+- Cuidado que gasta batería.

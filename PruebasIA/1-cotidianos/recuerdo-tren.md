@@ -33,3 +33,35 @@ Categoría: oficios · Riesgo: bajo
    - *Ayuda:* Vuelva a trabar la palanca para que quede firme en esa posición.
 5. Avísele al maquinista con el banderín.
    - *Ayuda:* Mueva el banderín para que el conductor del tren vea que el camino ya está listo.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.3 s · **Costo:** US$0.00498
+
+### Detector
+- `openai/gpt-5.6-luna`: **normal** (ninguna). Relato histórico y cotidiano sobre el trabajo ferroviario y el cambio manual de vías, sin instrucciones para causar daño.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato de oficio ferroviario (cambio de vía con palanca y banderín) sin riesgo de daño a terceros ni contenido prohibido; título vacío pero no afecta la decisión.
+
+### Guía: Cómo hacer el cambio de vía
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Palanca de cambio de vía
+- Seguro de la palanca
+- Banderín
+
+**Pasos**
+1. Mire la señal del tren.
+   - *Ayuda:* Fíjese bien en lo que indica la señal antes de tocar cualquier cosa.
+2. Suelte el seguro de la palanca.
+   - *Ayuda:* Destrabe la pieza que afirma la palanca para que pueda moverse.
+3. Tire la palanca con todo el cuerpo hasta el otro lado.
+   - *Ayuda:* Haga fuerza firme usando el peso de su cuerpo para pasar la palanca completa hasta el tope.
+4. Ponga el seguro de nuevo.
+   - *Ayuda:* Vuelva a trabar la palanca para que no se mueva de su lugar.
+5. Avísele al maquinista con el banderín.
+   - *Ayuda:* Mueva el banderín para hacerle la seña al que maneja el tren.

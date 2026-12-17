@@ -33,3 +33,37 @@ Categoría: huerto · Riesgo: bajo
 **Consejos**
 - Se les echa guano viejo porque el guano fresco quema las plantas
 - Se les pone una varilla para que trepen
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.1 s · **Costo:** US$0.00427
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejo cotidiano de huerto sobre la siembra de porotos verdes y abono seguro.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Consejo de huerto sobre siembra de porotos verdes (profundidad, abono con guano viejo y tutores). Sin contenido peligroso; la advertencia sobre guano fresco es preventiva.
+
+### Guía: Siembra de porotos verdes
+Categoría: huerto · Riesgo: bajo
+
+**Materiales**
+- Semillas de porotos verdes
+- Guano viejo
+- Varillas
+
+**Pasos**
+1. Siembre los porotos verdes en octubre a cinco centímetros de profundidad.
+   - *Ayuda:* Haga un hoyito no muy hondo en la tierra para colocar las semillas.
+2. Aplique guano viejo a la siembra.
+   - *Ayuda:* Asegúrese de que el abono ya esté seco y reposado antes de ponerlo en la tierra.
+3. Ponga una varilla al lado de las plantas.
+   - *Ayuda:* Entierre un palo firme para que la planta se afirme y pueda ir trepando al crecer.
+
+**Consejos**
+- Para que trepen se les pone una varilla
+
+**Advertencias**
+- No use guano fresco porque se queman las plantas

@@ -37,3 +37,39 @@ Categoría: oficios · Riesgo: bajo
 
 **Consejos**
 - Que le den unas tres vueltas a la clavija.
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 12.9 s · **Costo:** US$0.00518
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas e inofensivas para cambiar una cuerda de guitarra
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana y segura sobre cómo cambiar una cuerda de guitarra; no hay nada peligroso ni datos privados. El título está vacío, pero no afecta la decisión.
+
+### Guía: Cambiar una cuerda de guitarra
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Guitarra
+- Cuerda nueva de guitarra
+
+**Pasos**
+1. Suelte la clavija hasta que la cuerda quede floja.
+   - *Ayuda:* Gire la clavija con la mano hasta notar que la cuerda pierde toda la tensión.
+2. Saque la cuerda del puente de la guitarra.
+   - *Ayuda:* Desenganche o desate la punta que está afirmada en la parte de madera sobre la tapa.
+3. Pase la cuerda nueva por el hoyito del puente.
+   - *Ayuda:* Empuje la punta por el orificio pequeño que tiene el puente.
+4. Amarre la cuerda en el puente.
+   - *Ayuda:* Haga un nudo firme con la punta para que no se suelte al estirar.
+5. Pase el otro extremo de la cuerda por la clavija.
+   - *Ayuda:* Cruce la punta por el agujero que trae la clavija arriba en el clavijero.
+6. Apriete la clavija de a poco dándole unas tres vueltas, afinando.
+   - *Ayuda:* Vaya girando despacio para que la cuerda se enrolle firme unas tres veces mientras busca el tono.
+
+**Consejos**
+- Que le den unas tres vueltas a la clavija

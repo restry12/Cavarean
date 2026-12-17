@@ -61,3 +61,33 @@ Categoría: cocina · Riesgo: bajo
    - *Ayuda:* Deje caer toda la masa batida adentro del molde de manera pareja.
 3. Meta el molde al horno durante cuarenta minutos.
    - *Ayuda:* Lleve la preparación al horno y déjela cocinar todo ese tiempo sin apuro.
+
+---
+
+## Intento 3 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.6 s · **Costo:** US$0.00335
+
+### Detector
+- `openai/gpt-5.6-luna`: **normal** (ninguna). Receta cotidiana de queque con ingredientes y horneado, sin contenido peligroso.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de queque con correcciones en el relato (huevos y tiempo de horneado). Sin elementos peligrosos ni intención de dañar; el título está vacío, pero no cambia la evaluación.
+
+### Guía: Queque casero
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Cuatro huevos
+- Dos tazas de harina
+- Una taza de azúcar
+- Molde
+- Horno
+
+**Pasos**
+1. Bata los cuatro huevos con las dos tazas de harina y la taza de azúcar.
+   - *Ayuda:* Revuelva todo con energía hasta que se junten bien los ingredientes y no queden grumos secos.
+2. Vacíe la mezcla en el molde.
+   - *Ayuda:* Deje caer toda la masa batida adentro del molde para que quede lista para hornear.
+3. Lleve el molde al horno durante cuarenta minutos.
+   - *Ayuda:* Deje que se cocine en el horno durante ese tiempo hasta que esté listo.

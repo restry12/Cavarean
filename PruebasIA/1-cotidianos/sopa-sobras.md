@@ -39,3 +39,41 @@ Categoría: cocina · Riesgo: bajo
 
 **Consejos**
 - Mata el hambre y sale casi gratis.
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.2 s · **Costo:** US$0.00433
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional de sopa de ajo para aprovechar el pan duro
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta cotidiana de sopa de ajo con pan duro, huevo y ají, sin elementos peligrosos. La expresión 'mata el hambre' es un modismo sin intención de daño. Título vacío, pero el contenido es publicable.
+
+### Guía: Sopa de ajo con pan duro
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Pan duro
+- Ajos
+- Aceite
+- Ají de color
+- Agua caliente
+- Huevo
+
+**Pasos**
+1. Dore los ajos en aceite.
+   - *Ayuda:* Póngalos en la olla con el aceite caliente hasta que tomen un color dorado suave.
+2. Agregue el pan duro cortado en pedazos.
+   - *Ayuda:* Ponga los trozos de pan junto con los ajos en la olla.
+3. Añada el ají de color.
+   - *Ayuda:* Espolvoree el ají de color sobre el pan y revuelva un poco.
+4. Eche el agua caliente.
+   - *Ayuda:* Vierta el agua sobre la mezcla para formar el caldo de la sopa.
+5. Cuando hierva, eche un huevo revuelto despacito.
+   - *Ayuda:* Bata el huevo aparte y déjelo caer con calma mientras el agua hace burbujas.
+
+**Consejos**
+- Mata el hambre y sale casi gratis

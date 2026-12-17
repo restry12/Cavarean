@@ -43,3 +43,43 @@ Categoría: cocina · Riesgo: bajo
 
 **Consejos**
 - A la cebolla la amortigua con agua caliente para que no pique tanto
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.1 s · **Costo:** US$0.00490
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional y cotidiana de pebre chileno sin ningún riesgo
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta chilena cotidiana de pebre (tomate, cebolla, cilantro, ají verde, aceite, sal, vinagre). Sin elementos peligrosos ni intención de daño; el uso de agua caliente para suavizar la cebolla es una técnica culinaria común.
+
+### Guía: Pebre chileno
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Tomate
+- Cebolla
+- Cilantro
+- Ají verde
+- Agua caliente
+- Aceite
+- Sal
+- Vinagre
+
+**Pasos**
+1. Pique la cebolla bien chiquitita.
+   - *Ayuda:* Córtela en cuadritos bien finos.
+2. Amortigüe la cebolla picada con agua caliente.
+   - *Ayuda:* Póngale el agua caliente encima para quitarle lo fuerte.
+3. Pique bien chiquitito el tomate, el cilantro y el ají verde.
+   - *Ayuda:* Deje todo picado en pedacitos muy pequeños.
+4. Junte las verduras y agregue aceite, sal y un chorrito de vinagre.
+   - *Ayuda:* Aliñe todo junto a su gusto.
+5. Deje reposar el pebre una media hora antes de comer.
+   - *Ayuda:* Espere ese ratito para que los sabores se mezclen bien.
+
+**Consejos**
+- A la cebolla la amortigua con agua caliente para que no pique tanto

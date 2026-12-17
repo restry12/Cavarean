@@ -34,3 +34,36 @@ Categoría: oficios · Riesgo: bajo
    - *Ayuda:* Enhebre la lana por los puntos sueltos para cerrar la coronilla del gorro.
 6. Cosa los costados del gorro para cerrarlo.
    - *Ayuda:* Junte las dos orillas a lo largo y vaya uniendo con una puntada firme.
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 5.7 s · **Costo:** US$0.00460
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas para tejer un gorro a palillo, contenido seguro y tradicional.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Instrucciones de tejido de un gorro (puntos, elástico, disminuciones y cierre con lana). Contenido cotidiano y sin riesgo; el título está vacío pero no afecta la decisión.
+
+### Guía: Gorro tejido a palillo
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Lana
+- Palillos del número cinco
+
+**Pasos**
+1. Monte ochenta puntos en los palillos del número cinco.
+   - *Ayuda:* Vaya pasando la lana por el palillo hasta tener los ochenta puntos afirmados.
+2. Teja diez corridas de punto elástico, haciendo un punto derecho y un punto revés.
+   - *Ayuda:* Alterne un punto hacia el derecho y el siguiente hacia el revés hasta completar las diez vueltas.
+3. Siga tejiendo todo al derecho hasta que el tejido mida veinte centímetros de largo.
+   - *Ayuda:* Teja siempre con el punto para el mismo lado hasta alcanzar la medida.
+4. Vaya tejiendo los puntos de a dos juntos hasta que le queden pocos en el palillo.
+   - *Ayuda:* Tome dos puntos de una sola vez con el palillo para ir achicando la cantidad.
+5. Pase la lana por los puntos que le quedaron y apriete bien.
+   - *Ayuda:* Cruce la hebra por dentro de los últimos puntos y tire de ella para cerrar la punta del gorro.
+6. Cosa el gorro para unir los costados.
+   - *Ayuda:* Una las dos orillas a lo largo usando la lana para que quede cerrado.

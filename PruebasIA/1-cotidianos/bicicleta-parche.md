@@ -45,3 +45,47 @@ Categoría: oficios · Riesgo: bajo
    - *Ayuda:* Toque despacito hasta notar que ya no está tan húmedo.
 9. Pegue el parche apretando con fuerza.
    - *Ayuda:* Cargue el parche firme con los dedos sobre el pegamento para que quede bien pegado.
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.3 s · **Costo:** US$0.00488
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas para reparar un pinchazo de bicicleta
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana y segura de cómo parchar una cámara de bicicleta (detectar el hoyo con agua, lijar, pegar y apretar el parche). Sin elementos peligrosos ni intención de dañar.
+
+### Guía: Cómo parchar la rueda de la bicicleta
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Bicicleta
+- Cámara de la rueda
+- Balde con agua
+- Lija
+- Pegamento
+- Parche
+
+**Pasos**
+1. Saque la cámara de la rueda de la bicicleta.
+   - *Ayuda:* Retire con cuidado la manguera de goma que va por dentro del neumático.
+2. Infle un poco la cámara.
+   - *Ayuda:* Échele solo un poco de aire, lo suficiente para que tome forma redonda.
+3. Meta la cámara inflada en el balde con agua.
+   - *Ayuda:* Vaya sumergiendo la goma por partes para ver dónde salen burbujas de aire.
+4. Seque la zona donde salen las burbujitas.
+   - *Ayuda:* Pase un paño o la mano hasta que no quede nada de humedad donde estaba el hoyo.
+5. Lije la zona seca.
+   - *Ayuda:* Pase la lija suavemente alrededor del hoyo para dejar la goma áspera.
+6. Ponga el pegamento.
+   - *Ayuda:* Aplique una capa delgada sobre la parte que acaba de lijar.
+7. Espere a que el pegamento esté casi seco.
+   - *Ayuda:* Toque apenas con la punta del dedo; no tiene que quedar líquido ni pegotearse en la piel.
+8. Pegue el parche apretando fuerte.
+   - *Ayuda:* Presione el parche con los dedos o la palma firmemente sobre el hoyo para que quede bien agarrado.
+
+**Consejos**
+- Donde salen las burbujitas está el hoyo.

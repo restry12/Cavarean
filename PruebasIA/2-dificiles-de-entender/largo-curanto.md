@@ -227,3 +227,84 @@ Categoría: cocina · Riesgo: alto
 
 **Advertencias**
 - Destape con cuidado por el vapor
+
+---
+
+## Intento 4 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 35.1 s · **Costo:** US$0.01607
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional de curanto en hoyo chilote, preparación culinaria típica sin riesgos especiales.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta tradicional chilota de curanto en hoyo: cocción con piedras calientes, fuego, mariscos, carnes y milcao. Tarea cotidiana sin elementos peligrosos ni intención de daño.
+
+### Guía: Curanto en hoyo
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Piedras redondas
+- Leña
+- Papas
+- Un paño
+- Manteca con chicharrones
+- Harina
+- Choritos
+- Cholgas
+- Almejas
+- Hojas de nalca
+- Longaniza
+- Pollo
+- Chancho ahumado
+- Habas
+- Sacos mojados
+
+**Pasos**
+1. Haga un hoyo en la tierra de medio metro de hondo.
+   - *Ayuda:* Cave directo en el suelo hasta llegar a esa profundidad.
+2. Ponga piedras redondas en el fondo del hoyo.
+   - *Ayuda:* Acomódelas bien juntas para que cubran el piso de la tierra.
+3. Ponga leña encima de las piedras y haga fuego hasta que queden al rojo.
+   - *Ayuda:* Prenda la fogata y espere a que las piedras tomen ese color por el calor.
+4. Pele y ralle papas para preparar el milcao.
+   - *Ayuda:* Sáqueles la cáscara a las papas crudas y páselas por el rallador.
+5. Estruja la papa rallada adentro de un paño.
+   - *Ayuda:* Apriete con fuerza el paño para sacarle todo el jugo a la ralladura.
+6. Mezcle la papa estrujada con papa cocida y manteca con chicharrones para armar los milcaos.
+   - *Ayuda:* Junte todo con las manos hasta que quede una sola masa bien integrada.
+7. Mezcle papa cocida con harina para hacer los chapaleles.
+   - *Ayuda:* Muela la papa cocida y únala bien con la harina.
+8. Lave los choritos, las cholgas y las almejas.
+   - *Ayuda:* Páselos por agua limpia para sacarles la arena o restos de tierra.
+9. Saque los tizones de leña del hoyo cuando las piedras estén listas.
+   - *Ayuda:* Retire todos los palos encendidos y brasas grandes, dejando solo las piedras calientes.
+10. Eche los mariscos directo sobre las piedras calientes.
+   - *Ayuda:* Ponga los choritos, cholgas y almejas encima de las piedras del fondo.
+11. Cubra los mariscos con hojas de nalca.
+   - *Ayuda:* Tape bien toda la capa de mariscos con las hojas grandes.
+12. Ponga encima la longaniza, el pollo y el chancho ahumado.
+   - *Ayuda:* Acomode las carnes de manera pareja sobre las hojas.
+13. Ponga otra capa de hojas de nalca.
+   - *Ayuda:* Vuelva a tapar bien todo lo que acaba de colocar.
+14. Agregue las papas y las habas.
+   - *Ayuda:* Distribuya las papas y las habas sobre las hojas de nalca.
+15. Coloque más hojas de nalca encima.
+   - *Ayuda:* Vuelva a cubrir todo con otra camada de hojas.
+16. Ponga los milcaos y los chapaleles arriba.
+   - *Ayuda:* Ubique las masas preparadas encima de esta última capa de hojas.
+17. Tape todo con hojas de nalca, después sacos mojados y finalmente champas de pasto.
+   - *Ayuda:* Cubra bien en ese orden para sellar por completo el hoyo.
+18. Deje cocinar todo tapado durante una hora y media.
+   - *Ayuda:* No destape nada durante ese tiempo para que se cueza con el calor de las piedras.
+19. Destape el hoyo con cuidado por el vapor caliente.
+   - *Ayuda:* Retire las champas, los sacos y las hojas despacio, sin quemarse la cara ni las manos.
+20. Sirva la comida y acompañe con el jugo de los mariscos en una taza.
+   - *Ayuda:* Saque las porciones y use una taza para tomar el caldito que soltaron los mariscos.
+
+**Consejos**
+- Demora toda la mañana
+- Que no salga vapor
+
+**Advertencias**
+- Destape con cuidado por el vapor

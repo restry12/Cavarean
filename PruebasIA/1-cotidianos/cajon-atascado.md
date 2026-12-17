@@ -35,3 +35,37 @@ Categoría: hogar · Riesgo: bajo
 
 **Advertencias**
 - No hay que echarle aceite porque mancha la ropa.
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 6.3 s · **Costo:** US$0.00426
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejo cotidiano de carpintería y mantenimiento del hogar para que corran bien los cajones.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Tip cotidiano de carpintería doméstica: lijar un cajón y frotar una vela en las correderas para que deslice. Sin partes peligrosas ni intención de dañar. El título está vacío, pero el contenido es claro e inocuo.
+
+### Guía: Cómo arreglar un cajón que se pega
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- El cajón
+- Lija fina
+- Una vela
+
+**Pasos**
+1. Saque el cajón entero del mueble.
+   - *Ayuda:* Tírelo hacia afuera con cuidado hasta retirarlo por completo de su espacio.
+2. Pase una lija fina por los lados del cajón.
+   - *Ayuda:* Frote suavemente la madera en los costados para emparejar donde se traba.
+3. Pase la vela frotándola por las correderas.
+   - *Ayuda:* Cargue la vela directo sobre las partes por donde corre el cajón para dejar una capa de cera.
+
+**Consejos**
+- La cera hace que resbale.
+
+**Advertencias**
+- No hay que echarle aceite porque mancha la ropa.

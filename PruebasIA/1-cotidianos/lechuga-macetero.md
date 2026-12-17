@@ -36,3 +36,41 @@ Categoría: huerto · Riesgo: bajo
 
 **Consejos**
 - Que no les pegue el sol fuerte de la tarde porque se amargan
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ❌ falla
+
+**Fallas**
+- Perdió algo que dijo: hojas de afuera|de afuera
+
+**Tiempo:** 8.8 s · **Costo:** US$0.00469
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Consejos cotidianos para el cultivo y cuidado de lechugas en macetero.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Consejo de huerto en macetero (lechugas, trasplante, riego, cosecha de hojas externas). Contenido cotidiano y sin partes peligrosas; el título está vacío pero no afecta la evaluación.
+
+### Guía: Cómo cultivar lechugas en macetero
+Categoría: huerto · Riesgo: bajo
+
+**Materiales**
+- Lechugas
+- Macetero con una cuarta de hondura
+- Agua
+
+**Pasos**
+1. Consiga un macetero que tenga al menos una cuarta de hondura para poner sus lechugas.
+   - *Ayuda:* Una cuarta es el porte de su mano abierta, desde el dedo pulgar hasta el meñique.
+2. Haga el trasplante de las lechugas durante la tarde.
+   - *Ayuda:* Espere a que baje el calor del día para pasar las plantitas al macetero.
+3. Riegue las lechugas todos los días con un poquito de agua.
+   - *Ayuda:* Póngales solo un poco de agua para mantener la tierra húmeda, sin encharcar.
+4. Proteja las lechugas para que no les llegue el sol fuerte de la tarde.
+   - *Ayuda:* Déjelas en un lugar donde les dé sombra en las horas de más calor.
+5. Saque las hojas de más afuera para ir comiendo a medida que las necesite.
+   - *Ayuda:* Corte con cuidado solo las hojas de la orilla y deje el centro para que siga creciendo.
+
+**Consejos**
+- Si les pega el sol fuerte de la tarde, se amargan

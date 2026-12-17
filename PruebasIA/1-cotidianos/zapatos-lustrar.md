@@ -36,3 +36,38 @@ Categoría: hogar · Riesgo: bajo
    - *Ayuda:* Haga pasadas cortas y seguidas con la escobilla para empezar a sacar brillo.
 5. Frote el zapato con el paño de algodón y una gotita de agua para dar el brillo final.
    - *Ayuda:* Pase el paño húmedo con suavidad y rapidez hasta que el cuero quede brillante.
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.6 s · **Costo:** US$0.00444
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas y seguras para lustrar zapatos.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explicación cotidiana sobre cómo lustrar zapatos con escobilla, pasta y paño; sin contenido peligroso ni datos privados. Título vacío, pero no afecta la decisión.
+
+### Guía: Cómo lustrar zapatos
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Zapatos
+- Escobilla
+- Pasta de zapatos
+- Trapito
+- Paño de algodón
+- Agua
+
+**Pasos**
+1. Saque el barro de los zapatos con la escobilla.
+   - *Ayuda:* Pase la escobilla por todo el zapato para que no quede nada de tierra pegada.
+2. Ponga poquita pasta en el zapato usando un trapito, haciendo círculos.
+   - *Ayuda:* Unte apenas el trapo y muévalo en redondelas suaves por el cuero.
+3. Deje secar los zapatos unos cinco minutos.
+   - *Ayuda:* Espere ese ratito sin tocarlos para que la pasta se asiente bien.
+4. Escobille los zapatos de forma rápida.
+   - *Ayuda:* Pase la escobilla con fuerza y ligereza de un lado para otro.
+5. Termine pasando un paño de algodón con una gotita de agua para dar brillo.
+   - *Ayuda:* Humedezca apenas el paño y frótelo firme sobre el zapato hasta que reluzca.

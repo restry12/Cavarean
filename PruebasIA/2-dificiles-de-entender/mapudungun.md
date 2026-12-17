@@ -41,3 +41,43 @@ Categoría: cocina · Riesgo: bajo
 
 **Consejos**
 - No se revuelve la bombilla nunca
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.3 s · **Costo:** US$0.00461
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a preparar mate de forma tradicional y cotidiana.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato sobre cómo preparar el mate (yerba, agua tibia, bombilla, kofke). Costumbre cotidiana sin nada peligroso; 'lamngen' es palabra mapuche para hermana/hermano, sin carga de riesgo.
+
+### Guía: Cómo preparar mate con kofke
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Mate
+- Yerba mate
+- Bombilla
+- Agua tibia
+- Agua caliente
+- Kofke (pan)
+
+**Pasos**
+1. Ponga la yerba en el mate hasta la mitad.
+   - *Ayuda:* Llene el recipiente solo hasta la mitad de su capacidad con la yerba.
+2. Incline el mate hacia un lado.
+   - *Ayuda:* Ladee el mate para que la yerba quede recostada hacia una orilla.
+3. Moje un ladito de la yerba con agua tibia.
+   - *Ayuda:* Eche un poco de agua tibia en el espacio libre que quedó al inclinarlo.
+4. Meta la bombilla en el lado mojado.
+   - *Ayuda:* Coloque la bombilla justo en el sector donde humedeció la yerba.
+5. Agregue el agua caliente.
+   - *Ayuda:* Vierta el agua caliente despacio sobre el mate.
+6. Acompañe el mate con el kofke al lado.
+   - *Ayuda:* Sirva el pan al lado para disfrutarlo junto al mate.
+
+**Consejos**
+- No se revuelve la bombilla nunca.

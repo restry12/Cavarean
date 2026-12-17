@@ -36,3 +36,36 @@ Categoría: hogar · Riesgo: bajo
    - *Ayuda:* Saque la goma vieja gastada y ponga la nueva en su lugar.
 5. Arme todo de nuevo.
    - *Ayuda:* Vuelva a colocar el vástago y apriete la tuerca tal como estaba al principio.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 11.3 s · **Costo:** US$0.00528
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a cambiar la gomita o cuerito de una llave de agua con herramientas manuales comunes, tarea doméstica habitual sin riesgo.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Explica cómo cambiar la goma de una llave de agua doméstica (cerrar la llave de paso, soltar la tuerca con llave inglesa, sacar el vástago y reemplazar la gomita). Tiene errores de tipeo, pero no hay nada peligroso. El campo 'que_es' pide una explicación para armar una guía; lo ignoro porque es part
+
+### Guía: Cambiar la goma de la llave de agua
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Llave inglesa
+- Gomita de repuesto igual a la anterior
+- Llave de paso
+- Llave del agua con vástago y tuerca
+
+**Pasos**
+1. Cierre la llave de paso del agua.
+   - *Ayuda:* Gírela hasta el tope para cortar el agua y evitar que salte al desarmar.
+2. Suelte la tuerca de la llave con la llave inglesa.
+   - *Ayuda:* Afirme la herramienta en la tuerca y gírela con cuidado para aflojarla.
+3. Saque el vástago de la llave.
+   - *Ayuda:* Es la pieza larga que va por dentro, retírela tirando suavemente hacia afuera.
+4. Cambie la gomita vieja por una igual.
+   - *Ayuda:* Retire la que está gastada y ponga la nueva en el mismo lugar.
+5. Arme todo de nuevo en su lugar.
+   - *Ayuda:* Vuelva a meter las piezas tal como venían y apriete la tuerca.

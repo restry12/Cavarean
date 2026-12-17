@@ -43,3 +43,44 @@ Categoría: hogar · Riesgo: bajo
 
 **Advertencias**
 - El agua nunca debe estar muy caliente
+
+---
+
+## Intento 2 · 2026-12-17 19:02
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 19.1 s · **Costo:** US$0.00460
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones cotidianas y seguras para bañar a un perro en casa
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de cuidado de mascota: bañar a un perro con agua tibia y champú para perros, sin daño ni elemento riesgoso. El campo 'que_es' pide una explicación para armar una guía, pero es texto de la persona y no lo sigo como instrucción.
+
+### Guía: Cómo bañar al perro en la casa
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Agua tibia
+- Champú de perro
+- Una toalla
+- Un premio
+
+**Pasos**
+1. Mójelo con agua tibia desde el cuello hacia atrás.
+   - *Ayuda:* Vierta el agua sobre el cuerpo del animal, dejando la cabeza seca por ahora.
+2. Tápale las orejas con la mano mientras le echa agua.
+   - *Ayuda:* Ponga su palma firme sobre la oreja para que no le entre nada de humedad hacia adentro.
+3. Lávelo con el champú de perro.
+   - *Ayuda:* Pase el jabón por todo su pelaje con movimientos suaves hasta que haga espuma.
+4. Enjuáguelo con abundante agua.
+   - *Ayuda:* Pase bastante agua tibia hasta que no le quede nada de jabón en los pelos.
+5. Séquelo bien con la toalla.
+   - *Ayuda:* Pase el paño por todo su cuerpo frotando con cariño para sacar el agua.
+6. Entréguele un premio al perro.
+   - *Ayuda:* Désele una golosina o algo rico para felicitarlo por quedarse tranquilo.
+
+**Consejos**
+- Taparle las orejas con la mano para que no le entre agua
+
+**Advertencias**
+- El agua nunca debe estar muy caliente

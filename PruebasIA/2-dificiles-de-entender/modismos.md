@@ -43,3 +43,45 @@ Categoría: cocina · Riesgo: bajo
 
 **Advertencias**
 - No deje que hierva la vienesa porque se revienta.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 7.5 s · **Costo:** US$0.00459
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Receta tradicional y cotidiana de completos chilenos sin riesgos.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta cotidiana de completo chileno (calentar vienesa sin hervir, pan, tomate, palta, mayo, chucrut); sin elementos peligrosos ni intención de dañar. Título vacío, pero el contenido es publicable.
+
+### Guía: Cómo preparar un completo
+Categoría: cocina · Riesgo: bajo
+
+**Materiales**
+- Vienesa
+- Pan
+- Tomate
+- Palta
+- Mayonesa
+- Chucrut
+
+**Pasos**
+1. Caliente la vienesa cuidando que el agua no hierva.
+   - *Ayuda:* Mantenga el fuego suave para que el agua tome calor sin soltar burbujas grandes.
+2. Caliente el pan.
+   - *Ayuda:* Debe quedar tibio por dentro y por fuera.
+3. Ponga la vienesa caliente dentro del pan.
+   - *Ayuda:* Acomódela a lo largo del corte del pan.
+4. Póngale abundante tomate picado.
+   - *Ayuda:* Repártalo bien sobre la vienesa.
+5. Agregue la palta molida.
+   - *Ayuda:* Tape el tomate con una buena capa de palta bien suave.
+6. Póngale mayonesa de inmediato, antes de que se enfríe.
+   - *Ayuda:* Échela por encima mientras el pan y la vienesa sigan calientes.
+7. Si quiere, agréguele chucrut.
+   - *Ayuda:* Póngalo al gusto sobre los demás ingredientes.
+
+**Consejos**
+- La vienesa se calienta sin que hierva porque si no se revienta.

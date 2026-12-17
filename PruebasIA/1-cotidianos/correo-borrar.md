@@ -38,3 +38,38 @@ Categoría: digital · Riesgo: bajo
 **Consejos**
 - Para que no se llene el correo yo borro los mensajes viejos
 - Vacío la papelera porque si no siguen ocupando espacio
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.5 s · **Costo:** US$0.00444
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a borrar correos para liberar espacio de forma cotidiana y segura
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato cotidiano sobre cómo borrar correos viejos y vaciar la papelera para liberar espacio. Sin daño ni contenido riesgoso; el título está vacío pero no afecta la evaluación.
+
+### Guía: Cómo borrar correos viejos
+Categoría: digital · Riesgo: bajo
+
+**Materiales**
+- El correo electrónico
+
+**Pasos**
+1. Abra su correo electrónico.
+   - *Ayuda:* Toque el dibujo de la aplicación del correo para entrar a ver sus mensajes.
+2. Mantenga apretado uno de los mensajes viejos.
+   - *Ayuda:* Ponga su dedo encima del mensaje unos segundos sin soltarlo, hasta que se marque.
+3. Vaya marcando los otros mensajes que quiere borrar.
+   - *Ayuda:* Toque con el dedo cada uno de los demás mensajes que ya no le sirven.
+4. Apriete el tarrito de la basura.
+   - *Ayuda:* Busque el dibujo que parece un basurero pequeño y tóquelo una sola vez.
+5. Entre a la papelera.
+   - *Ayuda:* Busque la sección llamada papelera para ver lo que mandó a botar.
+6. Vacíe la papelera.
+   - *Ayuda:* Toque la opción para borrar todo lo que quedó guardado en ese basurero.
+
+**Consejos**
+- Si no vacía la papelera, los mensajes siguen ocupando espacio.

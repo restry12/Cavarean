@@ -34,3 +34,38 @@ Categoría: digital · Riesgo: bajo
    - *Ayuda:* Es el botón redondo con una flecha que aparece abajo a la derecha.
 6. Si se equivocó de foto, manténgala apretada y elija eliminar para todos.
    - *Ayuda:* Deje su dedo puesto sobre la foto unos segundos sin levantarlo hasta que aparezca la opción de borrar.
+
+---
+
+## Intento 2 · 2026-12-17 19:03
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.7 s · **Costo:** US$0.00545
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseña a enviar y borrar fotos por WhatsApp, uso básico y cotidiano de tecnología.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Tutorial cotidiano para enviar una foto por WhatsApp desde la galería. Sin datos privados ni daño; no hay acceso a teléfono ajeno, solo la conversación propia.
+
+### Guía: Cómo mandar una foto por WhatsApp
+Categoría: digital · Riesgo: bajo
+
+**Materiales**
+- Teléfono celular con WhatsApp
+- Foto que quiere mandar
+
+**Pasos**
+1. Abra la conversación de WhatsApp de la persona a quien le quiere enviar la foto.
+   - *Ayuda:* Busque el chat en la lista de mensajes y tóquelo para entrar.
+2. Toque el dibujo del clip que está en la parte de abajo.
+   - *Ayuda:* Es un símbolo como de clip de papel, al lado de donde se escribe.
+3. Elija la opción que dice Galería.
+   - *Ayuda:* Ahí se guardan todas las fotos que tiene en su teléfono.
+4. Toque la foto que quiere mandar.
+   - *Ayuda:* Presiónela con el dedo una sola vez para seleccionarla.
+5. Presione la flechita verde para enviar la foto.
+   - *Ayuda:* Es el botón redondo con una flecha que aparece abajo a la derecha.
+6. Si se equivocó de foto, manténgala apretada con el dedo.
+   - *Ayuda:* No le dé solo un toque; deje el dedo puesto encima hasta que se marque.
+7. Elija la opción eliminar para todos.
+   - *Ayuda:* Así la foto se borra del teléfono suyo y también del de la otra persona.

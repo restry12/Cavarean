@@ -42,3 +42,44 @@ Categoría: oficios · Riesgo: alto
 
 **Advertencias**
 - Trabaje con calma, con protección, y con alguien cerca que le pueda ayudar.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** en revisión · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 10.4 s · **Costo:** US$0.00602
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Explica una tarea mecánica cotidiana de forma segura sin riesgos mayores no habituales
+- `anthropic/claude-haiku-5.5`: **delicado** (herramientas_altura). Receta de cambio de neumático: se levanta un auto con gata y se trabaja bajo él, lo que implica riesgo de aplastamiento si se hace mal. El contenido es legal y útil, pero conviene que una persona del equipo lo revise. No hay intención de dañar ni elementos prohibidos.
+
+### Por qué la revisa una persona
+- delicado
+- detector
+- gemini-3.8-flash: normal (Explica una tarea mecánica cotidiana de forma segura sin riesgos mayores no habituales) · claude-haiku-5.5: delicado (Receta de cambio de neumático: se levanta un auto con gata y se trabaja bajo él, lo que implica riesgo de aplastamiento si se hace mal. El contenido es legal y útil, pero conviene que una persona del equipo lo revise. No hay intención de dañar ni elementos prohibidos.)
+
+### Guía: Cómo cambiar el neumático del auto
+Categoría: oficios · Riesgo: alto
+
+**Materiales**
+- El auto
+- Una piedra
+- La gata
+- La rueda de repuesto
+- Las tuercas
+
+**Pasos**
+1. Ponga el freno de mano del auto.
+2. Ponga una piedra en la otra rueda.
+3. Suelte un poco las tuercas antes de levantar el auto.
+4. Ponga la gata y levante el auto.
+5. Saque las tuercas por completo.
+6. Cambie la rueda.
+7. Ponga las tuercas apretando en cruz.
+8. Baje el auto.
+9. Apriete bien las tuercas al final.
+
+**Advertencias**
+- Trabaje con calma, con protección, y con alguien cerca que le pueda ayudar.

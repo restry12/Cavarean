@@ -39,3 +39,41 @@ Categoría: huerto · Riesgo: bajo
    - *Ayuda:* Póngalas abajo, tapando el fondo, antes de cualquier otra cosa.
 6. Agregue la tierra encima de las piedritas.
    - *Ayuda:* Vierta la tierra sobre la capa de piedras hasta dejar listo el espacio para su plantita.
+
+---
+
+## Intento 2 · 2026-12-17 19:05
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 8.0 s · **Costo:** US$0.00451
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Instrucciones sencillas y seguras para hacer maceteros reciclados con botellas plásticas.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Receta de huerto y manualidad: cortar botella plástica con tijera, perforar con clavo, pintar y colgar para usarla como macetero. Sin contenido peligroso ni intención de daño.
+
+### Guía: Macetero con botella de plástico
+Categoría: hogar · Riesgo: bajo
+
+**Materiales**
+- Botella de plástico
+- Tijera
+- Clavo
+- Pintura
+- Cordel
+- Piedritas
+- Tierra
+
+**Pasos**
+1. Corte la botella de plástico por la mitad con la tijera.
+   - *Ayuda:* Afirme bien la botella para que no se le resbale y corte derecho por el medio.
+2. Hágale hoyitos en la parte de abajo con un clavo.
+   - *Ayuda:* Estos agujeros sirven para que salga el agua cuando riegue la planta.
+3. Pinte la botella.
+   - *Ayuda:* Pase la pintura por fuera para que quede bonita a su gusto.
+4. Póngale un cordel para colgarla.
+   - *Ayuda:* Amárrelo firme para que resista el peso una vez colgada.
+5. Eche las piedritas adentro primero.
+   - *Ayuda:* Póngalas al fondo antes de agregar cualquier otra cosa.
+6. Ponga la tierra sobre las piedritas.
+   - *Ayuda:* Llene el espacio que queda con la tierra para que la planta pueda afirmarse.

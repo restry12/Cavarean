@@ -1,17 +1,18 @@
-// SABERES · Cursos por WhatsApp (webhook de Zavu → POST /webhooks/zavu)
-// 1) La persona manda el nombre del curso (texto) → queda pendiente para su teléfono.
-// 2) Manda un audio o video → se descarga, transcribe, ordena y publica (o queda en revisión).
-// 3) Se le responde con el link.
-// Diferencias con backend-referencia/whatsapp: firma obligatoria en producción, sin revisión
-// periódica, pendientes y mensajes vistos en la base, y nunca se publica un texto de relleno.
-import { createHmac, timingSafeEqual } from "node:crypto";
+// SABERES · Guías e historias por WhatsApp (webhook de Zavu → POST /webhooks/zavu)
+// La persona manda un audio o video y nada más. Se transcribe, el agente clasificador decide si enseña algo
+// (guía) o cuenta algo (historia), y sigue el mismo camino que en la página: detector, armador, revisor…
+// Se le responde con el link. Si el agente se equivocó, escribe CAMBIAR y pasa a la otra sección.
+// Lo que escribió antes del audio, si sirve, queda como título.
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import express from "express";
+import { MENSAJE_RIESGO_PERSONA, clasificar } from "../../supabase/functions/api/agentes.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
-import { borrarMedia } from "./media.js";
-import { FueraDePolitica, guiaSegura } from "./seguridad.js";
-import { primerNombre, textoCorto } from "./util.js";
+import { borrarMedia, guardarMedia } from "./media.js";
+import { MAX_TEXTO, guardarHistoria, historiaSegura } from "./rutas/historias.js";
+import { guiaSegura } from "./seguridad.js";
+import { ErrorAmable, dentroDelLimite, norm, primerNombre, textoCorto } from "./util.js";
 
 const ZAVU = "https://api.zavu.dev/v1";
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -76,7 +77,7 @@ async function bajarArchivo(messageId) {
   return descargar(url);
 }
 
-const urlCurso = (id) => `${(env("URL_PUBLICA") || "http://localhost:3000").replace(/\/+$/, "")}/?guia=${encodeURIComponent(id)}`;
+const link = (tipo, id) => `${(env("URL_PUBLICA") || "http://localhost:3000").replace(/\/+$/, "")}/?${tipo}=${encodeURIComponent(id)}`;
 
 // Atender cada messageId una sola vez (aunque Zavu reintente)
 async function primeraVez(messageId) {
@@ -85,70 +86,142 @@ async function primeraVez(messageId) {
   return r.rowCount === 1;
 }
 
+const borrarArchivo = (url) => borrarMedia(url).catch((e) => console.warn("[media] no se borró:", e.message));
+const sumarEnsenado = (c, cuentaId, n) => cuentaId && c.query("update public.usuarios set ensenados = greatest(0, ensenados + $2) where id = $1", [cuentaId, n]);
+
+// Por WhatsApp no hay botón «Publicar»: se publica al tiro, o queda en revisión si la tiene que aprobar una persona.
+// p: { texto, titulo, media, segundos, tel, autor, cuenta } · antes(cliente): lo que va en la misma transacción
+async function crearGuiaWsp(p, antes) {
+  const g = await guiaSegura({
+    texto: p.texto, titulo: p.titulo, usuarioId: p.cuenta?.id, telefonoOrigen: p.tel, telefono: p.tel, conVideo: p.media?.tipo === "video",
+    autor: p.autor, comuna: p.cuenta?.comuna || "", presupuestoMs: 90000, // nadie espera frente a la pantalla
+  });
+  const guia = await transaccion(async (c) => {
+    await antes?.(c);
+    const nueva = await guardarGuia({
+      ...g, autor_id: p.cuenta?.id, edad: p.cuenta?.edad, origen: "whatsapp", media: p.media, transcripcion: p.texto, telefono: p.tel,
+    }, { estado: g.estado, cliente: c });
+    await sumarEnsenado(c, p.cuenta?.id, 1);
+    return nueva;
+  });
+  const n = guia.pasos?.length || 0, pasos = `${n} ${n === 1 ? "paso" : "pasos"}`;
+  const cambiar = " Si no estaba enseñando sino contando una historia, escríbame CAMBIAR.";
+  if (g.estado !== "en revisión") return `✅ ¡Listo! Su guía "${guia.titulo}" quedó con ${pasos} en SABERES. Véala aquí: ${link("guia", guia.id)} 💛${cambiar}`;
+  // Alguien que puede estar en peligro: solo la ayuda, sin hablarle de guías
+  if (g.revision.aviso === MENSAJE_RIESGO_PERSONA) return g.revision.aviso;
+  // Sin link: nadie la ve hasta que el equipo la apruebe
+  return g.dudas.length
+    ? `Recibí su guía "${guia.titulo}", pero tengo una duda 🤔 ${g.dudas[0]} Si quiere, mándemela otra vez explicándolo. Mientras tanto, una persona del equipo la va a revisar. 💛${cambiar}`
+    : `✅ Recibí su guía "${guia.titulo}", con ${pasos}. ${g.revision.aviso} 💛${cambiar}`;
+}
+
+async function crearHistoriaWsp(p, antes) {
+  const h = await historiaSegura({
+    texto: p.texto, titulo: p.titulo, telefono: p.tel, presupuestoMs: 30000,
+    usuario: { id: p.cuenta?.id, nombre: p.autor, comuna: p.cuenta?.comuna || "" },
+  });
+  const estado = h.revision ? "en revisión" : "publicada";
+  const fila = await transaccion(async (c) => {
+    await antes?.(c);
+    return guardarHistoria({
+      ...h, autor_id: p.cuenta?.id, autor: p.autor || "Alguien", edad: p.cuenta?.edad, comuna: p.cuenta?.comuna,
+      media_url: p.media.url, segundos: p.segundos, origen: "whatsapp", telefono: p.tel,
+    }, { estado, cliente: c });
+  });
+  if (h.revision?.aviso === MENSAJE_RIESGO_PERSONA) return h.revision.aviso;
+  const cambiar = " Si quería enseñar a hacer algo, escríbame CAMBIAR.";
+  return estado === "publicada"
+    ? `✅ ¡Gracias por contarla! Su historia "${fila.titulo}" ya se puede escuchar en SABERES: ${link("historia", fila.id)} 💛${cambiar}`
+    : `✅ Recibí su historia "${fila.titulo}". ${h.revision.aviso} 💛${cambiar}`;
+}
+
+// Si el teléfono es de una cuenta de SABERES, lo que mande queda a su nombre
+const cuentaDe = (tel) => una("select id, nombre, edad, comuna from public.usuarios where telefono = $1 order by creado_en limit 1", [tel]);
+
+// CAMBIAR: lo último que mandó (en 24 h) pasa de guía a historia o al revés, sin volver a transcribir
+async function cambiarUltimo(tel) {
+  const u = await una(
+    `select * from (
+       select 'guia' as tipo, id, transcripcion as texto, autor, media, 0 as segundos, creado_en from public.guias
+         where origen = 'whatsapp' and telefono = $1 and aprendieron = 0
+       union all
+       select 'historia', id, texto, autor, jsonb_build_object('tipo', 'audio', 'url', media_url), segundos, creado_en from public.historias
+         where origen = 'whatsapp' and telefono = $1
+     ) x where creado_en > now() - interval '24 hours' order by creado_en desc limit 1`, [tel]);
+  if (!u?.texto) return "No encontré nada suyo para cambiar. Mándeme un audio enseñando algo o contando una historia. 💛";
+  if (u.tipo === "guia" && u.media?.tipo !== "audio") return "Para dejarlo como historia, cuéntemela otra vez en un audio, por favor. 🙏";
+  const cuenta = await cuentaDe(tel);
+  const p = { texto: u.texto, titulo: "", media: u.media, segundos: u.segundos, tel, autor: u.autor, cuenta };
+  // La anterior se borra junto con guardar la nueva: si algo falla, queda como estaba
+  const quitar = async (c) => {
+    const { rowCount } = await c.query(`delete from public.${u.tipo === "guia" ? "guias" : "historias"} where id = $1`, [u.id]);
+    if (!rowCount) throw new Error("ya se había cambiado");
+    if (u.tipo === "guia") await sumarEnsenado(c, cuenta?.id, -1);
+  };
+  return u.tipo === "guia" ? crearHistoriaWsp(p, quitar) : crearGuiaWsp(p, quitar);
+}
+
 async function procesar(evento) {
   const d = evento.data || {};
   const tel = String(d.from || "");
   if (!tel || !(await primeraVez(d.messageId))) return;
   const decir = (t) => responder(tel, t);
   const nombre = primerNombre(d.profileName);
+  const saludo = `¡Hola${nombre ? ", " + nombre : ""}! 👋 Mándeme un audio enseñando algo que sepa hacer, o contando una historia. Hable tranquilo, yo me encargo del resto. 💛`;
+  // Cada audio y cada cambio gasta IA
+  const puede = () => dentroDelLimite(`zavu:${tel}`, { max: 10, minutos: 60 });
+  const descanso = "Ya me mandó muchos en esta hora. Descanse un ratito y seguimos después. 💛";
 
   try {
     if (d.messageType === "text") {
-      const titulo = textoCorto(d.text, 80);
-      if (!titulo) return;
-      await q(
-        `insert into public.zavu_pendientes (telefono, titulo, autor) values ($1, $2, $3)
-         on conflict (telefono) do update set titulo = excluded.titulo, autor = excluded.autor, actualizado_en = now()`,
-        [tel, titulo, textoCorto(d.profileName, 80)]);
-      return decir(`¡Qué bueno${nombre ? ", " + nombre : ""}! 🙌 Ahora mándeme un audio o video contando cómo se hace "${titulo}". Hable tranquilo, como si se lo explicara a un nieto.`);
-    }
-
-    if (d.messageType === "audio" || d.messageType === "video") {
-      const tipo = d.messageType;
-      await decir(`📹 ¡${tipo === "video" ? "Video" : "Audio"} recibido! Lo estoy ordenando… ⏳`);
-      const p = await una("select titulo, autor from public.zavu_pendientes where telefono = $1", [tel]);
-      // El texto que viene con el mismo video (la descripción) también sirve de nombre del curso
-      const titulo = textoCorto(d.text, 80) || p?.titulo || "";
-      // Si el teléfono es de una cuenta de SABERES, el curso queda a su nombre
-      const cuenta = await una("select id, nombre, edad, comuna from public.usuarios where telefono = $1 order by creado_en limit 1", [tel]);
-
-      const { datos, mime } = await bajarArchivo(d.messageId);
-      const { texto, media, iaCaida } = await procesarArchivo({ datos, tipo, mime: d.content?.mimeType || mime, presupuestoMs: 120000 });
-      if (!texto && iaCaida) return decir(`${SIN_IA_GRABACION.replace("o cuénteme escribiendo", "mándemelo otra vez")} 🙏`);
-      if (!texto) return decir(`${NO_ENTENDI} 🙏 Mándeme el ${tipo} otra vez, hablando cerquita del celular.`);
-
-      const g = await guiaSegura({
-        texto, titulo, usuarioId: cuenta?.id, telefonoOrigen: tel, conVideo: tipo === "video", autor: cuenta?.nombre || p?.autor || d.profileName || "", telefono: tel, comuna: cuenta?.comuna || "",
-        presupuestoMs: 90000, // por WhatsApp nadie espera frente a la pantalla
-      }).catch((e) => {
-        if (e instanceof FueraDePolitica && media?.url) borrarMedia(media.url).catch((x) => console.warn("[media] no se borró:", x.message));
-        throw e;
-      });
-      // Por WhatsApp no hay botón "Publicar": se publica al tiro, o queda en revisión si la tiene que aprobar una persona
-      const estado = g.estado;
-      const guia = await transaccion(async (c) => {
-        const nueva = await guardarGuia({
-          ...g, autor_id: cuenta?.id, edad: cuenta?.edad, origen: "whatsapp", media, transcripcion: texto, telefono: tel,
-        }, { estado, cliente: c });
-        if (cuenta) await c.query("update public.usuarios set ensenados = ensenados + 1 where id = $1", [cuenta.id]);
-        await c.query("delete from public.zavu_pendientes where telefono = $1", [tel]);
-        return nueva;
-      });
-      const n = guia.pasos?.length || 0;
-      if (estado === "en revisión") {
-        // Sin link: nadie la ve hasta que el equipo la apruebe
-        return decir(g.dudas.length
-          ? `Recibí su curso "${guia.titulo}", pero tengo una duda 🤔 ${g.dudas[0]} Si quiere, mándeme el ${tipo} otra vez explicándolo. Mientras tanto, una persona del equipo lo va a revisar. 💛`
-          : `✅ Recibí su curso "${guia.titulo}", con ${n} ${n === 1 ? "paso" : "pasos"}. ${g.revision.aviso} 💛`);
+      const escrito = textoCorto(d.text, 80);
+      if (norm(escrito) === "cambiar") return decir(await puede() ? await cambiarUltimo(tel) : descanso);
+      if (escrito) {
+        await q(
+          `insert into public.zavu_pendientes (telefono, titulo, autor) values ($1, $2, $3)
+           on conflict (telefono) do update set titulo = excluded.titulo, autor = excluded.autor, actualizado_en = now()`,
+          [tel, escrito, textoCorto(d.profileName, 80)]);
       }
-      return decir(`✅ ¡Listo! Se creó el curso "${guia.titulo}" con ${n} ${n === 1 ? "paso" : "pasos"} en SABERES. Véalo aquí: ${urlCurso(guia.id)} 💛`);
+      return decir(saludo);
     }
+    if (d.messageType !== "audio" && d.messageType !== "video") return decir(saludo);
 
-    return decir("¡Hola! 👋 Para crear su curso en SABERES: 1️⃣ mándeme el nombre del curso (por ejemplo: Pan amasado) y 2️⃣ después un audio o video contando cómo se hace. Yo me encargo del resto. 💛");
+    const tipo = d.messageType;
+    if (!(await puede())) return decir(descanso);
+    await decir("🎧 ¡Recibido! Lo estoy escuchando… ⏳");
+    const pendiente = await una("select titulo, autor from public.zavu_pendientes where telefono = $1", [tel]);
+    const cuenta = await cuentaDe(tel);
+
+    const { datos, mime } = await bajarArchivo(d.messageId);
+    const { texto, media, segundos, voz, iaCaida } = await procesarArchivo({
+      datos, tipo, mime: d.content?.mimeType || mime, presupuestoMs: 120000, buenSonido: true, maxTexto: MAX_TEXTO,
+    });
+    if (!texto && iaCaida) return decir(`${SIN_IA_GRABACION.replace("o cuénteme escribiendo", "mándemelo otra vez")} 🙏`);
+    if (!texto) return decir(`${NO_ENTENDI} 🙏 Mándeme el ${tipo} otra vez, hablando cerquita del celular.`);
+
+    // Lo que viene escrito con el mismo video vale más que lo que escribió antes
+    const que = await clasificar({ texto, escrito: textoCorto(d.text, 80) || pendiente?.titulo || "" });
+    const p = { texto, titulo: que.titulo, media, segundos, tel, autor: cuenta?.nombre || pendiente?.autor || textoCorto(d.profileName, 80), cuenta };
+    const olvidarEscrito = (c) => c.query("delete from public.zavu_pendientes where telefono = $1", [tel]);
+    const archivos = [media?.url];
+    try {
+      if (que.tipo === "guia") return decir(await crearGuiaWsp(p, olvidarEscrito));
+      // De una historia en video se publica solo la voz
+      if (!media || media.tipo === "video") {
+        p.media = { tipo: "audio", url: await guardarMedia(voz, `c-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}.mp3`, "audio/mpeg") };
+        archivos.push(p.media.url);
+      }
+      const respuesta = await crearHistoriaWsp(p, olvidarEscrito);
+      if (media?.tipo === "video") borrarArchivo(media.url);
+      return decir(respuesta);
+    } catch (e) {
+      archivos.filter(Boolean).forEach(borrarArchivo); // lo prohibido, o lo que no se guardó, no queda en internet
+      throw e;
+    }
   } catch (e) {
-    if (e instanceof FueraDePolitica) return decir(e.message);
-    console.error("[zavu] error armando el curso:", e);
-    return decir("Tuve un problema armando su curso. ¿Lo intentamos de nuevo? 🙏");
+    if (e instanceof ErrorAmable) return decir(e.message);
+    console.error("[zavu] error con el mensaje:", e);
+    return decir("Tuve un problema con su mensaje. ¿Lo intentamos de nuevo? 🙏");
   }
 }
 

@@ -40,3 +40,38 @@ Categoría: oficios · Riesgo: bajo
 
 **Consejos**
 - Para el dibujo se levantan los hilos del color que uno quiere
+
+---
+
+## Intento 2 · 2026-12-17 19:04
+
+**Resultado:** publicada · **Evaluación automática:** ✅ bien
+
+**Tiempo:** 9.5 s · **Costo:** US$0.00467
+
+### Detector
+- `google/gemini-3.8-flash`: **normal** (ninguna). Enseñanza tradicional del telar mapuche (witral), sin riesgos detectados.
+- `anthropic/claude-haiku-5.5`: **normal** (ninguna). Relato de tejido tradicional mapuche (witral, telar): técnica de urdimbre y trama sin ningún elemento peligroso ni dañino. Título vacío no es problema; el contenido es cotidiano y cultural.
+
+### Guía: Tejido en witral
+Categoría: oficios · Riesgo: bajo
+
+**Materiales**
+- Palos del telar
+- Lana
+- Tononwe
+- Ñirewe
+
+**Pasos**
+1. Afirme los palos del telar contra la pared.
+   - *Ayuda:* Ponga la estructura bien apoyada para que no se le mueva mientras trabaja.
+2. Urda la lana dando vueltas en forma de ocho.
+   - *Ayuda:* Cruce la hebra formando un ocho entre los palos para armar la base del tejido.
+3. Separe los hilos con el tononwe.
+   - *Ayuda:* Esta herramienta sirve para abrir el espacio entre las hebras de adelante y las de atrás.
+4. Pase la trama entre los hilos.
+   - *Ayuda:* Cruce la hebra de lana de lado a lado por la abertura que dejó.
+5. Apriete la lana con el ñirewe.
+   - *Ayuda:* Golpee suavemente hacia abajo con esta madera para que el tejido quede firme y parejo.
+6. Levante los hilos del color que quiere para hacer el dibujo.
+   - *Ayuda:* Escoja y alce con los dedos las hebras del tono que necesita para que se vea la figura.
