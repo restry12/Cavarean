@@ -10,7 +10,8 @@
     "probar-transcripcion": "node scripts/probar-transcripcion.js",
     "probar-agentes": "node scripts/probar-agentes.js",
     "probar-casos": "node scripts/probar-casos.js",
-    "probar-certificado": "node scripts/probar-certificado.js"
+    "probar-certificado": "node scripts/probar-certificado.js",
+    "probar-flujo": "node scripts/probar-flujo.mjs"
   },
   "repository": {
     "type": "git",

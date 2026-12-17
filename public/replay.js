@@ -17,14 +17,14 @@ const SIN_MOVIMIENTO = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const enCelular = () => innerWidth <= 700 || innerHeight <= 560 || (innerWidth <= 1100 && innerHeight > innerWidth);
 
 const PASOS_RECORRIDO = [
-  { id: 'bienvenida', segundos: 6, titulo: 'Esto es SABERES', texto: 'Las personas mayores enseñan lo que saben, solo hablando.',
+  { id: 'bienvenida', segundos: 6, sinSesion: true, titulo: 'Esto es SABERES', texto: 'Las personas mayores enseñan lo que saben, solo hablando.',
     escena: async (c) => {
       await c.foco('.lp-h1');
       await c.espera(2400);
       await c.foco('#bienvenida .lp-botones');
       await c.tocar('#bienvenida [data-accion="registro"]');
     } },
-  { id: 'registro', segundos: 9, titulo: 'Rosa se registra hablando', texto: 'SABERES le hace preguntas en voz alta y ella responde. No tiene que escribir nada.',
+  { id: 'registro', segundos: 9, sinSesion: true, titulo: 'Rosa se registra hablando', texto: 'SABERES le hace preguntas en voz alta y ella responde. No tiene que escribir nada.',
     escena: async (c) => {
       for (const respuesta of ['Rosa Muñoz', 'Puente Alto']) await c.responder(respuesta);
     } },
@@ -373,7 +373,8 @@ function botonesPaso() {
 
 // Abre la pantalla del paso. «Ordenando» se muestra sin su flujo: si no, saltaría sola a la guía.
 async function abrirPaso(p) {
-  if (p.comoTomas && usuario) usuario = null;   // Tomás no tiene la sesión de Rosa
+  // Tomás no tiene la sesión de Rosa, y Rosa aún no la tiene antes de registrarse
+  if ((p.comoTomas || p.sinSesion) && usuario) cerrarSesion();
   if (p.antes) p.antes();
   if (p.soloPantalla) {
     if (!usuario) { usuario = window.MOCK.usuarioDemo(); pintarBarraUsuario(); }
@@ -447,19 +448,20 @@ function finRecorrido() {
   $('#rec-botones').innerHTML = '';
   $('#rec-botones').append(
     el('<button type="button" class="btn btn-s btn-sm" id="rec-otra">Ver de nuevo</button>'),
-    el('<button type="button" class="btn btn-p btn-sm" id="rec-probar">Probar SABERES</button>')
+    el('<button type="button" class="btn btn-p btn-sm" id="rec-probar">Quiero empezar</button>')
   );
   $('#rec-otra').addEventListener('click', () => { recorrido.pausado = false; mostrarPaso(0); });
-  $('#rec-probar').addEventListener('click', salirRecorrido);
+  $('#rec-probar').addEventListener('click', () => salirRecorrido({ empezar: true }));
   $('#rec-probar').focus();
 }
 
 // Salir deja la página limpia, como si recién se abriera (sin la cuenta de demo)
-function salirRecorrido() {
+// empezar: abre «Antes de empezar» en la portada limpia (el botón final del recorrido)
+function salirRecorrido({ empezar = false } = {}) {
   recorrido.activo = false;
   clearTimeout(recorrido.reloj);
   quitarFoco();
-  location.href = location.pathname;
+  location.href = location.pathname + (empezar ? '?empezar=1' : '');
 }
 
 function empezarRecorrido() {
