@@ -1394,18 +1394,6 @@ function prepararMenusBarra() {
 /* =========================================================
    Piezas reutilizables
    ========================================================= */
-const CONFETI = [];
-(function () {
-  const cols = ['#C4552D', '#E3A72F', '#5B7B3A', '#F2C6A8', '#8E3717'];
-  for (let i = 0; i < 40; i++) CONFETI.push({ l: ((i * 37) % 100) + '%', d: ((i * 0.137) % 1.8).toFixed(2) + 's', c: cols[i % 5], w: (8 + (i * 7) % 8) + 'px' });
-})();
-
-function lanzarConfeti(seccion) {
-  const caja = seccion.querySelector('.confetti');
-  if (!caja) return;
-  caja.innerHTML = CONFETI.map(c => `<i style="left:${c.l};width:${c.w};background:${c.c};animation-delay:${c.d}"></i>`).join('');
-}
-
 function descargarCertificado(certificado) {
   if (!certificado || !window.SABERES_CERTIFICADOS) return;
   window.SABERES_CERTIFICADOS.descargarCertificado(certificado);
@@ -1413,7 +1401,7 @@ function descargarCertificado(certificado) {
 
 function tarjetaCertificado(certificado) {
   const fecha = window.SABERES_CERTIFICADOS?.fechaLarga(certificado.emitidoEn) || '';
-  const tarjeta = el(`<article class="card certificado-tarjeta">
+  const tarjeta = el(`<article class="certificado-tarjeta">
       <div class="certificado-mini" aria-hidden="true">
         <span class="certificado-mini-franja"></span>
         <div class="certificado-mini-contenido">
@@ -1427,11 +1415,11 @@ function tarjetaCertificado(certificado) {
         <span class="certificado-mini-sello">S</span>
       </div>
       <div class="certificado-cuerpo">
-        <p class="pill" style="align-self: flex-start; background: #E6EEDC; color: #2F451A">Curso completado</p>
-        <h2 style="font-size: 1.3em; line-height: 1.15">${esc(certificado.cursoTitulo)}</h2>
-        <p>Enseñado por <strong>${esc(certificado.autor)}</strong>${fecha ? ` · ${esc(fecha)}` : ''}</p>
-        <p style="font-size: .75em; color: #6B5A4C">Código ${esc(certificado.codigo)}</p>
-        <button type="button" class="btn btn-p btn-md">${icono('download', 25)}Descargar PDF</button>
+        <p class="borrador listo">Curso completado</p>
+        <h2 class="certificado-titulo">${esc(certificado.cursoTitulo)}</h2>
+        <p class="chico">Enseñado por <strong>${esc(certificado.autor)}</strong>${fecha ? ` · ${esc(fecha)}` : ''}</p>
+        <p class="chico mono">Código ${esc(certificado.codigo)}</p>
+        <button type="button" class="btn btn-p btn-m">${icono('download', 24)}Descargar PDF</button>
       </div>
     </article>`);
   tarjeta.querySelector('button').addEventListener('click', () => descargarCertificado(certificado));
@@ -2925,13 +2913,13 @@ async function flujoCertificados(g) {
     : 'Cada guía que termine le da un certificado con su nombre.';
 
   if (!certificados.length) {
-    const vacio = el(`<div class="card cert-vacio">
-        <span class="cert-vacio-ico" aria-hidden="true">${icono('award', 64)}</span>
-        <h2>Todavía no tiene certificados</h2>
+    const vacio = el(`<div class="panel cert-vacio">
+        <span class="cert-vacio-ico" aria-hidden="true">${icono('award', 56)}</span>
+        <h2 class="t2">Todavía no tiene certificados</h2>
         <ol class="cert-vacio-pasos">
-          <li><span>1</span>Elija algo que quiera aprender.</li>
-          <li><span>2</span>Siga los pasos hasta el final.</li>
-          <li><span>3</span>Su certificado aparece aquí, listo para guardar o imprimir.</li>
+          <li><span class="paso-num">1</span>Elija algo que quiera aprender.</li>
+          <li><span class="paso-num">2</span>Siga los pasos hasta el final.</li>
+          <li><span class="paso-num">3</span>Su certificado aparece aquí, listo para guardar o imprimir.</li>
         </ol>
         <button type="button" class="btn btn-p">${icono('book', 28)}<span>Elegir algo para aprender</span></button>
       </div>`);
@@ -2953,7 +2941,8 @@ function pintarFiltrosJovenes() {
     const ocultas = new Set(JSON.parse(leerLocal('saberes-ocultas') || '[]'));
     const vivas = guiasJovenes.filter(x => !ocultas.has(x.id));
     const n = k === 'todas' ? vivas.length : vivas.filter(x => x.categoria === k).length;
-    const li = el(`<li><button type="button" class="catbtn ${filtroCategoria === k ? 'on' : ''}" aria-pressed="${filtroCategoria === k}"><span>${k === 'todas' ? 'Todas' : CATEGORIAS[k].nombre}</span><span style="font-size: 15px">${n}</span></button></li>`);
+    if (!n && k !== 'todas') return;
+    const li = el(`<li><button type="button" aria-pressed="${filtroCategoria === k}">${k === 'todas' ? 'Todas' : CATEGORIAS[k].nombre} <small>${n}</small></button></li>`);
     li.querySelector('button').addEventListener('click', () => { filtroCategoria = k; pintarFiltrosJovenes(); pintarListaJovenes(); });
     caja.append(li);
   });
@@ -3009,7 +2998,7 @@ function pintarListaJovenes() {
     caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }), true), quitar);
     lista.append(caja);
   });
-  if (!visibles.length) lista.append(el('<p class="card" style="padding: 28px; grid-column: 1 / -1">No hay guías con esa búsqueda todavía. Pruebe con otra palabra o categoría.</p>'));
+  if (!visibles.length) lista.append(el('<p class="vacio">No hay guías con esa búsqueda todavía. Pruebe con otra palabra o categoría.</p>'));
   // Antes no había cómo recuperar una guía quitada por error
   const quitadas = guiasJovenes.filter(x => ocultas.has(x.id)).length;
   if (quitadas) {
@@ -3060,8 +3049,8 @@ async function flujoGuiaJoven(g, { guia }) {
   pintarJovenUsuario();
   const c = cat(guia);
   const pn = nombreAutor(guia.autor);
-  $('#j2-pills').innerHTML = `<span class="pill" style="background: #F6EBDA; font-size: 15px">${esc(c.nombre)}</span>`
-    + (guia.categoria !== 'historias' ? `<span class="pill" style="background: #E6EEDC; color: #2F451A; font-size: 15px">${esc(guia.nivel || 'Principiante')}${guia.duracion ? ' · ' + esc(guia.duracion) : ''}</span>` : '');
+  $('#j2-pills').innerHTML = `<span>${esc(c.nombre)}</span>`
+    + (guia.categoria !== 'historias' ? `<span>${esc(guia.nivel || 'Principiante')}${guia.duracion ? ' · ' + esc(guia.duracion) : ''}</span>` : '');
   $('#j2-titulo').textContent = guia.titulo;
   const nAprendieron = Number(guia.aprendieron) || 0;
   $('#j2-cuenta').textContent = `${nAprendieron} ${nAprendieron === 1 ? 'persona aprendió' : 'personas aprendieron'} con esta guía`;
@@ -3069,33 +3058,33 @@ async function flujoGuiaJoven(g, { guia }) {
   const cuerpo = $('#j2-cuerpo');
   // Su propia guía: la autora la ve como quienes aprenden, pero no se agradece ni se certifica a sí misma
   const propia = esMia(guia);
-  const gracias = propia ? `<div class="card" style="padding: 24px 28px; background: #EEF3E6; border-color: #B9CBA0" id="j2-resulto">
-      <p style="font-size: 20px; font-weight: 700; color: #2F451A">Esta es su guía. Así la ven quienes aprenden con usted.</p>
-    </div>` : `<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; background: #FFFDF8" id="j2-resulto">
-      <p style="font-size: 22px; font-weight: 700">${guia.leccion ? '¿Le sirvió?' : '¿Le resultó?'}</p>
-      <button type="button" class="btn btn-p" id="j2-gracias" style="font-size: 21px" ${guia.leccion ? '' : 'disabled'}>${icono(guia.leccion ? 'heart' : 'check', 26)}<span>${guia.leccion ? `Dar las gracias ${esc(aQuien(pn))}` : `Complete los ${(guia.pasos || []).length} pasos para recibir su certificado`}</span></button>
+  const gracias = propia ? `<div class="j2-resulto propia" id="j2-resulto">
+      <p>Esta es su guía. Así la ven quienes aprenden con usted.</p>
+    </div>` : `<div class="j2-resulto" id="j2-resulto">
+      <p>${guia.leccion ? '¿Le sirvió?' : '¿Le resultó?'}</p>
+      <button type="button" class="btn btn-p" id="j2-gracias" ${guia.leccion ? '' : 'disabled'}>${icono(guia.leccion ? 'heart' : 'check', 26)}<span>${guia.leccion ? `Dar las gracias ${esc(aQuien(pn))}` : `Complete los ${(guia.pasos || []).length} pasos para recibir su certificado`}</span></button>
     </div>`;
   if (guia.leccion) {
     const l = guia.leccion;
-    cuerpo.innerHTML = `<div class="g2" style="gap: 16px">
-        <section class="bloque" style="background: #F8E0CC"><h2 style="color: #8E3717">1 · Situación</h2><p>${esc(l.situacion)}</p></section>
-        <section class="bloque" style="background: #E6EEDC"><h2 style="color: #2F451A">2 · Qué hizo</h2><p>${esc(l.hice)}</p></section>
-        <section class="bloque" style="background: #FBEACB"><h2 style="color: #6B4A0E">3 · Qué aprendió</h2><p>${esc(l.aprendi)}</p></section>
-        <section class="bloque dark" style="background: #2B1D14; color: #FFF8EE"><h2 style="color: #E3A72F">4 · Su consejo</h2><p style="font-weight: 700">${esc(l.consejo)}</p></section>
+    cuerpo.innerHTML = `<div class="bloques">
+        <section class="bloque tono-cocina"><h2 class="ceja">1 · Situación</h2><p>${esc(l.situacion)}</p></section>
+        <section class="bloque tono-huerto"><h2 class="ceja">2 · Qué hizo</h2><p>${esc(l.hice)}</p></section>
+        <section class="bloque tono-vida"><h2 class="ceja">3 · Qué aprendió</h2><p>${esc(l.aprendi)}</p></section>
+        <section class="bloque bloque-oscuro"><h2 class="ceja">4 · Su consejo</h2><p>${esc(l.consejo)}</p></section>
       </div>${gracias}`;
   } else {
     const pasos = guia.pasos || [];
     const hechos = new Set();
-    cuerpo.innerHTML = `<div>
-        <div style="display: flex; justify-content: space-between; font-weight: 700"><span>Su avance</span><span id="j2-avance-texto"></span></div>
-        <div class="barra-suave" style="height: 12px; margin-top: 8px"><div id="j2-barra" class="barra-verde" style="background: #3F5A24"></div></div>
+    cuerpo.innerHTML = `<div class="j2-avance">
+        <p><span>Su avance</span><span id="j2-avance-texto"></span></p>
+        <div class="barra-suave"><div id="j2-barra" class="barra-verde"></div></div>
       </div>
-      ${(guia.materiales || []).length ? `<div class="card" style="padding: 20px 24px"><p style="font-weight: 700">Va a necesitar</p><p class="row" style="gap: 8px; margin-top: 10px">${guia.materiales.map(m => `<span class="pill" style="background: #F6EBDA; font-weight: 400; font-size: 15px">${esc(m)}</span>`).join('')}</p></div>` : ''}
-      <ol style="display: flex; flex-direction: column; gap: 12px" id="j2-pasos"></ol>
+      ${(guia.materiales || []).length ? `<div class="j2-mats"><p class="ceja">Va a necesitar</p><p class="chips">${guia.materiales.map(m => `<span>${esc(m)}</span>`).join('')}</p></div>` : ''}
+      <ol class="j2-pasos" id="j2-pasos"></ol>
       ${gracias}`;
     const ol = $('#j2-pasos');
     pasos.forEach((p, i) => {
-      const li = el(`<li><button type="button" class="steprow" aria-pressed="false"><span class="check">${icono('check', 24, 3)}</span><span><span style="display: block; font-weight: 700; color: #8E3717; font-size: 15px">Paso ${i + 1}</span><span style="display: block; margin-top: 2px">${esc(p)}</span></span></button></li>`);
+      const li = el(`<li><button type="button" class="steprow" aria-pressed="false"><span class="check">${icono('check', 22, 3)}</span><span><small>Paso ${i + 1}</small>${esc(p)}</span></button></li>`);
       const b = li.querySelector('button');
       b.addEventListener('click', () => {
         hechos.has(i) ? hechos.delete(i) : hechos.add(i);
@@ -3123,16 +3112,12 @@ async function flujoGuiaJoven(g, { guia }) {
   $('#j2-gracias')?.addEventListener('click', () => abrir('gracias-joven', { guia }));
 
   // Ficha de la autora o autor, con la guía leída en voz alta
-  $('#j2-autor').innerHTML = `${avatar(guia, 104)}
-    <div><p style="font-size: 22px; font-weight: 700">${esc(guia.autor)}${guia.edad ? ', ' + guia.edad : ''}</p>${guia.comuna ? `<p class="con-icono" style="gap: 6px">${icono('pin', 18)}${esc(guia.comuna)}</p>` : ''}</div>
-    ${guia.bio ? `<p>${esc(guia.bio)}</p>` : ''}
-    <div style="background: #FFF8EE; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
-      <p style="font-weight: 700">Escucha la guía en voz alta</p>
-      <div style="display: flex; align-items: center; gap: 12px">
-        <button type="button" id="j2-play" aria-label="Escuchar la guía" style="width: 52px; height: 52px; border-radius: 50%; background: #A9461F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; flex: none">${icono('play', 24)}</button>
-        <div style="flex-grow: 1; height: 10px; background: #F3E5D0; border-radius: 6px; overflow: hidden"><div class="audiofill" id="j2-audio"></div></div>
-      </div>
-      <p style="font-size: 15px">Con la voz de SABERES.</p>
+  $('#j2-autor').innerHTML = `<div class="j2-quien">${avatar(guia, 64)}
+      <div><p class="j2-nombre">${esc(guia.autor)}${guia.edad ? ', ' + guia.edad : ''}</p>${guia.comuna ? `<p class="chico">${esc(guia.comuna)}</p>` : ''}</div></div>
+    ${guia.bio ? `<p class="chico">${esc(guia.bio)}</p>` : ''}
+    <div class="j2-escuchar">
+      <button type="button" id="j2-play" class="flecha-circ" aria-label="Escuchar la guía">${icono('play', 24)}</button>
+      <div><p>Escuchar la guía en voz alta</p><div class="barra-suave"><div class="audiofill" id="j2-audio"></div></div></div>
     </div>`;
   const play = $('#j2-play');
   play.addEventListener('click', async () => {
@@ -3163,12 +3148,12 @@ function pintarPreguntas(guia) {
   const ejemplo = EJEMPLO_PREGUNTA[guia.categoria] || 'no entendí uno de los pasos';
   $('#j2-autor').insertAdjacentHTML('beforeend', `
     <form id="j2-preguntas" class="preguntas" novalidate>
-      <h2 class="con-icono" style="font-size: 20px; gap: 8px">${icono('chat', 24)}Preguntas</h2>
-      <p style="font-size: 16px">¿Tiene una duda sobre «${esc(guia.titulo)}»? Escríbala o dígala con el micrófono.</p>
+      <h2 class="ceja">Preguntas</h2>
+      <p class="chico">¿Tiene una duda sobre esta guía? Escríbala o dígala con el micrófono.</p>
       <textarea id="j2-pregunta" rows="3" aria-label="Escriba su pregunta" placeholder="Por ejemplo: ${esc(ejemplo)}"></textarea>
       <div class="preguntas-botones">
-        <button type="button" class="btn btn-w btn-md" id="j2-hablar" data-hablar>${icono('mic', 24)}<span>Hablar</span></button>
-        <button type="submit" class="btn btn-p btn-md">${icono('send', 24)}<span>Preguntar</span></button>
+        <button type="button" class="btn btn-s btn-sm" id="j2-hablar" data-hablar>${icono('mic', 22)}<span>Hablar</span></button>
+        <button type="submit" class="btn btn-p btn-sm">${icono('send', 22)}<span>Preguntar</span></button>
       </div>
       <div id="j2-respuesta" class="preguntas-respuesta" aria-live="polite" hidden></div>
     </form>`);
@@ -3219,13 +3204,11 @@ function pintarPreguntas(guia) {
    ========================================================= */
 async function flujoGraciasJoven(g, { guia }) {
   pintarJovenUsuario();
-  const sec = $('#gracias-joven');
   const pn = nombreAutor(guia.autor);
   $('#j3-pendiente').hidden = false;
   $('#j3-enviado').hidden = true;
   $('#j3-certificado').innerHTML = '';
-  sec.querySelector('.confetti').innerHTML = '';
-  $('#j3-retrato').innerHTML = avatar(guia, 128);
+  $('#j3-retrato').innerHTML = avatar(guia, 88);
   $('#j3-titulo').textContent = guia.leccion ? `¿Le sirvió la historia ${deQuien(pn)}?` : `¿Le resultó «${guia.titulo}»?`;
   $('#j3-sub').textContent = `Cuéntele ${aQuien(pn)}. Le llegará su mensaje por WhatsApp.`;
   const campoNombre = $('#nombre-joven');
@@ -3242,7 +3225,7 @@ async function flujoGraciasJoven(g, { guia }) {
   const caja = $('#j3-rapidos');
   caja.innerHTML = '';
   rapidos.forEach(t => {
-    const b = el(`<button type="button" class="chip" style="font-size: 16px">${esc(t)}</button>`);
+    const b = el(`<button type="button" class="chip">${esc(t)}</button>`);
     b.addEventListener('click', () => {
       msg.value = t;
       caja.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
@@ -3272,13 +3255,12 @@ async function flujoGraciasJoven(g, { guia }) {
   pintarJovenUsuario();
   $('#j3-pendiente').hidden = true;
   $('#j3-enviado').hidden = false;
-  lanzarConfeti(sec);
   $('#j3-ok').textContent = guia.leccion
     ? `¡Gracias enviadas! ${mayus(pn)} recibirá su mensaje por WhatsApp`
     : `¡Certificado emitido! ${mayus(pn)} recibirá su agradecimiento por WhatsApp`;
-  $('#j3-wa').innerHTML = `<p class="con-icono" style="gap: 8px; font-size: 14px; font-weight: 700"><span class="wa-ico" style="width: 22px; height: 22px; border-radius: 6px">${icono('chat', 14)}</span>WhatsApp · SABERES</p>
-    <p style="font-weight: 700; margin-top: 8px">${esc(aprendiz)} aprendió su ${esc(guia.titulo.toLowerCase())} gracias a usted.</p>
-    <p style="margin-top: 4px">«${esc(mensaje)}»</p>`;
+  $('#j3-wa').innerHTML = `<p class="ceja">WhatsApp · SABERES</p>
+    <p><b>${esc(aprendiz)} aprendió su ${esc(guia.titulo.toLowerCase())} gracias a usted.</b></p>
+    <p>«${esc(mensaje)}»</p>`;
   if (r.certificado) pintarCertificadoEntregado($('#j3-certificado'), r.certificado);
   $('#j3-ok').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -3294,7 +3276,7 @@ function pintarExperiencia() {
   const filtros = $('#j4-filtros');
   filtros.innerHTML = '';
   EXPERIENCIAS.forEach(x => {
-    const b = el(`<button type="button" class="j4-filtro ${filtroExperiencia === x ? 'on' : ''}" aria-pressed="${filtroExperiencia === x}">${esc(x)}</button>`);
+    const b = el(`<button type="button" aria-pressed="${filtroExperiencia === x}">${esc(x)}</button>`);
     b.addEventListener('click', () => { filtroExperiencia = x; pintarExperiencia(); });
     filtros.append(b);
   });
@@ -3319,7 +3301,7 @@ function pintarExperiencia() {
     card.querySelector('button').addEventListener('click', () => hablar(`${l.titulo}. ${l.autor} cuenta: ${l.resumen} Su consejo: ${l.consejo}`, { forzar: true }).catch(() => {}));
     lista.append(card);
   });
-  if (!lecciones.length) lista.append(el('<p class="card" style="padding: 28px; grid-column: 1 / -1">Todavía no hay historias con esa experiencia.</p>'));
+  if (!lecciones.length) lista.append(el('<p class="vacio">Todavía no hay historias con esa experiencia.</p>'));
 }
 
 let leccionesPublicadas = [];

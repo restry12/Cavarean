@@ -730,6 +730,175 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
   .bt-ilus { width: 220px; padding: 12px; }
 }
 
+/* ---------- Explorar guías y Por experiencia: buscador, filtros y vitrina de tarjetas ---------- */
+.explorar { gap: 20px; }
+.explorar-cabeza { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.explorar-cabeza > div:first-child { display: flex; flex-direction: column; gap: 12px; }
+.explorar-buscar { display: flex; flex-direction: column; gap: 10px; width: 560px; max-width: 100%; }
+.buscador { display: flex; align-items: center; gap: 8px; min-height: 72px; padding: 8px 8px 8px 24px; border-radius: 999px; background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(43, 29, 20, .1), var(--sombra-suave); }
+.buscador > .ico { width: 26px; height: 26px; color: var(--tinta-3); flex: none; }
+.sb .buscador input { flex: 1; min-width: 0; min-height: 48px; border: 0; background: transparent; font-size: .8em; }
+.buscador input::placeholder { color: #75614F; opacity: 1; }
+.buscador input:focus-visible { outline: none; }
+.buscador:focus-within { box-shadow: inset 0 0 0 3px var(--tinta), var(--sombra-suave); }
+.sb .buscador .btn { min-height: 56px; padding: 0 24px; font-size: 18px; }
+.j-sugerencias { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 16px; color: var(--tinta-2); }
+.sb .j-sug { min-height: 40px; padding: 0 14px; border-radius: 999px; background: rgba(255, 255, 255, .7); font-weight: 600; box-shadow: inset 0 0 0 1px rgba(43, 29, 20, .08); }
+.sb .j-sug:hover { background: #FFFFFF; }
+.vitrina { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 36px; background: rgba(255, 253, 250, .7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 40px 72px -64px rgba(43, 29, 20, .5); }
+.vitrina-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: 999px; background: var(--crema-2); align-self: flex-start; }
+.sb .filtros button { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 999px; font-size: 17px; font-weight: 600; }
+.sb .filtros button:hover { background: rgba(255, 255, 255, .7); }
+.sb .filtros button[aria-pressed="true"] { background: #FFFFFF; box-shadow: 0 1px 2px rgba(43, 29, 20, .1), 0 8px 18px -12px rgba(43, 29, 20, .5); }
+.filtros small { font-family: var(--mono); font-size: 13px; color: var(--tinta-3); }
+.cuenta { padding-left: 8px; font-size: 17px; font-weight: 600; color: var(--tinta-2); }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.tarjetas .gcard { min-height: 220px; }
+.tarjetas .gcard-t { font-size: .95em; }
+.tarjeta-ocultable { display: flex; flex-direction: column; gap: 2px; }
+.tarjeta-ocultable > .gcard { flex: 1; }
+.sb .btn-ocultar { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 15px; color: var(--tinta-3); }
+.sb .btn-ocultar:hover { background: #FFFFFF; color: var(--terracota-osc); }
+.aviso-deshacer, .restaurar-ocultas, .vacio { grid-column: 1 / -1; }
+.aviso-deshacer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 12px 12px 24px; border-radius: 999px; background: #FFF1D6; font-weight: 700; }
+.restaurar-ocultas { display: flex; justify-content: center; }
+.vacio { padding: 28px; border-radius: 28px; background: var(--crema-2); }
+/* Historias (Por experiencia) */
+.tarjetas-historias { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.leccion-card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 28px; background: var(--papel); box-shadow: var(--sombra-suave); }
+.leccion-arriba { display: flex; align-items: center; gap: 8px; }
+.leccion-etiqueta, .leccion-nueva { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; font-family: var(--mono); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; background: var(--crema-2); }
+.leccion-nueva { margin-left: auto; background: var(--tinta); color: #FFF8EE; }
+.leccion-titulo { font-size: 1.15em; font-weight: 400; letter-spacing: -.015em; line-height: 1.2; text-wrap: balance; }
+.leccion-resumen { font-size: .75em; color: var(--tinta-2); }
+.leccion-consejo { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 18px; background: #E7EFE0; color: #2E4419; font-size: .72em; }
+.leccion-consejo-t { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.leccion-pie { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 12px; box-shadow: inset 0 1px 0 rgba(43, 29, 20, .08); }
+.leccion-pie .retrato, .leccion-pie .iniciales { width: 44px; height: 44px; }
+.leccion-autor { flex: 1; min-width: 0; line-height: 1.25; font-size: 16px; }
+.leccion-autor p:first-child { font-weight: 700; }
+.sb .leccion-play { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px 0 12px; border-radius: 999px; background: var(--tinta); color: #FFF8EE; font-size: 15px; font-weight: 700; }
+
+/* ---------- Guía (vista Aprender): marcar pasos, la autora y preguntas ---------- */
+.j2-cabeza { display: flex; flex-direction: column; gap: 10px; }
+.j2-cuenta { display: flex; align-items: center; gap: 8px; font-size: .8em; font-weight: 700; color: var(--terracota-osc); }
+.j2-cuerpo-caja { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+.j2-cuerpo { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.j2-avance p { display: flex; justify-content: space-between; font-size: .8em; font-weight: 700; }
+.barra-suave { height: 10px; margin-top: 8px; border-radius: 999px; background: var(--crema-3); overflow: hidden; }
+.barra-verde, .audiofill { width: 0; height: 100%; border-radius: 999px; background: var(--salvia); transition: width 400ms; }
+.audiofill { background: var(--terracota); transition-timing-function: linear; }
+.j2-mats { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; border-radius: 24px; background: var(--crema-2); }
+.j2-pasos { display: flex; flex-direction: column; gap: 8px; }
+.sb .steprow { display: flex; align-items: flex-start; gap: 16px; width: 100%; padding: 14px 18px; border-radius: 24px; background: var(--papel); text-align: left; font-size: .85em; box-shadow: inset 0 0 0 1px rgba(43, 29, 20, .08); }
+.sb .steprow:hover { box-shadow: inset 0 0 0 2px var(--tinta); }
+.sb .steprow.on { background: #E7EFE0; }
+.steprow small { display: block; font-family: var(--mono); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--terracota-osc); }
+.check { width: 36px; height: 36px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: transparent; box-shadow: inset 0 0 0 2px #CFC3B6; background: #FFFFFF; }
+.check.on { background: var(--salvia); color: #FFFFFF; box-shadow: none; }
+.j2-resulto { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px 24px; border-radius: 28px; background: var(--papel); box-shadow: var(--sombra-suave); font-weight: 700; }
+.j2-resulto.propia { background: #E7EFE0; color: #2E4419; }
+.sb .j2-resulto .btn { white-space: normal; line-height: 1.2; text-align: left; }
+.bloques { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.bloque { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px; border-radius: 28px; font-size: .85em; }
+.bloque-oscuro { background: var(--tinta); color: #FFF8EE; font-weight: 700; }
+.j2-autor { display: flex; flex-direction: column; gap: 14px; padding: 24px; position: sticky; top: calc(var(--barra) + 8px); }
+.j2-quien { display: flex; align-items: center; gap: 14px; }
+.j2-nombre { font-weight: 700; }
+.j2-escuchar { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 24px; background: #FFFFFF; font-size: .75em; font-weight: 700; }
+.j2-escuchar > div { flex: 1; }
+.sb .j2-escuchar .flecha-circ { width: 52px; height: 52px; background: var(--terracota); }
+.preguntas { display: flex; flex-direction: column; gap: 10px; }
+.preguntas textarea { width: 100%; min-height: 84px; padding: 12px 16px; border: 0; border-radius: 20px; background: #FFFFFF; font: inherit; font-size: 18px; line-height: 1.4; resize: vertical; box-shadow: inset 0 0 0 1px rgba(43, 29, 20, .12); }
+.preguntas textarea:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
+.preguntas-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+.preguntas-respuesta { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 20px; background: #FFFFFF; font-size: 18px; }
+.preguntas-dijo { font-size: 15px; font-weight: 700; color: var(--terracota-osc); }
+
+/* ---------- Dar las gracias ---------- */
+.gracias { align-items: center; justify-content: center; }
+.j3-card { width: min(760px, 100%); display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 36px 40px; text-align: center; border-radius: var(--radio-xl); box-shadow: var(--sombra-suave); }
+.j3-card .retrato, .j3-card .iniciales { width: 88px; height: 88px; }
+.j3-rapidos { justify-content: center; }
+.sb .chip { min-height: 48px; padding: 0 18px; border-radius: 999px; background: var(--crema-2); font-size: 16px; font-weight: 600; }
+.sb .chip:hover { box-shadow: inset 0 0 0 2px var(--tinta); }
+.sb .chip.on { background: var(--tinta); color: #FFF8EE; }
+.j3-campos { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; text-align: left; }
+.j3-campo { display: flex; flex-direction: column; gap: 6px; }
+.j3-campo label { font-size: .75em; font-weight: 700; }
+.sb .campo { width: 100%; min-height: 60px; padding: 12px 20px; border: 0; border-radius: 24px; background: #FFFFFF; font: inherit; font-size: 18px; resize: none; box-shadow: inset 0 0 0 1px rgba(43, 29, 20, .14); }
+.sb .campo:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
+.sb .campo[readonly] { background: var(--crema-2); }
+.sb .j3-enviar { width: 100%; white-space: normal; line-height: 1.2; }
+.j3-entregado { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; text-align: left; }
+.wa-preview { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: 24px; background: #E7F3E4; font-size: .8em; }
+.j3-entregado .certificado { width: 300px; }
+.j3-entregado .cert-nombre { font-size: 24px; }
+.j3-entregado .cert-curso { font-size: 17px; }
+
+/* ---------- Mis certificados ---------- */
+.certificados-cabecera { display: flex; flex-direction: column; gap: 10px; }
+.lista-certificados { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.certificado-tarjeta { overflow: hidden; display: flex; flex-direction: column; border-radius: 28px; background: var(--papel); box-shadow: var(--sombra-suave); }
+.certificado-cuerpo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px 24px 24px; }
+.certificado-titulo { font-size: 1.1em; font-weight: 400; line-height: 1.15; }
+.mono { font-family: var(--mono); }
+.cert-vacio { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 32px; padding: 32px 40px; }
+.cert-vacio-ico { grid-row: span 3; width: 120px; height: 120px; border-radius: 50%; background: #FBEACB; color: #6B4A0E; display: flex; align-items: center; justify-content: center; }
+.cert-vacio-pasos { display: flex; flex-direction: column; gap: 10px; font-size: .85em; }
+.cert-vacio-pasos li { display: flex; align-items: center; gap: 14px; }
+.cert-vacio .btn { justify-self: start; }
+
+@media (max-width: 1100px) {
+  .explorar-cabeza { flex-direction: column; align-items: stretch; }
+  .explorar-buscar { width: 100%; }
+  .j2-cuerpo-caja { grid-template-columns: minmax(0, 1fr); }
+  .j2-autor { position: static; }
+}
+@media (max-width: 760px) {
+  .explorar { gap: 12px; }
+  .explorar-cabeza .t1 { font-size: 1.45em; }
+  .explorar-cabeza .lead { font-size: .85em; }
+  .buscador { min-height: 64px; padding: 6px 6px 6px 16px; }
+  .sb .buscador input { font-size: 17px; }
+  .sb .buscador .btn { min-height: 52px; padding: 0 16px; font-size: 17px; }
+  .j-sugerencias { display: none; }
+  .vitrina { padding: 8px; gap: 10px; border-radius: 28px; }
+  .vitrina-cabeza { flex-direction: column; align-items: stretch; gap: 8px; }
+  .filtros { border-radius: 26px; }
+  .sb .filtros button { padding: 0 12px; font-size: 16px; }
+  .filtros small { display: none; }
+  .cuenta { font-size: 15px; }
+  .tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tarjetas .gcard { min-height: 160px; padding: 14px; gap: 6px; border-radius: 20px; }
+  .tarjetas .gcard .etq { min-height: 24px; font-size: 11px; padding: 0 8px; }
+  .tarjetas .gcard-t { font-size: 17px; }
+  .tarjetas .gcard-autor { font-size: 14px; }
+  .tarjetas .gcard .flecha-circ { display: none; }
+  .tarjetas-historias { grid-template-columns: minmax(0, 1fr); }
+  .bloques { grid-template-columns: minmax(0, 1fr); }
+  .j2-cabeza .t1 { font-size: 1.5em; }
+  .j3-card { padding: 20px; gap: 12px; border-radius: 26px; }
+  .j3-campos, .j3-entregado { grid-template-columns: minmax(0, 1fr); }
+  .j3-entregado .certificado { width: 260px; justify-self: center; }
+  .gracias { justify-content: flex-start; }
+  /* En el celular la barra de Aprender tiene dos filas (68px más) */
+  body[data-barra="joven"] .caja { min-height: calc(100svh - var(--barra) - 68px - var(--alto-lectura, 0px)); }
+  .j3-card .retrato, .j3-card .iniciales { width: 64px; height: 64px; }
+  .j3-card .t2 { font-size: 1.3em; }
+  .j3-rapidos { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; width: calc(100% + 40px); margin: 0 -20px; padding: 0 20px; }
+  .sb .j3-rapidos .chip { flex: none; min-height: 44px; padding: 0 14px; font-size: 15px; }
+  .j3-campo .chico { font-size: 14px; }
+  .lista-certificados { grid-template-columns: minmax(0, 1fr); }
+  .cert-vacio { grid-template-columns: minmax(0, 1fr); padding: 20px; justify-items: start; }
+  .cert-vacio-ico { grid-row: auto; width: 72px; height: 72px; }
+  .cert-vacio-ico .ico { width: 36px; height: 36px; }
+  /* Las categorías en una sola fila que se desliza: la lista de guías queda a la vista */
+  .filtros { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-self: stretch; }
+  .sb .filtros button { flex: none; }
+}
+
 /* ---------- Formularios cortos junto a los botones ---------- */.escribir { display: flex; flex-direction: column; gap: 12px; width: 100%; }
 .escribir-chico { font-size: .85em; margin-top: 4px; }
 .escribir-chico .field { min-height: 60px; font-size: 1em; padding: 10px 18px; border-width: 2px; }
@@ -762,8 +931,6 @@ div.dice { display: flex; gap: 20px; align-items: flex-start; }
 .two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: start; }
 .side { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
 .side-g { grid-template-columns: minmax(0, 1fr) 400px; }
-.side-j2 { grid-template-columns: minmax(0, 1fr) 360px; }
-.jside { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 36px; align-items: start; }
 .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .g5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
@@ -781,20 +948,9 @@ div.dice { display: flex; gap: 20px; align-items: flex-start; }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .8em; line-height: 1.2; }
 .pill-oro { display: inline-flex; align-items: center; gap: 12px; background: #E3A72F; color: #2B1D14; padding: 12px 24px 12px 16px; border-radius: 999px; font-weight: 700; }
 .field { display: block; width: 100%; font: inherit; font-size: 1em; color: #2B1D14; background: #FFFFFF; border: 3px solid #2B1D14; border-radius: 16px; padding: 16px 22px; min-height: 72px; }
-.field-sm { font-size: 18px; min-height: 60px; border-width: 2px; padding: 12px 18px; }
 textarea.field { resize: vertical; line-height: 1.4; }
-.check { width: 40px; height: 40px; border: 3px solid #2B1D14; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; background: #FFFFFF; transition: 300ms; color: transparent; }
-.check.on { background: #3F5A24; border-color: #3F5A24; color: #FFFFFF; }
-.sb .steprow { display: flex; gap: 18px; align-items: flex-start; width: 100%; padding: 18px 20px; border-radius: 16px; border: 2px solid #EFDFC8; background: #FFFFFF; transition: 300ms; cursor: pointer; text-align: left; color: #2B1D14; font-family: inherit; }
-.sb .steprow:hover { border-color: #2B1D14; }
-.sb .steprow.on { background: #EEF3E6; border-color: #B9CBA0; }
-.sb .catbtn { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 52px; padding: 0 16px; border-radius: 12px; font-weight: 700; transition: 300ms; cursor: pointer; color: #2B1D14; font-family: inherit; }
-.sb .catbtn:hover { background: #F8E6CF; }
-.sb .catbtn.on { background: #2B1D14; color: #FFF8EE; }
 .puntos { display: flex; gap: 8px; margin-top: 12px; }
 .puntos span { flex-grow: 1; height: 12px; border-radius: 6px; background: #EADBC6; transition: background-color 300ms; }
-.barra-suave { height: 16px; background: #F3E5D0; border-radius: 10px; overflow: hidden; }
-.barra-verde { width: 0; height: 100%; background: #5B7B3A; border-radius: 10px; transition: width 500ms; }
 .circulo-ok { border-radius: 50%; background: #3F5A24; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 12px #E6EEDC; flex: none; }
 .aviso-error-caja { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding-top: 24px; padding-bottom: 32px; }
 
@@ -806,8 +962,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
 /* ---------- Movimiento ---------- */
 .fade { animation: fade 300ms ease both; }
 @keyframes fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
-.confetti i { position: absolute; top: -30px; height: 16px; border-radius: 3px; animation: fall 3.6s cubic-bezier(.25, .6, .4, 1) both; }
 @keyframes fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(860px) rotate(560deg); opacity: 0; } }
 .notif { animation: notif 700ms 700ms cubic-bezier(.2, .9, .25, 1.1) both; }
 .notif2 { animation: notif 700ms 1500ms cubic-bezier(.2, .9, .25, 1.1) both; }
@@ -818,23 +972,12 @@ textarea.field { resize: vertical; line-height: 1.4; }
 .steam { animation: steam 3s ease-in-out infinite; }
 .steam.s2 { animation-delay: 1s; }
 @keyframes steam { 0% { opacity: 0; transform: translateY(8px); } 50% { opacity: .85; } 100% { opacity: 0; transform: translateY(-14px); } }
-.audiofill { height: 100%; width: 0; background: #A9461F; border-radius: 6px; transition: width 400ms linear; }
 
 /* ---------- A · Portada ---------- */
 .corazon { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #8E3717; }
 
 
 /* ---------- Certificados ---------- */
-.certificados-caja { padding-top: 16px; padding-bottom: 80px; }
-.certificados-cabecera { display: flex; align-items: center; gap: 24px; margin-bottom: 28px; }
-.lista-certificados { gap: 22px; }
-.cert-vacio { grid-column: 1 / -1; padding: 44px 36px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; width: 100%; }
-.cert-vacio-ico { width: 112px; height: 112px; border-radius: 50%; background: #FBEACB; color: #6B4A0E; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 12px #FFF5E2; }
-.cert-vacio h2 { font-size: 1.45em; }
-.cert-vacio-pasos { display: flex; flex-direction: column; gap: 14px; text-align: left; list-style: none; padding: 0; margin: 4px 0 8px; }
-.cert-vacio-pasos li { display: flex; align-items: center; gap: 14px; }
-.cert-vacio-pasos li span { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #F8E0CC; color: #8E3717; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-.certificado-tarjeta { overflow: hidden; display: flex; flex-direction: column; }
 .certificado-mini { position: relative; aspect-ratio: 842 / 595; padding: 24px 38px 24px 76px; background: #FFF8EE; border-bottom: 1px solid #EFDFC8; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
 .certificado-mini::before { content: ""; position: absolute; inset: 12px; border: 4px solid #A9461F; box-shadow: inset 0 0 0 3px #FFF8EE, inset 0 0 0 5px #E3A72F; pointer-events: none; }
 .certificado-mini-franja { position: absolute; z-index: 1; left: 12px; top: 12px; bottom: 12px; width: 48px; background: #A9461F; border-right: 5px solid #E3A72F; }
@@ -862,9 +1005,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
 .siguiente-paso { margin-top: 48px; padding: 32px; display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
 
 /* ---------- F2 · Lección ---------- */
-.bloque { border-radius: 20px; padding: 28px; }
-.bloque h2 { font-size: 1.1em; }
-.bloque p { margin-top: 10px; }
 
 /* ---------- G · Mis guías y gracias ---------- */
 .mi-guia { padding: 20px 24px; display: flex; gap: 20px; align-items: center; }
@@ -879,13 +1019,9 @@ textarea.field { resize: vertical; line-height: 1.4; }
 .notificacion { width: 100%; background: #FFFDF8; color: #2B1D14; border-radius: 22px; padding: 16px 18px; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .5); }
 .wa-ico { width: 24px; height: 24px; border-radius: 7px; background: #1F6E42; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 
-/* ---------- Vista jóvenes ---------- */
-.joven { font-size: 18px; }
-.j-buscar { display: flex; gap: 12px; margin-top: 8px; max-width: 760px; }
-.j2-autor { padding: 28px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 100px; }
-.j3-card { padding: 48px; display: flex; flex-direction: column; gap: 20px; align-items: center; text-align: center; }
-.wa-preview { width: 100%; max-width: 460px; background: #FFF8EE; border-radius: 18px; padding: 18px 20px; text-align: left; border: 2px solid #EFDFC8; }
-.leccion-card { padding: 26px; display: flex; flex-direction: column; gap: 14px; }
+/* Vista Aprender (cualquier persona): un poco más chica, pero A+ y A++ también la agrandan */
+.joven { font-size: .78em; }
+@media (max-width: 760px) { .joven { font-size: .9em; } }
 
 /* ---------- Cursos con audio o video (WhatsApp / subida) ---------- */
 .media-guia { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; background: #2B1D14; color: #FFF8EE; border-radius: 24px; padding: 28px; font-size: 28px; }
@@ -910,13 +1046,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
 
 /* ---------- Subtítulos (lo que SABERES dice) ---------- */
 /* Bloque «Preguntas» en la guía */
-.preguntas { background: #FFF8EE; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.preguntas textarea { width: 100%; font: inherit; font-size: 18px; line-height: 1.4; padding: 12px 14px; border: 2px solid #E6D3BC; border-radius: 12px; background: #FFFFFF; color: #2B1D14; resize: vertical; min-height: 84px; }
-.preguntas textarea:focus-visible { outline: 3px solid #A9461F; outline-offset: 2px; }
-.preguntas-botones { display: flex; gap: 10px; flex-wrap: wrap; }
-.sb .preguntas .btn-w { background: #FFFFFF; border-color: #2B1D14; }
-.preguntas-respuesta { background: #FFFFFF; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 18px; border-left: 4px solid #3F5A24; }
-.preguntas-dijo { font-size: 15px; font-weight: 700; color: #8E3717; }
 .sb .lectura .speaker.pensando { background: #3F5A24; }
 .sb .lectura .speaker.escuchando { background: #FFF8EE; color: #A9461F; }
 
@@ -932,7 +1061,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
   .two, .side, .side-g, .side-j2, .jside { grid-template-columns: minmax(0, 1fr); }
     .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wrap, .focus { padding-left: 28px; padding-right: 28px; }
-  .aside-celular, .j2-autor { position: static; }
 }
 @media (max-width: 760px) {
   .hide-m { display: none !important; }
@@ -960,14 +1088,8 @@ textarea.field { resize: vertical; line-height: 1.4; }
   .wrap { padding-left: 16px; padding-right: 16px; }
   .focus { padding-left: 16px; padding-right: 16px; }
   .sb { --base: 20px; }
-          .j3-card { padding: 28px 22px; }
   .camino-linea { display: none; }
     .celular-bloqueo { transform: scale(.85); transform-origin: top center; }
-  .j-buscar { flex-direction: column; }
-  #filtros { flex-direction: row !important; flex-wrap: wrap; gap: 8px !important; }
-  .sb #filtros .catbtn { width: auto; min-height: 48px; gap: 10px; border: 2px solid #D9C3A5; background: #FFFFFF; }
-  .sb #filtros .catbtn.on { background: #2B1D14; border-color: #2B1D14; }
-  .certificados-cabecera, .certificado-aviso { align-items: flex-start; flex-wrap: wrap; }
     .certificado-mini { padding-left: 58px; padding-right: 22px; }
   .certificado-mini-franja { width: 36px; }
   .certificado-mini-marca span, .certificado-mini-autor { display: none; }
@@ -1000,11 +1122,6 @@ textarea.field { resize: vertical; line-height: 1.4; }
 }
 
 /* Demo: «Quitar» bajo cada tarjeta de Explorar (solo en este navegador) */
-.tarjeta-ocultable { display: flex; flex-direction: column; gap: 4px; }
-.tarjeta-ocultable > .gcard { flex: 1; }
-.sb .btn-ocultar { align-self: center; min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 15px; color: #6B5A4C; text-decoration: underline; text-underline-offset: 3px; }
-.sb .btn-ocultar:hover { color: #8E3717; }
-.restaurar-ocultas { grid-column: 1 / -1; display: flex; justify-content: center; }
 
 
 @media (max-width: 760px) {
@@ -1044,82 +1161,18 @@ textarea.field { resize: vertical; line-height: 1.4; }
 /* =========================================================
    Vista Aprender · cabecera con buscador y foto
    ========================================================= */
-.j-hero { padding: 56px 0 64px; background: radial-gradient(900px 420px at 20% 20%, #FBE3C4 0%, rgba(255, 248, 238, 0) 70%), #FFF8EE; border-bottom: 1px solid #F0E2CF; }
-.j-hero-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; align-items: center; }
-.j-hero-texto { display: flex; flex-direction: column; gap: 16px; }
-.sb .j-h1 { font-size: 46px; }
-.j-bajada { font-size: 20px; color: #4A382B; max-width: 600px; }
-.sb .j-buscar { display: flex; align-items: center; gap: 8px; margin-top: 8px; max-width: 680px; padding: 8px 8px 8px 20px; border-radius: 999px; background: #FFFFFF; border: 2px solid #EBD6BA; box-shadow: 0 16px 34px -24px rgba(43, 29, 20, .5); transition: border-color 250ms, box-shadow 250ms; flex-direction: row; }
-.sb .j-buscar:focus-within { border-color: #A9461F; box-shadow: 0 0 0 4px rgba(169, 70, 31, .15), 0 16px 34px -24px rgba(43, 29, 20, .5); }
-.j-buscar-ico { color: #8E6A50; display: inline-flex; }
-.sb .j-buscar input { flex: 1; min-width: 0; min-height: 56px; border: 0; background: transparent; font: inherit; font-size: 19px; color: #2B1D14; outline: none; }
-.sb .j-buscar input:focus-visible { outline: none; }
-.sb .j-buscar .btn { min-height: 56px; border-radius: 999px; padding: 0 28px; width: auto; }
-.j-sugerencias { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 16px; color: #6B5A4C; }
-.sb .j-sug { min-height: 40px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; border: 1px solid #EBD6BA; font-weight: 700; font-size: 16px; color: #2B1D14; transition: background-color 250ms, border-color 250ms, color 250ms; }
-.sb .j-sug:hover { background: #F8E0CC; border-color: #A9461F; color: #8E3717; }
 
 /* «Quitar» (solo visual): un ícono sobre la tarjeta en vez de un enlace subrayado */
-.tarjeta-ocultable { position: relative; }
 /* «Ocultar»: debajo de la tarjeta, con su nombre escrito y separado de ella (antes era una X encima) */
-.sb .btn-ocultar { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; padding: 0 14px; border-radius: 12px; background: transparent; border: 1px solid transparent; color: #6B5A4C; font-size: 15px; font-weight: 700; text-decoration: none; transition: background-color 250ms, color 250ms, border-color 250ms; }
-.sb .btn-ocultar:hover { background: #FFF1E2; color: #8E3717; border-color: #EBD6BA; }
-.aviso-deshacer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding: 14px 20px; border-radius: 18px; background: #2B1D14; color: #FFF8EE; font-weight: 700; animation: aviso-nuevo-m .4s ease-out; }
 
-@media (max-width: 1100px) {
-  .j-hero-grid { grid-template-columns: minmax(0, 1fr); }
-  }
-@media (max-width: 760px) {
-  .j-hero { padding: 32px 0 40px; }
-  .sb .j-h1 { font-size: 34px; }
-  .sb .j-buscar { padding-left: 14px; }
-  .sb .j-buscar .btn { padding: 0 18px; }
-  }
 
 /* Cabecera de Aprender y de Por experiencia: centrada y sin foto */
-.j-hero-grid.j-centro { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-.j-centro .j-hero-texto { align-items: center; text-align: center; max-width: 820px; }
-.j-centro .j-bajada { max-width: 640px; }
-.j-centro .j-buscar { width: 100%; }
-.j-centro .j-sugerencias { justify-content: center; }
 
 /* Recuadro «Lecciones de vida» en la columna de categorías */
-.sb .j-exp-card { margin-top: 24px; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px; text-align: left; border-radius: 20px; background: #FFFFFF; border: 1px solid #EBD6BA; box-shadow: 0 14px 30px -24px rgba(43, 29, 20, .5); transition: transform 250ms, border-color 250ms, box-shadow 250ms; }
-.sb .j-exp-card:hover { transform: translateY(-3px); border-color: #A9461F; box-shadow: 0 18px 34px -22px rgba(142, 55, 23, .5); }
-.j-exp-ico { width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; background: #F8E0CC; color: #8E3717; margin-bottom: 6px; }
-.j-exp-titulo { font-weight: 700; font-size: 19px; }
-.j-exp-texto { font-size: 16px; color: #5A4636; line-height: 1.35; }
-.j-exp-ir { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 16px; font-weight: 700; color: #8E3717; }
 
 /* Filtros de Por experiencia: misma cápsula que el menú */
-.j4-filtros { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 6px; margin-top: 8px; border-radius: 999px; background: #F5E7D4; border: 1px solid #EBD6BA; }
-.sb .j4-filtro { min-height: 48px; padding: 0 20px; border-radius: 999px; font-weight: 700; font-size: 17px; color: #2B1D14; transition: background-color 250ms, color 250ms, box-shadow 250ms; }
-.sb .j4-filtro:hover { background: rgba(255, 255, 255, .65); }
-.sb .j4-filtro.on { background: #FFFFFF; color: #8E3717; box-shadow: 0 1px 2px rgba(43, 29, 20, .08), 0 6px 16px -8px rgba(142, 55, 23, .45); }
 
 /* Tarjetas de lecciones de vida */
-.leccion-card { position: relative; padding: 28px; display: flex; flex-direction: column; gap: 14px; background: #FFFFFF; border: 1px solid #EFDFC8; border-radius: 24px; box-shadow: 0 18px 40px -30px rgba(43, 29, 20, .5); transition: transform 300ms, box-shadow 300ms, border-color 300ms; }
-.leccion-card:hover { transform: translateY(-4px); border-color: #E0B48F; box-shadow: 0 26px 44px -28px rgba(43, 29, 20, .55); }
-.leccion-arriba { display: flex; align-items: center; gap: 8px; }
-.leccion-etiqueta { display: inline-flex; padding: 4px 12px; border-radius: 999px; background: #F5E7D4; color: #8E3717; font-size: 14px; font-weight: 700; }
-.leccion-nueva { margin-left: auto; padding: 4px 12px; border-radius: 999px; background: #2B1D14; color: #FFF8EE; font-size: 13px; font-weight: 700; }
-.sb .leccion-titulo { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 500; font-size: 26px; line-height: 1.2; color: #2B1D14; }
-.leccion-resumen { font-size: 17px; color: #4A382B; }
-.leccion-consejo { display: flex; flex-direction: column; gap: 4px; font-size: 17px; padding: 14px 16px; border-radius: 14px; background: #FFF8EE; border-left: 4px solid #E3A72F; }
-.leccion-consejo-t { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8E6A1E; }
-.leccion-pie { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid #F0E2CF; }
-.leccion-autor { flex: 1; min-width: 0; line-height: 1.25; }
-.leccion-autor p:first-child { font-weight: 700; font-size: 17px; }
-.leccion-autor p:last-child { font-size: 15px; color: #6B5A4C; }
-.sb .leccion-play { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px; border-radius: 999px; background: #A9461F; color: #FFFFFF; font-weight: 700; font-size: 16px; transition: background-color 250ms, transform 250ms; }
-.sb .leccion-play:hover { background: #8E3717; transform: scale(1.04); }
-.j-centro .j-hero-texto { max-width: 1040px; }
-.j-centro .j-h1 { text-wrap: balance; }
-.j-centro .j-bajada { text-wrap: pretty; }
-.j4-filtros { flex-wrap: nowrap; }
-@media (max-width: 1000px) {
-  .j4-filtros { flex-wrap: wrap; border-radius: 28px; }
-}
 
 /* =========================================================
    Intro: SABERES se dibuja con su logo y la cortina sube
@@ -1276,10 +1329,6 @@ body.en-recorrido #app { padding-bottom: var(--alto-recorrido, 0px); }
 /* =========================================================
    Compartido con Aprender y Por experiencia (encabezados)
    ========================================================= */
-.lp-serif { font-family: 'Fraunces', Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 500; color: #A9461F; letter-spacing: -.01em; }
-.sb .lp-ceja { font-size: .58em; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #A9461F; margin-bottom: 12px; }
-.sb .lp-h2 { font-size: 1.8em; line-height: 1.1; letter-spacing: -.015em; }
-
 /* Efectos al entrar en pantalla (efectos.js): una sola subida suave por bloque.
    Con «reducir movimiento» efectos.js no corre y todo se ve de una vez. */
 .efectos [data-efecto="aparecer"] { opacity: 0; transform: translateY(24px); transition: opacity 900ms ease, transform 900ms var(--suave); }

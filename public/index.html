@@ -624,107 +624,100 @@
     </section>
 
     <!-- ═════════ J1 · APRENDER: EXPLORAR GUÍAS ═════════ -->
-    <section id="jovenes" class="pantalla fade joven" hidden>
-      <section class="j-hero">
-        <div class="wrap j-hero-grid j-centro">
-          <div class="j-hero-texto">
-            <p class="lp-ceja">Para cualquier persona</p>
-            <h1 tabindex="-1" class="lp-h2 j-h1" data-efecto="palabras">Aprenda de quien <em class="lp-serif">ya lo vivió</em></h1>
-            <p class="j-bajada">Guías contadas con la voz de personas mayores de todo Chile. Cuando aprenda, deles las gracias.</p>
-            <form role="search" id="j-buscar" class="j-buscar">
+    <section id="jovenes" class="pantalla joven" hidden>
+      <div class="caja explorar">
+        <header class="explorar-cabeza">
+          <div>
+            <p class="ceja">Guías contadas por personas mayores</p>
+            <h1 class="t1" tabindex="-1">Aprenda de quien ya lo vivió.</h1>
+          </div>
+          <div class="explorar-buscar">
+            <form role="search" id="j-buscar" class="buscador">
+              <i data-icono="search" data-s="26"></i>
               <label for="buscador" class="sr-only">Buscar guías</label>
-              <span class="j-buscar-ico" aria-hidden="true"><i data-icono="search" data-s="24"></i></span>
-              <input id="buscador" type="search" placeholder="¿Qué quiere aprender? Pan, enchufes, huerto…" autocomplete="off">
-              <button type="submit" class="btn btn-p btn-sm">Buscar</button>
+              <input id="buscador" type="search" placeholder="Pan, enchufes, huerto…" autocomplete="off">
+              <button type="submit" class="btn btn-p">Buscar</button>
             </form>
-            <div class="j-sugerencias">
-              <span>Pruebe con:</span>
+            <p class="j-sugerencias"><span>Pruebe con:</span>
               <button type="button" class="j-sug" data-buscar="pan">Pan amasado</button>
               <button type="button" class="j-sug" data-buscar="videollamada">Videollamada</button>
               <button type="button" class="j-sug" data-buscar="huerto">Huerto</button>
               <button type="button" class="j-sug" data-buscar="enchufe">Enchufes</button>
-            </div>
+            </p>
           </div>
-        </div>
-      </section>
-      <div class="wrap jside" style="padding-top: 36px; padding-bottom: 72px">
-        <aside aria-labelledby="cats">
-          <h2 id="cats" style="font-size: 20px">Categorías</h2>
-          <ul id="filtros" style="display: flex; flex-direction: column; gap: 4px; margin-top: 14px"></ul>
-          <button type="button" class="j-exp-card" data-ir="experiencia">
-            <span class="j-exp-ico" aria-hidden="true"><i data-icono="quote" data-s="22"></i></span>
-            <span class="j-exp-titulo">Por experiencia</span>
-            <span class="j-exp-texto">Historias de personas que vivieron lo mismo que usted.</span>
-            <span class="j-exp-ir">Ver historias<i data-icono="next" data-s="18"></i></span>
-          </button>
-        </aside>
-        <div>
-          <p id="j-cuenta" style="font-weight: 700"></p>
-          <div class="g3" id="lista-jovenes" style="margin-top: 18px"></div>
+        </header>
+        <div class="vitrina">
+          <div class="vitrina-cabeza">
+            <ul class="filtros" id="filtros" aria-label="Categorías"></ul>
+            <button type="button" class="pildora j-exp-card" data-ir="experiencia"><i data-icono="quote" data-s="20"></i>Por experiencia</button>
+          </div>
+          <p class="cuenta" id="j-cuenta" role="status"></p>
+          <div class="tarjetas" id="lista-jovenes"></div>
         </div>
       </div>
     </section>
 
     <!-- ═════════ J2 · APRENDER: GUÍA ═════════ -->
-    <section id="guia-joven" class="pantalla wrap fade joven" hidden>
-      <div style="padding-top: 20px; padding-bottom: 72px">
-        <div style="display: flex; flex-direction: column; gap: 10px">
-          <p class="row" id="j2-pills" style="gap: 8px"></p>
-          <h1 id="j2-titulo" tabindex="-1" style="font-size: 40px; line-height: 1.1"></h1>
-          <p class="con-icono" style="gap: 8px; font-weight: 700; color: #8E3717"><i data-icono="heart" data-s="20"></i><span id="j2-cuenta"></span></p>
-        </div>
-        <div class="side side-j2" style="margin-top: 28px">
-          <div style="display: flex; flex-direction: column; gap: 22px" id="j2-cuerpo"></div>
-          <aside class="card j2-autor" id="j2-autor"></aside>
+    <section id="guia-joven" class="pantalla joven" hidden>
+      <div class="caja guia-joven">
+        <header class="j2-cabeza">
+          <p class="chips" id="j2-pills"></p>
+          <h1 class="t1" id="j2-titulo" tabindex="-1"></h1>
+          <p class="j2-cuenta"><i data-icono="heart" data-s="20"></i><span id="j2-cuenta"></span></p>
+        </header>
+        <div class="j2-cuerpo-caja">
+          <div class="j2-cuerpo" id="j2-cuerpo"></div>
+          <aside class="panel j2-autor" id="j2-autor"></aside>
         </div>
       </div>
     </section>
 
     <!-- ═════════ J3 · DAR LAS GRACIAS ═════════ -->
-    <section id="gracias-joven" class="pantalla fade joven" hidden style="position: relative; overflow: hidden; min-height: 760px">
-      <div class="confetti" aria-hidden="true"></div>
-      <div class="wrap" style="max-width: 800px; padding-top: 40px; padding-bottom: 72px; position: relative; z-index: 6">
-        <section class="card j3-card" id="j3-pendiente">
+    <section id="gracias-joven" class="pantalla joven" hidden>
+      <div class="cielo" aria-hidden="true"></div>
+      <div class="caja gracias">
+        <section class="panel papel j3-card" id="j3-pendiente">
           <span id="j3-retrato"></span>
-          <h1 id="j3-titulo" tabindex="-1" style="font-size: 34px; line-height: 1.15"></h1>
-          <p id="j3-sub" style="font-size: 20px"></p>
-          <div class="row" id="j3-rapidos" style="justify-content: center; gap: 10px"></div>
-          <div style="width: 100%; text-align: left; display: grid; gap: 8px">
-            <label for="nombre-joven" style="font-weight: 700">Nombre que aparecerá en el certificado</label>
-            <input id="nombre-joven" class="field field-sm" type="text" autocomplete="given-name" placeholder="Ej: Tomás">
-            <p id="nombre-joven-ayuda" style="font-size: 15px; color: #6B5A4C">Usaremos el nombre guardado en su cuenta.</p>
+          <h1 class="t2" id="j3-titulo" tabindex="-1"></h1>
+          <p class="lead" id="j3-sub"></p>
+          <div class="chips j3-rapidos" id="j3-rapidos"></div>
+          <div class="j3-campos">
+            <div class="j3-campo">
+              <label for="nombre-joven">Nombre que aparecerá en el certificado</label>
+              <input id="nombre-joven" class="campo" type="text" autocomplete="given-name" placeholder="Ej: Tomás">
+              <p id="nombre-joven-ayuda" class="chico">Usaremos el nombre guardado en su cuenta.</p>
+            </div>
+            <div class="j3-campo">
+              <label for="j3-msg">Su mensaje (opcional)</label>
+              <textarea id="j3-msg" class="campo" rows="2"></textarea>
+            </div>
           </div>
-          <div style="width: 100%; text-align: left">
-            <label for="j3-msg" style="font-weight: 700">Su mensaje (opcional)</label>
-            <textarea id="j3-msg" class="field field-sm" rows="3" style="margin-top: 8px"></textarea>
-          </div>
-          <button type="button" class="btn btn-p btn-full" id="j3-enviar" style="font-size: 22px; min-height: 76px"><i data-icono="heart" data-s="28"></i><span></span></button>
+          <button type="button" class="btn btn-p j3-enviar" id="j3-enviar"><i data-icono="heart" data-s="28"></i><span></span></button>
         </section>
-        <section class="card j3-card" id="j3-enviado" hidden>
-          <span class="circulo-ok" style="width: 104px; height: 104px"><i data-icono="check" data-s="56" data-g="2.6"></i></span>
-          <h1 id="j3-ok" tabindex="-1" style="font-size: 34px; line-height: 1.15"></h1>
-          <div class="wa-preview" id="j3-wa"></div>
-          <div id="j3-certificado" class="certificado-entregado" style="width: 100%"></div>
-          <div class="row" style="justify-content: center; margin-top: 6px">
-            <button type="button" class="btn btn-p btn-sm" data-ir="experiencia" style="min-height: 60px"><i data-icono="users" data-s="22"></i>Personas que vivieron lo mismo que usted</button>
-            <button type="button" class="btn btn-s btn-sm" data-ir="jovenes" style="min-height: 60px">Explorar guías</button>
+        <section class="panel papel j3-card" id="j3-enviado" hidden>
+          <p class="borrador listo">Enviado</p>
+          <h1 class="t2" id="j3-ok" tabindex="-1"></h1>
+          <div class="j3-entregado">
+            <div class="wa-preview" id="j3-wa"></div>
+            <div id="j3-certificado" class="logro-cert"></div>
+          </div>
+          <div class="controles">
+            <button type="button" class="btn btn-p btn-m" data-ir="experiencia"><i data-icono="users" data-s="22"></i>Personas que vivieron lo mismo que usted</button>
+            <button type="button" class="btn btn-s btn-m" data-ir="jovenes">Explorar guías</button>
           </div>
         </section>
       </div>
     </section>
 
     <!-- ═════════ J4 · MIS CERTIFICADOS ═════════ -->
-    <section id="certificados" class="pantalla fade" hidden>
-      <div class="wrap certificados-caja">
+    <section id="certificados" class="pantalla" hidden>
+      <div class="caja certificados-caja">
         <header class="certificados-cabecera">
-          <span class="icono-caja" style="background: #FBEACB; color: #6B4A0E"><i data-icono="award" data-s="50"></i></span>
-          <div>
-            <p style="font-weight: 700; color: #8E3717">Sus logros</p>
-            <h1 tabindex="-1" style="font-size: 2.3em; line-height: 1.08">Mis certificados</h1>
-            <p id="certificados-resumen" style="margin-top: 8px">Aquí aparecerán los cursos que complete.</p>
-          </div>
+          <p class="ceja">Sus logros</p>
+          <h1 class="t1" tabindex="-1">Mis certificados</h1>
+          <p class="lead" id="certificados-resumen">Aquí aparecerán los cursos que complete.</p>
         </header>
-        <div id="lista-certificados" class="g2 lista-certificados" aria-live="polite"></div>
+        <div id="lista-certificados" class="lista-certificados" aria-live="polite"></div>
       </div>
     </section>
 
@@ -761,19 +754,19 @@
     </section>
 
     <!-- ═════════ J5 · POR EXPERIENCIA ═════════ -->
-    <section id="experiencia" class="pantalla fade joven" hidden>
-      <section class="j-hero">
-        <div class="wrap j-hero-grid j-centro">
-          <div class="j-hero-texto">
-            <p class="lp-ceja">Lecciones de vida</p>
-            <h1 tabindex="-1" class="lp-h2 j-h1" data-efecto="palabras">Personas que vivieron <em class="lp-serif">lo mismo que usted</em></h1>
-            <p class="j-bajada">Historias de personas mayores que pasaron por algo parecido a lo que usted vive hoy. Esto aprendieron.</p>
-            <div class="j4-filtros" id="j4-filtros" role="group" aria-label="Filtrar por experiencia"></div>
+    <section id="experiencia" class="pantalla joven" hidden>
+      <div class="caja explorar">
+        <header class="explorar-cabeza">
+          <div>
+            <p class="ceja">Lecciones de vida</p>
+            <h1 class="t1" tabindex="-1">Personas que vivieron lo mismo que usted.</h1>
+            <p class="lead">Pasaron por algo parecido a lo que usted vive hoy. Esto aprendieron.</p>
           </div>
+        </header>
+        <div class="vitrina">
+          <div class="filtros" id="j4-filtros" role="group" aria-label="Filtrar por experiencia"></div>
+          <div class="tarjetas tarjetas-historias" id="j4-lista"></div>
         </div>
-      </section>
-      <div class="wrap" style="padding-top: 40px; padding-bottom: 80px">
-        <div class="g3" id="j4-lista"></div>
       </div>
     </section>
 
