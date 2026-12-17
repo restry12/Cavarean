@@ -82,6 +82,8 @@ También pasan por el detector el título, el nombre, la comuna, las lecciones d
 
 Niveles: `prohibido`, `sospecha` y `persona en riesgo` (alguien parece estar en peligro ahora: **revisar de inmediato**). Con `ALARMAS_WEBHOOK` llega un aviso a Slack o Discord, sin lo que dijo la persona. Se borran a los 90 días.
 
+Se revisan y atienden en el **panel del equipo** (`/admin.html`, con la llave `ADMIN_CLAVE`): ahí también se aprueban o rechazan las guías y lecciones que esperan a una persona, con el motivo, la duda del revisor y el audio o video. Las consultas de abajo quedan como respaldo, por si el panel no está disponible.
+
 ```sql
 select * from alarmas where atendida_en is null order by nivel = 'persona en riesgo' desc, creado_en;
 update alarmas set atendida_en = now() where id = 'a-…';
