@@ -174,6 +174,8 @@ Errores (`400`, `campo: "codigo"`; la página vuelve a pedir el código):
 - Sin `telefono` válido → `400 { error: "Me faltó su número de WhatsApp.", campo: "telefono" }`.
 - Límite: 100 por IP cada 10 min (`429`).
 
+Lo que la persona mandó **por WhatsApp sin cuenta** (guías e historias con ese teléfono y sin autor) pasa a la cuenta al verificar el código, porque el código prueba que el número es suyo. Suma `ensenados`, la respuesta trae `"traspasadas": { "guias": 2, "historias": 1 }` y le llega un aviso por WhatsApp (si no llega, lo ve igual en Mis guías).
+
 Guardado: `usuarios.telefono_verificado = true` en las cuentas que entraron con código. Cada número verificado abre una sola cuenta (índice único). Los códigos viven en `codigos_whatsapp` (uno por número, solo el hash).
 
 ### `GET /api/guias`

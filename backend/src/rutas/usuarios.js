@@ -6,7 +6,7 @@ import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
   revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
-import { mandarCodigo, ofrecerTraspaso, puedeMandarCodigos } from "../zavu.js";
+import { avisarTraspaso, mandarCodigo, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
 
@@ -201,7 +201,10 @@ export async function verificarCodigo(req, res) {
       nueva = !antigua;
     }
     await c.query("delete from public.codigos_whatsapp where telefono = $1", [telefono]);
-    return { u, nueva };
+    // El código probó que el número es suyo: lo que mandó por WhatsApp sin cuenta pasa a esta cuenta
+    const sueltas = await pasarSueltas(c, telefono, u.id);
+    if (sueltas.guias) u = (await c.query("select * from public.usuarios where id = $1", [u.id])).rows[0];
+    return { u, nueva, sueltas };
   });
 
   if (r.vencido) throw codigoMalo("Ese código ya no sirve. Pídame uno nuevo.", { vencido: true });
@@ -210,7 +213,9 @@ export async function verificarCodigo(req, res) {
     throw codigoMalo("Ese código no es el que le mandé. Mírelo en su WhatsApp y escríbalo otra vez.");
   }
   if (r.necesitaNombre) return res.json({ necesitaNombre: true });
+  avisarTraspaso(telefono, r.u.nombre, r.sueltas);
   const extra = { token: await crearSesion(r.u.id) };
+  if (r.sueltas.guias || r.sueltas.historias) extra.traspasadas = r.sueltas;
   if (r.nueva) {
     extra.nueva = true;
     extra.bienvenida = `¡Listo, ${primerNombre(r.u.nombre)}! Ya tiene su cuenta en SABERES. Cuando quiera, en Mi perfil puede contar de dónde es y qué sabe hacer.`;
