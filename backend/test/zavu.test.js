@@ -47,3 +47,28 @@ test("esSi: un sí corto, como lo escriben las personas", () => {
     assert.ok(!esSi(t), t);
   }
 });
+
+test("código sin plantilla: solo con ZAVU_CODIGO_TEXTO_LIBRE=1, como texto libre", async () => {
+  const { mandarCodigo, puedeMandarCodigos, textoCodigo } = await import("../src/zavu.js");
+  const antes = { ...process.env }, fetchAntes = globalThis.fetch;
+  let enviado;
+  globalThis.fetch = async (_u, op) => { enviado = JSON.parse(op.body); return Response.json({ message: { id: "m" } }); };
+  try {
+    Object.assign(process.env, { NODE_ENV: "production", ZAVUDEV_API_KEY: "zv_live_x", ZAVU_PLANTILLA_CODIGO: "", ZAVU_CODIGO_TEXTO_LIBRE: "" });
+    assert.equal(puedeMandarCodigos(), false);
+    assert.equal(await mandarCodigo("+56911111111", "123456"), false);
+    process.env.ZAVU_CODIGO_TEXTO_LIBRE = "1";
+    assert.equal(puedeMandarCodigos(), true);
+    assert.equal(await mandarCodigo("+56911111111", "123456"), true);
+    assert.deepEqual(enviado, { to: "+56911111111", text: textoCodigo("123456"), channel: "whatsapp" });
+    assert.ok(enviado.text.includes("123456"));
+    process.env.ZAVU_PLANTILLA_CODIGO = "tpl_codigo"; // con plantilla, siempre la plantilla
+    await mandarCodigo("+56911111111", "654321");
+    assert.equal(enviado.messageType, "template");
+  } finally {
+    globalThis.fetch = fetchAntes;
+    for (const k of ["NODE_ENV", "ZAVUDEV_API_KEY", "ZAVU_PLANTILLA_CODIGO", "ZAVU_CODIGO_TEXTO_LIBRE"]) {
+      if (k in antes) process.env[k] = antes[k]; else delete process.env[k];
+    }
+  }
+});
