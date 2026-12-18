@@ -283,13 +283,21 @@ async function cambiarUltimo(tel) {
   return u.tipo === "guia" ? crearHistoriaWsp(p, quitar) : crearGuiaWsp(p, quitar);
 }
 
+export const textoSaludo = (nombreCompleto) => {
+  const nombre = primerNombre(nombreCompleto);
+  return `¡Hola${nombre ? ", " + nombre : ""}! 👋 Mándeme un audio enseñando algo que sepa hacer, o contando una historia. Hable tranquilo, yo me encargo del resto. 💛`;
+};
+
 async function procesar(evento) {
   const d = evento.data || {};
   const tel = String(d.from || "");
   if (!tel || !(await primeraVez(d.messageId))) return;
   const decir = (t) => responder(tel, t);
-  const nombre = primerNombre(d.profileName);
-  const saludo = `¡Hola${nombre ? ", " + nombre : ""}! 👋 Mándeme un audio enseñando algo que sepa hacer, o contando una historia. Hable tranquilo, yo me encargo del resto. 💛`;
+  // Con cuenta verificada, su nombre de SABERES; si no, el de su perfil de WhatsApp
+  const saludo = async () => {
+    const cuenta = await cuentaDe(tel).catch(() => null);
+    return textoSaludo(cuenta?.nombre || d.profileName);
+  };
   // Cada audio y cada cambio gasta IA
   const puede = () => dentroDelLimite(`zavu:${tel}`, { max: 10, minutos: 60 });
   const descanso = "Ya me mandó muchos en esta hora. Descanse un ratito y seguimos después. 💛";
@@ -309,10 +317,9 @@ async function procesar(evento) {
           [tel, escrito, textoCorto(d.profileName, 80)]);
       }
       // Si tiene cosas sin cuenta y no se le preguntó hoy, la pregunta va en vez del saludo
-      return decir((await ofertaTraspaso(tel)) || saludo);
-      return decir(saludo);
+      return decir((await ofertaTraspaso(tel)) || (await saludo()));
     }
-    if (d.messageType !== "audio" && d.messageType !== "video") return decir(saludo);
+    if (d.messageType !== "audio" && d.messageType !== "video") return decir(await saludo());
 
     const tipo = d.messageType;
     if (!(await puede())) return decir(descanso);
