@@ -306,7 +306,7 @@ Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webh
 3. Se le responde con el link: `URL_PUBLICA/?guia=<id>` o `URL_PUBLICA/?historia=<id>`.
 4. Si el agente se equivocó, responde **CAMBIAR**.
 - Lo que escriba antes del audio queda como título solo si sirve. Si el teléfono es de una cuenta, queda a su nombre.
-- **Sin cuenta:** queda con el nombre de su perfil de WhatsApp y su teléfono (le llegan igual los avisos). Si después crea una cuenta con ese teléfono, se le pregunta por WhatsApp (al registrarse y en su próximo mensaje) si quiere pasar lo que mandó a esa cuenta; solo pasa si responde **SÍ** desde ese teléfono, porque el teléfono del registro no se verifica.
+- **Teléfono verificado:** el teléfono del registro no se verifica. Lo que llega por WhatsApp queda a nombre de una cuenta solo si esa cuenta **verificó** el teléfono (`usuarios.telefono_verificado`). Si no, queda con el nombre del perfil de WhatsApp y su teléfono (le llegan igual los avisos). Si hay una cuenta sin verificar con ese teléfono, se le pregunta por WhatsApp si es suya: al registrarse y, como mucho una vez al día, después de un audio o en vez del saludo. Si responde algo que empieza con **sí** («Sí, gracias», «Si po»), la cuenta queda verificada y todo pasa a ella.
 - **Firma obligatoria** en producción: `X-Zavu-Signature` = `t=<unix>,v2=<HMAC-SHA256("t." + cuerpo crudo, ZAVU_WEBHOOK_SECRET)>`, con 5 min de tolerancia (`firmaValida()` en `zavu-entrada.js`).
 - Responder **200 al tiro** y procesar en segundo plano (Zavu corta a los 30 s).
 - Atender cada `messageId` **una sola vez**.
