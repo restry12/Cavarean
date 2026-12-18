@@ -267,10 +267,39 @@
     <section id="entrar" class="pantalla" hidden>
       <div class="cielo" aria-hidden="true"></div>
       <div class="caja dos cuenta-caja">
+        <aside class="cuenta-lista vidrio" aria-labelledby="wsp-lista-t">
+          <h2 class="ceja" id="wsp-lista-t">Entrar con WhatsApp</h2>
+          <ol id="wsp-lista"></ol>
+          <p class="cuenta-pie">Sirve para entrar y para crear su cuenta.</p>
+        </aside>
+        <div class="pregunta">
+          <div class="pregunta-num"><span id="wsp-num">Paso 1 de 3</span><span class="segmentos" id="wsp-puntos" aria-hidden="true"></span></div>
+          <div class="pregunta-texto" data-dicho>
+            <h1 class="t0" id="wsp-q" tabindex="-1">Su número de WhatsApp</h1>
+            <p class="lead" id="wsp-dice" role="status">Escriba su número de WhatsApp y le mando un código para entrar.</p>
+          </div>
+          <form class="voz-pill escribir-chico wsp-form" id="wsp-form" novalidate>
+            <div class="voz-centro">
+              <label class="voz-estado" for="wsp-campo" id="wsp-etiqueta">Su número de WhatsApp</label>
+              <input id="wsp-campo" class="voz-campo wsp-campo" type="tel" inputmode="tel" autocomplete="tel" placeholder="9 1234 5678">
+            </div>
+            <button type="submit" class="btn btn-p voz-listo" id="wsp-boton">Mandarme el código</button>
+          </form>
+          <p class="wsp-error" id="wsp-error" role="alert" hidden></p>
+          <p class="wsp-nota" id="wsp-nota" hidden></p>
+          <div class="controles wsp-controles" data-controles></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="entrar-clave" class="pantalla" hidden>
+      <div class="cielo" aria-hidden="true"></div>
+      <div class="caja dos cuenta-caja">
         <aside class="cuenta-lista vidrio" aria-labelledby="entrar-lista-t">
-          <h2 class="ceja" id="entrar-lista-t">Entrar · 2 preguntas</h2>
+          <h2 class="ceja" id="entrar-lista-t">Entrar sin WhatsApp</h2>
           <ol id="entrar-lista"></ol>
-          <p class="cuenta-pie">¿Primera vez? <button type="button" class="enlace" data-accion="registro">Crear una cuenta</button></p>
+          <p class="cuenta-pie">¿Primera vez? <button type="button" class="enlace" data-accion="registro-clave">Crear una cuenta</button></p>
+          <p class="cuenta-pie">¿Tiene WhatsApp? <button type="button" class="enlace" data-accion="entrar">Entrar con WhatsApp</button></p>
         </aside>
         <div class="pregunta">
           <div class="pregunta-num"><span id="entrar-num">Pregunta 1 de 2</span><span class="segmentos" id="entrar-puntos" aria-hidden="true"></span></div>
@@ -279,7 +308,7 @@
             <p class="lead" id="entrar-dice" role="status">Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.</p>
           </div>
           <div data-zona-voz></div>
-          <p class="pregunta-pie solo-m"><button type="button" class="pildora" data-accion="registro">Crear una cuenta</button></p>
+          <p class="pregunta-pie solo-m"><button type="button" class="pildora" data-accion="registro-clave">Crear una cuenta</button></p>
         </div>
       </div>
     </section>
@@ -291,7 +320,7 @@
         <aside class="cuenta-lista vidrio" aria-labelledby="reg-lista-t">
           <h2 class="ceja" id="reg-lista-t">Crear su cuenta · 7 preguntas</h2>
           <ol id="reg-lista"></ol>
-          <p class="cuenta-pie">¿Ya tiene cuenta? <button type="button" class="enlace" data-accion="entrar">Entrar</button></p>
+          <p class="cuenta-pie">¿Ya tiene cuenta? <button type="button" class="enlace" data-accion="entrar-clave">Entrar</button></p>
         </aside>
         <div class="pregunta">
           <div class="pregunta-num"><span id="reg-num">Pregunta 1 de 7</span><span class="segmentos" id="reg-puntos" aria-hidden="true"></span></div>
@@ -300,7 +329,7 @@
             <p class="lead" id="reg-ayuda" role="status"></p>
           </div>
           <div data-zona-voz></div>
-          <p class="pregunta-pie solo-m"><button type="button" class="pildora" data-accion="entrar">Ya tengo cuenta</button></p>
+          <p class="pregunta-pie solo-m"><button type="button" class="pildora" data-accion="entrar-clave">Ya tengo cuenta</button></p>
         </div>
       </div>
     </section>

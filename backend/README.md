@@ -5,7 +5,8 @@ Cumple el contrato de [`docs/API.md`](../docs/API.md): si este backend corre, la
 - **Node 20+ y Express**, con **Postgres** (Supabase u otro) por `DATABASE_URL`.
 - **IA:** OpenRouter, con el código de `supabase/functions/api/ia.js` (ordenar guías y lecciones, explicar pasos, responder dudas) y ElevenLabs (hablar y transcribir audios). Qué modelo hace cada cosa: [`docs/AGENTES.md`](../docs/AGENTES.md). Si la IA falla, siempre hay respaldo sin IA.
 - **WhatsApp:** Zavu, con `supabase/functions/api/avisos.js` (el "gracias" en hitos) y el webhook `POST /webhooks/zavu` (guías e historias por WhatsApp).
-- **Sesión:** `registro` y `entrar` devuelven un token aleatorio de 32 bytes; en la base se guarda solo su hash (vence a los 180 días). La palabra clave se guarda con **scrypt**. Al navegador nunca vuelve ni la clave ni su hash.
+- **Entrar con WhatsApp:** `pedir-codigo` manda un código de 6 números por WhatsApp (plantilla de autenticación de Zavu) y `verificar-codigo` lo revisa y entrega la sesión, o crea la cuenta pidiendo solo el nombre. Nombre + palabra clave (`registro`, `entrar`) quedan de respaldo.
+- **Sesión:** `registro`, `entrar` y `verificar-codigo` devuelven un token aleatorio de 32 bytes; en la base se guarda solo su hash (vence a los 180 días). La palabra clave se guarda con **scrypt**. Al navegador nunca vuelve ni la clave ni su hash.
 
 ## Probarlo en local
 
@@ -25,6 +26,12 @@ Con el frontend: en el `.env` de la raíz, `SABERES_API=http://localhost:8787`, 
 BASE=http://localhost:8787 npm run probar
 ```
 
+Las pruebas de entrar con WhatsApp (`test/codigo.test.js`) levantan su propio backend y necesitan una base **local** ya migrada (escriben en ella). Sin `PRUEBA_DATABASE_URL` se saltan:
+
+```bash
+PRUEBA_DATABASE_URL=postgres://postgres@localhost:5432/saberes_prueba npm run probar
+```
+
 ## Desplegar (Render + Supabase)
 
 1. **Supabase:** crear un proyecto. Copiar *Project Settings → Database → Connection string → Session pooler* (IPv4, puerto 5432) como `DATABASE_URL`, y *Project URL* y la llave `service_role` como `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (para guardar audios y videos en Storage).
@@ -42,7 +49,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 |---|---|
 | `src/servidor.js` | Rutas, errores (4xx con texto amable, 5xx sin detalles), limpieza cada hora. |
 | `src/sesion.js` | Token → persona. `conSesion` (obligatoria) y `sesionOpcional`. Token que no sirve → 401. |
-| `src/rutas/usuarios.js` | `registro`, `entrar` (tolerante: primer nombre, sin tildes, clave dentro de una frase). |
+| `src/rutas/usuarios.js` | `registro`, `entrar` (tolerante: primer nombre, sin tildes, clave dentro de una frase), `pedir-codigo` y `verificar-codigo` (entrar con WhatsApp). |
 | `src/rutas/guias.js` | `guias`, `buscar`, `ayuda`, `ensenar`, `publicar`, `descartar`. |
 | `src/rutas/aprendizaje.js` | `completar`, `agradecer`, `certificados`, `gracias`, `aprendi` (compatibilidad). |
 | `src/rutas/lecciones.js` | Lecciones de vida: crear (IA), publicar, listar. |
@@ -58,6 +65,8 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 |---|---|
 | `registro` | 5 por IP por hora |
 | `entrar` | 10 por IP cada 10 min |
+| `pedir-codigo` | 1 cada 45 s y 5 por hora a cada número; 60 por IP por hora |
+| `verificar-codigo` | 5 intentos por código; 100 por IP cada 10 min |
 | `ensenar` + `subir-curso` | 10 por persona por hora |
 | `lecciones` (crear) | 10 por persona por hora |
 | `ayuda` con IA | 60 por IP por hora (después responde sin IA) |
@@ -75,4 +84,4 @@ Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la ll
 
 ## Limpieza automática (cada hora)
 
-`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos y el estado viejo de WhatsApp.
+`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp.

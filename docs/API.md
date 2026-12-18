@@ -26,7 +26,7 @@ Como el navegador habla solo con el proxy (mismo dominio), **no hace falta CORS*
 - Todo es JSON (`Content-Type: application/json`), salvo `/api/voz`.
 - **Errores:** `{ "error": "texto para leerle a la persona" }` con status 4xx. El frontend **lee ese texto en voz alta**, así que debe ser corto, amable y en "usted" (ej. *"No encontré una cuenta con ese nombre y esa palabra clave."*). Nunca mensajes técnicos.
 - **5xx o sin respuesta:** el frontend muestra *"Sin conexión"* y ofrece reintentar. Nunca inventa datos.
-- **Sesión:** `registro` y `entrar` devuelven un `token`. Desde ahí el frontend manda `Authorization: Bearer <token>` en **todas** las llamadas. Si el token no sirve → **401**, y el frontend le pide a la persona entrar de nuevo.
+- **Sesión:** `registro`, `entrar` y `verificar-codigo` devuelven un `token`. Desde ahí el frontend manda `Authorization: Bearer <token>` en **todas** las llamadas. Si el token no sirve → **401**, y el frontend le pide a la persona entrar de nuevo.
 - **Nunca** confiar en un `usuarioId` que venga en el cuerpo: la persona se identifica **solo por el token**.
 - **Nunca** devolver `palabra_clave` (ni su hash) al navegador.
 
@@ -89,6 +89,8 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 |---|---|---|
 | `POST /api/registro` | — | no |
 | `POST /api/entrar` | — | no |
+| `POST /api/pedir-codigo` | — | no (WhatsApp) |
+| `POST /api/verificar-codigo` | — | no |
 | `GET /api/guias` | opcional | no |
 | `POST /api/buscar` | — | no |
 | `POST /api/ayuda` | — | **sí** |
@@ -133,6 +135,46 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 - La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → probar cada palabra contra el hash).
 - **Límite de intentos:** estricto **por nombre** (~20 fallos cada 10 min; los aciertos no cuentan, para que nadie adivine la palabra clave de otra persona) y amplio **por IP** (~100 cada 10 min: en un centro todos comparten el mismo WiFi) (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
 - Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
+
+### Entrar con WhatsApp: `POST /api/pedir-codigo` y `POST /api/verificar-codigo`
+La forma principal de entrar y de crear cuenta: la persona escribe su celular, le llega un código de 6 números por WhatsApp, lo escribe y queda adentro. Si es la primera vez, se le pregunta **solo el nombre**; comuna, oficio, sueño y lo que enseña se completan después en *Mi perfil*.
+`registro` y `entrar` (nombre + palabra clave) siguen iguales, como respaldo para quien no tiene WhatsApp.
+
+#### `POST /api/pedir-codigo`
+```json
+{ "telefono": "9 1234 5678" }
+```
+→ `{ "ok": true, "telefono": "+56 9 1234 5678", "minutos": 10, "espera": 45 }`
+- `telefono`: solo **celulares de Chile**. Acepta `9 1234 5678`, `912345678`, `+56 9 1234 5678`, `56912345678`, con o sin espacios, guiones o paréntesis. Otro número → `400 { error: "Ese número no me sirve. Escríbalo con el 9 adelante, por ejemplo: 9 1234 5678.", campo: "telefono" }`.
+- La respuesta es **la misma haya o no cuenta** con ese número, y **nunca** trae el código. `telefono` es para leérselo («Le mandé un código al +56 9 1234 5678»); `minutos`: cuánto dura el código; `espera`: segundos antes de poder pedir otro.
+- El código: 6 números al azar (`crypto.randomInt`), se guarda solo su hash, dura 10 min y sirve para 5 intentos. Pedir otro reemplaza al anterior.
+- Límites (`429`):
+  - Otro código antes de 45 s → `"Ya le mandé un código. Espere un momento antes de pedir otro."` (no se manda otro WhatsApp).
+  - 5 códigos por número cada hora → `"Ya le mandé varios códigos. Espere un rato y vuelva a pedir uno."`
+  - 60 por IP cada hora (amplio: un centro comparte el WiFi).
+- Sin WhatsApp → `503 { error, sinWhatsapp: true }`. La página ofrece entrar con nombre y palabra clave.
+  - En producción sin `ZAVUDEV_API_KEY` o sin `ZAVU_PLANTILLA_CODIGO`: `"Ahora no puedo mandar códigos por WhatsApp. Entre con su nombre y su palabra clave."`
+  - Si Zavu no lo acepta: `"No pude mandarle el código por WhatsApp. Pruebe de nuevo en un rato, o entre con su nombre y su palabra clave."` (puede pedir otro al tiro).
+  - Fuera de producción, sin llave o sin plantilla, el código **sale en la consola del backend** (`[código para entrar → +569…] 123456`) y la respuesta es la normal.
+
+#### `POST /api/verificar-codigo`
+```json
+{ "telefono": "9 1234 5678", "codigo": "123456", "nombre": "rosa del carmen (solo la segunda vez, si se lo pidió)" }
+```
+Tres respuestas posibles (status 200):
+1. **Ya tiene cuenta** con ese WhatsApp → Usuario + `token`.
+2. **No tiene cuenta y no vino `nombre`** → `{ "necesitaNombre": true }`. El código **no se gasta**: la página pregunta el nombre y vuelve a llamar con el mismo `telefono`, `codigo` y `nombre` (tiene 15 min).
+3. **Con `nombre`** → crea la cuenta: Usuario + `token` + `"nueva": true` + `bienvenida` (`"¡Listo, Rosa! Ya tiene su cuenta en SABERES. Cuando quiera, en Mi perfil puede contar de dónde es y qué sabe hacer."`). El nombre sigue las reglas de `registro` (solo letras, mayúscula inicial); sin letras → `400 { error: "Me faltó su nombre. Dígalo con letras, por favor.", campo: "nombre" }` y el código sigue sirviendo.
+   - Si ya tenía una cuenta con palabra clave y **ese número y ese primer nombre**, entra a esa misma (sin `nueva`). Con otro nombre se crea una nueva: un número dicho al registrarse no está verificado y podría tener un dígito mal.
+
+Errores (`400`, `campo: "codigo"`; la página vuelve a pedir el código):
+- No son 6 números → `"El código tiene 6 números. Mírelo en su WhatsApp y escríbalo otra vez."` (no gasta intentos).
+- Equivocado → `"Ese código no es el que le mandé. Mírelo en su WhatsApp y escríbalo otra vez."`
+- Vencido, ya usado o 5 equivocados → `{ error: "Ese código ya no sirve. Pídame uno nuevo.", campo: "codigo", vencido: true }` (al 5.º equivocado: `"Ese código no es. Ya no sirve: pídame uno nuevo."`, también con `vencido: true`). La página ofrece pedir otro.
+- Sin `telefono` válido → `400 { error: "Me faltó su número de WhatsApp.", campo: "telefono" }`.
+- Límite: 100 por IP cada 10 min (`429`).
+
+Guardado: `usuarios.telefono_verificado = true` en las cuentas que entraron con código. Cada número verificado abre una sola cuenta (índice único). Los códigos viven en `codigos_whatsapp` (uno por número, solo el hash).
 
 ### `GET /api/guias`
 → `Guía[]`, **más nuevas primero**. Solo **publicadas**. Con token, también los borradores y las que esperan revisión **de esa persona**. Nunca las de otros.
@@ -290,6 +332,7 @@ Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `
 - **Plantillas:** con llave `zv_live_`, WhatsApp solo entrega texto libre si la persona escribió en las últimas 24 h. Con `ZAVU_PLANTILLA_GRACIAS` y `ZAVU_PLANTILLA_ME_GUSTA` (IDs `tpl_…` aprobados) el aviso sale siempre como plantilla: `{{1}}` = primer nombre del autor, `{{2}}` = la frase del medio (sin saltos de línea). Sin ellas, va como texto libre.
   - Gracias (UTILITY, es): `¡Hola, {{1}}! {{2}} ¡Gracias por enseñar en SABERES! 💛`
   - Me gusta (UTILITY, es): `¡Hola, {{1}}! {{2}} ¡Gracias por contarla en SABERES! 💛`
+- El código para entrar (`/pedir-codigo`) va siempre con una plantilla de **autenticación** (`ZAVU_PLANTILLA_CODIGO`), código `mandarCodigo()` en `backend/src/zavu.js`. Cómo crearla: [`WHATSAPP.md`](WHATSAPP.md).
 
 ## Moderación: panel del equipo (`/admin.html`)
 

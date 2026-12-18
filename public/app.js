@@ -974,14 +974,15 @@ async function pedirApi(metodo, url, body) {
     avisoConexion(false);
     if (res.status === 401 && usuario) {
       // La sesión venció: se pide entrar de nuevo, sin perder la calma, y después sigue donde estaba
-      const aviso = 'Su sesión se cerró. Por favor, entre de nuevo con su nombre y su palabra clave.';
+      const aviso = 'Su sesión se cerró. Por favor, entre de nuevo.';
       const donde = pantallaActual;
       cerrarSesion();
       abrir('entrar', { aviso, despues: donde && PANTALLAS[donde.id]?.recarga ? { id: donde.id, args: {} } : null });
       return { error: aviso, sesionVencida: true };
     }
     if (res.ok && datos) return datos;
-    if (res.status < 500 && datos && datos.error) return datos;   // error «normal», p. ej. clave equivocada
+    // Error «normal» (p. ej. clave equivocada), o WhatsApp sin configurar: la página ofrece otra forma de entrar
+    if (datos && datos.error && (res.status < 500 || datos.sinWhatsapp)) return datos;
     throw new Error('Respuesta ' + res.status);
   } catch (e) {
     console.warn('[SABERES] El backend no respondió:', e.message);
@@ -1035,6 +1036,7 @@ const CON_APP = (seccion) => ({ barra: 'app', seccion, joven: null, volver: true
 const PANTALLAS = {
   bienvenida: { barra: 'landing', volver: false, recarga: true },
   entrar: { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
+  'entrar-clave': { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
   registro: { barra: 'simple', angosta: true, sesion: 'no' },
   perfil: { barra: 'simple', volver: false, conSesion: CON_APP(null), recarga: true },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true, sesion: 'si' },
@@ -1156,7 +1158,8 @@ function ejecutar(flujo) {
 
 const ENTRADAS = {
   bienvenida: (g) => flujoBienvenida(g),
-  entrar: (g, a) => flujoEntrar(g, a),
+  entrar: (g, a) => flujoWhatsapp(g, a),
+  'entrar-clave': (g, a) => flujoEntrar(g, a),
   registro: (g) => flujoRegistro(g),
   perfil: (g) => flujoPerfil(g),
   transicion: (g) => flujoTransicion(g),
@@ -1280,10 +1283,9 @@ function empezarRegistro({ seguir = false } = {}) {
   abrir('registro');
 }
 
-// Con sesión, «Quiero empezar» ya no crea otra cuenta: lleva a Mi inicio
+// Una sola puerta: crear cuenta y entrar son lo mismo (con WhatsApp). Con sesión, lleva a Mi inicio
 function quieroEmpezar() {
-  if (usuario) return abrir('inicio');
-  avisarAntes();
+  abrir(usuario ? 'inicio' : 'entrar');
 }
 
 function avisarAntes() {
@@ -1302,7 +1304,7 @@ function avisarAntes() {
   $('#antes-si').textContent = respondidas ? 'Seguir donde quedó' : AVISO_REGISTRO.si;
   $('#antes-si').onclick = () => { d.close(); empezarRegistro({ seguir: !!respondidas }); };
   $('#antes-otro').textContent = AVISO_REGISTRO.otro;
-  $('#antes-otro').onclick = () => { d.close(); abrir('entrar'); };
+  $('#antes-otro').onclick = () => { d.close(); abrir('entrar-clave'); };
   if (!d.open) d.showModal();
   $('#antes-si').focus();
 }
@@ -1548,7 +1550,125 @@ async function flujoBienvenida(g) {
 }
 
 /* =========================================================
-   Entrar con la voz
+   Entrar con WhatsApp: número → código → (solo la primera vez) nombre.
+   Es la misma puerta para entrar y para crear la cuenta.
+   ========================================================= */
+const PASOS_WSP = [{ corto: 'Su número de WhatsApp' }, { corto: 'El código que le llegó' }, { corto: 'Su nombre, si es su primera vez' }];
+const CAMPOS_WSP = {
+  telefono: { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '9 1234 5678', maxlength: '20' },
+  codigo: { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '6 números', maxlength: '6' },
+  nombre: { type: 'text', inputmode: 'text', autocomplete: 'given-name', placeholder: 'Por ejemplo: Rosa', maxlength: '80' }
+};
+
+// Muestra un paso y espera a que escriba (resuelve { valor }) o toque un botón de abajo (resuelve { accion }).
+// acciones: [{ texto, accion, icono, hasta }]: con «hasta» el botón espera, con cuenta regresiva
+function pedirWsp(i, { titulo, dice, etiqueta, boton: textoBoton, campo, valor = '', error = '', nota = '', hechos = [] }, acciones = []) {
+  $('#wsp-num').textContent = `Paso ${i + 1} de 3`;
+  pintarPuntos($('#wsp-puntos'), 3, i);
+  pintarListaCuenta($('#wsp-lista'), PASOS_WSP, i, hechos);
+  $('#wsp-q').textContent = titulo;
+  $('#wsp-dice').textContent = dice;
+  $('#wsp-etiqueta').textContent = etiqueta;
+  $('#wsp-boton').textContent = textoBoton;
+  $('#wsp-error').textContent = error;
+  $('#wsp-error').hidden = !error;
+  $('#wsp-nota').textContent = nota;
+  $('#wsp-nota').hidden = !nota;
+  const input = $('#wsp-campo');
+  Object.entries(CAMPOS_WSP[campo]).forEach(([k, v]) => input.setAttribute(k, v));
+  input.value = valor;
+  hablar(error || dice).catch(() => {});
+  return cancelable((resolver) => {
+    let reloj = null;
+    const fin = (r) => { clearInterval(reloj); $('#wsp-form').onsubmit = null; resolver(r); };
+    const botones = acciones.map(a => {
+      const b = boton(a.texto, 'btn-s', () => fin({ accion: a.accion }), a.icono);
+      b.dataset.wsp = a.accion;
+      return [b, a];
+    });
+    ponerControles(...botones.map(([b]) => b));
+    const contar = () => botones.forEach(([b, a]) => {
+      const falta = Math.ceil(((a.hasta || 0) - Date.now()) / 1000);
+      b.disabled = falta > 0;
+      b.querySelector('span').textContent = falta > 0 ? `${a.texto} (${falta} s)` : a.texto;
+    });
+    contar();
+    if (acciones.some(a => a.hasta > Date.now())) reloj = setInterval(contar, 1000);
+    $('#wsp-form').onsubmit = (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (v) fin({ valor: v }); else input.focus();
+    };
+    input.focus();
+  });
+}
+
+async function flujoWhatsapp(g, a = {}) {
+  let paso = 'numero', telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
+  const entrar = (datos) => {
+    iniciarSesion(datos);
+    if (a.despues && PANTALLAS[a.despues.id]) return abrir(a.despues.id, a.despues.args || {});
+    return abrir('inicio');
+  };
+  for (;;) {
+    vigente(g);
+    if (paso === 'numero') {
+      const r = await pedirWsp(0, {
+        titulo: 'Su número de WhatsApp',
+        dice: `${a.aviso ? a.aviso + ' ' : ''}Escriba su número de WhatsApp y le mando un código para entrar.`,
+        etiqueta: 'Su número de WhatsApp', boton: 'Mandarme el código', campo: 'telefono', valor: telefono, error
+      }, [{ texto: 'No tengo WhatsApp', accion: 'clave' }]);
+      error = '';
+      if (r.accion === 'clave') return abrir('entrar-clave', a);
+      telefono = r.valor;
+      paso = 'pedir';
+    } else if (paso === 'pedir') {
+      const d = await pensar(post('/api/pedir-codigo', { telefono }));
+      vigente(g);
+      if (d.sinWhatsapp) return abrir('entrar-clave', { ...a, aviso: d.error });
+      if (d.error) { error = d.error; paso = legible && d.campo !== 'telefono' ? 'codigo' : 'numero'; continue; }
+      legible = d.telefono;
+      esperaHasta = Date.now() + (d.espera || 45) * 1000;
+      paso = 'codigo';
+    } else if (paso === 'codigo') {
+      const r = await pedirWsp(1, {
+        titulo: 'El código que le llegó',
+        dice: `Le mandé un código por WhatsApp al ${legible.replace(/ /g, '\u00a0')}. Escriba los 6 números.`, hechos: [legible],
+        etiqueta: 'El código de 6 números', boton: 'Entrar', campo: 'codigo', error,
+        nota: modoMock ? 'Modo prueba: el código es 123456' : ''
+      }, [{ texto: 'Pedir otro código', accion: 'otro', icono: 'repeat', hasta: esperaHasta }, { texto: 'Cambiar número', accion: 'numero' }]);
+      error = '';
+      if (r.accion === 'otro') { paso = 'pedir'; continue; }
+      if (r.accion === 'numero') { paso = 'numero'; legible = ''; continue; }
+      codigo = r.valor.replace(/\D/g, '');
+      const d = await pensar(post('/api/verificar-codigo', { telefono, codigo }));
+      vigente(g);
+      if (d.necesitaNombre) { paso = 'nombre'; continue; }
+      if (d.error) { error = d.error; if (d.vencido) esperaHasta = 0; continue; }
+      return entrar(d);
+    } else {
+      const r = await pedirWsp(2, {
+        titulo: '¿Cómo se llama?',
+        dice: 'Es su primera vez en SABERES. ¿Cómo se llama?',
+        etiqueta: 'Su nombre', boton: 'Crear mi cuenta', campo: 'nombre', error, hechos: [legible, 'Listo']
+      });
+      error = '';
+      const nombre = limpiarRespuesta('nombre', r.valor);
+      if (!nombre) { error = 'Me faltó su nombre. Escríbalo con letras, por favor.'; continue; }
+      const d = await pensar(post('/api/verificar-codigo', { telefono, codigo, nombre }));
+      vigente(g);
+      if (d.error) {
+        error = d.error;
+        if (d.campo === 'codigo') { paso = 'codigo'; esperaHasta = 0; }
+        continue;
+      }
+      return entrar(d);
+    }
+  }
+}
+
+/* =========================================================
+   Entrar sin WhatsApp: nombre y palabra clave (respaldo)
    ========================================================= */
 function separarNombreYClave(t) {
   const partes = String(t).split(/\b(?:y\s+)?(?:mi\s+)?(?:palabra\s+)?clave(?:\s+es)?\b/i);
@@ -3395,7 +3515,7 @@ function teclado(e) {
 const RELATO_DEMO = 'Ya, mijo, mire: primero se pone la harina en el mesón, harto espacio, y se le hace un hoyito al medio, como un volcán. La sal va por el ladito, nunca encima de la levadura, porque la mata. Después la manteca tibia, no caliente, y el agua de a poquito. Y ahí se amasa, se amasa harto, con la palma de la mano, unos diez minutos, hasta que la masa ya no se le pegue en los dedos. Mi mamá decía que el pan sabe a las manos que lo amasan.';
 
 const GRUPOS_DEMO = [
-  { g: 'BIENVENIDA', items: [['bienvenida', 'A · Portada'], ['entrar', 'Entrar con la voz']] },
+  { g: 'BIENVENIDA', items: [['bienvenida', 'A · Portada'], ['entrar', 'Entrar con WhatsApp'], ['entrar-clave', 'Entrar sin WhatsApp']] },
   { g: 'REGISTRO', items: [['registro', 'B · Registro por voz'], ['perfil', 'B2 · Su perfil'], ['transicion', 'Transición emotiva']] },
   { g: 'INICIO Y APRENDER', items: [['inicio', 'C · Inicio'], ['aprender', 'D1 · ¿Qué quiere aprender?'], ['guia', 'D2 · Paso a paso'], ['logro', 'D3 · ¡Lo logró!']] },
   { g: 'ENSEÑAR', items: [['ensenar', 'E1 · Grabar'], ['ordenando', 'E2 · Ordenando'], ['guia-creada', 'E3 · Guía creada'], ['publicada', 'E4 · Publicada']] },
@@ -3410,7 +3530,7 @@ async function irDemo(id) {
   $('#demo').hidden = true;
   $('#demo-fab').setAttribute('aria-expanded', 'false');
   focoAntesDemo = null;
-  const necesitaUsuario = !['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'].includes(id);
+  const necesitaUsuario = !['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'].includes(id);
   if (necesitaUsuario && !usuario) { usuario = window.MOCK.usuarioDemo(); pintarBarraUsuario(); }
   if (id === 'registro') estadoRegistro = { paso: 0, respuestas: {} };
   const guias = await traerGuias();
@@ -3484,6 +3604,9 @@ function init() {
     const acc = e.target.closest('[data-accion]');
     if (acc && acc.dataset.accion === 'registro') return quieroEmpezar();
     if (acc && acc.dataset.accion === 'entrar') return abrir('entrar');
+    // Sin WhatsApp: nombre y palabra clave, y crear la cuenta con las preguntas por voz
+    if (acc && acc.dataset.accion === 'entrar-clave') return abrir('entrar-clave');
+    if (acc && acc.dataset.accion === 'registro-clave') return usuario ? abrir('inicio') : avisarAntes();
   });
   $('#btn-volver').addEventListener('click', tocarVolver);
   window.addEventListener('popstate', alMoverseElNavegador);
@@ -3566,7 +3689,7 @@ function init() {
     });
     return;
   }
-  // /?empezar=1 (botón final del recorrido): la portada con «Antes de empezar» abierto
+  // /?empezar=1 (botón final del recorrido): Entrar con WhatsApp
   if (PARAMS.get('empezar') === '1') {
     const url = new URL(location.href);
     url.searchParams.delete('empezar');

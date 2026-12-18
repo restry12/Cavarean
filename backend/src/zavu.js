@@ -45,6 +45,35 @@ async function responder(to, text) {
   } catch (e) { console.error("[zavu] no se envió:", e.message); }
 }
 
+// ---------- Código para entrar con WhatsApp ----------
+// Plantilla de autenticación aprobada por Meta (docs/WHATSAPP.md): el código va en la variable 1.
+const cuerpoCodigo = (to, codigo, plantilla) => ({
+  to, messageType: "template", content: { templateId: plantilla, templateVariables: { 1: codigo } },
+});
+
+// Sin llave o sin plantilla, en desarrollo el código sale en la consola; en producción no hay cómo mandarlo
+export const puedeMandarCodigos = () => !!(env("ZAVUDEV_API_KEY") && env("ZAVU_PLANTILLA_CODIGO")) || env("NODE_ENV") !== "production";
+
+// true si salió. Nunca lanza errores
+export async function mandarCodigo(to, codigo) {
+  const plantilla = env("ZAVU_PLANTILLA_CODIGO");
+  if (!env("ZAVUDEV_API_KEY") || !plantilla) {
+    if (env("NODE_ENV") === "production") return false;
+    console.log(`[código para entrar → ${to}] ${codigo}`);
+    return true;
+  }
+  try {
+    const r = await fetch(`${ZAVU}/messages`, {
+      method: "POST", headers: { ...zavuAuth(), "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpoCodigo(to, codigo, plantilla)),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (r.ok) return true;
+    console.error(`[zavu] no se envió el código (${r.status}):`, (await r.text()).slice(0, 200));
+  } catch (e) { console.error("[zavu] no se envió el código:", e.message); }
+  return false;
+}
+
 async function descargar(url) {
   const u = new URL(url);
   if (u.protocol !== "https:") throw new Error("URL de archivo inválida");
@@ -191,7 +220,10 @@ async function traspasar(tel) {
      where t.telefono = $1 and u.telefono = $1 and t.preguntado_en > now() - interval '24 hours'`, [tel]);
   if (!cuenta) return null;
   const n = await transaccion(async (c) => {
-    await c.query("update public.usuarios set telefono_verificado = true where id = $1", [cuenta.id]);
+    // Si este número ya abre otra cuenta (entró con el código de WhatsApp), esa sigue siendo la del número
+    await c.query(
+      `update public.usuarios set telefono_verificado = true where id = $1
+       and not exists (select 1 from public.usuarios where telefono = $2 and telefono_verificado and id <> $1)`, [cuenta.id, tel]);
     const g = await c.query("update public.guias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuenta.id]);
     const h = await c.query("update public.historias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuenta.id]);
     await sumarEnsenado(c, cuenta.id, g.rowCount);

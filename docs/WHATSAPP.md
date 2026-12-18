@@ -70,6 +70,33 @@ Las dos plantillas ya se mandaron a Meta el 17 de diciembre de 2026 (categoría 
 - Mientras Meta no las apruebe (o si las rechaza), el aviso sale como texto libre: el backend pregunta el estado a Zavu (lo recuerda 10 minutos) y, si el envío con plantilla falla, reintenta como texto.
 - Contenido aprobado no se puede editar: para cambiar el texto se crea otra plantilla y se cambia el id en Render.
 
+## Código para entrar con WhatsApp
+
+La persona escribe su celular en la página, le llega un código de 6 números por WhatsApp y con eso entra o crea su cuenta (`/pedir-codigo` y `/verificar-codigo`, ver [`API.md`](API.md)). El backend genera y revisa el código. Zavu solo lo entrega, con una plantilla de **autenticación** aprobada por Meta.
+
+- Siempre va con plantilla: la persona todavía no nos ha escrito, así que el texto libre no le llegaría.
+- **Costo:** Meta cobra cada código entregado como mensaje de autenticación, y cada uno cuenta en los 2.000 mensajes gratis de Zavu. ⚠️ Falta confirmar la tarifa de Chile para autenticación en el tarifario oficial. Para que no se dispare, el backend manda como máximo 1 código cada 45 s y 5 por hora a cada número, y 60 por hora a cada IP.
+- **Sin plantilla:** en producción, `/pedir-codigo` responde `503` con `sinWhatsapp: true` y la página ofrece entrar con nombre y palabra clave. En desarrollo el código sale en la consola del backend.
+
+Pasos:
+1. En Zavu, entrar a Senders → el número de SABERES → Templates → Create Template.
+2. Nombre `saberes_codigo`, idioma **español** (`es`) y categoría **Authentication**.
+3. Botón: **Copy Code** (tipo `otp`, `COPY_CODE`), con el texto «Copiar código».
+4. Marcar **Add security recommendation** y poner **10** minutos de vencimiento (`codeExpirationMinutes: 10`, igual que el backend).
+5. El cuerpo no se escribe: en autenticación lo pone Meta y siempre trata de «tú». En español queda más o menos así:
+   > *123456* es tu código de verificación. Por tu seguridad, no lo compartas.
+   > Este código caduca en 10 minutos.
+   > [Copiar código]
+   - En Zavu el cuerpo se carga como `{{1}} es tu código de verificación.`, y `{{1}}` es el código.
+6. Enviarla con «Submit for Approval». Según Zavu, Meta aprueba las de autenticación en 1 a 4 horas.
+7. Ya aprobada, copiar su id (`tpl_…`) en Render, en la variable `ZAVU_PLANTILLA_CODIGO`. Desde ese momento la página deja entrar con WhatsApp.
+
+Lo que recibe Zavu (`POST https://api.zavu.dev/v1/messages`, `mandarCodigo()` en `backend/src/zavu.js`):
+```json
+{ "to": "+56912345678", "messageType": "template",
+  "content": { "templateId": "tpl_…", "templateVariables": { "1": "123456" } } }
+```
+
 ## Número y accesos
 
 Completar cuando se haga el issue #15.
@@ -82,6 +109,7 @@ Completar cuando se haga el issue #15.
   - `ZAVU_WEBHOOK_SECRET`: el secreto del webhook.
   - `URL_PUBLICA`: el link que se manda por WhatsApp. Ya está en `https://saberesdetodos.cl`.
   - `ZAVU_PLANTILLA_GRACIAS` y `ZAVU_PLANTILLA_ME_GUSTA`: los ids de las plantillas (ver arriba). Opcionales.
+  - `ZAVU_PLANTILLA_CODIGO`: el id de la plantilla del código para entrar. Sin ella no se puede entrar con WhatsApp (ver arriba).
 - **Webhook:**
   - Configuración: evento `message.inbound` hacia `https://saberes-api.onrender.com/webhooks/zavu`.
   - Debe quedar con la **firma v2**. Es la que trae por defecto un webhook nuevo, y el backend solo acepta esa ([formato de la firma](https://docs.zavu.dev/guides/receiving-messages/security)).
@@ -90,7 +118,7 @@ Completar cuando se haga el issue #15.
 
 Todo lo de WhatsApp vive en dos archivos:
 
-1. **`backend/src/zavu.js`** (para recibir):
+1. **`backend/src/zavu.js`** (para recibir, y el código para entrar con `mandarCodigo`):
    - Verifica la firma (`firmaValida`).
    - Lee el evento: `data.from`, `data.messageType`, `data.text` y `data.messageId`.
    - Descarga el audio (`bajarArchivo`) y responde (`responder`).

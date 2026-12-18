@@ -251,22 +251,41 @@ async function portada(p) {
   await p.hasta(`__t.P() === 'bienvenida' && !!document.querySelector('#destacadas .gcard')`, 5000);
 }
 
+// Entrar sin WhatsApp (respaldo): nombre y palabra clave
 async function escribirEntrar(p, nombre, clave) {
-  if (!await p.hasta(`__t.P() === 'entrar' && !!document.querySelector('#entrar [data-escribir]').onsubmit`)) throw new Error('no abrió Entrar');
-  await p.v(`__t.escribir('#campo-zona-0', ${J(nombre)}); __t.enviar('#entrar [data-escribir]')`);
-  if (!await p.hasta(`/clave\\?/.test(__t.txt('#entrar-dice')) && !!document.querySelector('#entrar [data-escribir]').onsubmit`)) throw new Error('no pidió la palabra clave');
-  await p.v(`__t.escribir('#campo-zona-0', ${J(clave)}); __t.enviar('#entrar [data-escribir]')`);
+  if (!await p.hasta(`__t.P() === 'entrar-clave' && !!document.querySelector('#entrar-clave [data-escribir]').onsubmit`)) throw new Error('no abrió Entrar sin WhatsApp');
+  await p.v(`__t.escribir('#campo-zona-0', ${J(nombre)}); __t.enviar('#entrar-clave [data-escribir]')`);
+  if (!await p.hasta(`/clave\\?/.test(__t.txt('#entrar-dice')) && !!document.querySelector('#entrar-clave [data-escribir]').onsubmit`)) throw new Error('no pidió la palabra clave');
+  await p.v(`__t.escribir('#campo-zona-0', ${J(clave)}); __t.enviar('#entrar-clave [data-escribir]')`);
 }
 
-// Entra como Rosa (usuaria de demo) por la pantalla Entrar, escribiendo
+// Entrar con WhatsApp: escribe en el paso que se pide (número, código o nombre) y toca el botón
+async function pasoWsp(p, paso, texto) {
+  if (!await p.hasta(`__t.P() === 'entrar' && __t.txt('#wsp-num') === ${J(`Paso ${paso} de 3`)} && !!document.querySelector('#wsp-form').onsubmit`, 3000)) {
+    throw new Error(`no llegó al paso ${paso} de Entrar con WhatsApp (dice «${await p.v(`__t.txt('#wsp-num')`)}» en ${await p.P()})`);
+  }
+  await p.v(`__t.escribir('#wsp-campo', ${J(texto)}); __t.enviar('#wsp-form')`);
+}
+
+// La Rosa de demo tiene el WhatsApp 9 1111 1111; en el modo simulado el código es 123456
+async function entrarConWhatsapp(p, numero = '9 1111 1111', nombre = '') {
+  await pasoWsp(p, 1, numero);
+  await pasoWsp(p, 2, '123456');
+  if (nombre) await pasoWsp(p, 3, nombre);
+}
+
 async function entrarComoRosa(p) {
   await p.v(`void abrir('entrar')`);
-  await escribirEntrar(p, 'Rosa', 'copihue');
-  if (!await p.hasta(`__t.P() === 'inicio'`, 2500)) {
-    await p.hasta(`__t.ve(document.querySelector('#entrar [data-controles] .btn-p'))`, 2000);
-    await p.v(`__t.clic('#entrar [data-controles] .btn-p')`);   // antes pedía un toque más
-  }
+  await entrarConWhatsapp(p);
   if (!await p.hasta(`__t.P() === 'inicio' && __t.txt('#inicio-saludo').includes('Rosa')`, 4000)) throw new Error('no llegó a Mi inicio como Rosa');
+}
+
+// El aviso «Antes de empezar» (registro por voz) ahora se abre desde Entrar sin WhatsApp
+async function abrirAviso(p) {
+  await p.v(`void abrir('entrar-clave')`);
+  await p.hasta(`__t.P() === 'entrar-clave'`, 2000);
+  await p.v(`__t.clic('#entrar-clave [data-accion="registro-clave"]')`);
+  return dialogoAbierto(p);
 }
 
 async function irAInicio(p) {
@@ -297,7 +316,7 @@ grupo('Estáticos', async (p) => {
   await check('26 · El aviso de conexión existe en la página', async () =>
     (await p.v(`!!document.getElementById('aviso-conexion')`)) ? true : falla('#aviso-conexion en el HTML', 'no está'));
 
-  const PUBLICAS = ['bienvenida', 'entrar', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'];
+  const PUBLICAS = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'];
   const TODAS = ['bienvenida', 'entrar', 'registro', 'perfil', 'transicion', 'inicio', 'aprender', 'guia', 'logro', 'ensenar', 'ordenando',
     'guia-creada', 'publicada', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
     'historias', 'contar-historia'];
@@ -324,28 +343,22 @@ grupo('Estáticos', async (p) => {
 
 grupo('Portada sin sesión', async (p) => {
   await portada(p);
-  await check('7 · «Quiero empezar» abre «Antes de empezar» y luego la pregunta 1', () => pasos(
+  await check('7 · «Quiero empezar» abre Entrar con WhatsApp (una sola puerta), sin aviso', () => pasos(
     () => clic(p, '#bienvenida .lp-botones [data-accion="registro"]'),
-    () => dialogoAbierto(p),
-    () => contiene(p, '#antes-t', 'Antes de empezar'),
-    () => clic(p, '#antes-si'),
-    () => en(p, 'registro'),
-    () => contiene(p, '#reg-num', 'Pregunta 1 de 7')));
+    () => en(p, 'entrar'),
+    () => contiene(p, '#wsp-q', 'Su número de WhatsApp'),
+    async () => (await p.v(`document.querySelector('#antes').open`)) ? 'abrió «Antes de empezar»' : true));
   await portada(p);
-  await check('8 · «Ahora no», Esc y tocar fuera cierran el aviso', () => pasos(
-    () => clic(p, '#bienvenida .lp-botones [data-accion="registro"]'), () => dialogoAbierto(p),
-    () => clic(p, '#antes-no'), () => dialogoAbierto(p, false), () => en(p, 'bienvenida'),
-    () => clic(p, '#bienvenida .lp-botones [data-accion="registro"]'), () => dialogoAbierto(p),
-    async () => { await p.tecla('Escape'); return dialogoAbierto(p, false); },
-    () => clic(p, '#bienvenida .lp-botones [data-accion="registro"]'), () => dialogoAbierto(p),
-    () => clic(p, '#antes'), () => dialogoAbierto(p, false), () => en(p, 'bienvenida')));
-  await check('9 · «¿Ya tiene cuenta? Entrar» del aviso lleva directo a Entrar', () => pasos(
-    () => clic(p, '#bienvenida .lp-botones [data-accion="registro"]'), () => dialogoAbierto(p),
-    () => clic(p, '#antes-otro'), () => dialogoAbierto(p, false), () => en(p, 'entrar')));
+  await check('8 · «Ahora no», Esc y tocar fuera cierran el aviso del registro por voz', () => pasos(
+    () => abrirAviso(p), () => clic(p, '#antes-no'), () => dialogoAbierto(p, false), () => en(p, 'entrar-clave'),
+    () => abrirAviso(p), async () => { await p.tecla('Escape'); return dialogoAbierto(p, false); },
+    () => abrirAviso(p), () => clic(p, '#antes'), () => dialogoAbierto(p, false), () => en(p, 'entrar-clave')));
+  await check('9 · «¿Ya tiene cuenta? Entrar» del aviso lleva a Entrar sin WhatsApp', () => pasos(
+    () => abrirAviso(p), () => clic(p, '#antes-otro'), () => dialogoAbierto(p, false), () => en(p, 'entrar-clave')));
   await portada(p);
-  await check('10 · Cada botón de crear cuenta abre el aviso', async () => {
+  await check('10 · Cada botón de crear cuenta abre Entrar con WhatsApp', async () => {
     for (const sel of ['.lp-frase [data-accion="registro"]', '.lp-cierre [data-accion="registro"]', '.barra-empezar']) {
-      const r = await pasos(() => clic(p, sel), () => dialogoAbierto(p), () => clic(p, '#antes-no'), () => dialogoAbierto(p, false));
+      const r = await pasos(() => clic(p, sel), () => en(p, 'entrar', 1500), () => clic(p, '#btn-marca'), () => en(p, 'bienvenida'));
       if (r !== true) return `${sel}: ${r}`;
     }
   });
@@ -413,10 +426,9 @@ grupo('Portada sin sesión', async (p) => {
     await clic(p, '#btn-marca');
     return (await p.hasta(`scrollY === 0`, 3000)) ? true : falla('scrollY 0', `scrollY ${await p.v('scrollY')}`);
   });
-  await check('36a · «Quiero enseñar» (barra de Explorar) sin sesión abre el aviso', () => pasos(
+  await check('36a · «Quiero enseñar» (barra de Explorar) sin sesión abre Entrar con WhatsApp', () => pasos(
     () => clic(p, '.lp-botones [data-ir="jovenes"]'), () => en(p, 'jovenes'),
-    () => clic(p, '#btn-soy-mayor'), () => dialogoAbierto(p),
-    () => clic(p, '#antes-no'), () => dialogoAbierto(p, false)));
+    () => clic(p, '#btn-soy-mayor'), () => en(p, 'entrar')));
   await check('41 · El enlace a una guía (?guia=) la abre, y Volver lleva a la portada', async () => {
     await p.ir('/?mock=1&guia=g-pan-amasado');
     return pasos(() => en(p, 'guia-joven'), () => clic(p, '#btn-volver'), () => en(p, 'bienvenida'));
@@ -435,8 +447,44 @@ grupo('Portada sin sesión', async (p) => {
 
 grupo('Entrar', async (p) => {
   await portada(p);
-  await check('17 · Nombre y palabra clave llevan directo a Mi inicio, sin otro toque', async () => {
+  await check('W1 · Número nuevo → código → nombre → Mi inicio', async () => {
     await p.v(`void abrir('entrar')`);
+    await pasoWsp(p, 1, '9 8765 4321');
+    const r = await pasos(() => contiene(p, '#wsp-dice', '+56 9 8765 4321'), () => contiene(p, '#wsp-nota', '123456'),
+      async () => (await p.v(`document.querySelector('#wsp-campo').getAttribute('autocomplete')`)) === 'one-time-code' ? true : 'el campo del código no es one-time-code');
+    if (r !== true) return r;
+    await pasoWsp(p, 2, '123456');
+    await pasoWsp(p, 3, 'Juana Prueba');
+    return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Juana'));
+  });
+  await portada(p);
+  await p.v(`__t.clic('#btn-perfil'); __t.clic('[data-perfil="salir"]')`);
+  await p.hasta(`__t.P() === 'bienvenida'`);
+  await check('W2 · Número con cuenta → Mi inicio directo, sin pedir el nombre', async () => {
+    await p.v(`void abrir('entrar')`);
+    await entrarConWhatsapp(p);
+    return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Rosa'));
+  });
+  await portada(p);
+  await p.v(`__t.clic('#btn-perfil'); __t.clic('[data-perfil="salir"]')`);
+  await p.hasta(`__t.P() === 'bienvenida'`);
+  await check('W3 · Código equivocado: lo dice y deja escribirlo de nuevo; «Pedir otro código» espera', async () => {
+    await p.v(`void abrir('entrar')`);
+    await pasoWsp(p, 1, '9 1111 1111');
+    await pasoWsp(p, 2, '000000');
+    return pasos(() => contiene(p, '#wsp-error', 'no es el que le mandé'), () => contiene(p, '#wsp-num', 'Paso 2 de 3'),
+      async () => (await p.v(`document.querySelector('[data-wsp="otro"]').disabled`)) ? true : '«Pedir otro código» no espera los 45 s');
+  });
+  await check('W4 · Número que no sirve: lo dice y se queda en el paso 1', async () => {
+    await p.v(`void abrir('entrar')`);
+    await pasoWsp(p, 1, '1234');
+    return pasos(() => contiene(p, '#wsp-error', 'con el 9 adelante'), () => contiene(p, '#wsp-num', 'Paso 1 de 3'));
+  });
+  await check('W5 · «No tengo WhatsApp» abre Entrar con nombre y palabra clave', () => pasos(
+    () => clicTexto(p, 'No tengo WhatsApp'), () => en(p, 'entrar-clave'), () => contiene(p, '#entrar-q', 'Su nombre')));
+  await portada(p);
+  await check('17 · Sin WhatsApp: nombre y palabra clave llevan directo a Mi inicio, sin otro toque', async () => {
+    await p.v(`void abrir('entrar-clave')`);
     await escribirEntrar(p, 'Rosa', 'copihue');
     return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Rosa'));
   });
@@ -448,7 +496,7 @@ grupo('Entrar', async (p) => {
   await p.v(`__t.clic('#btn-perfil'); __t.clic('[data-perfil="salir"]')`);
   await p.hasta(`__t.P() === 'bienvenida'`);
   await check('18 · Palabra clave equivocada: «Intentar de nuevo» o «Volver a la portada»', async () => {
-    await p.v(`void abrir('entrar')`);
+    await p.v(`void abrir('entrar-clave')`);
     await escribirEntrar(p, 'Rosa', 'xxx');
     return pasos(async () => (await p.hasta(`__t.hayTexto('Intentar de nuevo')`)) ? true : 'no ofreció «Intentar de nuevo»',
       () => clicTexto(p, 'Volver a la portada'), () => en(p, 'bienvenida'));
@@ -462,10 +510,7 @@ grupo('Registro', async (p) => {
     await p.v(`__t.escribir('#campo-zona-1', ${J(texto)}); __t.enviar('#registro [data-escribir]')`);
     if (num && !await p.hasta(`__t.txt('#reg-num').includes(${J(`Pregunta ${num} de 7`)})`, 3000)) throw new Error(`no pasó a la pregunta ${num} (dice «${await p.v(`__t.txt('#reg-num')`)}»)`);
   };
-  const empezar = async () => {
-    await p.v(`__t.clic('#bienvenida .lp-botones [data-accion="registro"]')`);
-    await p.hasta(`document.querySelector('#antes').open`, 2000);
-  };
+  const empezar = () => abrirAviso(p);
   await check('11 · Lo que se dice con el micrófono no pide «¿Está bien?» (nombre)', async () => {
     await empezar();
     await p.v(`__t.clic('#antes-si')`);
@@ -921,13 +966,13 @@ grupo('Explorar sin sesión', async (p) => {
   await check('42 · Sin sesión, las pantallas de la cuenta piden entrar y lo dicen', async () => {
     for (const id of ['inicio', 'aprender', 'ensenar', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos']) {
       await p.v(`void abrir(${J(id)})`);
-      const r = await pasos(() => en(p, 'entrar'), async () => /\bentre\b/i.test(await p.v(`__t.txt('#entrar-dice')`)) ? true : falla('un aviso «… entre con su nombre…»', `«${await p.v(`__t.txt('#entrar-dice')`)}»`));
+      const r = await pasos(() => en(p, 'entrar'), async () => /\bentre\b/i.test(await p.v(`__t.txt('#wsp-dice')`)) ? true : falla('un aviso «… entre …»', `«${await p.v(`__t.txt('#wsp-dice')`)}»`));
       if (r !== true) return `${id}: ${r}`;
     }
   });
   await check('42b · Después de entrar, llega a donde quería ir', async () => {
     await p.v(`void abrir('mis-cursos')`);
-    await escribirEntrar(p, 'Rosa', 'copihue');
+    await entrarConWhatsapp(p);
     return en(p, 'mis-cursos', 4000);
   });
 });
@@ -989,7 +1034,7 @@ grupo('Recorrido', async (p) => {
     await p.esperarCarga(false);
     return pasos(async () => (await p.v('location.search')) === '' ? true : falla('una dirección sin «?…»', await p.v('location.search')), () => en(p, 'bienvenida'));
   });
-  await check('45 · El botón final del recorrido abre «Antes de empezar»', async () => {
+  await check('45 · El botón final del recorrido abre Entrar con WhatsApp', async () => {
     await p.ir('/?recorrido=1', { listo: false });
     await p.hasta(`!!document.querySelector('#rec-siguiente')`);
     for (let i = 0; i < 10; i++) { await p.v(`__t.clic('#rec-siguiente')`); await sleep(250); }
@@ -997,7 +1042,7 @@ grupo('Recorrido', async (p) => {
     await p.v(`__t.clic('#rec-probar')`);
     await sleep(500);
     await p.esperarCarga(false);
-    return dialogoAbierto(p);
+    return en(p, 'entrar', 3000);
   });
 });
 

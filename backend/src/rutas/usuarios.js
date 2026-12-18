@@ -1,10 +1,12 @@
 // SABERES · Registro y entrada (sin IA)
+import { randomInt, timingSafeEqual } from "node:crypto";
 import { tipoNombre } from "../../../supabase/functions/api/ia.js";
-import { filas, una } from "../db.js";
-import { ofrecerTraspaso } from "../zavu.js";
+import { filas, q, transaccion, una } from "../db.js";
 import {
-  aUsted, anotarFallo, claveCorrecta, crearSesion, falla, hashClave, ipDe, limitar, norm, revisarFallos, telefonoLimpio, textoCorto,
+  aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
+  revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
+import { mandarCodigo, ofrecerTraspaso, puedeMandarCodigos } from "../zavu.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
 
@@ -56,12 +58,17 @@ const claveNombre = (nombre) => `nombre:${norm(nombre).split(" ")[0]}`;
 // La página ya lo filtra, pero el backend no confía en lo que llega.
 const soloLetras = (t) => String(t ?? "").replace(/[^\p{L}\s.,'-]/gu, "").replace(/\s{2,}/g, " ").trim();
 
-export async function registro(req, res) {
-  const r = req.body?.respuestas || {};
-  const nombre = tipoNombre(textoCorto(soloLetras(r.nombre), 80));
+function nombreLimpio(x) {
+  const nombre = tipoNombre(textoCorto(soloLetras(x), 80));
   if (!nombre || nombre.replace(/[^\p{L}]/gu, "").length < 2) {
     throw Object.assign(falla(400, "Me faltó su nombre. Dígalo con letras, por favor."), { campo: "nombre" });
   }
+  return nombre;
+}
+
+export async function registro(req, res) {
+  const r = req.body?.respuestas || {};
+  const nombre = nombreLimpio(r.nombre);
   const clave = palabraClave(soloLetras(r.clave));
   if (!clave) throw Object.assign(falla(400, "Me faltó su palabra clave."), { campo: "clave" });
   // Revisar si la palabra está usada también es probar una palabra clave: si ya estaba, cuenta como fallo
@@ -107,4 +114,106 @@ export async function entrar(req, res) {
     throw falla(404, NO_ENCONTRE);
   }
   res.json(await aUsuario(u, { token: await crearSesion(u.id) }));
+}
+
+// ---------- Entrar con WhatsApp: celular → código por WhatsApp → adentro ----------
+// Si es la primera vez, después del código se pregunta solo el nombre; lo demás se completa en Mi perfil.
+// /pedir-codigo no mira si hay cuenta: la respuesta es la misma para cualquier número.
+const CODIGO = { minutos: 10, intentos: 5, esperaSegundos: 45 };
+// Un centro comparte el WiFi: el límite por IP es amplio. Por número cuentan solo los códigos mandados
+// (cada uno es un WhatsApp que se paga)
+const POR_IP_CODIGO = { max: 60, minutos: 60 };
+const POR_TELEFONO_CODIGO = { max: 5, minutos: 60, mensaje: "Ya le mandé varios códigos. Espere un rato y vuelva a pedir uno." };
+const POR_IP_VERIFICAR = { max: 100, minutos: 10 };
+// Tiempo para decir su nombre después de un código correcto
+const MINUTOS_PARA_EL_NOMBRE = 15;
+
+const hashCodigo = (telefono, codigo) => hashToken(`${telefono}:${codigo}`);
+const mismoHash = (a, b) => timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+const legible = (t) => t.replace(/^\+56(9)(\d{4})(\d{4})$/, "+56 $1 $2 $3");
+const sinWhatsapp = (mensaje) => Object.assign(falla(503, mensaje), { datos: { sinWhatsapp: true } });
+const codigoMalo = (mensaje, datos) => Object.assign(falla(400, mensaje), { campo: "codigo", datos });
+
+export async function pedirCodigo(req, res) {
+  const telefono = celularChileno(req.body?.telefono);
+  if (!telefono) {
+    throw Object.assign(falla(400, "Ese número no me sirve. Escríbalo con el 9 adelante, por ejemplo: 9 1234 5678."), { campo: "telefono" });
+  }
+  if (!puedeMandarCodigos()) throw sinWhatsapp("Ahora no puedo mandar códigos por WhatsApp. Entre con su nombre y su palabra clave.");
+  await limitar(`codigo:${ipDe(req)}`, POR_IP_CODIGO);
+  await revisarFallos(`codigo:${telefono}`, POR_TELEFONO_CODIGO);
+  const codigo = String(randomInt(0, 1e6)).padStart(6, "0");
+  // Uno nuevo reemplaza al anterior, pero no antes de 45 s (si no, cada toque manda otro WhatsApp)
+  const nuevo = await una(
+    `insert into public.codigos_whatsapp (telefono, codigo_hash, vence_en) values ($1, $2, now() + make_interval(mins => $3))
+     on conflict (telefono) do update set codigo_hash = excluded.codigo_hash, intentos = 0, creado_en = now(), vence_en = excluded.vence_en
+       where public.codigos_whatsapp.creado_en < now() - make_interval(secs => $4)
+     returning 1 as ok`, [telefono, hashCodigo(telefono, codigo), CODIGO.minutos, CODIGO.esperaSegundos]);
+  if (!nuevo) throw falla(429, "Ya le mandé un código. Espere un momento antes de pedir otro.");
+  await anotarFallo(`codigo:${telefono}`);
+  if (!(await mandarCodigo(telefono, codigo))) {
+    // Que pueda pedir otro al tiro
+    await q("delete from public.codigos_whatsapp where telefono = $1 and codigo_hash = $2", [telefono, hashCodigo(telefono, codigo)]);
+    throw sinWhatsapp("No pude mandarle el código por WhatsApp. Pruebe de nuevo en un rato, o entre con su nombre y su palabra clave.");
+  }
+  res.json({ ok: true, telefono: legible(telefono), minutos: CODIGO.minutos, espera: CODIGO.esperaSegundos });
+}
+
+// La primera vez con WhatsApp, si ya tenía cuenta con palabra clave y ese número, es esa misma cuenta.
+// Se pide además el nombre: un número dicho al registrarse puede tener un dígito mal.
+const cuentaSinVerificar = async (c, telefono, nombre) => (await c.query(
+  `select * from public.usuarios where telefono = $1 and not telefono_verificado
+     and (nombre_busqueda = $2 or split_part(nombre_busqueda, ' ', 1) = $3)
+   order by creado_en limit 1`, [telefono, norm(nombre), norm(nombre).split(" ")[0]])).rows[0];
+
+export async function verificarCodigo(req, res) {
+  await limitar(`verificar:${ipDe(req)}`, POR_IP_VERIFICAR);
+  const telefono = celularChileno(req.body?.telefono);
+  if (!telefono) throw Object.assign(falla(400, "Me faltó su número de WhatsApp."), { campo: "telefono" });
+  const codigo = String(req.body?.codigo ?? "").replace(/\D/g, "");
+  if (codigo.length !== 6) throw codigoMalo("El código tiene 6 números. Mírelo en su WhatsApp y escríbalo otra vez.");
+
+  // El código se revisa con la fila bloqueada: dos intentos a la vez no se saltan el límite ni crean dos cuentas
+  const r = await transaccion(async (c) => {
+    const fila = (await c.query("select * from public.codigos_whatsapp where telefono = $1 and vence_en > now() for update", [telefono])).rows[0];
+    if (!fila || fila.intentos >= CODIGO.intentos) return { vencido: true };
+    if (!mismoHash(fila.codigo_hash, hashCodigo(telefono, codigo))) {
+      await c.query("update public.codigos_whatsapp set intentos = intentos + 1 where telefono = $1", [telefono]);
+      return { equivocado: true, quedan: CODIGO.intentos - fila.intentos - 1 };
+    }
+    let u = (await c.query("select * from public.usuarios where telefono = $1 and telefono_verificado", [telefono])).rows[0];
+    let nueva = false;
+    if (!u) {
+      if (!req.body?.nombre) {
+        // El código sigue sirviendo, para volver con el nombre
+        await c.query(
+          "update public.codigos_whatsapp set vence_en = greatest(vence_en, now() + make_interval(mins => $2)) where telefono = $1",
+          [telefono, MINUTOS_PARA_EL_NOMBRE]);
+        return { necesitaNombre: true };
+      }
+      const nombre = nombreLimpio(req.body.nombre);
+      const antigua = await cuentaSinVerificar(c, telefono, nombre);
+      u = antigua
+        ? (await c.query("update public.usuarios set telefono_verificado = true where id = $1 returning *", [antigua.id])).rows[0]
+        : (await c.query(
+          `insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado) values ($1, $2, $3, true) returning *`,
+          [nombre, norm(nombre), telefono])).rows[0];
+      nueva = !antigua;
+    }
+    await c.query("delete from public.codigos_whatsapp where telefono = $1", [telefono]);
+    return { u, nueva };
+  });
+
+  if (r.vencido) throw codigoMalo("Ese código ya no sirve. Pídame uno nuevo.", { vencido: true });
+  if (r.equivocado) {
+    if (!r.quedan) throw codigoMalo("Ese código no es. Ya no sirve: pídame uno nuevo.", { vencido: true });
+    throw codigoMalo("Ese código no es el que le mandé. Mírelo en su WhatsApp y escríbalo otra vez.");
+  }
+  if (r.necesitaNombre) return res.json({ necesitaNombre: true });
+  const extra = { token: await crearSesion(r.u.id) };
+  if (r.nueva) {
+    extra.nueva = true;
+    extra.bienvenida = `¡Listo, ${primerNombre(r.u.nombre)}! Ya tiene su cuenta en SABERES. Cuando quiera, en Mi perfil puede contar de dónde es y qué sabe hacer.`;
+  }
+  res.json(await aUsuario(r.u, extra));
 }

@@ -53,6 +53,9 @@ services:
         sync: false
       - key: ZAVU_WEBHOOK_SECRET
         sync: false
+      # Plantilla de autenticación con el código para entrar (docs/WHATSAPP.md). Sin ella no se entra con WhatsApp
+      - key: ZAVU_PLANTILLA_CODIGO
+        sync: false
       - key: NUMERO_DEMO
         sync: false
       - key: URL_PUBLICA
