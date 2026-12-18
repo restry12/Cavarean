@@ -1,32 +1,44 @@
-// cuerpoZavu: el «gracias» al autor como texto libre o con la plantilla de Meta (sin red)
+// Avisos por WhatsApp: texto libre o plantilla, sin red
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
+import { avisarGracias, avisarMeGusta, textoGracias } from "../../supabase/functions/api/avisos.js";
 
-const { cuerpoZavu, esHito } = await import("../../supabase/functions/api/avisos.js");
+const original = globalThis.fetch;
+let enviado;
+globalThis.fetch = async (_url, op) => { enviado = JSON.parse(op.body); return Response.json({ message: { id: "msg_1" } }); };
+process.env.ZAVUDEV_API_KEY = "zv_test_falsa";
+afterEach(() => { enviado = null; delete process.env.ZAVU_PLANTILLA_GRACIAS; delete process.env.ZAVU_PLANTILLA_ME_GUSTA; });
+process.on("exit", () => { globalThis.fetch = original; });
 
-const datos = { autor: "María José Pérez", titulo: "Pan amasado", aprendiz: "Pedro", aprendieron: 10 };
+const datos = { telefono: "+56911111111", autor: "Rosa Pérez", titulo: "Sopaipillas", aprendiz: "Tomás", aprendieron: 1, nota: "¡Me\nquedaron ricas!" };
 
-test("cuerpoZavu: sin plantilla manda texto libre", () => {
-  assert.deepEqual(cuerpoZavu("+56911111111", "Hola", datos, ""), { to: "+56911111111", text: "Hola", channel: "whatsapp" });
+test("sin plantilla: texto libre, igual que antes", async () => {
+  const r = await avisarGracias(datos);
+  assert.equal(r.enviado, true);
+  assert.equal(enviado.text, textoGracias(datos));
+  assert.ok(enviado.text.startsWith("¡Hola, Rosa! 💌 Tomás es la primera persona"));
+  assert.ok(enviado.text.endsWith("¡Gracias por enseñar en SABERES! 💛"));
 });
 
-test("cuerpoZavu: con plantilla manda sus variables en orden", () => {
-  assert.deepEqual(cuerpoZavu("+56911111111", "Hola", datos, "tpl_gracias"), {
-    to: "+56911111111",
-    messageType: "template",
-    content: { templateId: "tpl_gracias", templateVariables: { 1: "María", 2: "Pedro", 3: "Pan amasado", 4: "10" } },
-  });
+test("con plantilla: nombre y detalle como variables, sin saltos de línea", async () => {
+  process.env.ZAVU_PLANTILLA_GRACIAS = "tpl_gracias";
+  await avisarGracias(datos);
+  assert.equal(enviado.messageType, "template");
+  assert.equal(enviado.channel, "whatsapp");
+  assert.equal(enviado.content.templateId, "tpl_gracias");
+  assert.equal(enviado.content.templateVariables[1], "Rosa");
+  assert.equal(enviado.content.templateVariables[2], '💌 Tomás es la primera persona que aprendió «Sopaipillas» gracias a usted. Le dice: "¡Me quedaron ricas!"');
 });
 
-test("cuerpoZavu: limpia saltos de línea y rellena lo que falta", () => {
-  const v = cuerpoZavu("+569", "", { titulo: "Pan\n\tamasado     de\nla abuela" }, "tpl_x").content.templateVariables;
-  assert.equal(v[1], "-");
-  assert.equal(v[2], "Alguien");
-  assert.equal(v[3], "Pan amasado de la abuela");
-  assert.equal(v[4], "1");
-  for (const x of Object.values(v)) assert.doesNotMatch(x, /[\n\t]| {5}/);
+test("me gusta con plantilla propia; sin nombre no queda la variable vacía", async () => {
+  process.env.ZAVU_PLANTILLA_ME_GUSTA = "tpl_megusta";
+  await avisarMeGusta({ telefono: "+56911111111", autor: "", titulo: "El tren", total: 10 });
+  assert.equal(enviado.content.templateId, "tpl_megusta");
+  assert.equal(enviado.content.templateVariables[1], "amiga, amigo");
+  assert.equal(enviado.content.templateVariables[2], "🎉 A 10 personas ya les gustó su historia «El tren».");
 });
 
-test("esHito: 1, 10, 50, 100 y después cada 100", () => {
-  assert.deepEqual([1, 2, 10, 50, 99, 100, 150, 200, 300].filter(esHito), [1, 10, 50, 100, 200, 300]);
+test("fuera de hito no se manda nada", async () => {
+  assert.equal((await avisarGracias({ ...datos, aprendieron: 7 })).enviado, false);
+  assert.equal(enviado, null);
 });

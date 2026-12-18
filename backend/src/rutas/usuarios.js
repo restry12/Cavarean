@@ -1,6 +1,7 @@
 // SABERES · Registro y entrada (sin IA)
 import { tipoNombre } from "../../../supabase/functions/api/ia.js";
 import { filas, una } from "../db.js";
+import { ofrecerTraspaso } from "../zavu.js";
 import {
   aUsted, anotarFallo, claveCorrecta, crearSesion, falla, hashClave, ipDe, limitar, norm, revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
@@ -80,6 +81,9 @@ export async function registro(req, res) {
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
     [nombre, norm(nombre), tipoNombre(textoCorto(soloLetras(r.comuna), 60)), textoCorto(soloLetras(r.oficio), 120), textoCorto(soloLetras(r.sueno), 160),
       aprender ? [aprender] : [], ensenar ? [ensenar] : [], await hashClave(clave), telefonoLimpio(r.telefono)]);
+
+  // Lo que mandó por WhatsApp sin cuenta: se le pregunta por WhatsApp si lo pasa a esta cuenta
+  ofrecerTraspaso(u).catch((e) => console.warn("[zavu] no se ofreció el traspaso:", e.message));
 
   // Mismo texto que mock.js: la pantalla de perfil lo lee y pregunta si está bien
   const bienvenida = [
