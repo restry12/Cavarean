@@ -76,6 +76,7 @@ La persona escribe su celular en la página, le llega un código de 6 números p
 
 - Siempre va con plantilla: la persona todavía no nos ha escrito, así que el texto libre no le llegaría.
 - **Costo:** Meta cobra cada código entregado como mensaje de autenticación, y cada uno cuenta en los 2.000 mensajes gratis de Zavu. ⚠️ Falta confirmar la tarifa de Chile para autenticación en el tarifario oficial. Para que no se dispare, el backend manda como máximo 1 código cada 45 s y 5 por hora a cada número, y 60 por hora a cada IP.
+- **Sin plantilla, para demos:** con `ZAVU_CODIGO_TEXTO_LIBRE=1` (y `ZAVU_PLANTILLA_CODIGO` vacía) el código va como texto libre. Solo llega si la persona le escribió a SABERES en las últimas 24 h: antes de la demo, mandar «Hola» al número desde ese celular. Apagarlo cuando la plantilla esté aprobada.
 - **Sin plantilla:** en producción, `/pedir-codigo` responde `503` con `sinWhatsapp: true` y la página ofrece entrar con nombre y palabra clave. En desarrollo el código sale en la consola del backend.
 
 Pasos:
