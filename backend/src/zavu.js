@@ -51,21 +51,30 @@ const cuerpoCodigo = (to, codigo, plantilla) => ({
   to, messageType: "template", content: { templateId: plantilla, templateVariables: { 1: codigo } },
 });
 
+// Mientras Meta no apruebe la plantilla: con ZAVU_CODIGO_TEXTO_LIBRE=1 el código va como texto libre.
+// WhatsApp solo lo entrega si la persona le escribió a SABERES en las últimas 24 h (para una demo:
+// mandar «Hola» antes desde ese celular). Apagarlo cuando la plantilla esté aprobada.
+const textoLibre = () => env("ZAVU_CODIGO_TEXTO_LIBRE") === "1" && !env("ZAVU_PLANTILLA_CODIGO");
+export const textoCodigo = (codigo) =>
+  `Su código para entrar a SABERES es: ${codigo}\nVence en 10 minutos. No se lo dé a nadie, ni siquiera a alguien que diga ser de SABERES. 💛`;
+
 // Sin llave o sin plantilla, en desarrollo el código sale en la consola; en producción no hay cómo mandarlo
-export const puedeMandarCodigos = () => !!(env("ZAVUDEV_API_KEY") && env("ZAVU_PLANTILLA_CODIGO")) || env("NODE_ENV") !== "production";
+export const puedeMandarCodigos = () =>
+  !!(env("ZAVUDEV_API_KEY") && (env("ZAVU_PLANTILLA_CODIGO") || textoLibre())) || env("NODE_ENV") !== "production";
 
 // true si salió. Nunca lanza errores
 export async function mandarCodigo(to, codigo) {
   const plantilla = env("ZAVU_PLANTILLA_CODIGO");
-  if (!env("ZAVUDEV_API_KEY") || !plantilla) {
+  if (!env("ZAVUDEV_API_KEY") || (!plantilla && !textoLibre())) {
     if (env("NODE_ENV") === "production") return false;
     console.log(`[código para entrar → ${to}] ${codigo}`);
     return true;
   }
+  const cuerpo = plantilla ? cuerpoCodigo(to, codigo, plantilla) : { to, text: textoCodigo(codigo), channel: "whatsapp" };
   try {
     const r = await fetch(`${ZAVU}/messages`, {
       method: "POST", headers: { ...zavuAuth(), "Content-Type": "application/json" },
-      body: JSON.stringify(cuerpoCodigo(to, codigo, plantilla)),
+      body: JSON.stringify(cuerpo),
       signal: AbortSignal.timeout(10000),
     });
     if (r.ok) return true;
