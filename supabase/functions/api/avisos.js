@@ -51,16 +51,26 @@ const variable = (t) => String(t || "").replace(/\s+/g, " ").trim();
 
 // Con plantilla (ZAVU_PLANTILLA_GRACIAS / ZAVU_PLANTILLA_ME_GUSTA) llega siempre;
 // como texto libre, solo si la persona le escribió a SABERES en las últimas 24 h.
-async function enviarZavu(to, { texto, plantilla, partes }) {
-  const llave = env("ZAVUDEV_API_KEY");
-  if (!llave) throw new Error("falta ZAVUDEV_API_KEY");
-  if (!to) throw new Error("no hay teléfono ni NUMERO_DEMO");
-  const cuerpo = plantilla
-    ? {
-      to, channel: "whatsapp", messageType: "template",
-      content: { templateId: plantilla, templateVariables: { 1: variable(partes.nombre) || "amiga, amigo", 2: variable(partes.detalle) } },
-    }
-    : { to, text: texto, channel: "whatsapp" };
+// ¿La plantilla ya está aprobada por Meta? Se pregunta a Zavu y se recuerda 10 minutos.
+// Si no lo está (pendiente, rechazada o no se pudo saber), el aviso va como texto libre.
+const estadoPlantillas = new Map();
+async function plantillaLista(id, llave) {
+  const guardado = estadoPlantillas.get(id);
+  if (guardado && Date.now() - guardado.en < 10 * 60 * 1000) return guardado.lista;
+  let lista = false;
+  try {
+    const r = await fetch(`https://api.zavu.dev/v1/templates/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${llave}` }, signal: AbortSignal.timeout(TIEMPO_MAXIMO),
+    });
+    const t = r.ok ? await r.json() : {};
+    lista = (t.whatsapp?.status || t.status) === "approved";
+  } catch { /* no se pudo saber: texto libre */ }
+  estadoPlantillas.set(id, { lista, en: Date.now() });
+  return lista;
+}
+export const _olvidarPlantillas = () => estadoPlantillas.clear(); // pruebas
+
+async function mandarZavu(llave, cuerpo) {
   const r = await fetch("https://api.zavu.dev/v1/messages", {
     method: "POST",
     headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json" },
@@ -70,6 +80,26 @@ async function enviarZavu(to, { texto, plantilla, partes }) {
   const datos = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Zavu ${r.status}: ${datos.message || datos.error || "error"}`);
   return datos.message?.id;
+}
+
+// Con plantilla aprobada (ZAVU_PLANTILLA_GRACIAS / ZAVU_PLANTILLA_ME_GUSTA) llega siempre;
+// como texto libre, solo si la persona le escribió a SABERES en las últimas 24 h.
+async function enviarZavu(to, { texto, plantilla, partes }) {
+  const llave = env("ZAVUDEV_API_KEY");
+  if (!llave) throw new Error("falta ZAVUDEV_API_KEY");
+  if (!to) throw new Error("no hay teléfono ni NUMERO_DEMO");
+  const libre = { to, text: texto, channel: "whatsapp" };
+  if (!plantilla || !(await plantillaLista(plantilla, llave))) return mandarZavu(llave, libre);
+  try {
+    return await mandarZavu(llave, {
+      to, channel: "whatsapp", messageType: "template",
+      content: { templateId: plantilla, templateVariables: { 1: variable(partes.nombre) || "amiga, amigo", 2: variable(partes.detalle) } },
+    });
+  } catch (e) {
+    console.warn(`[aviso] la plantilla falló (${e.message}); va como texto libre`);
+    estadoPlantillas.delete(plantilla);
+    return mandarZavu(llave, libre);
+  }
 }
 
 const CANALES = { zavu: enviarZavu };

@@ -136,10 +136,12 @@ async function crearHistoriaWsp(p, antes) {
 }
 
 // Si el teléfono es de una cuenta de SABERES, lo que mande queda a su nombre
-const cuentaDe = (tel) => una("select id, nombre, edad, comuna from public.usuarios where telefono = $1 order by creado_en limit 1", [tel]);
+// Solo una cuenta que verificó este teléfono (respondiendo SÍ por WhatsApp): el teléfono del registro puede ser de otra persona
+const cuentaDe = (tel) => una(
+  "select id, nombre, edad, comuna from public.usuarios where telefono = $1 and telefono_verificado order by creado_en limit 1", [tel]);
 
-// Lo que mandó por WhatsApp antes de tener cuenta. Pasa a su cuenta solo si responde SÍ desde ese teléfono:
-// el teléfono del registro no se verifica, el de WhatsApp sí.
+// Lo que mandó por WhatsApp sin una cuenta verificada. Pasa a una cuenta solo si responde SÍ desde ese teléfono:
+// el teléfono del registro no se verifica, el de WhatsApp sí. Al responder SÍ, la cuenta queda verificada.
 const sinCuenta = (tel) => una(
   `select (select count(*) from public.guias where autor_id is null and origen = 'whatsapp' and telefono = $1)::int as guias,
           (select count(*) from public.historias where autor_id is null and origen = 'whatsapp' and telefono = $1)::int as historias`, [tel]);
@@ -147,38 +149,59 @@ const cuantas = ({ guias, historias }) => [
   guias && `${guias} ${guias === 1 ? "guía" : "guías"}`, historias && `${historias} ${historias === 1 ? "historia" : "historias"}`,
 ].filter(Boolean).join(" y ");
 
-// null si no hay nada que pasar
-async function ofertaTraspaso(tel) {
-  const cuenta = await cuentaDe(tel);
+// «Sí», «Sí, gracias», «Si po», «Sí, son mías»… (respuesta corta que empieza diciendo que sí)
+const AFIRMA = new Set(["si", "sii", "siii", "sip", "sipo", "claro", "dale", "ok", "okey"]);
+export const esSi = (t) => {
+  const p = norm(t).split(" ").filter(Boolean);
+  return p.length > 0 && p.length <= 6 && AFIRMA.has(p[0]);
+};
+
+// La cuenta sin verificar más nueva con ese teléfono: la que la persona acaba de crear, si fue ella
+const cuentaPorVerificar = (tel) => una(
+  "select id, nombre from public.usuarios where telefono = $1 and not telefono_verificado order by creado_en desc limit 1", [tel]);
+
+// Texto de la pregunta, o null si no hay nada que pasar. Pregunta como mucho una vez al día por teléfono
+// (salvo `forzar`, al registrarse). Anota a qué cuenta se le ofreció: el SÍ pasa todo a esa.
+async function ofertaTraspaso(tel, { cuenta, forzar = false } = {}) {
+  cuenta ||= await cuentaPorVerificar(tel);
   if (!cuenta) return null;
   const n = await sinCuenta(tel);
   if (!n.guias && !n.historias) return null;
-  return `¡Hola, ${primerNombre(cuenta.nombre)}! 👋 Con este número hay una cuenta de SABERES a nombre de ${cuenta.nombre}. `
-    + `Antes de tenerla, usted nos mandó ${cuantas(n)} por WhatsApp. Si quiere que queden en esa cuenta, respóndame SÍ. `
-    + "Si esa cuenta no es suya, no responda. 💛";
+  const r = await q(
+    `insert into public.zavu_traspasos (telefono, cuenta_id) values ($1, $2)
+     on conflict (telefono) do update set cuenta_id = excluded.cuenta_id, preguntado_en = now()
+       where $3 or zavu_traspasos.preguntado_en < now() - interval '24 hours'`, [tel, cuenta.id, forzar]);
+  if (!r.rowCount) return null;
+  return `¡Hola! 👋 Con este número se creó una cuenta de SABERES a nombre de ${cuenta.nombre}. `
+    + `Por WhatsApp usted nos mandó ${cuantas(n)}. Si esa cuenta es suya y quiere que queden ahí, respóndame SÍ. `
+    + "Si no es suya, no responda. 💛";
 }
 
 // Después del registro en la página (sin esperar): si con ese teléfono hay cosas sin cuenta, se le pregunta
 export async function ofrecerTraspaso(cuenta) {
-  const tel = cuenta?.telefono;
-  if (!tel || (await cuentaDe(tel))?.id !== cuenta.id) return;
-  const texto = await ofertaTraspaso(tel);
-  if (texto) await responder(tel, texto);
+  if (!cuenta?.telefono) return;
+  const texto = await ofertaTraspaso(cuenta.telefono, { cuenta, forzar: true });
+  if (texto) await responder(cuenta.telefono, texto);
 }
 
+// Solo si se le preguntó (en las últimas 24 h) y la cuenta sigue con ese teléfono
 async function traspasar(tel) {
-  const cuenta = await cuentaDe(tel);
+  const cuenta = await una(
+    `select u.id, u.nombre from public.zavu_traspasos t join public.usuarios u on u.id = t.cuenta_id
+     where t.telefono = $1 and u.telefono = $1 and t.preguntado_en > now() - interval '24 hours'`, [tel]);
   if (!cuenta) return null;
   const n = await transaccion(async (c) => {
+    await c.query("update public.usuarios set telefono_verificado = true where id = $1", [cuenta.id]);
     const g = await c.query("update public.guias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuenta.id]);
     const h = await c.query("update public.historias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuenta.id]);
     await sumarEnsenado(c, cuenta.id, g.rowCount);
+    await c.query("delete from public.zavu_traspasos where telefono = $1", [tel]);
     return { guias: g.rowCount, historias: h.rowCount };
   });
-  if (!n.guias && !n.historias) return null;
-  const que = n.guias + n.historias === 1
-    ? `${n.guias ? "Su guía ya quedó" : "Su historia ya quedó"} en su cuenta de SABERES.`
-    : `Ya quedaron en su cuenta de SABERES: ${cuantas(n)}.`;
+  const que = !n.guias && !n.historias ? "Lo que me mande desde ahora va a quedar en su cuenta de SABERES."
+    : n.guias + n.historias === 1
+      ? `${n.guias ? "Su guía ya quedó" : "Su historia ya quedó"} en su cuenta de SABERES.`
+      : `Ya quedaron en su cuenta de SABERES: ${cuantas(n)}.`;
   return `✅ ¡Listo, ${primerNombre(cuenta.nombre)}! ${que} Lo puede ver cuando entre a la página. 💛`;
 }
 
@@ -220,19 +243,18 @@ async function procesar(evento) {
     if (d.messageType === "text") {
       const escrito = textoCorto(d.text, 80);
       if (norm(escrito) === "cambiar") return decir(await puede() ? await cambiarUltimo(tel) : descanso);
-      if (norm(escrito) === "si") {
+      if (esSi(escrito)) {
         const listo = await traspasar(tel);
         if (listo) return decir(listo);
       }
-      // Si tiene cosas de antes de su cuenta, se le ofrece pasarlas en vez del saludo
-      const oferta = await ofertaTraspaso(tel);
-      if (oferta) return decir(oferta);
-      if (escrito && norm(escrito) !== "si") {
+      if (escrito) {
         await q(
           `insert into public.zavu_pendientes (telefono, titulo, autor) values ($1, $2, $3)
            on conflict (telefono) do update set titulo = excluded.titulo, autor = excluded.autor, actualizado_en = now()`,
           [tel, escrito, textoCorto(d.profileName, 80)]);
       }
+      // Si tiene cosas sin cuenta y no se le preguntó hoy, la pregunta va en vez del saludo
+      return decir((await ofertaTraspaso(tel)) || saludo);
       return decir(saludo);
     }
     if (d.messageType !== "audio" && d.messageType !== "video") return decir(saludo);
@@ -256,7 +278,9 @@ async function procesar(evento) {
     const olvidarEscrito = (c) => c.query("delete from public.zavu_pendientes where telefono = $1", [tel]);
     const archivos = [media?.url];
     try {
-      if (que.tipo === "guia") return decir(await crearGuiaWsp(p, olvidarEscrito));
+      // Si lo que mandó quedó sin cuenta y hay una por verificar con su teléfono, se le pregunta (una vez al día)
+      const preguntar = () => ofertaTraspaso(tel).then((o) => o && decir(o)).catch((e) => console.warn("[zavu] no se ofreció el traspaso:", e.message));
+      if (que.tipo === "guia") { await decir(await crearGuiaWsp(p, olvidarEscrito)); return preguntar(); }
       // De una historia en video se publica solo la voz
       if (!media || media.tipo === "video") {
         p.media = { tipo: "audio", url: await guardarMedia(voz, `c-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}.mp3`, "audio/mpeg") };
@@ -264,7 +288,8 @@ async function procesar(evento) {
       }
       const respuesta = await crearHistoriaWsp(p, olvidarEscrito);
       if (media?.tipo === "video") borrarArchivo(media.url);
-      return decir(respuesta);
+      await decir(respuesta);
+      return preguntar();
     } catch (e) {
       archivos.filter(Boolean).forEach(borrarArchivo); // lo prohibido, o lo que no se guardó, no queda en internet
       throw e;

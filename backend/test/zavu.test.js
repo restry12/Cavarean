@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
 process.env.DATABASE_URL ||= "postgres://prueba@localhost:1/prueba"; // zavu.js importa la conexión (no se conecta)
-const { firmaValida } = await import("../src/zavu.js");
+const { esSi, firmaValida } = await import("../src/zavu.js");
 
 const SECRETO = "whsec_prueba";
 const AHORA = 1786113454;
@@ -39,4 +39,11 @@ test("firmaValida: rechaza cabeceras vacías, solo v1 o mal formadas", () => {
   assert.equal(firmaValida(`t=${AHORA},v1=abc123`, cuerpo, SECRETO, AHORA), false);
   assert.equal(firmaValida(`v2=${v2(AHORA)}`, cuerpo, SECRETO, AHORA), false);
   assert.equal(firmaValida(`t=${AHORA},v2=nohex`, cuerpo, SECRETO, AHORA), false);
+});
+
+test("esSi: un sí corto, como lo escriben las personas", () => {
+  for (const t of ["Sí", "si", "SI!", "Sí, gracias", "Si po", "Sí, son mías", "siii", "claro que sí", "Dale"]) assert.ok(esSi(t), t);
+  for (const t of ["no", "", "cambiar", "Sopaipillas pasadas", "no sé si", "si mañana le mando el audio de cómo hacer el pan amasado"]) {
+    assert.ok(!esSi(t), t);
+  }
 });
