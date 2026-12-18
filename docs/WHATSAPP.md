@@ -67,6 +67,7 @@ Las dos plantillas ya se mandaron a Meta el 17 de diciembre de 2026 (categoría 
 
 - `{{1}}` es el primer nombre del autor y `{{2}}` la frase del medio, la misma del texto libre (`partesGracias` y `partesMeGusta` en `avisos.js`). Así se mantienen el «primera persona», los hitos y la nota del aprendiz.
 - Estado: `GET https://api.zavu.dev/v1/templates/<id>` (`pending` → `approved`). Si Meta la rechaza o la pasa a marketing, hay que decidir de nuevo.
+- Mientras Meta no las apruebe (o si las rechaza), el aviso sale como texto libre: el backend pregunta el estado a Zavu (lo recuerda 10 minutos) y, si el envío con plantilla falla, reintenta como texto.
 - Contenido aprobado no se puede editar: para cambiar el texto se crea otra plantilla y se cambia el id en Render.
 
 ## Número y accesos
