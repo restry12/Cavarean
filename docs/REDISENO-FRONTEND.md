@@ -182,3 +182,7 @@ Cuando el número esté listo, el frontend lo muestra cambiando una sola constan
 
 - Probar en celulares reales (Android, iPhone, tablet) y con 2 o 3 personas mayores (#7).
 - Acordar logo y colores con @Lilvecp para que la página coincida con las redes (#17).
+
+## Entrar con WhatsApp (una sola puerta)
+
+«Quiero empezar» y «Entrar» llevan a la misma pantalla: número de WhatsApp → código de 6 números → (solo la primera vez) el nombre → Mi inicio (`/api/pedir-codigo` y `/api/verificar-codigo`; en `?mock=1` el código es 123456 y Rosa es el 9 1111 1111). Nombre + palabra clave y el registro por voz quedan detrás de «No tengo WhatsApp» (pantalla `entrar-clave`), que también se abre sola si el backend responde `sinWhatsapp`.

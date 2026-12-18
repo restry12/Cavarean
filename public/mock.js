@@ -323,12 +323,12 @@
     { autorId: 'u-rosa', who: 'valentina', nombre: 'Valentina', edad: 21, comuna: 'Antofagasta', guia: 'lección de vida', mensaje: 'Yo también estudio y trabajo. Me hizo bien leerla.', cuando: 'Domingo' }
   ];
 
-  // Usuaria de demo para «Ya tengo cuenta»: Rosa Muñoz / copihue
+  // Usuaria de demo: entra con WhatsApp 9 1111 1111 (código 123456) o con Rosa Muñoz / copihue
   const USUARIOS_BASE = [{
     id: 'u-rosa', nombre: 'Rosa Muñoz', comuna: 'Puente Alto', edad: 72, who: 'rosa',
     oficio: 'Costurera', sueno: 'Ser profesora',
     intereses: ['hacer videollamadas'], saberes: ['Pan amasado', 'tejer a palillo'],
-    palabra_clave: 'copihue', telefono: '', ensenados: 2, leccion: true,
+    palabra_clave: 'copihue', telefono: '+56911111111', ensenados: 2, leccion: true,
     bienvenida: 'Qué gusto tenerle de vuelta, Rosa.'
   }];
 
@@ -403,6 +403,35 @@
       return mismoNombre && k && (c === k || c.split(' ').includes(k));
     });
     return u ? sinClave(u) : { error: 'No encontré una cuenta con ese nombre y esa palabra clave.' };
+  }
+
+  // Entrar con WhatsApp: mismas respuestas que el backend (docs/API.md). El código siempre es 123456
+  const CODIGO_DEMO = '123456';
+  const celular = (t) => {
+    const d = String(t || '').replace(/\D/g, '').replace(/^00/, '');
+    return /^9\d{8}$/.test(d) ? '+56' + d : /^569\d{8}$/.test(d) ? '+' + d : '';
+  };
+  const codigosPedidos = new Set();
+  function pedirCodigo({ telefono }) {
+    const t = celular(telefono);
+    if (!t) return { error: 'Ese número no me sirve. Escríbalo con el 9 adelante, por ejemplo: 9 1234 5678.', campo: 'telefono' };
+    codigosPedidos.add(t);
+    return { ok: true, telefono: `+56 9 ${t.slice(4, 8)} ${t.slice(8)}`, minutos: 10, espera: 45 };
+  }
+  function verificarCodigo({ telefono, codigo, nombre }) {
+    const t = celular(telefono);
+    if (!t) return { error: 'Me faltó su número de WhatsApp.', campo: 'telefono' };
+    if (!codigosPedidos.has(t)) return { error: 'Ese código ya no sirve. Pídame uno nuevo.', campo: 'codigo', vencido: true };
+    if (String(codigo || '').replace(/\D/g, '') !== CODIGO_DEMO) return { error: 'Ese código no es el que le mandé. Mírelo en su WhatsApp y escríbalo otra vez.', campo: 'codigo' };
+    let u = usuarios.find(x => x.telefono === t);
+    if (u) { codigosPedidos.delete(t); return sinClave(u); }
+    if (!nombre) return { necesitaNombre: true };
+    codigosPedidos.delete(t);
+    u = { id: 'u-' + Date.now().toString(36), nombre: String(nombre).trim(), comuna: '', oficio: '', sueno: '', intereses: [], saberes: [], palabra_clave: '', telefono: t, ensenados: 0 };
+    usuarios.push(u);
+    guardarUsuarios();
+    return Object.assign(sinClave(u), { nueva: true,
+      bienvenida: `¡Listo, ${primerNombre(u.nombre)}! Ya tiene su cuenta en SABERES. Cuando quiera, en Mi perfil puede contar de dónde es y qué sabe hacer.` });
   }
 
   function buscar({ pregunta = '' }) {
@@ -608,6 +637,8 @@
   const RUTAS = {
     'POST /api/registro': registro,
     'POST /api/entrar': entrar,
+    'POST /api/pedir-codigo': pedirCodigo,
+    'POST /api/verificar-codigo': verificarCodigo,
     'POST /api/ensenar': ensenar,
     'POST /api/buscar': buscar,
     'POST /api/ayuda': ayuda,
