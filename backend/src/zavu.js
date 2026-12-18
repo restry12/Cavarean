@@ -222,6 +222,24 @@ export async function ofrecerTraspaso(cuenta) {
   if (texto) await responder(cuenta.telefono, texto);
 }
 
+// Lo que mandó por WhatsApp sin cuenta pasa a la cuenta (dentro de la transacción `c`). Se llama cuando el
+// teléfono ya se probó: respondió SÍ desde él, o entró con el código que le llegó a ese WhatsApp.
+export async function pasarSueltas(c, tel, cuentaId) {
+  const g = await c.query("update public.guias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuentaId]);
+  const h = await c.query("update public.historias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuentaId]);
+  await sumarEnsenado(c, cuentaId, g.rowCount);
+  await c.query("delete from public.zavu_traspasos where telefono = $1", [tel]);
+  return { guias: g.rowCount, historias: h.rowCount };
+}
+
+// Aviso por WhatsApp después de entrar con el código, si se pasó algo (sin esperar; si no llega, no pasa nada:
+// lo ve igual en Mis guías)
+export function avisarTraspaso(tel, nombre, n) {
+  if (!n?.guias && !n?.historias) return;
+  responder(tel, `✅ ¡Hola, ${primerNombre(nombre)}! Lo que me mandó antes por WhatsApp ya quedó en su cuenta de SABERES: ${cuantas(n)}. 💛`)
+    .catch((e) => console.warn("[zavu] no se avisó el traspaso:", e.message));
+}
+
 // Solo si se le preguntó (en las últimas 24 h) y la cuenta sigue con ese teléfono
 async function traspasar(tel) {
   const cuenta = await una(
@@ -233,11 +251,7 @@ async function traspasar(tel) {
     await c.query(
       `update public.usuarios set telefono_verificado = true where id = $1
        and not exists (select 1 from public.usuarios where telefono = $2 and telefono_verificado and id <> $1)`, [cuenta.id, tel]);
-    const g = await c.query("update public.guias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuenta.id]);
-    const h = await c.query("update public.historias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuenta.id]);
-    await sumarEnsenado(c, cuenta.id, g.rowCount);
-    await c.query("delete from public.zavu_traspasos where telefono = $1", [tel]);
-    return { guias: g.rowCount, historias: h.rowCount };
+    return pasarSueltas(c, tel, cuenta.id);
   });
   const que = !n.guias && !n.historias ? "Lo que me mande desde ahora va a quedar en su cuenta de SABERES."
     : n.guias + n.historias === 1
