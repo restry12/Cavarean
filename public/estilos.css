@@ -688,6 +688,11 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 .wsp-campo { font-size: 1.15em; font-weight: 600; }
 .wsp-campo[autocomplete="one-time-code"]:not(:placeholder-shown) { font-family: var(--mono); letter-spacing: .3em; }
 .wsp-error { padding: 14px 22px; border-radius: 20px; background: #FFF1D6; box-shadow: inset 0 0 0 2px #E3B866; font-size: .8em; font-weight: 700; color: #4A3208; }
+@media (max-width: 600px) {
+  .sb .wsp-form { flex-direction: column; align-items: stretch; gap: 10px; border-radius: 32px; }
+  .sb .wsp-form .voz-centro { padding: 0 8px; }
+  .sb .wsp-form .voz-listo { width: 100%; }
+}
 .wsp-nota { font-family: var(--mono); font-size: .7em; color: var(--tinta-3); }
 .wsp-controles .btn:disabled { opacity: .6; cursor: default; }
 .pregunta-num { display: flex; align-items: center; gap: 16px; font-weight: 700; font-size: .8em; }
