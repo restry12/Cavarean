@@ -54,38 +54,33 @@ Notas:
 - Si se pasa de unos 330 cursos al mes, también se acaban las 1.000 respuestas gratis de Meta.
 - Por eso, para ese volumen **hay que tener tarjeta en Meta** o las respuestas dejan de llegar.
 
-## El «gracias» al autor (issue #10)
+## El «gracias» y el «me gusta» al autor (issue #10)
 
-El código ya está listo para las dos opciones. Solo hay que decidir una.
+Van con **plantilla de Meta**, así llegan siempre (unos US$0,02 cada uno, que se pagan a Meta). Sin las variables, salen como texto libre y solo llegan si la persona escribió en las últimas 24 horas.
 
-- **Opción A, apagado en el MVP:**
-  - Se deja `ZAVU_PLANTILLA_GRACIAS` vacía y el «gracias» sale como texto libre.
-  - Solo llega si el autor escribió por WhatsApp en las últimas 24 horas, por ejemplo justo después de crear su curso.
-  - Si no, Zavu lo rechaza y queda anotado en la consola. No cuesta nada.
-- **Opción B, con plantilla:**
-  - Llega siempre y cuesta unos US$0,02 cada uno, que se pagan a Meta con tarjeta.
-  - Pasos:
-    1. En Zavu, entrar a Senders → el número de SABERES → Templates → Create Template.
-    2. Ponerle nombre `saberes_gracias`, idioma español y categoría **Utility**.
-    3. Escribir este cuerpo:
-       > Hola {{1}}, {{2}} aprendió «{{3}}» gracias a usted. Ya son {{4}} personas. ¡Gracias por enseñar en SABERES!
-    4. Usar estos ejemplos para Meta: María, Pedro, Pan amasado, 10.
-    5. Enviarla con «Submit for Approval». Meta tarda entre 24 y 72 horas en aprobarla.
-    6. Ya aprobada, copiar su id (`tpl_…`) en Render, en la variable `ZAVU_PLANTILLA_GRACIAS`.
-  - Ojo: Meta puede considerar que un «gracias» es **marketing**, que cuesta unos US$0,09. Si la rechaza como utilidad, hay que decidir de nuevo.
+Las dos plantillas ya se mandaron a Meta el 17 de diciembre de 2026 (categoría **Utility**, español), en el sender del número de SABERES:
+
+| Plantilla | Id en Zavu | Variable en Render | Cuerpo |
+|---|---|---|---|
+| `saberes_gracias` | `ks7a66gw4kcpmf52k71sv8a8qx8magam` | `ZAVU_PLANTILLA_GRACIAS` | ¡Hola, {{1}}! {{2}} ¡Gracias por enseñar en SABERES! 💛 |
+| `saberes_me_gusta` | `ks7bcw4z3xgc7w6zh9k01tak958mbkac` | `ZAVU_PLANTILLA_ME_GUSTA` | ¡Hola, {{1}}! {{2}} ¡Gracias por contarla en SABERES! 💛 |
+
+- `{{1}}` es el primer nombre del autor y `{{2}}` la frase del medio, la misma del texto libre (`partesGracias` y `partesMeGusta` en `avisos.js`). Así se mantienen el «primera persona», los hitos y la nota del aprendiz.
+- Estado: `GET https://api.zavu.dev/v1/templates/<id>` (`pending` → `approved`). Si Meta la rechaza o la pasa a marketing, hay que decidir de nuevo.
+- Contenido aprobado no se puede editar: para cambiar el texto se crea otra plantilla y se cambia el id en Render.
 
 ## Número y accesos
 
 Completar cuando se haga el issue #15.
 
-- **Número de SABERES:** _(por completar)_. Es un chip prepago, sin WhatsApp instalado, y hay que recargarlo para que no se venza.
+- **Número de SABERES:** +1 805-360-5329, comprado en Zavu (antes lo usaba otro proyecto, «Compás»). El nombre visible en WhatsApp todavía dice «Compás»: se cambia en WhatsApp Manager de Meta.
 - **Quién tiene acceso a Zavu:** _(por completar)_
 - **Quién tiene acceso a Meta (Business Manager):** _(por completar)_
 - **Variables en Render:**
   - `ZAVUDEV_API_KEY`: la clave de producción, que empieza con `zv_live_`.
   - `ZAVU_WEBHOOK_SECRET`: el secreto del webhook.
   - `URL_PUBLICA`: el link que se manda por WhatsApp. Ya está en `https://saberesdetodos.cl`.
-  - `ZAVU_PLANTILLA_GRACIAS`: el id de la plantilla del «gracias». Es opcional (ver arriba).
+  - `ZAVU_PLANTILLA_GRACIAS` y `ZAVU_PLANTILLA_ME_GUSTA`: los ids de las plantillas (ver arriba). Opcionales.
 - **Webhook:**
   - Configuración: evento `message.inbound` hacia `https://saberes-api.onrender.com/webhooks/zavu`.
   - Debe quedar con la **firma v2**. Es la que trae por defecto un webhook nuevo, y el backend solo acepta esa ([formato de la firma](https://docs.zavu.dev/guides/receiving-messages/security)).

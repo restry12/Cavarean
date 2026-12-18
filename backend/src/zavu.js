@@ -138,6 +138,50 @@ async function crearHistoriaWsp(p, antes) {
 // Si el teléfono es de una cuenta de SABERES, lo que mande queda a su nombre
 const cuentaDe = (tel) => una("select id, nombre, edad, comuna from public.usuarios where telefono = $1 order by creado_en limit 1", [tel]);
 
+// Lo que mandó por WhatsApp antes de tener cuenta. Pasa a su cuenta solo si responde SÍ desde ese teléfono:
+// el teléfono del registro no se verifica, el de WhatsApp sí.
+const sinCuenta = (tel) => una(
+  `select (select count(*) from public.guias where autor_id is null and origen = 'whatsapp' and telefono = $1)::int as guias,
+          (select count(*) from public.historias where autor_id is null and origen = 'whatsapp' and telefono = $1)::int as historias`, [tel]);
+const cuantas = ({ guias, historias }) => [
+  guias && `${guias} ${guias === 1 ? "guía" : "guías"}`, historias && `${historias} ${historias === 1 ? "historia" : "historias"}`,
+].filter(Boolean).join(" y ");
+
+// null si no hay nada que pasar
+async function ofertaTraspaso(tel) {
+  const cuenta = await cuentaDe(tel);
+  if (!cuenta) return null;
+  const n = await sinCuenta(tel);
+  if (!n.guias && !n.historias) return null;
+  return `¡Hola, ${primerNombre(cuenta.nombre)}! 👋 Con este número hay una cuenta de SABERES a nombre de ${cuenta.nombre}. `
+    + `Antes de tenerla, usted nos mandó ${cuantas(n)} por WhatsApp. Si quiere que queden en esa cuenta, respóndame SÍ. `
+    + "Si esa cuenta no es suya, no responda. 💛";
+}
+
+// Después del registro en la página (sin esperar): si con ese teléfono hay cosas sin cuenta, se le pregunta
+export async function ofrecerTraspaso(cuenta) {
+  const tel = cuenta?.telefono;
+  if (!tel || (await cuentaDe(tel))?.id !== cuenta.id) return;
+  const texto = await ofertaTraspaso(tel);
+  if (texto) await responder(tel, texto);
+}
+
+async function traspasar(tel) {
+  const cuenta = await cuentaDe(tel);
+  if (!cuenta) return null;
+  const n = await transaccion(async (c) => {
+    const g = await c.query("update public.guias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuenta.id]);
+    const h = await c.query("update public.historias set autor_id = $2 where autor_id is null and origen = 'whatsapp' and telefono = $1", [tel, cuenta.id]);
+    await sumarEnsenado(c, cuenta.id, g.rowCount);
+    return { guias: g.rowCount, historias: h.rowCount };
+  });
+  if (!n.guias && !n.historias) return null;
+  const que = n.guias + n.historias === 1
+    ? `${n.guias ? "Su guía ya quedó" : "Su historia ya quedó"} en su cuenta de SABERES.`
+    : `Ya quedaron en su cuenta de SABERES: ${cuantas(n)}.`;
+  return `✅ ¡Listo, ${primerNombre(cuenta.nombre)}! ${que} Lo puede ver cuando entre a la página. 💛`;
+}
+
 // CAMBIAR: lo último que mandó (en 24 h) pasa de guía a historia o al revés, sin volver a transcribir
 async function cambiarUltimo(tel) {
   const u = await una(
@@ -176,7 +220,14 @@ async function procesar(evento) {
     if (d.messageType === "text") {
       const escrito = textoCorto(d.text, 80);
       if (norm(escrito) === "cambiar") return decir(await puede() ? await cambiarUltimo(tel) : descanso);
-      if (escrito) {
+      if (norm(escrito) === "si") {
+        const listo = await traspasar(tel);
+        if (listo) return decir(listo);
+      }
+      // Si tiene cosas de antes de su cuenta, se le ofrece pasarlas en vez del saludo
+      const oferta = await ofertaTraspaso(tel);
+      if (oferta) return decir(oferta);
+      if (escrito && norm(escrito) !== "si") {
         await q(
           `insert into public.zavu_pendientes (telefono, titulo, autor) values ($1, $2, $3)
            on conflict (telefono) do update set titulo = excluded.titulo, autor = excluded.autor, actualizado_en = now()`,

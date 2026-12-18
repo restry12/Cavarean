@@ -23,7 +23,7 @@
 
 ### Pendiente para producción
 - [ ] Dominio + hosting con HTTPS (sin HTTPS el micrófono no funciona).
-- [ ] Plantilla de WhatsApp aprobada en Zavu/Meta y llave `zv_live_`.
+- [ ] Plantillas de WhatsApp aprobadas en Zavu/Meta (`ZAVU_PLANTILLA_GRACIAS`, `ZAVU_PLANTILLA_ME_GUSTA`; el código ya las usa) y llave `zv_live_`.
 - [ ] Revisión de guías "en revisión" (alguien del equipo o una página interna).
 - [ ] Hoja de consentimiento de datos para cada persona.
 - [ ] Probar en los celulares reales del centro (la voz no funciona bien en iPhone/Safari).

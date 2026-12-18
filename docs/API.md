@@ -264,6 +264,7 @@ Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webh
 3. Se le responde con el link: `URL_PUBLICA/?guia=<id>` o `URL_PUBLICA/?historia=<id>`.
 4. Si el agente se equivocó, responde **CAMBIAR**.
 - Lo que escriba antes del audio queda como título solo si sirve. Si el teléfono es de una cuenta, queda a su nombre.
+- **Sin cuenta:** queda con el nombre de su perfil de WhatsApp y su teléfono (le llegan igual los avisos). Si después crea una cuenta con ese teléfono, se le pregunta por WhatsApp (al registrarse y en su próximo mensaje) si quiere pasar lo que mandó a esa cuenta; solo pasa si responde **SÍ** desde ese teléfono, porque el teléfono del registro no se verifica.
 - **Firma obligatoria** en producción: `X-Zavu-Signature` = `t=<unix>,v2=<HMAC-SHA256("t." + cuerpo crudo, ZAVU_WEBHOOK_SECRET)>`, con 5 min de tolerancia (`firmaValida()` en `zavu-entrada.js`).
 - Responder **200 al tiro** y procesar en segundo plano (Zavu corta a los 30 s).
 - Atender cada `messageId` **una sola vez**.
@@ -286,7 +287,9 @@ Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `
 - Solo avisa en **hitos**: 1, 10, 50, 100 y luego cada 100 (`AVISAR_SIEMPRE=1` avisa siempre, solo para demos).
 - `telefono` = el del autor; si no tiene, `NUMERO_DEMO`.
 - `nota` (mensaje del aprendiz): máx. 200 caracteres y **sin links ni teléfonos** (si los trae, se manda vacía).
-- ⚠️ **Para producción:** con llave `zv_live_`, WhatsApp solo entrega texto libre si la persona escribió en las últimas 24 h. Para avisar a autores reales hay que **aprobar una plantilla** (template) en Zavu/Meta y enviar con ella.
+- **Plantillas:** con llave `zv_live_`, WhatsApp solo entrega texto libre si la persona escribió en las últimas 24 h. Con `ZAVU_PLANTILLA_GRACIAS` y `ZAVU_PLANTILLA_ME_GUSTA` (IDs `tpl_…` aprobados) el aviso sale siempre como plantilla: `{{1}}` = primer nombre del autor, `{{2}}` = la frase del medio (sin saltos de línea). Sin ellas, va como texto libre.
+  - Gracias (UTILITY, es): `¡Hola, {{1}}! {{2}} ¡Gracias por enseñar en SABERES! 💛`
+  - Me gusta (UTILITY, es): `¡Hola, {{1}}! {{2}} ¡Gracias por contarla en SABERES! 💛`
 
 ## Moderación: panel del equipo (`/admin.html`)
 
