@@ -50,6 +50,15 @@ export function telefonoLimpio(t) {
   return "";
 }
 
+// Celular chileno, para entrar con WhatsApp: "9 1234 5678", "+56 9 1234 5678", "56912345678" → "+56912345678".
+// Cualquier otro → "" (el código por WhatsApp solo se manda a celulares de Chile)
+export function celularChileno(t) {
+  const d = String(t ?? "").replace(/\D/g, "").replace(/^00/, "");
+  if (/^9\d{8}$/.test(d)) return "+56" + d;
+  if (/^569\d{8}$/.test(d)) return "+" + d;
+  return "";
+}
+
 // Links y teléfonos: nunca van en mensajes ni guías (es el formato de las estafas)
 export const CONTACTO = /https?:\/\/|www\.|\b[\w-]+\.(?:cl|com|net|org|ly)\b|(?:\d[\s.-]?){7,}/i;
 export function notaSegura(mensaje) {

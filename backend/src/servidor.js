@@ -14,7 +14,7 @@ import * as guias from "./rutas/guias.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
-import { entrar, registro } from "./rutas/usuarios.js";
+import { entrar, pedirCodigo, registro, verificarCodigo } from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
 import { conSesion, sesionOpcional } from "./sesion.js";
 import { ErrorAmable } from "./util.js";
@@ -50,6 +50,8 @@ const r = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(
 const api = express.Router();
 api.post("/registro", r(registro));
 api.post("/entrar", r(entrar));
+api.post("/pedir-codigo", r(pedirCodigo));
+api.post("/verificar-codigo", r(verificarCodigo));
 api.get("/guias", sesionOpcional, r(guias.listar));
 api.post("/buscar", r(guias.buscar));
 api.post("/ayuda", sesionOpcional, r(guias.ayuda));
@@ -80,7 +82,7 @@ app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
 // Errores: 4xx con un texto amable (el frontend lo lee en voz alta); el resto, 500 sin detalles
 app.use((e, req, res, _next) => {
-  if (e instanceof ErrorAmable) return res.status(e.status).json({ error: e.message, ...(e.campo && { campo: e.campo }), ...(e.politica && { politica: true }) });
+  if (e instanceof ErrorAmable) return res.status(e.status).json({ error: e.message, ...(e.campo && { campo: e.campo }), ...(e.politica && { politica: true }), ...e.datos });
   if (e.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "Ese archivo es muy grande. Mándelo por WhatsApp, o grabe uno más corto." });
   if (e.type === "entity.parse.failed") return res.status(400).json({ error: "No entendí lo que me mandó." });
   if (e.status >= 400 && e.status < 500) return res.status(e.status).json({ error: "No pude hacer eso. ¿Lo intentamos de nuevo?" });

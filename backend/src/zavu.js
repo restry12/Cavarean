@@ -45,6 +45,35 @@ async function responder(to, text) {
   } catch (e) { console.error("[zavu] no se envió:", e.message); }
 }
 
+// ---------- Código para entrar con WhatsApp ----------
+// Plantilla de autenticación aprobada por Meta (docs/WHATSAPP.md): el código va en la variable 1.
+const cuerpoCodigo = (to, codigo, plantilla) => ({
+  to, messageType: "template", content: { templateId: plantilla, templateVariables: { 1: codigo } },
+});
+
+// Sin llave o sin plantilla, en desarrollo el código sale en la consola; en producción no hay cómo mandarlo
+export const puedeMandarCodigos = () => !!(env("ZAVUDEV_API_KEY") && env("ZAVU_PLANTILLA_CODIGO")) || env("NODE_ENV") !== "production";
+
+// true si salió. Nunca lanza errores
+export async function mandarCodigo(to, codigo) {
+  const plantilla = env("ZAVU_PLANTILLA_CODIGO");
+  if (!env("ZAVUDEV_API_KEY") || !plantilla) {
+    if (env("NODE_ENV") === "production") return false;
+    console.log(`[código para entrar → ${to}] ${codigo}`);
+    return true;
+  }
+  try {
+    const r = await fetch(`${ZAVU}/messages`, {
+      method: "POST", headers: { ...zavuAuth(), "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpoCodigo(to, codigo, plantilla)),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (r.ok) return true;
+    console.error(`[zavu] no se envió el código (${r.status}):`, (await r.text()).slice(0, 200));
+  } catch (e) { console.error("[zavu] no se envió el código:", e.message); }
+  return false;
+}
+
 async function descargar(url) {
   const u = new URL(url);
   if (u.protocol !== "https:") throw new Error("URL de archivo inválida");
@@ -136,7 +165,9 @@ async function crearHistoriaWsp(p, antes) {
 }
 
 // Si el teléfono es de una cuenta de SABERES, lo que mande queda a su nombre
-const cuentaDe = (tel) => una("select id, nombre, edad, comuna from public.usuarios where telefono = $1 order by creado_en limit 1", [tel]);
+// (primero la que entra con este WhatsApp)
+const cuentaDe = (tel) => una(
+  "select id, nombre, edad, comuna from public.usuarios where telefono = $1 order by telefono_verificado desc, creado_en limit 1", [tel]);
 
 // Lo que mandó por WhatsApp antes de tener cuenta. Pasa a su cuenta solo si responde SÍ desde ese teléfono:
 // el teléfono del registro no se verifica, el de WhatsApp sí.

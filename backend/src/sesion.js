@@ -2,7 +2,7 @@
 import { una } from "./db.js";
 import { falla, hashToken } from "./util.js";
 
-const SESION_VENCIDA = "Su sesión se cerró. Por favor, entre de nuevo con su nombre y su palabra clave.";
+const SESION_VENCIDA = "Su sesión se cerró. Por favor, entre de nuevo.";
 
 async function usuarioDelToken(req) {
   const m = /^Bearer\s+(\S+)$/i.exec(req.get("authorization") || "");
