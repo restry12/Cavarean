@@ -30,7 +30,7 @@ let turnoHabla = 0;        // sube cada vez que se corta la voz
 let reconActual = null;    // reconocimiento de voz en curso
 let grabando = false;
 let relojGrabacion = null;
-let pantallaActual = null; // { id, args }
+let pantallaActual = null; // { id, args, seccion }
 let historial = [];
 let estadoRegistro = { paso: 0, respuestas: {} };
 let filtroCategoria = 'todas';
@@ -1025,6 +1025,8 @@ async function traerGuias() {
 // Cada pantalla, en un solo lugar:
 //   barra       qué barra de arriba lleva (landing, app, joven, simple o ninguna)
 //   seccion     qué pestaña queda marcada · joven: ídem en la barra de Explorar
+//   hereda      pantalla de adentro: deja marcada la pestaña desde la que se llegó
+//               (Mis cursos → Mis guías sigue en Mis cursos); «seccion» vale al abrirla directo
 //   volver      false = sin la fila «Volver» (tiene su pestaña, o volver no tiene sentido)
 //   sesion      'si' = solo con sesión (sin ella pide entrar y después sigue ahí)
 //               'no' = solo sin sesión (con sesión lleva a Mi inicio)
@@ -1032,7 +1034,7 @@ async function traerGuias() {
 //   sinHistorial  de paso: «Volver» y Atrás nunca regresan a ella
 //   reemplaza   al llegar desde esa pantalla, la saca del historial (ya no tiene sentido volver)
 //   recarga     al recargar el navegador se puede abrir de nuevo sola
-const CON_APP = (seccion) => ({ barra: 'app', seccion, joven: null, volver: true });
+const CON_APP = (seccion, extra = {}) => ({ barra: 'app', seccion, joven: null, volver: true, ...extra });
 const PANTALLAS = {
   bienvenida: { barra: 'landing', volver: false, recarga: true },
   entrar: { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
@@ -1042,21 +1044,21 @@ const PANTALLAS = {
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true, sesion: 'si' },
   inicio: { barra: 'app', seccion: 'inicio', volver: false, sesion: 'si', recarga: true },
   aprender: { barra: 'app', seccion: 'aprender', volver: false, sesion: 'si', recarga: true },
-  guia: { barra: 'app', seccion: 'aprender', sesion: 'si' },
-  logro: { barra: 'app', seccion: 'aprender', volver: false, sesion: 'si', sinHistorial: true, reemplaza: 'guia' },
+  guia: { barra: 'app', seccion: 'aprender', hereda: true, sesion: 'si' },
+  logro: { barra: 'app', seccion: 'aprender', hereda: true, volver: false, sesion: 'si', sinHistorial: true, reemplaza: 'guia' },
   ensenar: { barra: 'app', seccion: 'ensenar', angosta: true, volver: false, sesion: 'si', recarga: true },
   ordenando: { barra: 'app', seccion: 'ensenar', angosta: true, sesion: 'si', sinHistorial: true },
   'guia-creada': { barra: 'app', seccion: 'ensenar', sesion: 'si' },
   publicada: { barra: 'app', seccion: 'ensenar', volver: false, sesion: 'si', reemplaza: 'guia-creada' },
-  'mi-historia': { barra: 'app', seccion: 'inicio', volver: false, sesion: 'si', recarga: true },
-  leccion: { barra: 'app', seccion: 'inicio', sesion: 'si', recarga: true },
-  'mis-guias': { barra: 'app', seccion: 'inicio', sesion: 'si', recarga: true },
+  'mi-historia': { barra: 'app', seccion: 'inicio', hereda: true, volver: false, sesion: 'si', recarga: true },
+  leccion: { barra: 'app', seccion: 'inicio', hereda: true, sesion: 'si', recarga: true },
+  'mis-guias': { barra: 'app', seccion: 'inicio', hereda: true, sesion: 'si', recarga: true },
   'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', recarga: true },
-  certificados: { barra: 'joven', joven: 'certificados', volver: false, conSesion: CON_APP('mis-cursos'), recarga: true },
+  certificados: { barra: 'joven', joven: 'certificados', volver: false, conSesion: CON_APP('mis-cursos', { hereda: true }), recarga: true },
   jovenes: { barra: 'joven', joven: 'explorar', volver: false, conSesion: CON_APP('aprender'), recarga: true },
-  'guia-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
-  'gracias-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender') },
-  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('inicio'), reemplaza: 'leccion', recarga: true },
+  'guia-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender', { hereda: true }) },
+  'gracias-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender', { hereda: true }) },
+  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('inicio', { hereda: true }), reemplaza: 'leccion', recarga: true },
   historias: { barra: 'joven', joven: 'historias', volver: false, conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
   'contar-historia': { barra: 'app', seccion: 'historias', angosta: true, sesion: 'si' }
 };
@@ -1074,8 +1076,15 @@ function marcarSesion() {
   ['#btn-marca', '#btn-marca-joven'].forEach(s => $(s)?.setAttribute('aria-label', etiqueta));
 }
 
+// La pestaña marcada: la propia de la pantalla o, si es de adentro, la de donde se llegó
+function seccionAlLlegar(id, desde) {
+  const cfg = configDe(id);
+  if (cfg.hereda && desde?.seccion && configDe(desde.id).barra === 'app') return desde.seccion;
+  return cfg.seccion ?? null;
+}
+
 let pantallaPrevia = null;
-function irA(idPantalla) {
+function irA(idPantalla, seccion = configDe(idPantalla).seccion) {
   const cfg = configDe(idPantalla);
   marcarSesion();
   document.querySelectorAll('.pantalla').forEach(s => { s.hidden = s.id !== idPantalla; });
@@ -1084,7 +1093,7 @@ function irA(idPantalla) {
   // Al cambiar entre la vista Aprender y la de personas mayores, los subtítulos parten de cero
   if (eraJoven !== (cfg.barra === 'joven')) { ultimoTexto = ''; setEstado(null); }
   document.querySelectorAll('[data-seccion]').forEach(b => {
-    const on = b.dataset.seccion === cfg.seccion;
+    const on = !!seccion && b.dataset.seccion === seccion;
     b.classList.toggle('on', on);
     on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   });
@@ -1124,9 +1133,9 @@ function irAPantalla(id, args = {}, { navegador = false } = {}) {
     historial.push(actual);
     historial = historial.slice(-40);
   }
-  pantallaActual = { id, args };
+  pantallaActual = { id, args, seccion: seccionAlLlegar(id, actual) };
   if (!navegador) anotarNavegador(id, args, anota);
-  irA(id);
+  irA(id, pantallaActual.seccion);
 }
 
 // Detiene voz, micrófono y esperas pendientes
@@ -1195,10 +1204,15 @@ function destinoPermitido(id, args) {
   return [id, args];
 }
 
-function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false } = {}) {
+function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false, seccion } = {}) {
   const [id, args] = destinoPermitido(idPedido, argsPedidos);
   return ejecutar(async (g) => {
-    if (desdeVolver) { pantallaActual = { id, args }; anotarNavegador(id, args, false); irA(id); } else irAPantalla(id, args, { navegador });
+    if (desdeVolver) {
+      // Al volver, la pantalla queda marcada como cuando se dejó
+      pantallaActual = { id, args, seccion: id === idPedido && seccion !== undefined ? seccion : configDe(id).seccion ?? null };
+      anotarNavegador(id, args, false);
+      irA(id, pantallaActual.seccion);
+    } else irAPantalla(id, args, { navegador });
     if (ENTRADAS[id]) await ENTRADAS[id](g, args);
   });
 }
@@ -1211,7 +1225,7 @@ function volver({ navegador = false } = {}) {
     return abrir('registro', {}, { desdeVolver: true });
   }
   const prev = historial.pop();
-  if (prev) return abrir(prev.id, prev.args, { desdeVolver: true });
+  if (prev) return abrir(prev.id, prev.args, { desdeVolver: true, seccion: prev.seccion });
   // Sin historial: al inicio que corresponda (si ya está ahí, no se mueve)
   const destino = pantallaInicio();
   if (pantallaActual && destino === pantallaActual.id) return;

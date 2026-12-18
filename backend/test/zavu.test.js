@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
 process.env.DATABASE_URL ||= "postgres://prueba@localhost:1/prueba"; // zavu.js importa la conexión (no se conecta)
-const { esSi, firmaValida } = await import("../src/zavu.js");
+const { esSi, firmaValida, textoSaludo } = await import("../src/zavu.js");
 
 const SECRETO = "whsec_prueba";
 const AHORA = 1786113454;
@@ -71,4 +71,10 @@ test("código sin plantilla: solo con ZAVU_CODIGO_TEXTO_LIBRE=1, como texto libr
       if (k in antes) process.env[k] = antes[k]; else delete process.env[k];
     }
   }
+});
+
+test("saludo: usa el primer nombre que recibe y, sin nombre, saluda igual", () => {
+  assert.match(textoSaludo("Rosa María Pérez"), /^¡Hola, Rosa! 👋/);
+  assert.match(textoSaludo(""), /^¡Hola! 👋/);
+  assert.match(textoSaludo(undefined), /^¡Hola! 👋/);
 });
