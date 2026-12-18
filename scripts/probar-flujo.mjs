@@ -548,6 +548,18 @@ grupo('Inicio con sesión', async (p) => {
       if (r !== true) return `${id}: ${r}`;
     }
   });
+  await check('20b · Con sesión la barra es un panel a la izquierda (escritorio) y pestañas abajo (celular)', async () => {
+    const medir = () => p.v(`(() => { const b = document.querySelector('#barra-mayor').getBoundingClientRect(), n = document.querySelector('.nav-app').getBoundingClientRect(), v = document.querySelector('#fila-volver');
+      return { izq: Math.round(b.left), ancho: Math.round(b.width), alto: Math.round(b.height), abajo: Math.round(n.bottom), vh: innerHeight, sw: document.documentElement.scrollWidth, vw: innerWidth,
+        pestanas: [...document.querySelectorAll('.nav-app [data-ir]')].filter(__t.ve).length, marcada: document.querySelector('.nav-app [aria-current="page"]')?.dataset.ir || null }; })()`);
+    const ventana = (w, h) => p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 }).then(() => sleep(300));
+    const e = await medir();
+    if (!(e.izq <= 16 && e.ancho <= 280 && e.alto > e.vh * .8 && e.pestanas === 5 && e.sw <= e.vw)) return falla('un panel a la izquierda, alto, con 5 pestañas y sin desborde', J(e));
+    await ventana(390, 844);
+    const c = await medir();
+    await ventana(1280, 900);
+    return c.abajo === c.vh && c.pestanas === 5 && c.sw <= c.vw && c.marcada === e.marcada ? true : falla('5 pestañas pegadas abajo, la misma marcada y sin desborde', J(c));
+  });
   await check('23f · La barra tiene 5 pestañas (sin «Mi sueño») y Mi sueño marca «Inicio»', async () => {
     const tabs = await p.v(`[...document.querySelectorAll('.nav-app [data-ir]')].map(b => b.innerText.trim())`);
     if (tabs.join('|') !== 'Inicio|Aprender|Enseñar|Historias|Mis cursos') return falla('Inicio, Aprender, Enseñar, Historias, Mis cursos', tabs.join(', '));

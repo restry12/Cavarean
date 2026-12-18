@@ -3,8 +3,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; scroll-padding-top: 104px; scroll-padding-bottom: calc(var(--alto-lectura, 0px) + 24px); }
-/* La página deja abajo el alto de la barra de subtítulos (fija): nada queda escondido detrás */
-body { margin: 0; background: #F7F3EE; padding-bottom: var(--alto-lectura, 0px); }
+/* La página deja abajo el alto de lo que está fijo ahí (subtítulos y, en celular y tablet, las pestañas): nada queda escondido detrás */
+body { --alto-abajo: calc(var(--alto-lectura, 0px) + var(--tabbar, 0px)); margin: 0; background: #F7F3EE; padding-bottom: var(--alto-abajo); }
 .sb {
   --base: 24px;
   --crema: #F7F3EE;
@@ -29,7 +29,7 @@ body { margin: 0; background: #F7F3EE; padding-bottom: var(--alto-lectura, 0px);
   --barra: 88px;
   --lado: 40px;
   position: relative;
-  min-height: calc(100svh - var(--alto-lectura, 0px));
+  min-height: calc(100svh - var(--alto-abajo, 0px));
   font-family: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   font-size: var(--base);
   line-height: 1.4;
@@ -128,7 +128,7 @@ body { margin: 0; background: #F7F3EE; padding-bottom: var(--alto-lectura, 0px);
 .tono-digital .etq, .tono-oficios .etq, .tono-digital .flecha-circ, .tono-oficios .flecha-circ { background: rgba(255, 255, 255, .22); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45); }
 .tono-digital .gcard-pie, .tono-oficios .gcard-pie { text-shadow: 0 1px 12px rgba(10, 20, 30, .35); }
 
-/* ---------- Barra superior: logo · menú de vidrio · herramientas (todo a la vista) ---------- */
+/* ---------- Barra: logo · menú de vidrio · herramientas (todo a la vista). Arriba en la portada y la cuenta; con pestañas, panel a la izquierda (más abajo) ---------- */
 .barra { position: sticky; top: 0; z-index: 40; height: var(--barra); display: flex; align-items: center; gap: 16px; padding: 0 32px; font-size: 18px; transition: background-color 300ms, box-shadow 300ms; }
 body.barra-sobre:not([data-barra="landing"]) .barra { background: rgba(247, 243, 238, .86); -webkit-backdrop-filter: saturate(1.4) blur(16px); backdrop-filter: saturate(1.4) blur(16px); box-shadow: 0 1px 0 rgba(43, 29, 20, .08); }
 .sb .marca { display: inline-flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 8px 0 0; border-radius: 999px; font-size: 26px; font-weight: 700; letter-spacing: .08em; color: var(--tinta); white-space: nowrap; }
@@ -159,11 +159,11 @@ body.barra-sobre:not([data-barra="landing"]) .barra { background: rgba(247, 243,
 .herr-pop { position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; min-width: 260px; padding: 8px; display: grid; gap: 2px; border-radius: 24px; background: var(--papel); box-shadow: 0 0 0 1px rgba(43, 29, 20, .08), 0 24px 50px -18px rgba(43, 29, 20, .45); }
 .sb .herr-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 0 16px; border-radius: 999px; font-size: 19px; font-weight: 700; text-align: left; }
 .sb .herr-item:hover, .sb .herr-item:focus-visible { background: var(--crema-2); }
-/* Volver: en la misma barra, junto al logo (no ocupa una fila aparte) */
+/* Volver: en la barra de arriba, junto al logo (no ocupa una fila aparte) */
 .fila-volver { position: fixed; z-index: 45; top: 0; left: 88px; height: var(--barra); display: flex; align-items: center; }
 .sb .back { display: inline-flex; align-items: center; gap: 6px; min-height: 52px; padding: 0 22px 0 14px; border-radius: 999px; font-size: 18px; font-weight: 700; color: var(--tinta); }
-body:has(#fila-volver:not([hidden])) .marca-nombre { display: none; }
-body:has(#fila-volver:not([hidden])) .barra .marca { margin-right: 124px; }   /* el lugar de «Volver»: el menú empieza después */
+.sb:has(> .fila-volver:not([hidden])) .marca-nombre { display: none; }
+.sb:has(> .fila-volver:not([hidden])) .barra .marca { margin-right: 124px; }   /* el lugar de «Volver»: el menú empieza después */
 /* Qué se ve según la barra */
 body:not([data-barra="landing"]) .solo-landing, body:not([data-barra="app"]) .solo-app,
 body[data-sesion="si"] .solo-sin-sesion, body:not([data-sesion="si"]) .solo-con-sesion { display: none !important; }
@@ -173,7 +173,6 @@ body[data-barra="landing"] #barra-mayor { position: fixed; left: 0; right: 0; }
 body[data-barra="landing"].barra-sobre #barra-mayor { background: rgba(247, 243, 238, .78); -webkit-backdrop-filter: saturate(1.5) blur(18px); backdrop-filter: saturate(1.5) blur(18px); box-shadow: 0 16px 32px -28px rgba(43, 29, 20, .55); }
 /* Pantalla mediana: se quita, en orden, el texto de Escuchar, el nombre junto al logo y el de la persona */
 @media (max-width: 1499px) {
-  #barra-joven .herr-txt, #barra-joven .persona-nombre { display: none; }
   .sb .nav-vidrio > * { padding: 0 16px; }
 }
 @media (max-width: 1399px) {
@@ -182,8 +181,65 @@ body[data-barra="landing"].barra-sobre #barra-mayor { background: rgba(247, 243,
   .sb .barra .letra-ciclo { display: inline-flex; }
 }
 @media (max-width: 1100px) {
-  .sb .nav-vidrio > * { padding: 0 12px; }
   .nav-landing { display: none; }
+}
+
+/* ---------- Con pestañas (con sesión, y la vista Aprender): la misma barra, en otro lugar ----------
+   ≥ 1100 px: un panel a la izquierda con todo a la vista (logo, pestañas, letra, escuchar, la persona y «Salir»).
+   < 1100 px: arriba solo el logo y las herramientas; las pestañas, abajo (como WhatsApp).
+   «Volver» deja de flotar junto al logo y queda sobre el contenido. */
+@media (min-width: 1100px) {
+  body:is([data-barra="app"], [data-barra="joven"]) { --riel: 264px; --izq: calc(var(--riel) + 16px); }
+  body:is([data-barra="app"], [data-barra="joven"]) .sb { --barra: 0px; padding-left: var(--izq); }
+  body:is([data-barra="app"], [data-barra="joven"]) .sb:has(> .fila-volver:not([hidden])) { --barra: 68px; }   /* el alto de la fila de «Volver» */
+  body:is([data-barra="app"], [data-barra="joven"]) .fila-volver { position: static; height: auto; max-width: 1376px; margin: 0 auto; padding: 16px var(--lado) 0; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) { position: fixed; top: 16px; bottom: 16px; left: 16px; width: var(--riel); height: auto; flex-direction: column; align-items: stretch; gap: 20px; padding: 18px 14px 14px; border-radius: var(--radio-xl); font-size: 19px;
+    background: rgba(255, 252, 247, .74); border: 1px solid var(--vidrio-borde); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: var(--vidrio-sombra); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .marca { min-height: 56px; margin: 0; padding: 0 10px; font-size: 24px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .marca svg { width: 42px; height: 42px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) :is(.marca-nombre, .herr-txt, .persona-nombre) { display: inline; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio { flex-direction: column; gap: 6px; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > * { min-height: 60px; gap: 14px; padding: 0 16px 0 8px; border-radius: 20px; text-align: left; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > :hover { background: rgba(255, 255, 255, .8); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > [aria-current="page"] { background: var(--tinta); color: #FFF8EE; box-shadow: 0 14px 24px -16px rgba(43, 29, 20, .9); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: rgba(255, 255, 255, .85); box-shadow: inset 0 0 0 1px rgba(43, 29, 20, .06); color: var(--terracota); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) [aria-current="page"] .nav-ico { background: var(--terracota); color: #FFF8EE; box-shadow: none; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .herr { margin: auto 0 0; flex-direction: column; align-items: stretch; gap: 8px; padding-top: 14px; border-top: 1px solid rgba(43, 29, 20, .09); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .letra { display: flex; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .letra button { flex: 1; min-height: 48px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .letra-ciclo { display: none; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) :is(.herr-btn, .salir, .persona) { width: 100%; justify-content: flex-start; min-height: 56px; padding: 0 18px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .persona { padding-left: 6px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .btn-p { min-height: 60px; }
+  /* El menú de la persona se abre al lado del panel (abajo no hay lugar) */
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .herr-pop { top: auto; right: auto; bottom: 0; left: calc(100% + 20px); }
+}
+/* Escritorio angosto: el panel, un poco más delgado */
+@media (min-width: 1100px) and (max-width: 1399px) {
+  body:is([data-barra="app"], [data-barra="joven"]) { --riel: 240px; }
+  body:is([data-barra="app"], [data-barra="joven"]) .sb { --lado: 32px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .marca { font-size: 22px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > * { gap: 12px; }
+}
+/* Escritorio bajo: el panel entero sigue a la vista */
+@media (min-width: 1100px) and (max-height: 760px) {
+  :is([data-barra="app"] #barra-mayor, #barra-joven) { gap: 12px; padding-top: 12px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio { gap: 4px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > * { min-height: 52px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .herr { gap: 6px; padding-top: 10px; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) :is(.herr-btn, .salir, .persona) { min-height: 50px; }
+}
+@media (max-width: 1099px) {
+  body:is([data-barra="app"], [data-barra="joven"]) { --tabbar: 76px; }
+  /* Sin vidrio en la barra de arriba: si no, las pestañas (fijas) quedarían pegadas a ella y no a la pantalla */
+  :is([data-barra="app"] #barra-mayor, #barra-joven) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: var(--tabbar); gap: 2px; margin: 0; padding: 6px 6px 10px; border: 0; border-radius: 0; border-top: 1px solid rgba(43, 29, 20, .1);
+    background: rgba(250, 247, 243, .96); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 -16px 32px -28px rgba(43, 29, 20, .55); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > * { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 0; border-radius: 16px; font-size: 15px; font-weight: 600; line-height: 1.1; color: var(--tinta-2); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > :hover { background: rgba(255, 255, 255, .7); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > [aria-current="page"] { background: none; color: var(--tinta); font-weight: 800; }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-ico { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 999px; color: var(--tinta-2); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) [aria-current="page"] .nav-ico { background: var(--tinta); color: #FFF8EE; }
 }
 
 /* ---------- Zona de voz: un componente, tres estados (data-estado): reposo (blanco) · escuchando (durazno, «Le escucho») · pensando (celeste, «Pensando…») ---------- */
@@ -245,15 +301,12 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
 @media (max-width: 760px) {
   body:not([data-barra="landing"]) .sb { --base: 20px; }
   .sb { --barra: 72px; --lado: 16px; }
+  body:is([data-barra="app"], [data-barra="joven"]) .sb { --barra: 64px; }
   .solo-m { display: inline; }
   .hide-m, .joven-usuario, .voz-nivel { display: none !important; }
   .barra { gap: 8px; padding: 0 12px; font-size: 17px; }
-  .marca-nombre, .nav-vidrio, body:has(#fila-volver:not([hidden])) .quiero-largo, .quiero-corto, .persona-menu { display: none; }
+  .marca-nombre, body:has(#fila-volver:not([hidden])) .quiero-largo, .quiero-corto, .persona-menu { display: none; }
   .sb .marca { padding: 0; }
-  #barra-joven { height: auto; min-height: var(--barra); flex-wrap: wrap; row-gap: 0; padding-bottom: 8px; }
-  #barra-joven .herr { height: var(--barra); }
-  #barra-joven .nav-joven { display: flex; order: 5; width: 100%; margin: 0; justify-content: space-between; }
-  .sb #barra-joven .nav-joven > * { flex: 1 1 auto; justify-content: center; min-height: 48px; padding: 0 4px; font-size: 16px; }
   body:has(#fila-volver:not([hidden])) .quiero-corto { display: inline; }
   .herr { gap: 6px; }
   .sb .herr-btn { min-height: 52px; min-width: 52px; padding: 0 12px; }
@@ -285,7 +338,7 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
 
 /* ---------- Pantallas: una pantalla = un viewport ---------- */
 .pantalla { position: relative; isolation: isolate; }
-.caja { width: 100%; max-width: 1376px; margin: 0 auto; padding: 16px var(--lado) 32px; min-height: calc(100svh - var(--barra) - var(--alto-lectura, 0px)); display: flex; flex-direction: column; gap: 24px; }
+.caja { width: 100%; max-width: 1376px; margin: 0 auto; padding: 16px var(--lado) 32px; min-height: calc(100svh - var(--barra) - var(--alto-abajo, 0px)); display: flex; flex-direction: column; gap: 24px; }
 @media (prefers-reduced-motion: no-preference) {
   .pantalla:not([hidden]) { animation: aparecer 200ms ease-out; }
   @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
@@ -342,10 +395,6 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
   .sb .atajo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 12px 8px; padding: 18px 20px; }
   .atajo > .ico { grid-area: 1 / 2; }
   .atajo-txt { grid-column: 1 / -1; }
-}
-/* Seis pestañas con sesión: más juntas para que «Salir» siga a la vista */
-@media (max-width: 1599px) {
-  body[data-barra="app"] .sb .nav-app > * { padding: 0 13px; }
 }
 
 /* ---------- Aprender ---------- */
@@ -526,7 +575,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 .mats li { display: flex; gap: 10px; }
 .mats li::before { content: ''; width: 7px; height: 7px; margin-top: .45em; flex: none; border-radius: 50%; background: var(--terracota); }
 /* Si la guía es larga, los botones siguen a la vista (pegados abajo) */
-.controles.acciones { position: sticky; bottom: calc(var(--alto-lectura, 0px) + 12px); z-index: 5; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
+.controles.acciones { position: sticky; bottom: calc(var(--alto-abajo, 0px) + 12px); z-index: 5; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
 .acciones .aviso-error, .acciones .btn-p { grid-column: 1 / -1; }
 .sb .acciones .btn { padding: 0 16px; white-space: normal; line-height: 1.15; text-align: center; }
 .sb .acciones .btn-s { font-size: .8em; }
@@ -588,7 +637,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
   .pasos-panel ol > li::before { width: 32px; height: 32px; font-size: 15px; }
   .pasos-panel h3 { font-size: .85em; }
   .pasos-panel p { font-size: .8em; }
-  .controles.acciones { position: sticky; bottom: var(--alto-lectura, 0px); z-index: 5; margin: 0 calc(var(--lado) * -1) -16px; padding: 12px var(--lado) 16px; gap: 8px; background: rgba(247, 243, 238, .92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .controles.acciones { position: sticky; bottom: var(--alto-abajo, 0px); z-index: 5; margin: 0 calc(var(--lado) * -1) -16px; padding: 12px var(--lado) 16px; gap: 8px; background: rgba(247, 243, 238, .92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
   .sb .acciones .btn { padding: 0 12px; font-size: 17px; min-height: 56px; }
   .sb .acciones .btn-p { min-height: 64px; }
   /* Publicada */
@@ -599,7 +648,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 }
 
 /* ---------- Subtítulos: una píldora oscura que flota abajo, con lo que SABERES dice ---------- */
-.lectura { position: fixed; left: 50%; bottom: 12px; z-index: 45; width: min(960px, calc(100% - 24px)); translate: -50% 0; border-radius: 32px; background: rgba(43, 29, 20, .94); color: #FFF8EE; box-shadow: 0 24px 48px -24px rgba(43, 29, 20, .7); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.lectura { position: fixed; left: calc(50% + var(--izq, 0px) / 2); bottom: calc(var(--tabbar, 0px) + 12px); z-index: 45; width: min(960px, calc(100% - var(--izq, 0px) - 24px)); translate: -50% 0; border-radius: 32px; background: rgba(43, 29, 20, .94); color: #FFF8EE; box-shadow: 0 24px 48px -24px rgba(43, 29, 20, .7); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .lectura-fila { display: flex; align-items: center; gap: 16px; padding: 10px 12px 10px 10px; }
 .lectura-fila > div { flex: 1; min-width: 0; }
 .sb .lectura .speaker { width: 52px; height: 52px; }
@@ -611,7 +660,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 .lectura-cerrar:hover { background: rgba(255, 248, 238, .14); }
 .lectura-cerrar:focus-visible { outline: 3px solid #E3A72F; outline-offset: 3px; }
 @media (max-width: 760px) {
-  .lectura { bottom: 8px; width: calc(100% - 16px); border-radius: 24px; }
+  .lectura { bottom: calc(var(--tabbar, 0px) + 8px); width: calc(100% - 16px); border-radius: 24px; }
   .lectura-fila { gap: 10px; padding: 8px; }
   .sb .lectura .speaker { width: 40px; height: 40px; }
   .lectura-titulo { font-size: 12px; }
@@ -848,8 +897,6 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
   .j3-card { padding: 20px; gap: 12px; border-radius: 26px; }
   .j3-entregado .certificado { width: 260px; justify-self: center; }
   .gracias { justify-content: flex-start; }
-  /* En el celular la barra de Aprender tiene dos filas (68px más) */
-  body[data-barra="joven"] .caja { min-height: calc(100svh - var(--barra) - 68px - var(--alto-lectura, 0px)); }
   .j3-card .retrato, .j3-card .iniciales { width: 64px; height: 64px; }
   .j3-card .t2 { font-size: 1.3em; }
   .j3-rapidos { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; width: calc(100% + 40px); margin: 0 -20px; padding: 0 20px; }
@@ -1039,7 +1086,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
 
 /* «¡Nuevo curso!»: una píldora oscura arriba, con «Cerrar» a la vista */
-.sb .aviso-nuevo { position: fixed; z-index: 60; top: calc(var(--barra) + 8px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; max-width: min(720px, calc(100vw - 32px)); padding: 8px 8px 8px 24px; border-radius: 999px; background: rgba(43, 29, 20, .92); color: #FFF8EE; box-shadow: 0 24px 48px -24px rgba(43, 29, 20, .7); animation: fade 200ms ease both; }
+.sb .aviso-nuevo { position: fixed; z-index: 60; top: calc(var(--barra) + 8px); left: calc(50% + var(--izq, 0px) / 2); translate: -50% 0; display: flex; align-items: center; gap: 8px; max-width: min(720px, calc(100vw - 32px)); padding: 8px 8px 8px 24px; border-radius: 999px; background: rgba(43, 29, 20, .92); color: #FFF8EE; box-shadow: 0 24px 48px -24px rgba(43, 29, 20, .7); animation: fade 200ms ease both; }
 .sb .aviso-nuevo-abrir { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; font-size: 17px; }
 .sb .aviso-nuevo-tit { font-family: var(--mono); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #F5C86A; }
 .sb .aviso-nuevo-cerrar { flex: none; width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 248, 238, .14); }
@@ -1055,7 +1102,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 .sb .demo-item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 14px; border-radius: 999px; font-weight: 600; text-align: left; }
 .sb .demo-item:hover { background: rgba(255, 255, 255, .8); }
 .sb .demo-item[aria-current="true"] { background: var(--tinta); color: #FFF8EE; }
-.sb .demo-fab { position: fixed; left: 16px; bottom: calc(var(--alto-lectura, 0px) + 16px); z-index: 90; min-height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(43, 29, 20, .85); color: #FFF8EE; font-family: var(--mono); font-size: 13px; letter-spacing: .06em; }
+.sb .demo-fab { position: fixed; left: calc(var(--izq, 0px) + 16px); bottom: calc(var(--alto-abajo, 0px) + 16px); z-index: 90; min-height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(43, 29, 20, .85); color: #FFF8EE; font-family: var(--mono); font-size: 13px; letter-spacing: .06em; }
 .sb .demo-fab:hover { background: var(--tinta); }
 
 @media (max-width: 1100px) {
@@ -1124,7 +1171,7 @@ html[data-intro="vista"] .intro { display: none; }
 /* ---------- Recorrido automático («Ver cómo funciona», replay.js): una tarjeta clara que flota ---------- */
 .recorrido { position: fixed; z-index: 95; right: 20px; top: calc(var(--alto-barra, 150px) + 16px); width: min(440px, calc(100vw - 40px)); padding: 20px 24px 24px; border-radius: var(--radio-xl); background: var(--papel); color: var(--tinta); box-shadow: 0 0 0 1px rgba(43, 29, 20, .08), 0 40px 80px -36px rgba(43, 29, 20, .6); font-size: 18px; transition: top .35s, bottom .35s, left .35s, right .35s; }
 .recorrido.fin { box-shadow: inset 0 0 0 2px var(--terracota), 0 40px 80px -36px rgba(43, 29, 20, .6); }
-.recorrido.abajo { top: auto; right: auto; left: 20px; bottom: calc(var(--alto-lectura, 0px) + 20px); }
+.recorrido.abajo { top: auto; right: auto; left: calc(var(--izq, 0px) + 20px); bottom: calc(var(--alto-abajo, 0px) + 20px); }
 .recorrido-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .recorrido-cuenta { font-family: var(--mono); font-size: .75em; letter-spacing: .04em; color: var(--tinta-2); }
 .sb .recorrido-x { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--crema-2); font-size: .85em; font-weight: 700; }
@@ -1158,7 +1205,7 @@ body.en-recorrido .lectura { display: none !important; }
 body.en-recorrido { --alto-lectura: 0px; }
 body.en-recorrido #app { padding-bottom: var(--alto-recorrido, 0px); }
 @media (max-width: 700px) {
-  .recorrido, .recorrido.abajo { top: auto; right: 10px; left: 10px; width: auto; bottom: calc(var(--alto-lectura, 0px) + 10px); padding: 12px 14px 14px; border-radius: 22px; font-size: 15px; }
+  .recorrido, .recorrido.abajo { top: auto; right: 10px; left: 10px; width: auto; bottom: calc(var(--alto-abajo, 0px) + 10px); padding: 12px 14px 14px; border-radius: 22px; font-size: 15px; }
   .recorrido.arriba-movil { top: 10px; bottom: auto; }
 }
 /* Pantallas bajas (celular de lado): la tarjeta pasa a ser una franja abajo, sin la descripción */
@@ -1176,7 +1223,7 @@ body.en-recorrido #app { padding-bottom: var(--alto-recorrido, 0px); }
 
 /* Tablet vertical: la tarjeta del recorrido abajo y centrada (en una esquina tapaba el buscador y los botones anchos) */
 @media (min-width: 701px) and (max-width: 1100px) and (orientation: portrait) and (min-height: 561px) {
-  .recorrido, .recorrido.abajo { top: auto; left: 0; right: 0; margin: 0 auto; width: min(560px, calc(100% - 32px)); bottom: calc(var(--alto-lectura, 0px) + 16px); }
+  .recorrido, .recorrido.abajo { top: auto; left: 0; right: 0; margin: 0 auto; width: min(560px, calc(100% - 32px)); bottom: calc(var(--alto-abajo, 0px) + 16px); }
   .recorrido.arriba-movil { top: 16px; bottom: auto; }
 }
 
@@ -1415,7 +1462,7 @@ html.con-intro [data-efecto="aparecer"].ef-visto { opacity: 0; transform: transl
 }
 
 /* Aviso de conexión: una franja arriba, a la vista, hasta que el servidor vuelve a responder */
-.aviso-conexion { position: fixed; z-index: 70; top: calc(var(--barra) + 8px); left: 50%; translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 14px 24px; border-radius: 999px; background: #FFF1D6; box-shadow: inset 0 0 0 2px #E3B866, 0 24px 48px -24px rgba(43, 29, 20, .5); color: var(--tinta); font-weight: 700; font-size: 18px; }
+.aviso-conexion { position: fixed; z-index: 70; top: calc(var(--barra) + 8px); left: calc(50% + var(--izq, 0px) / 2); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 14px 24px; border-radius: 999px; background: #FFF1D6; box-shadow: inset 0 0 0 2px #E3B866, 0 24px 48px -24px rgba(43, 29, 20, .5); color: var(--tinta); font-weight: 700; font-size: 18px; }
 
 /* WhatsApp en la portada: «muy pronto» o el número con su enlace */
 .lp-panel-nota { font-size: 1.1em; font-weight: 600; color: #FFFFFF; max-width: 30ch; text-shadow: 0 1px 16px rgba(20, 12, 6, .4); }
@@ -1512,4 +1559,14 @@ html.con-intro [data-efecto="aparecer"].ef-visto { opacity: 0; transform: transl
 @media (min-width: 761px) and (max-width: 1400px) {
   .nav-joven .hide-m { display: none; }
   .nav-joven .solo-m { display: inline !important; }
+}
+
+/* Escritorio angosto con el panel a la izquierda: queda menos ancho para el contenido.
+   Los botones de la guía van en dos filas, y los de la grabadora de Enseñar, uno sobre otro. */
+@media (min-width: 1101px) and (max-width: 1399px) {
+  .guia-cuerpo { grid-template-columns: minmax(0, 1fr) 320px; }
+  .guia-botones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .guia-botones .btn-p { grid-column: 1 / -1; min-height: 64px; }
+  .sb .guia-botones .btn-s { min-height: 56px; }
+  .voz--grabar .fila-botones { grid-template-columns: minmax(0, 1fr); }
 }

@@ -46,16 +46,17 @@
 <div class="sb" id="app">
   <a class="saltar" href="#principal">Saltar al contenido</a>
 
-  <!-- ═════════ BARRA SUPERIOR · PERSONAS MAYORES (portada, cuenta y app) ═════════ -->
-  <!-- Todo a la vista: letra, escuchar, la persona y «Salir». En el celular «A» cambia de tamaño con cada toque. -->
+  <!-- ═════════ BARRA · PERSONAS MAYORES (portada, cuenta y app) ═════════ -->
+  <!-- Todo a la vista: letra, escuchar, la persona y «Salir». En el celular «A» cambia de tamaño con cada toque.
+       Con sesión (data-barra="app") es un panel a la izquierda; en tablet y celular, pestañas abajo. -->
   <header class="barra" id="barra-mayor">
     <button type="button" class="marca" id="btn-marca" aria-label="SABERES, ir a la portada"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
     <nav class="nav-vidrio solo-app nav-app" aria-label="Principal">
-      <button type="button" data-ir="inicio" data-seccion="inicio">Inicio</button>
-      <button type="button" data-ir="aprender" data-seccion="aprender">Aprender</button>
-      <button type="button" data-ir="ensenar" data-seccion="ensenar">Enseñar</button>
-      <button type="button" data-ir="historias" data-seccion="historias">Historias</button>
-      <button type="button" data-ir="mis-cursos" data-seccion="mis-cursos">Mis cursos</button>
+      <button type="button" data-ir="inicio" data-seccion="inicio"><span class="nav-ico" aria-hidden="true"><i data-icono="home" data-s="24"></i></span><span>Inicio</span></button>
+      <button type="button" data-ir="aprender" data-seccion="aprender"><span class="nav-ico" aria-hidden="true"><i data-icono="book" data-s="24"></i></span><span>Aprender</span></button>
+      <button type="button" data-ir="ensenar" data-seccion="ensenar"><span class="nav-ico" aria-hidden="true"><i data-icono="board" data-s="24"></i></span><span>Enseñar</span></button>
+      <button type="button" data-ir="historias" data-seccion="historias"><span class="nav-ico" aria-hidden="true"><i data-icono="audifonos" data-s="24"></i></span><span>Historias</span></button>
+      <button type="button" data-ir="mis-cursos" data-seccion="mis-cursos"><span class="nav-ico" aria-hidden="true"><i data-icono="award" data-s="24"></i></span><span class="hide-m">Mis cursos</span><span class="solo-m">Cursos</span></button>
     </nav>
     <nav class="nav-vidrio solo-landing nav-landing" aria-label="Principal">
       <a href="#como">Cómo funciona</a>
@@ -83,14 +84,14 @@
     </div>
   </header>
 
-  <!-- ═════════ BARRA SUPERIOR · APRENDER (para cualquier persona) ═════════ -->
+  <!-- ═════════ BARRA · APRENDER (para cualquier persona): panel a la izquierda, o pestañas abajo ═════════ -->
   <header class="barra" id="barra-joven">
     <button type="button" class="marca" id="btn-marca-joven" aria-label="SABERES, ir a la portada"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
     <nav aria-label="Aprender" class="nav-vidrio nav-joven">
-      <button type="button" data-ir="jovenes" data-seccion-joven="explorar">Explorar<span class="hide-m">&nbsp;guías</span></button>
-      <button type="button" data-ir="historias" data-seccion-joven="historias">Historias</button>
-      <button type="button" data-ir="experiencia" data-seccion-joven="experiencia"><span class="hide-m">Por experiencia</span><span class="solo-m">Experiencias</span></button>
-      <button type="button" data-ir="certificados" data-seccion-joven="certificados"><span class="hide-m">Mis certificados</span><span class="solo-m">Certificados</span></button>
+      <button type="button" data-ir="jovenes" data-seccion-joven="explorar"><span class="nav-ico" aria-hidden="true"><i data-icono="search" data-s="24"></i></span><span>Explorar<span class="hide-m">&nbsp;guías</span></span></button>
+      <button type="button" data-ir="historias" data-seccion-joven="historias"><span class="nav-ico" aria-hidden="true"><i data-icono="audifonos" data-s="24"></i></span><span>Historias</span></button>
+      <button type="button" data-ir="experiencia" data-seccion-joven="experiencia"><span class="nav-ico" aria-hidden="true"><i data-icono="users" data-s="24"></i></span><span class="hide-m">Por experiencia</span><span class="solo-m">Experiencias</span></button>
+      <button type="button" data-ir="certificados" data-seccion-joven="certificados"><span class="nav-ico" aria-hidden="true"><i data-icono="award" data-s="24"></i></span><span class="hide-m">Mis certificados</span><span class="solo-m">Certificados</span></button>
     </nav>
     <div class="herr" role="group" aria-label="Herramientas">
       <div class="letra vidrio" role="group" aria-label="Tamaño de letra">
@@ -105,7 +106,7 @@
     </div>
   </header>
 
-  <!-- Volver: en la barra, junto al logo -->
+  <!-- Volver: junto al logo en la barra de arriba; con el panel a la izquierda, sobre el contenido -->
   <div id="fila-volver" class="fila-volver" hidden>
     <button type="button" class="back vidrio" id="btn-volver"><i data-icono="back" data-s="22"></i><span>Volver</span></button>
   </div>

@@ -155,6 +155,10 @@ Lo que quedó distinto a la maqueta, y por qué:
 
 Las capturas de las 22 pantallas en celular están en `docs/capturas/etapa-3-celular.jpg`.
 
+### Barra lateral (con sesión y en la vista Aprender)
+
+Con sesión (`data-barra="app"`) y en la vista Aprender (`data-barra="joven"`) la barra ya no va arriba. Desde 1100 px de ancho es un panel fijo a la izquierda con el logo, las pestañas con su ícono, la letra A/A+/A++, Escuchar, la persona y «Salir». Bajo 1100 px las pestañas van abajo, como en WhatsApp, y arriba quedan el logo y las herramientas. «Volver» queda sobre el contenido. La portada y las pantallas de la cuenta (entrar, registro) siguen con la barra de arriba. La prueba 20b de `npm run probar-flujo` revisa el panel y las pestañas de abajo.
+
 ## Cómo probarlo en local
 
 ```bash
