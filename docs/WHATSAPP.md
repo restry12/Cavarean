@@ -70,6 +70,10 @@ Las dos plantillas ya se mandaron a Meta el 17 de diciembre de 2026 (categoría 
 - Mientras Meta no las apruebe (o si las rechaza), el aviso sale como texto libre: el backend pregunta el estado a Zavu (lo recuerda 10 minutos) y, si el envío con plantilla falla, reintenta como texto.
 - Contenido aprobado no se puede editar: para cambiar el texto se crea otra plantilla y se cambia el id en Render.
 
+## Entrar mandando un mensaje (la forma principal)
+
+La página abre WhatsApp con «Hola SABERES, quiero entrar (código 482193)» ya escrito. La persona toca Enviar, el webhook ve el código, anota desde qué número llegó y le responde con texto libre («¡Listo! Ya entró… Si no fue usted, responda NO»); la página, que pregunta cada 3 s, entra sola (`/pedir-entrada` y `/estado-entrada`, ver [`API.md`](API.md)). Funciona con el Zavu de hoy: usa el mismo webhook `message.inbound` y la respuesta va dentro de las 24 h que abre su mensaje, así que no necesita plantilla. Solo falta poner `WHATSAPP_NUMERO` en Render (el número de SABERES, por ejemplo `+18053605329`); sin esa variable la página ofrece directo el código.
+
 ## Código para entrar con WhatsApp
 
 La persona escribe su celular en la página, le llega un código de 6 números por WhatsApp y con eso entra o crea su cuenta (`/pedir-codigo` y `/verificar-codigo`, ver [`API.md`](API.md)). El backend genera y revisa el código. Zavu solo lo entrega, con una plantilla de **autenticación** aprobada por Meta.
@@ -110,7 +114,8 @@ Completar cuando se haga el issue #15.
   - `ZAVU_WEBHOOK_SECRET`: el secreto del webhook.
   - `URL_PUBLICA`: el link que se manda por WhatsApp. Ya está en `https://saberesdetodos.cl`.
   - `ZAVU_PLANTILLA_GRACIAS` y `ZAVU_PLANTILLA_ME_GUSTA`: los ids de las plantillas (ver arriba). Opcionales.
-  - `ZAVU_PLANTILLA_CODIGO`: el id de la plantilla del código para entrar. Sin ella no se puede entrar con WhatsApp (ver arriba).
+  - `ZAVU_PLANTILLA_CODIGO`: el id de la plantilla del código para entrar. Sin ella no se puede entrar con el código (ver arriba).
+  - `WHATSAPP_NUMERO`: el número de SABERES para «Entrar con WhatsApp» mandando un mensaje (ver arriba). Sin él, la página ofrece el código.
 - **Webhook:**
   - Configuración: evento `message.inbound` hacia `https://saberes-api.onrender.com/webhooks/zavu`.
   - Debe quedar con la **firma v2**. Es la que trae por defecto un webhook nuevo, y el backend solo acepta esa ([formato de la firma](https://docs.zavu.dev/guides/receiving-messages/security)).

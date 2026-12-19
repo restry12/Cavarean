@@ -26,7 +26,7 @@ Como el navegador habla solo con el proxy (mismo dominio), **no hace falta CORS*
 - Todo es JSON (`Content-Type: application/json`), salvo `/api/voz`.
 - **Errores:** `{ "error": "texto para leerle a la persona" }` con status 4xx. El frontend **lee ese texto en voz alta**, así que debe ser corto, amable y en "usted" (ej. *"No encontré una cuenta con ese nombre y esa palabra clave."*). Nunca mensajes técnicos.
 - **5xx o sin respuesta:** el frontend muestra *"Sin conexión"* y ofrece reintentar. Nunca inventa datos.
-- **Sesión:** `registro`, `entrar` y `verificar-codigo` devuelven un `token`. Desde ahí el frontend manda `Authorization: Bearer <token>` en **todas** las llamadas. Si el token no sirve → **401**, y el frontend le pide a la persona entrar de nuevo.
+- **Sesión:** `registro`, `entrar`, `verificar-codigo` y `estado-entrada` devuelven un `token`. Desde ahí el frontend manda `Authorization: Bearer <token>` en **todas** las llamadas. Si el token no sirve → **401**, y el frontend le pide a la persona entrar de nuevo.
 - **Nunca** confiar en un `usuarioId` que venga en el cuerpo: la persona se identifica **solo por el token**.
 - **Nunca** devolver `palabra_clave` (ni su hash) al navegador.
 
@@ -91,6 +91,8 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/entrar` | — | no |
 | `POST /api/pedir-codigo` | — | no (WhatsApp) |
 | `POST /api/verificar-codigo` | — | no |
+| `POST /api/pedir-entrada` | — | no (WhatsApp) |
+| `POST /api/estado-entrada` | — | no |
 | `GET /api/guias` | opcional | no |
 | `POST /api/buscar` | — | no |
 | `POST /api/ayuda` | — | **sí** |
@@ -136,8 +138,33 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 - **Límite de intentos:** estricto **por nombre** (~20 fallos cada 10 min; los aciertos no cuentan, para que nadie adivine la palabra clave de otra persona) y amplio **por IP** (~100 cada 10 min: en un centro todos comparten el mismo WiFi) (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
 - Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
 
+### Entrar mandando un mensaje: `POST /api/pedir-entrada` y `POST /api/estado-entrada`
+La forma principal de entrar: la página abre WhatsApp con un mensaje ya escrito, la persona toca Enviar y la página entra sola. Nadie escribe un número ni un código. Si es la primera vez, se pide **solo el nombre**, como con el código.
+
+#### `POST /api/pedir-entrada`
+Sin cuerpo → `{ "id": "x7Gq…(22)", "clave": "482193", "numero": "+18053605329", "vence": "2026-12-19T15:10:00.000Z" }`
+- `id`: secreto de 128 bits que guarda solo el navegador (en la base va su hash). `clave`: 6 números, distinta de las otras entradas vigentes. `numero`: el WhatsApp de SABERES (`WHATSAPP_NUMERO`). Dura 10 min.
+- La página abre `https://wa.me/<numero sin +>?text=Hola SABERES, quiero entrar (código 482193)`.
+- Límite: 120 por IP cada hora (`429`).
+- Sin `WHATSAPP_NUMERO`, o en producción sin `ZAVUDEV_API_KEY` o sin `ZAVU_WEBHOOK_SECRET` → `503 { error, sinWhatsapp: true }`. La página pasa al código.
+
+#### El mensaje (webhook de Zavu)
+Un texto con 6 números seguidos y «entrar» o «código» (o solo los 6 números) es un intento de entrar, aunque la persona cambie el resto. Si la clave es de una entrada pendiente y vigente, queda **confirmada** con el número que la mandó, y se le responde: «✅ ¡Listo, Rosa! Ya entró a SABERES. Vuelva aquí: `URL_PUBLICA`» y «Si no fue usted, responda NO.». Clave equivocada, vencida o ya usada → «Ese código ya no sirve…», y no cambia nada. Cada número puede probar 10 claves por hora.
+- **NO** (un «no» corto) en los 10 minutos después del mensaje anula esa entrada y cierra la sesión que se entregó con ella.
+
+#### `POST /api/estado-entrada`
+```json
+{ "id": "x7Gq…", "nombre": "rosa del carmen (solo si se lo pidió)" }
+```
+La página pregunta cada 3 s, después de tocar el botón. Respuestas (status 200):
+1. Todavía no llega el mensaje → `{ "estado": "pendiente" }`. No dice nada del número ni de la cuenta.
+2. Llegó, y ese WhatsApp ya tiene cuenta → Usuario + `token` (igual que `verificar-codigo`).
+3. Llegó, sin cuenta y sin `nombre` → `{ "necesitaNombre": true }`; con `nombre` → cuenta nueva, con las mismas reglas y respuestas que `verificar-codigo` (incluida la cuenta con palabra clave y ese número, y lo que mandó por WhatsApp sin cuenta).
+
+La entrada sirve **una vez**: después, o si venció (10 min), o si respondió NO, o con un `id` inventado → `400 { error: "Esa entrada ya no sirve. Toque otra vez «Entrar con WhatsApp».", vencida: true }`. Límite: 600 por IP cada 10 min. Guardado: `entradas_whatsapp` (`pendiente` → `confirmada` → `usada`, o `anulada`).
+
 ### Entrar con WhatsApp: `POST /api/pedir-codigo` y `POST /api/verificar-codigo`
-La forma principal de entrar y de crear cuenta: la persona escribe su celular, le llega un código de 6 números por WhatsApp, lo escribe y queda adentro. Si es la primera vez, se le pregunta **solo el nombre**; comuna, oficio, sueño y lo que enseña se completan después en *Mi perfil*.
+La segunda forma de entrar («Prefiero que me manden un código»): la persona escribe su celular, le llega un código de 6 números por WhatsApp, lo escribe y queda adentro. Si es la primera vez, se le pregunta **solo el nombre**; comuna, oficio, sueño y lo que enseña se completan después en *Mi perfil*.
 `registro` y `entrar` (nombre + palabra clave) siguen iguales, como respaldo para quien no tiene WhatsApp.
 
 #### `POST /api/pedir-codigo`

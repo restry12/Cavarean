@@ -423,15 +423,40 @@
     if (!t) return { error: 'Me faltó su número de WhatsApp.', campo: 'telefono' };
     if (!codigosPedidos.has(t)) return { error: 'Ese código ya no sirve. Pídame uno nuevo.', campo: 'codigo', vencido: true };
     if (String(codigo || '').replace(/\D/g, '') !== CODIGO_DEMO) return { error: 'Ese código no es el que le mandé. Mírelo en su WhatsApp y escríbalo otra vez.', campo: 'codigo' };
-    let u = usuarios.find(x => x.telefono === t);
-    if (u) { codigosPedidos.delete(t); return sinClave(u); }
-    if (!nombre) return { necesitaNombre: true };
+    const u = usuarios.find(x => x.telefono === t);
+    if (!u && !nombre) return { necesitaNombre: true };
     codigosPedidos.delete(t);
-    u = { id: 'u-' + Date.now().toString(36), nombre: String(nombre).trim(), comuna: '', oficio: '', sueno: '', intereses: [], saberes: [], palabra_clave: '', telefono: t, ensenados: 0 };
+    return u ? sinClave(u) : cuentaNueva(t, nombre);
+  }
+  function cuentaNueva(telefono, nombre) {
+    const u = { id: 'u-' + Date.now().toString(36), nombre: String(nombre).trim(), comuna: '', oficio: '', sueno: '', intereses: [], saberes: [], palabra_clave: '', telefono, ensenados: 0 };
     usuarios.push(u);
     guardarUsuarios();
     return Object.assign(sinClave(u), { nueva: true,
       bienvenida: `¡Listo, ${primerNombre(u.nombre)}! Ya tiene su cuenta en SABERES. Cuando quiera, en Mi perfil puede contar de dónde es y qué sabe hacer.` });
+  }
+
+  // Entrar mandando un mensaje: en el modo simulado no se abre WhatsApp; simularMensaje hace como que llegó
+  // (por defecto, desde el WhatsApp de Rosa)
+  const entradas = new Map();
+  function pedirEntrada() {
+    const id = 'e-' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    const clave = String(100000 + Math.floor(Math.random() * 900000));
+    entradas.set(id, { clave, telefono: '' });
+    return { id, clave, numero: '+56900000000', vence: new Date(Date.now() + 10 * 60000).toISOString() };
+  }
+  function estadoEntrada({ id, nombre }) {
+    const e = entradas.get(id);
+    if (!e) return { error: 'Esa entrada ya no sirve. Toque otra vez «Entrar con WhatsApp».', vencida: true };
+    if (!e.telefono) return { estado: 'pendiente' };
+    const u = usuarios.find(x => x.telefono === e.telefono);
+    if (!u && !nombre) return { necesitaNombre: true };
+    entradas.delete(id);
+    return u ? sinClave(u) : cuentaNueva(e.telefono, nombre);
+  }
+  function simularMensaje(id, telefono = '+56911111111') {
+    const e = entradas.get(id);
+    if (e) e.telefono = telefono;
   }
 
   function buscar({ pregunta = '' }) {
@@ -639,6 +664,8 @@
     'POST /api/entrar': entrar,
     'POST /api/pedir-codigo': pedirCodigo,
     'POST /api/verificar-codigo': verificarCodigo,
+    'POST /api/pedir-entrada': pedirEntrada,
+    'POST /api/estado-entrada': estadoEntrada,
     'POST /api/ensenar': ensenar,
     'POST /api/buscar': buscar,
     'POST /api/ayuda': ayuda,
@@ -718,7 +745,7 @@
   }
 
   window.MOCK = {
-    api, descartar, armarLeccion,
+    api, descartar, armarLeccion, simularMensaje,
     sinDemora: (si = true) => { rapido = !!si; },
     lecciones: () => copia(LECCIONES),
     agregarLeccion: (l) => LECCIONES.unshift(Object.assign({ nueva: true, minutos: '3 min' }, l)),

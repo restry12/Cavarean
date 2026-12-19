@@ -83,9 +83,10 @@ export async function claveCorrecta(clave, guardado) {
 
 // ---------- Tokens de sesión: al navegador va el token; a la base, su hash ----------
 export const hashToken = (t) => createHash("sha256").update(String(t)).digest("hex");
-export async function crearSesion(usuarioId) {
+// c: cliente de una transacción, si la sesión tiene que nacer junto con otra escritura
+export async function crearSesion(usuarioId, c = { query: q }) {
   const token = randomBytes(32).toString("base64url");
-  await q("insert into public.sesiones (token_hash, usuario_id) values ($1, $2)", [hashToken(token), usuarioId]);
+  await c.query("insert into public.sesiones (token_hash, usuario_id) values ($1, $2)", [hashToken(token), usuarioId]);
   return token;
 }
 
