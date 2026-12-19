@@ -48,6 +48,9 @@ export async function completar(req, res) {
   const u = req.usuario;
   const b = req.body || {};
   const propietario = propietarioDe(b.propietarioClave, u);
+  // Sin cuenta se puede terminar una guía, pero no sin límite: cada certificado nuevo puede pasar por la IA
+  // (revisar el «gracias») y avisarle al autor por WhatsApp. Amplio, porque en un centro todos comparten IP.
+  await limitar(`completar:${ipDe(req)}`, { max: 120, minutos: 60, mensaje: "Hubo muchos certificados seguidos desde aquí. Espere un rato, por favor." });
   // Con sesión, el nombre del certificado sale de la cuenta, no de lo que manda el navegador
   const aprendiz = u ? u.nombre : textoCorto(b.aprendiz, 80) || "Participante";
   const g = await guiaConAutor(b.guiaId);
