@@ -641,7 +641,9 @@ grupo('Inicio con sesión', async (p) => {
   await check('23f · La barra tiene 5 pestañas (sin «Mi sueño») y Mi sueño marca «Inicio»', async () => {
     const tabs = await p.v(`[...document.querySelectorAll('.nav-app [data-ir]')].map(b => b.innerText.trim())`);
     if (tabs.join('|') !== 'Inicio|Aprender|Enseñar|Historias|Mis cursos') return falla('Inicio, Aprender, Enseñar, Historias, Mis cursos', tabs.join(', '));
-    await p.v(`void abrir('mi-historia')`);
+    // Como lo hace la persona: desde Inicio, el atajo «Mi sueño» (la barra recuerda de dónde se llegó)
+    await irAInicio(p);
+    await p.v(`document.querySelector('#inicio .atajo[data-ir="mi-historia"]').click()`);
     return pasos(() => en(p, 'mi-historia'),
       async () => (await p.v(`document.querySelector('.nav-app [data-ir="inicio"]').getAttribute('aria-current')`)) === 'page' ? true : 'Inicio no queda marcada');
   });
