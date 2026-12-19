@@ -201,4 +201,7 @@ test("con el backend sin número de WhatsApp, o en producción sin Zavu: 503 con
     assert.equal(r.status, 503);
     assert.equal(r.datos.sinWhatsapp, true);
   }
+  // Si tampoco se pueden mandar códigos, la página va directo a la palabra clave
+  assert.equal((await sinNumero.api("pedir-entrada", {})).datos.codigos, true);
+  assert.equal((await produccion.api("pedir-entrada", {})).datos.codigos, false);
 });

@@ -1186,7 +1186,8 @@ const ENTRADAS = {
 
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
 // entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
-const AVISO_ENTRAR = 'Para ver eso, primero entre con su nombre y su palabra clave.';
+const AVISO_SIN_WHATSAPP = 'Por ahora se entra con su nombre y su palabra clave. Muy pronto podrá entrar con WhatsApp.';
+const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
   if (cfg.sesion === 'si' && !usuario) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
@@ -1681,6 +1682,7 @@ async function flujoWhatsapp(g, a = {}) {
         const d = await pensar(post('/api/pedir-entrada', {}));
         vigente(g);
         // Sin WhatsApp para recibir mensajes: queda el código (y si tampoco, la palabra clave)
+        if (d.sinWhatsapp && d.codigos === false) return abrir('entrar-clave', { ...a, aviso: AVISO_SIN_WHATSAPP });
         if (d.error) { error = d.sinWhatsapp ? '' : d.error; paso = 'numero'; continue; }
         entrada = d;
       }

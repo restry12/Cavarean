@@ -254,7 +254,12 @@ const entradaVencida = () => Object.assign(
 
 export async function pedirEntrada(req, res) {
   const numero = numeroEntradas();
-  if (!numero) throw sinWhatsapp("Ahora no puedo recibir mensajes por WhatsApp. Pídame un código, o entre con su nombre y su palabra clave.");
+  if (!numero) {
+    // `codigos` le dice a la página si vale la pena ofrecer el código o si conviene ir directo a la palabra clave
+    const e = sinWhatsapp("Ahora no puedo recibir mensajes por WhatsApp. Pídame un código, o entre con su nombre y su palabra clave.");
+    e.datos.codigos = puedeMandarCodigos();
+    throw e;
+  }
   await limitar(`entrada:${ipDe(req)}`, POR_IP_ENTRADA);
   const id = randomBytes(16).toString("base64url");
   // La clave no puede ser la de otra entrada vigente: si sale repetida, se prueba otra
