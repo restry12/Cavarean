@@ -1186,7 +1186,7 @@ const ENTRADAS = {
 
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
 // entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
-const AVISO_SIN_WHATSAPP = 'Por ahora se entra con su nombre y su palabra clave. Muy pronto podrá entrar con WhatsApp.';
+const AVISO_SIN_WHATSAPP = 'Muy pronto podrá entrar así. Por ahora, use una de las opciones de abajo.';
 const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
@@ -1558,10 +1558,26 @@ async function flujoBienvenida(g) {
 const PASOS_MENSAJE = [{ corto: 'Mandar un mensaje por WhatsApp' }, { corto: 'Su nombre, si es su primera vez' }];
 const PASOS_WSP = [{ corto: 'Su número de WhatsApp' }, { corto: 'El código que le llegó' }, { corto: 'Su nombre, si es su primera vez' }];
 const CAMPOS_WSP = {
-  telefono: { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '9 1234 5678', maxlength: '20' },
+  telefono: { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '1234 5678', maxlength: '20' },
   codigo: { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '6 números', maxlength: '6' },
   nombre: { type: 'text', inputmode: 'text', autocomplete: 'given-name', placeholder: 'Por ejemplo: Rosa', maxlength: '80' }
 };
+
+// Celular chileno: «+56 9» queda fijo delante y se escriben los 8 números, que se separan solos de a 4.
+// Si pega el número entero (+56912345678) o empieza por el 9, se acomoda igual.
+function ochoDigitos(v) {
+  let d = String(v ?? '').replace(/\D/g, '');
+  if (d.length > 8 && d.startsWith('569')) d = d.slice(3);
+  else if (d.length > 8 && d.startsWith('9')) d = d.slice(1);
+  return d.slice(0, 8);
+}
+const celularVisible = (v) => { const d = ochoDigitos(v); return d.length > 4 ? `${d.slice(0, 4)} ${d.slice(4)}` : d; };
+function formatearCelular(e) {
+  const campo = e.target;
+  if (campo.id !== 'wsp-campo' || $('#wsp-form').dataset.campo !== 'telefono') return;
+  const visible = celularVisible(campo.value);
+  if (visible !== campo.value) { campo.value = visible; campo.setSelectionRange(visible.length, visible.length); }
+}
 
 // Pinta un paso: con campo, el formulario para escribir; sin campo, el botón que abre WhatsApp
 function pintarWsp(i, { pasos = PASOS_WSP, titulo, dice, campo = null, error = '', nota = '', hechos = [] }) {
@@ -1587,7 +1603,8 @@ function pedirWsp(i, { etiqueta, boton: textoBoton, campo, valor = '', ...paso }
   $('#wsp-boton').textContent = textoBoton;
   const input = $('#wsp-campo');
   Object.entries(CAMPOS_WSP[campo]).forEach(([k, v]) => input.setAttribute(k, v));
-  input.value = valor;
+  $('#wsp-form').dataset.campo = campo;
+  input.value = campo === 'telefono' ? celularVisible(valor) : valor;
   return cancelable((resolver) => {
     let reloj = null;
     const fin = (r) => { clearInterval(reloj); $('#wsp-form').onsubmit = null; resolver(r); };
@@ -1666,6 +1683,20 @@ function esperarMensaje(g, entrada, aviso, error) {
   });
 }
 
+function sinMensajes(aviso, conCodigo) {
+  const enlace = $('#wsp-abrir');
+  enlace.href = '#';
+  pintarMensaje(aviso, '');
+  return cancelable((resolver) => {
+    const fin = (r) => { enlace.onclick = null; resolver(r); };
+    ponerControles(...[
+      conCodigo && boton('Prefiero que me manden un código', 'btn-s', () => fin({ accion: 'codigo' })),
+      boton(conCodigo ? 'No tengo WhatsApp' : 'Entrar con mi nombre y palabra clave', 'btn-s', () => fin({ accion: 'clave' }))
+    ].filter(Boolean));
+    enlace.onclick = (e) => { e.preventDefault(); pintarMensaje(aviso, AVISO_SIN_WHATSAPP); };
+  });
+}
+
 async function flujoWhatsapp(g, a = {}) {
   let paso = 'mensaje', entrada = null, telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
   const entrar = (datos) => {
@@ -1682,8 +1713,14 @@ async function flujoWhatsapp(g, a = {}) {
         const d = await pensar(post('/api/pedir-entrada', {}));
         vigente(g);
         // Sin WhatsApp para recibir mensajes: queda el código (y si tampoco, la palabra clave)
-        if (d.sinWhatsapp && d.codigos === false) return abrir('entrar-clave', { ...a, aviso: AVISO_SIN_WHATSAPP });
-        if (d.error) { error = d.sinWhatsapp ? '' : d.error; paso = 'numero'; continue; }
+        // WhatsApp todavía sin conectar: la pantalla se ve igual y el botón avisa; abajo quedan las otras formas
+        if (d.sinWhatsapp) {
+          const r = await sinMensajes(a.aviso, d.codigos !== false);
+          vigente(g);
+          if (r.accion === 'codigo') { paso = 'numero'; continue; }
+          return abrir('entrar-clave', a);
+        }
+        if (d.error) { error = d.error; paso = 'numero'; continue; }
         entrada = d;
       }
       const r = await esperarMensaje(g, entrada, a.aviso, error);
@@ -1703,7 +1740,9 @@ async function flujoWhatsapp(g, a = {}) {
       }, [{ texto: 'No tengo WhatsApp', accion: 'clave' }]);
       error = '';
       if (r.accion === 'clave') return abrir('entrar-clave', a);
-      telefono = r.valor;
+      const ocho = ochoDigitos(r.valor);
+      if (ocho.length < 8) { telefono = r.valor; error = `Faltan números: son 8 después del +56 9 (lleva ${ocho.length}).`; continue; }
+      telefono = `+569${ocho}`;
       paso = 'pedir';
     } else if (paso === 'pedir') {
       const d = await pensar(post('/api/pedir-codigo', { telefono }));
@@ -1866,6 +1905,25 @@ function mostrarTelefonoEscrito(e) {
   const linea = campo.closest('.voz')?.querySelector('[data-mic-etiqueta]');
   const t = telefonoDicho(campo.value);
   if (linea) linea.textContent = t === 'ninguno' ? 'Sin número' : t ? `Su número: ${telefonoVisible(t)}` : 'Son 9 números, empiezan con 9';
+}
+
+// Al tocar un botón: una onda que sale del dedo, para que se note que el toque llegó
+const TOCABLES = 'button, .btn, a.atajo, a.grande, .nav-vidrio a, .nav-app a, .tile';
+const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
+function ondaAlTocar(e) {
+  const b = e.target.closest && e.target.closest(TOCABLES);
+  if (!b || b.disabled || sinMovimiento.matches) return;
+  const r = b.getBoundingClientRect();
+  const lado = Math.hypot(r.width, r.height) * 2;
+  if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+  const capa = document.createElement('span');
+  capa.className = 'toque';
+  const onda = document.createElement('span');
+  onda.className = 'toque-onda';
+  onda.style.cssText = `width:${lado}px;height:${lado}px;left:${e.clientX - r.left - lado / 2}px;top:${e.clientY - r.top - lado / 2}px`;
+  capa.append(onda);
+  b.append(capa);
+  onda.addEventListener('animationend', () => capa.remove(), { once: true });
 }
 
 // Mientras se escribe: lo que no es letra no entra, y se avisa con calma
@@ -3721,6 +3779,8 @@ function init() {
   prepararMenusBarra();
   document.addEventListener('input', filtrarAlEscribir, true);
   document.addEventListener('input', mostrarTelefonoEscrito);
+  document.addEventListener('input', formatearCelular);
+  document.addEventListener('pointerdown', ondaAlTocar);
   $('#btn-detener').addEventListener('click', () => { callar(); setEstado(null); });
   $('#btn-cerrar-lectura').addEventListener('click', () => { lecturaCerrada = true; callar(); setEstado(null); });
   $('#btn-otra-vez').addEventListener('click', () => { if (ultimoTexto) hablar(ultimoTexto, { forzar: true }).catch(() => {}); });

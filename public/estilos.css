@@ -1586,3 +1586,23 @@ html.con-intro [data-efecto="aparecer"].ef-visto { opacity: 0; transform: transl
   .sb .guia-botones .btn-s { min-height: 56px; }
   .voz--grabar .fila-botones { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Entrar: celular con «+56 9» fijo delante ---------- */
+.wsp-linea { display: flex; align-items: baseline; gap: 10px; }
+.wsp-prefijo { display: none; flex: none; font-size: 1.15em; font-weight: 600; color: var(--tinta-3); }
+#wsp-form[data-campo="telefono"] .wsp-prefijo { display: inline; }
+#wsp-form[data-campo="telefono"] .wsp-campo { letter-spacing: .04em; }
+
+/* ---------- Botones: se hunden al tocar y rebotan al soltar, con una onda desde el dedo ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  button, .btn, a.atajo, a.grande, .nav-vidrio a, .nav-app a, .tile {
+    transition: transform .32s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease, background-color .2s ease, color .2s ease;
+  }
+  button:not(:disabled):active, .btn:active, a.atajo:active, a.grande:active, .nav-vidrio a:active, .nav-app a:active, .tile:active {
+    transform: scale(.95);
+    transition-duration: .08s;
+  }
+  .toque { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+  .toque-onda { position: absolute; border-radius: 50%; background: currentColor; opacity: .22; transform: scale(0); animation: toque-onda .6s cubic-bezier(.2, .8, .2, 1) forwards; }
+  @keyframes toque-onda { to { transform: scale(1); opacity: 0; } }
+}

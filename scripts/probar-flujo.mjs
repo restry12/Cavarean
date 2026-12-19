@@ -511,7 +511,7 @@ grupo('Entrar', async (p) => {
     await p.v(`void abrir('entrar')`);
     await elegirCodigo(p);
     await pasoWsp(p, 1, '1234');
-    return pasos(() => contiene(p, '#wsp-error', 'con el 9 adelante'), () => contiene(p, '#wsp-num', 'Paso 1 de 3'));
+    return pasos(() => contiene(p, '#wsp-error', 'son 8 después del +56 9'), () => contiene(p, '#wsp-num', 'Paso 1 de 3'));
   });
   await check('W5 · «No tengo WhatsApp» abre Entrar con nombre y palabra clave', () => pasos(
     () => clicTexto(p, 'No tengo WhatsApp'), () => en(p, 'entrar-clave'), () => contiene(p, '#entrar-q', 'Su nombre')));

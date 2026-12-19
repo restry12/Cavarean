@@ -282,7 +282,10 @@
           <form class="voz-pill escribir-chico wsp-form" id="wsp-form" novalidate hidden>
             <div class="voz-centro">
               <label class="voz-estado" for="wsp-campo" id="wsp-etiqueta">Su número de WhatsApp</label>
-              <input id="wsp-campo" class="voz-campo wsp-campo" type="tel" inputmode="tel" autocomplete="tel" placeholder="9 1234 5678">
+              <div class="wsp-linea">
+                <span class="wsp-prefijo" aria-hidden="true">+56 9</span>
+                <input id="wsp-campo" class="voz-campo wsp-campo" type="tel" inputmode="tel" autocomplete="tel" placeholder="1234 5678">
+              </div>
             </div>
             <button type="submit" class="btn btn-p voz-listo" id="wsp-boton">Mandarme el código</button>
           </form>
