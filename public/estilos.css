@@ -694,6 +694,10 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
   .sb .wsp-form .voz-listo { width: 100%; }
 }
 .wsp-nota { font-family: var(--mono); font-size: .7em; color: var(--tinta-3); }
+/* Verde WhatsApp oscuro: el blanco encima se lee bien (contraste 5,3:1) */
+.sb .wsp-abrir { align-self: stretch; min-height: 96px; font-size: 1.05em; background: #1F7A47; color: #FFFFFF; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(15, 60, 35, .3), 0 18px 36px -16px rgba(15, 80, 45, .7); }
+.sb .wsp-abrir:hover { background: #18653A; }
+.sb .wsp-abrir:not([href]) { opacity: .6; cursor: progress; }
 .wsp-controles .btn:disabled { opacity: .6; cursor: default; }
 .pregunta-num { display: flex; align-items: center; gap: 16px; font-weight: 700; font-size: .8em; }
 .pregunta .lead { max-width: 40ch; }

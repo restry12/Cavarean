@@ -1186,7 +1186,8 @@ const ENTRADAS = {
 
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
 // entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
-const AVISO_ENTRAR = 'Para ver eso, primero entre con su nombre y su palabra clave.';
+const AVISO_SIN_WHATSAPP = 'Por ahora se entra con su nombre y su palabra clave. Muy pronto podrá entrar con WhatsApp.';
+const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
   if (cfg.sesion === 'si' && !usuario) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
@@ -1550,9 +1551,11 @@ async function flujoBienvenida(g) {
 }
 
 /* =========================================================
-   Entrar con WhatsApp: número → código → (solo la primera vez) nombre.
+   Entrar con WhatsApp. Primero, mandando un mensaje que ya va escrito (nadie escribe un código);
+   si prefiere: número → código → nombre. Solo la primera vez se pide el nombre.
    Es la misma puerta para entrar y para crear la cuenta.
    ========================================================= */
+const PASOS_MENSAJE = [{ corto: 'Mandar un mensaje por WhatsApp' }, { corto: 'Su nombre, si es su primera vez' }];
 const PASOS_WSP = [{ corto: 'Su número de WhatsApp' }, { corto: 'El código que le llegó' }, { corto: 'Su nombre, si es su primera vez' }];
 const CAMPOS_WSP = {
   telefono: { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '9 1234 5678', maxlength: '20' },
@@ -1560,24 +1563,31 @@ const CAMPOS_WSP = {
   nombre: { type: 'text', inputmode: 'text', autocomplete: 'given-name', placeholder: 'Por ejemplo: Rosa', maxlength: '80' }
 };
 
-// Muestra un paso y espera a que escriba (resuelve { valor }) o toque un botón de abajo (resuelve { accion }).
-// acciones: [{ texto, accion, icono, hasta }]: con «hasta» el botón espera, con cuenta regresiva
-function pedirWsp(i, { titulo, dice, etiqueta, boton: textoBoton, campo, valor = '', error = '', nota = '', hechos = [] }, acciones = []) {
-  $('#wsp-num').textContent = `Paso ${i + 1} de 3`;
-  pintarPuntos($('#wsp-puntos'), 3, i);
-  pintarListaCuenta($('#wsp-lista'), PASOS_WSP, i, hechos);
+// Pinta un paso: con campo, el formulario para escribir; sin campo, el botón que abre WhatsApp
+function pintarWsp(i, { pasos = PASOS_WSP, titulo, dice, campo = null, error = '', nota = '', hechos = [] }) {
+  $('#wsp-num').textContent = `Paso ${i + 1} de ${pasos.length}`;
+  pintarPuntos($('#wsp-puntos'), pasos.length, i);
+  pintarListaCuenta($('#wsp-lista'), pasos, i, hechos);
   $('#wsp-q').textContent = titulo;
   $('#wsp-dice').textContent = dice;
-  $('#wsp-etiqueta').textContent = etiqueta;
-  $('#wsp-boton').textContent = textoBoton;
   $('#wsp-error').textContent = error;
   $('#wsp-error').hidden = !error;
   $('#wsp-nota').textContent = nota;
   $('#wsp-nota').hidden = !nota;
+  $('#wsp-form').hidden = !campo;
+  $('#wsp-abrir').hidden = !!campo;
+  hablar(error || dice).catch(() => {});
+}
+
+// Muestra un paso y espera a que escriba (resuelve { valor }) o toque un botón de abajo (resuelve { accion }).
+// acciones: [{ texto, accion, icono, hasta }]: con «hasta» el botón espera, con cuenta regresiva
+function pedirWsp(i, { etiqueta, boton: textoBoton, campo, valor = '', ...paso }, acciones = []) {
+  pintarWsp(i, { ...paso, campo });
+  $('#wsp-etiqueta').textContent = etiqueta;
+  $('#wsp-boton').textContent = textoBoton;
   const input = $('#wsp-campo');
   Object.entries(CAMPOS_WSP[campo]).forEach(([k, v]) => input.setAttribute(k, v));
   input.value = valor;
-  hablar(error || dice).catch(() => {});
   return cancelable((resolver) => {
     let reloj = null;
     const fin = (r) => { clearInterval(reloj); $('#wsp-form').onsubmit = null; resolver(r); };
@@ -1603,8 +1613,61 @@ function pedirWsp(i, { titulo, dice, etiqueta, boton: textoBoton, campo, valor =
   });
 }
 
+// El paso del mensaje. Sin `entrada` (mientras se pide) el botón no abre nada todavía.
+// Después de tocarlo, la página pregunta cada 3 s si llegó el mensaje.
+// Resuelve { datos } (lo que respondió /estado-entrada) o { accion }
+function pintarMensaje(aviso, error, esperando = false) {
+  pintarWsp(0, {
+    pasos: PASOS_MENSAJE, titulo: 'Entrar con WhatsApp', error: esperando ? '' : error,
+    dice: esperando ? 'Toque Enviar en WhatsApp y vuelva aquí. Yo le espero.'
+      : `${aviso ? aviso + ' ' : ''}Toque el botón: se abre WhatsApp con un mensaje ya escrito. Usted solo toca Enviar.`,
+    nota: esperando ? 'Esperando su mensaje…' : ''
+  });
+}
+
+function esperarMensaje(g, entrada, aviso, error) {
+  const enlace = $('#wsp-abrir');
+  const texto = `Hola SABERES, quiero entrar (código ${entrada.clave})`;
+  enlace.href = `https://wa.me/${String(entrada.numero).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
+  pintarMensaje(aviso, error);
+  return cancelable((resolver) => {
+    let reloj = null, preguntando = false;
+    const fin = (r) => {
+      clearInterval(reloj);
+      document.removeEventListener('visibilitychange', mirar);
+      enlace.onclick = null;
+      resolver(r);
+    };
+    const mirar = async () => {
+      if (g !== generacion) return fin({});
+      if (preguntando || document.hidden) return;
+      preguntando = true;
+      const d = await post('/api/estado-entrada', { id: entrada.id });
+      preguntando = false;
+      if (g !== generacion) return fin({});
+      if (d.estado === 'pendiente' || d.sinConexion) return;
+      fin({ datos: d });
+    };
+    const controles = (esperando) => ponerControles(...[
+      // En el modo de prueba no se abre WhatsApp: este botón hace como que llegó el mensaje
+      modoMock && esperando && boton('Simular que envié el mensaje', 'btn-s', () => { window.MOCK.simularMensaje(entrada.id); mirar(); }),
+      boton('Prefiero que me manden un código', 'btn-s', () => fin({ accion: 'codigo' })),
+      boton('No tengo WhatsApp', 'btn-s', () => fin({ accion: 'clave' }))
+    ].filter(Boolean));
+    controles(false);
+    enlace.onclick = (e) => {
+      if (modoMock) e.preventDefault();
+      if (reloj) return;
+      pintarMensaje(aviso, '', true);
+      controles(true);
+      reloj = setInterval(mirar, 3000);
+      document.addEventListener('visibilitychange', mirar);
+    };
+  });
+}
+
 async function flujoWhatsapp(g, a = {}) {
-  let paso = 'numero', telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
+  let paso = 'mensaje', entrada = null, telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
   const entrar = (datos) => {
     iniciarSesion(datos);
     if (a.despues && PANTALLAS[a.despues.id]) return abrir(a.despues.id, a.despues.args || {});
@@ -1612,7 +1675,27 @@ async function flujoWhatsapp(g, a = {}) {
   };
   for (;;) {
     vigente(g);
-    if (paso === 'numero') {
+    if (paso === 'mensaje') {
+      if (!entrada) {
+        $('#wsp-abrir').removeAttribute('href');
+        pintarMensaje(a.aviso, error);
+        const d = await pensar(post('/api/pedir-entrada', {}));
+        vigente(g);
+        // Sin WhatsApp para recibir mensajes: queda el código (y si tampoco, la palabra clave)
+        if (d.sinWhatsapp && d.codigos === false) return abrir('entrar-clave', { ...a, aviso: AVISO_SIN_WHATSAPP });
+        if (d.error) { error = d.sinWhatsapp ? '' : d.error; paso = 'numero'; continue; }
+        entrada = d;
+      }
+      const r = await esperarMensaje(g, entrada, a.aviso, error);
+      vigente(g);
+      error = '';
+      if (r.accion === 'clave') return abrir('entrar-clave', a);
+      if (r.accion === 'codigo') { entrada = null; paso = 'numero'; continue; }
+      const d = r.datos;
+      if (d.necesitaNombre) { paso = 'nombre'; continue; }
+      if (d.error) { error = d.error; if (d.vencida) entrada = null; continue; }
+      return entrar(d);
+    } else if (paso === 'numero') {
       const r = await pedirWsp(0, {
         titulo: 'Su número de WhatsApp',
         dice: `${a.aviso ? a.aviso + ' ' : ''}Escriba su número de WhatsApp y le mando un código para entrar.`,
@@ -1647,19 +1730,22 @@ async function flujoWhatsapp(g, a = {}) {
       if (d.error) { error = d.error; if (d.vencido) esperaHasta = 0; continue; }
       return entrar(d);
     } else {
-      const r = await pedirWsp(2, {
+      // Llegó aquí con el mensaje (entrada) o con el código
+      const r = await pedirWsp(entrada ? 1 : 2, {
+        pasos: entrada ? PASOS_MENSAJE : PASOS_WSP,
         titulo: '¿Cómo se llama?',
         dice: 'Es su primera vez en SABERES. ¿Cómo se llama?',
-        etiqueta: 'Su nombre', boton: 'Crear mi cuenta', campo: 'nombre', error, hechos: [legible, 'Listo']
+        etiqueta: 'Su nombre', boton: 'Crear mi cuenta', campo: 'nombre', error, hechos: entrada ? ['Listo'] : [legible, 'Listo']
       });
       error = '';
       const nombre = limpiarRespuesta('nombre', r.valor);
       if (!nombre) { error = 'Me faltó su nombre. Escríbalo con letras, por favor.'; continue; }
-      const d = await pensar(post('/api/verificar-codigo', { telefono, codigo, nombre }));
+      const d = await pensar(entrada ? post('/api/estado-entrada', { id: entrada.id, nombre }) : post('/api/verificar-codigo', { telefono, codigo, nombre }));
       vigente(g);
       if (d.error) {
         error = d.error;
         if (d.campo === 'codigo') { paso = 'codigo'; esperaHasta = 0; }
+        if (d.vencida) { paso = 'mensaje'; entrada = null; }
         continue;
       }
       return entrar(d);

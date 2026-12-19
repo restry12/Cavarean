@@ -267,8 +267,16 @@ async function pasoWsp(p, paso, texto) {
   await p.v(`__t.escribir('#wsp-campo', ${J(texto)}); __t.enviar('#wsp-form')`);
 }
 
+// Entrar con WhatsApp abre en el paso del mensaje; cuando el botón ya abre WhatsApp, se elige el código
+async function elegirCodigo(p) {
+  if (!await p.hasta(`__t.P() === 'entrar' && !!document.querySelector('#wsp-abrir').getAttribute('href')`, 4000)) throw new Error('no llegó al paso del mensaje');
+  const r = await clicTexto(p, 'Prefiero que me manden un código');
+  if (r !== true) throw new Error(r);
+}
+
 // La Rosa de demo tiene el WhatsApp 9 1111 1111; en el modo simulado el código es 123456
 async function entrarConWhatsapp(p, numero = '9 1111 1111', nombre = '') {
+  await elegirCodigo(p);
   await pasoWsp(p, 1, numero);
   await pasoWsp(p, 2, '123456');
   if (nombre) await pasoWsp(p, 3, nombre);
@@ -346,7 +354,7 @@ grupo('Portada sin sesión', async (p) => {
   await check('7 · «Quiero empezar» abre Entrar con WhatsApp (una sola puerta), sin aviso', () => pasos(
     () => clic(p, '#bienvenida .lp-botones [data-accion="registro"]'),
     () => en(p, 'entrar'),
-    () => contiene(p, '#wsp-q', 'Su número de WhatsApp'),
+    () => contiene(p, '#wsp-q', 'Entrar con WhatsApp'),
     async () => (await p.v(`document.querySelector('#antes').open`)) ? 'abrió «Antes de empezar»' : true));
   await portada(p);
   await check('8 · «Ahora no», Esc y tocar fuera cierran el aviso del registro por voz', () => pasos(
@@ -447,8 +455,31 @@ grupo('Portada sin sesión', async (p) => {
 
 grupo('Entrar', async (p) => {
   await portada(p);
+  await check('M1 · «Entrar con WhatsApp»: el botón abre WhatsApp con el mensaje listo; al llegar, Mi inicio', async () => {
+    await p.v(`void abrir('entrar')`);
+    if (!await p.hasta(`!!document.querySelector('#wsp-abrir').getAttribute('href')`, 4000)) return 'el botón no recibió el enlace a WhatsApp';
+    const href = await p.v(`document.querySelector('#wsp-abrir').href`);
+    if (!/^https:\/\/wa\.me\/\d+\?text=Hola%20SABERES%2C%20quiero%20entrar%20\(c%C3%B3digo%20\d{6}\)$/.test(href)) return falla('un enlace wa.me con el mensaje y el código', href);
+    return pasos(() => contiene(p, '#wsp-num', 'Paso 1 de 2'), () => siVe(p, '#wsp-form', false),
+      () => clic(p, '#wsp-abrir'), () => contiene(p, '#wsp-dice', 'Toque Enviar en WhatsApp y vuelva aquí'),
+      () => clicTexto(p, 'Simular que envié el mensaje'), () => en(p, 'inicio', 6000), () => contiene(p, '#inicio-saludo', 'Rosa'));
+  });
+  await portada(p);
+  await p.v(`__t.clic('#btn-perfil'); __t.clic('[data-perfil="salir"]')`);
+  await p.hasta(`__t.P() === 'bienvenida'`);
+  await check('M2 · «Prefiero que me manden un código» lleva al número (paso 1 de 3)', async () => {
+    await p.v(`void abrir('entrar')`);
+    await elegirCodigo(p);
+    return pasos(() => contiene(p, '#wsp-num', 'Paso 1 de 3'), () => contiene(p, '#wsp-q', 'Su número de WhatsApp'), () => siVe(p, '#wsp-abrir', false));
+  });
+  await check('M3 · «No tengo WhatsApp» desde el paso del mensaje abre nombre y palabra clave', async () => {
+    await p.v(`void abrir('entrar')`);
+    if (!await p.hasta(`!!document.querySelector('#wsp-abrir').getAttribute('href')`, 4000)) return 'no llegó al paso del mensaje';
+    return pasos(() => clicTexto(p, 'No tengo WhatsApp'), () => en(p, 'entrar-clave'), () => contiene(p, '#entrar-q', 'Su nombre'));
+  });
   await check('W1 · Número nuevo → código → nombre → Mi inicio', async () => {
     await p.v(`void abrir('entrar')`);
+    await elegirCodigo(p);
     await pasoWsp(p, 1, '9 8765 4321');
     const r = await pasos(() => contiene(p, '#wsp-dice', '+56 9 8765 4321'), () => contiene(p, '#wsp-nota', '123456'),
       async () => (await p.v(`document.querySelector('#wsp-campo').getAttribute('autocomplete')`)) === 'one-time-code' ? true : 'el campo del código no es one-time-code');
@@ -470,6 +501,7 @@ grupo('Entrar', async (p) => {
   await p.hasta(`__t.P() === 'bienvenida'`);
   await check('W3 · Código equivocado: lo dice y deja escribirlo de nuevo; «Pedir otro código» espera', async () => {
     await p.v(`void abrir('entrar')`);
+    await elegirCodigo(p);
     await pasoWsp(p, 1, '9 1111 1111');
     await pasoWsp(p, 2, '000000');
     return pasos(() => contiene(p, '#wsp-error', 'no es el que le mandé'), () => contiene(p, '#wsp-num', 'Paso 2 de 3'),
@@ -477,6 +509,7 @@ grupo('Entrar', async (p) => {
   });
   await check('W4 · Número que no sirve: lo dice y se queda en el paso 1', async () => {
     await p.v(`void abrir('entrar')`);
+    await elegirCodigo(p);
     await pasoWsp(p, 1, '1234');
     return pasos(() => contiene(p, '#wsp-error', 'con el 9 adelante'), () => contiene(p, '#wsp-num', 'Paso 1 de 3'));
   });

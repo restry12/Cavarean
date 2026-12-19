@@ -115,7 +115,8 @@ async function bajarArchivo(messageId) {
   return descargar(url);
 }
 
-const link = (tipo, id) => `${(env("URL_PUBLICA") || "http://localhost:3000").replace(/\/+$/, "")}/?${tipo}=${encodeURIComponent(id)}`;
+const urlPublica = () => (env("URL_PUBLICA") || "http://localhost:3000").replace(/\/+$/, "");
+const link = (tipo, id) => `${urlPublica()}/?${tipo}=${encodeURIComponent(id)}`;
 
 // Atender cada messageId una sola vez (aunque Zavu reintente)
 async function primeraVez(messageId) {
@@ -260,6 +261,51 @@ async function traspasar(tel) {
   return `✅ ¡Listo, ${primerNombre(cuenta.nombre)}! ${que} Lo puede ver cuando entre a la página. 💛`;
 }
 
+// ---------- Entrar mandando un mensaje (rutas/usuarios.js: /pedir-entrada y /estado-entrada) ----------
+// El número de SABERES al que se manda el mensaje. Sin él (o en producción sin Zavu) no hay cómo recibirlo
+export function numeroEntradas() {
+  const n = String(env("WHATSAPP_NUMERO") || "").replace(/\D/g, "");
+  if (n.length < 8 || n.length > 15) return "";
+  if (env("NODE_ENV") === "production" && !(env("ZAVUDEV_API_KEY") && env("ZAVU_WEBHOOK_SECRET"))) return "";
+  return "+" + n;
+}
+
+// «Hola SABERES, quiero entrar (código 482193)», aunque la persona cambie el texto; o solo los 6 números
+export function claveDeEntrada(texto) {
+  const n = norm(texto);
+  const clave = n.match(/(?<!\d)\d{6}(?!\d)/)?.[0];
+  return clave && (/entrar|codigo/.test(n) || n === clave) ? clave : null;
+}
+
+// El mensaje llegó: la entrada con esa clave queda a nombre de este número, y la página entra sola.
+// Desde ahí hay 10 minutos para entrar o para responder NO
+async function confirmarEntrada(tel, clave, perfil) {
+  const e = await una(
+    `update public.entradas_whatsapp set estado = 'confirmada', telefono = $2, vence_en = now() + interval '10 minutes'
+     where clave = $1 and estado = 'pendiente' and vence_en > now() returning 1 as ok`, [clave, tel]);
+  if (!e) return "Ese código ya no sirve. Vuelva a la página de SABERES y toque otra vez «Entrar con WhatsApp». 💛";
+  const nombre = primerNombre((await cuentaDe(tel))?.nombre || perfil);
+  return `✅ ¡Listo${nombre ? ", " + nombre : ""}! Ya entró a SABERES. Vuelva aquí: ${urlPublica()}\n\nSi no fue usted, responda NO.`;
+}
+
+export const esNo = (t) => {
+  const p = norm(t).split(" ").filter(Boolean);
+  return p[0] === "no" && p.length <= 4;
+};
+
+// NO en los 10 minutos después de entrar: esa entrada se anula y su sesión se cierra
+async function anularEntrada(tel) {
+  const anuladas = await transaccion(async (c) => {
+    const r = await c.query(
+      `update public.entradas_whatsapp set estado = 'anulada'
+       where telefono = $1 and estado in ('confirmada', 'usada') and vence_en > now() returning sesion_hash`, [tel]);
+    const sesiones = r.rows.map((x) => x.sesion_hash).filter(Boolean);
+    if (sesiones.length) await c.query("delete from public.sesiones where token_hash = any($1)", [sesiones]);
+    return r.rowCount;
+  });
+  return anuladas ? "Listo: cerré esa entrada. Nadie quedó adentro de SABERES con su WhatsApp. 💛" : null;
+}
+
 // CAMBIAR: lo último que mandó (en 24 h) pasa de guía a historia o al revés, sin volver a transcribir
 async function cambiarUltimo(tel) {
   const u = await una(
@@ -297,6 +343,16 @@ async function procesar(evento) {
   try {
     if (d.messageType === "text") {
       const escrito = textoCorto(d.text, 80);
+      const clave = claveDeEntrada(escrito);
+      if (clave) {
+        // Cada número prueba pocas claves por hora: nadie puede ir adivinando las de otros
+        const puedeEntrar = await dentroDelLimite(`entrada:${tel}`, { max: 10, minutos: 60 });
+        return decir(puedeEntrar ? await confirmarEntrada(tel, clave, d.profileName) : descanso);
+      }
+      if (esNo(escrito)) {
+        const anulada = await anularEntrada(tel);
+        if (anulada) return decir(anulada);
+      }
       if (norm(escrito) === "cambiar") return decir(await puede() ? await cambiarUltimo(tel) : descanso);
       if (esSi(escrito)) {
         const listo = await traspasar(tel);

@@ -1,12 +1,12 @@
 // SABERES · Registro y entrada (sin IA)
-import { randomInt, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { tipoNombre } from "../../../supabase/functions/api/ia.js";
 import { filas, q, transaccion, una } from "../db.js";
 import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
   revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
-import { avisarTraspaso, mandarCodigo, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
+import { avisarTraspaso, mandarCodigo, numeroEntradas, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
 
@@ -171,6 +171,40 @@ const cuentaSinVerificar = async (c, telefono, nombre) => (await c.query(
      and (nombre_busqueda = $2 or split_part(nombre_busqueda, ' ', 1) = $3)
    order by creado_en limit 1`, [telefono, norm(nombre), norm(nombre).split(" ")[0]])).rows[0];
 
+// La cuenta del número que ya se probó (con el código o con el mensaje), dentro de la transacción `c`.
+// Sin cuenta y sin nombre: { necesitaNombre: true }. Si no: { u, nueva, sueltas }
+async function cuentaDelNumero(c, telefono, nombreDicho) {
+  let u = (await c.query("select * from public.usuarios where telefono = $1 and telefono_verificado", [telefono])).rows[0];
+  let nueva = false;
+  if (!u) {
+    if (!nombreDicho) return { necesitaNombre: true };
+    const nombre = nombreLimpio(nombreDicho);
+    const antigua = await cuentaSinVerificar(c, telefono, nombre);
+    u = antigua
+      ? (await c.query("update public.usuarios set telefono_verificado = true where id = $1 returning *", [antigua.id])).rows[0]
+      : (await c.query(
+        `insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado) values ($1, $2, $3, true) returning *`,
+        [nombre, norm(nombre), telefono])).rows[0];
+    nueva = !antigua;
+  }
+  // El número es suyo: lo que mandó por WhatsApp sin cuenta pasa a esta cuenta
+  const sueltas = await pasarSueltas(c, telefono, u.id);
+  if (sueltas.guias) u = (await c.query("select * from public.usuarios where id = $1", [u.id])).rows[0];
+  return { u, nueva, sueltas };
+}
+
+// Lo que recibe la página al entrar con WhatsApp (igual con el código o con el mensaje)
+async function datosDeEntrada(telefono, { u, nueva, sueltas }, token) {
+  avisarTraspaso(telefono, u.nombre, sueltas);
+  const extra = { token };
+  if (sueltas.guias || sueltas.historias) extra.traspasadas = sueltas;
+  if (nueva) {
+    extra.nueva = true;
+    extra.bienvenida = `¡Listo, ${primerNombre(u.nombre)}! Ya tiene su cuenta en SABERES. Cuando quiera, en Mi perfil puede contar de dónde es y qué sabe hacer.`;
+  }
+  return aUsuario(u, extra);
+}
+
 export async function verificarCodigo(req, res) {
   await limitar(`verificar:${ipDe(req)}`, POR_IP_VERIFICAR);
   const telefono = celularChileno(req.body?.telefono);
@@ -186,30 +220,16 @@ export async function verificarCodigo(req, res) {
       await c.query("update public.codigos_whatsapp set intentos = intentos + 1 where telefono = $1", [telefono]);
       return { equivocado: true, quedan: CODIGO.intentos - fila.intentos - 1 };
     }
-    let u = (await c.query("select * from public.usuarios where telefono = $1 and telefono_verificado", [telefono])).rows[0];
-    let nueva = false;
-    if (!u) {
-      if (!req.body?.nombre) {
-        // El código sigue sirviendo, para volver con el nombre
-        await c.query(
-          "update public.codigos_whatsapp set vence_en = greatest(vence_en, now() + make_interval(mins => $2)) where telefono = $1",
-          [telefono, MINUTOS_PARA_EL_NOMBRE]);
-        return { necesitaNombre: true };
-      }
-      const nombre = nombreLimpio(req.body.nombre);
-      const antigua = await cuentaSinVerificar(c, telefono, nombre);
-      u = antigua
-        ? (await c.query("update public.usuarios set telefono_verificado = true where id = $1 returning *", [antigua.id])).rows[0]
-        : (await c.query(
-          `insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado) values ($1, $2, $3, true) returning *`,
-          [nombre, norm(nombre), telefono])).rows[0];
-      nueva = !antigua;
+    const cuenta = await cuentaDelNumero(c, telefono, req.body?.nombre);
+    if (cuenta.necesitaNombre) {
+      // El código sigue sirviendo, para volver con el nombre
+      await c.query(
+        "update public.codigos_whatsapp set vence_en = greatest(vence_en, now() + make_interval(mins => $2)) where telefono = $1",
+        [telefono, MINUTOS_PARA_EL_NOMBRE]);
+      return cuenta;
     }
     await c.query("delete from public.codigos_whatsapp where telefono = $1", [telefono]);
-    // El código probó que el número es suyo: lo que mandó por WhatsApp sin cuenta pasa a esta cuenta
-    const sueltas = await pasarSueltas(c, telefono, u.id);
-    if (sueltas.guias) u = (await c.query("select * from public.usuarios where id = $1", [u.id])).rows[0];
-    return { u, nueva, sueltas };
+    return cuenta;
   });
 
   if (r.vencido) throw codigoMalo("Ese código ya no sirve. Pídame uno nuevo.", { vencido: true });
@@ -218,12 +238,68 @@ export async function verificarCodigo(req, res) {
     throw codigoMalo("Ese código no es el que le mandé. Mírelo en su WhatsApp y escríbalo otra vez.");
   }
   if (r.necesitaNombre) return res.json({ necesitaNombre: true });
-  avisarTraspaso(telefono, r.u.nombre, r.sueltas);
-  const extra = { token: await crearSesion(r.u.id) };
-  if (r.sueltas.guias || r.sueltas.historias) extra.traspasadas = r.sueltas;
-  if (r.nueva) {
-    extra.nueva = true;
-    extra.bienvenida = `¡Listo, ${primerNombre(r.u.nombre)}! Ya tiene su cuenta en SABERES. Cuando quiera, en Mi perfil puede contar de dónde es y qué sabe hacer.`;
+  res.json(await datosDeEntrada(telefono, r, await crearSesion(r.u.id)));
+}
+
+// ---------- Entrar mandando un mensaje: la página abre WhatsApp con el mensaje listo, la persona toca Enviar ----------
+// El webhook de Zavu (zavu.js) ve los 6 números del mensaje y anota desde qué número llegó; la página
+// pregunta con /estado-entrada hasta que llegue. El id es un secreto que tiene solo ese navegador (se guarda su hash).
+// Mientras no llega el mensaje no se sabe ningún número: nada dice si hay una cuenta.
+const ENTRADA = { minutos: 10 };
+const POR_IP_ENTRADA = { max: 120, minutos: 60 };
+// La página pregunta cada 3 s; en un centro muchas personas comparten la IP
+const POR_IP_ESTADO = { max: 600, minutos: 10 };
+const entradaVencida = () => Object.assign(
+  falla(400, "Esa entrada ya no sirve. Toque otra vez «Entrar con WhatsApp»."), { datos: { vencida: true } });
+
+export async function pedirEntrada(req, res) {
+  const numero = numeroEntradas();
+  if (!numero) {
+    // `codigos` le dice a la página si vale la pena ofrecer el código o si conviene ir directo a la palabra clave
+    const e = sinWhatsapp("Ahora no puedo recibir mensajes por WhatsApp. Pídame un código, o entre con su nombre y su palabra clave.");
+    e.datos.codigos = puedeMandarCodigos();
+    throw e;
   }
-  res.json(await aUsuario(r.u, extra));
+  await limitar(`entrada:${ipDe(req)}`, POR_IP_ENTRADA);
+  const id = randomBytes(16).toString("base64url");
+  // La clave no puede ser la de otra entrada vigente: si sale repetida, se prueba otra
+  for (let i = 0; i < 5; i++) {
+    const clave = String(randomInt(100000, 1e6));
+    const fila = await una(
+      `insert into public.entradas_whatsapp (id_hash, clave, vence_en) values ($1, $2, now() + make_interval(mins => $3))
+       on conflict (clave) do update set id_hash = excluded.id_hash, estado = 'pendiente', telefono = null, sesion_hash = null,
+         creado_en = now(), vence_en = excluded.vence_en
+         where public.entradas_whatsapp.vence_en < now()
+       returning vence_en`, [hashToken(id), clave, ENTRADA.minutos]);
+    if (fila) return res.json({ id, clave, numero, vence: fila.vence_en });
+  }
+  throw falla(503, "No pude preparar su entrada. Pruebe de nuevo en un momento.");
+}
+
+export async function estadoEntrada(req, res) {
+  await limitar(`estado:${ipDe(req)}`, POR_IP_ESTADO);
+  const id = String(req.body?.id ?? "");
+  if (!/^[\w-]{22}$/.test(id)) throw entradaVencida();
+  // Con la fila bloqueada: dos preguntas a la vez no entregan dos sesiones ni crean dos cuentas
+  const r = await transaccion(async (c) => {
+    const e = (await c.query(
+      "select * from public.entradas_whatsapp where id_hash = $1 and vence_en > now() for update", [hashToken(id)])).rows[0];
+    if (!e || e.estado === "usada" || e.estado === "anulada") return { vencida: true };
+    if (e.estado === "pendiente") return { pendiente: true };
+    const cuenta = await cuentaDelNumero(c, e.telefono, req.body?.nombre);
+    if (cuenta.necesitaNombre) {
+      await c.query(
+        "update public.entradas_whatsapp set vence_en = greatest(vence_en, now() + make_interval(mins => $2)) where id_hash = $1",
+        [e.id_hash, MINUTOS_PARA_EL_NOMBRE]);
+      return cuenta;
+    }
+    // Se anota la sesión: si la persona responde NO por WhatsApp, se cierra
+    const token = await crearSesion(cuenta.u.id, c);
+    await c.query("update public.entradas_whatsapp set estado = 'usada', sesion_hash = $2 where id_hash = $1", [e.id_hash, hashToken(token)]);
+    return { ...cuenta, telefono: e.telefono, token };
+  });
+  if (r.vencida) throw entradaVencida();
+  if (r.pendiente) return res.json({ estado: "pendiente" });
+  if (r.necesitaNombre) return res.json({ necesitaNombre: true });
+  res.json(await datosDeEntrada(r.telefono, r, r.token));
 }

@@ -56,6 +56,9 @@ services:
       # Plantilla de autenticación con el código para entrar (docs/WHATSAPP.md). Sin ella no se entra con WhatsApp
       - key: ZAVU_PLANTILLA_CODIGO
         sync: false
+      # Número de SABERES (+E.164) para «Entrar con WhatsApp» mandando un mensaje. Sin él, la página ofrece el código
+      - key: WHATSAPP_NUMERO
+        sync: false
       # 1 = código como texto libre mientras Meta no apruebe la plantilla (solo llega si escribió en 24 h)
       - key: ZAVU_CODIGO_TEXTO_LIBRE
         sync: false

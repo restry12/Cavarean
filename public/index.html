@@ -273,12 +273,13 @@
           <p class="cuenta-pie">Sirve para entrar y para crear su cuenta.</p>
         </aside>
         <div class="pregunta">
-          <div class="pregunta-num"><span id="wsp-num">Paso 1 de 3</span><span class="segmentos" id="wsp-puntos" aria-hidden="true"></span></div>
+          <div class="pregunta-num"><span id="wsp-num">Paso 1 de 2</span><span class="segmentos" id="wsp-puntos" aria-hidden="true"></span></div>
           <div class="pregunta-texto" data-dicho>
-            <h1 class="t0" id="wsp-q" tabindex="-1">Su número de WhatsApp</h1>
-            <p class="lead" id="wsp-dice" role="status">Escriba su número de WhatsApp y le mando un código para entrar.</p>
+            <h1 class="t0" id="wsp-q" tabindex="-1">Entrar con WhatsApp</h1>
+            <p class="lead" id="wsp-dice" role="status">Toque el botón: se abre WhatsApp con un mensaje ya escrito. Usted solo toca Enviar.</p>
           </div>
-          <form class="voz-pill escribir-chico wsp-form" id="wsp-form" novalidate>
+          <a class="btn btn-p wsp-abrir" id="wsp-abrir" target="_blank" rel="noopener"><i data-icono="chat" data-s="32"></i><span>Entrar con WhatsApp</span></a>
+          <form class="voz-pill escribir-chico wsp-form" id="wsp-form" novalidate hidden>
             <div class="voz-centro">
               <label class="voz-estado" for="wsp-campo" id="wsp-etiqueta">Su número de WhatsApp</label>
               <input id="wsp-campo" class="voz-campo wsp-campo" type="tel" inputmode="tel" autocomplete="tel" placeholder="9 1234 5678">
