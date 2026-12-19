@@ -25,13 +25,15 @@ export async function aUsuario(u, extra = {}) {
 const palabraClave = (c) => norm(c).split(" ").filter(Boolean).pop() || "";
 const palabrasDe = (c) => [...new Set(norm(c).split(" ").filter(Boolean))].slice(0, 8);
 
-// Personas con ese nombre (completo o solo el primero) que tienen palabra clave
+// Personas con ese nombre (completo o solo el primero) que tienen palabra clave.
+// Una cuenta con su WhatsApp verificado entra solo con WhatsApp: su palabra clave ya no abre nada.
 async function candidatos(nombre) {
   const n = norm(nombre);
   if (!n) return [];
   return filas(
     `select * from public.usuarios
-     where clave_hash <> '' and (nombre_busqueda = $1 or split_part(nombre_busqueda, ' ', 1) = $2)
+     where clave_hash <> '' and not telefono_verificado
+       and (nombre_busqueda = $1 or split_part(nombre_busqueda, ' ', 1) = $2)
      order by creado_en desc limit 20`, [n, n.split(" ")[0]]);
 }
 
@@ -51,6 +53,8 @@ const POR_IP_ENTRAR = { max: 100, minutos: 10 };
 // Por nombre cuentan solo los fallos (y las palabras repetidas al registrarse): así varias
 // "María" de un mismo centro pueden entrar sin bloquearse entre ellas.
 const POR_NOMBRE = { max: 20, minutos: 10 };
+// Y en dos horas (lo que guarda la tabla de límites), para que probar palabras de a poco tampoco sirva
+const POR_NOMBRE_LARGO = { max: 40, minutos: 120 };
 // Primer nombre: "Rosa" y "Rosa Muñoz" comparten el límite (al entrar basta el primer nombre)
 const claveNombre = (nombre) => `nombre:${norm(nombre).split(" ")[0]}`;
 
@@ -108,6 +112,7 @@ export async function entrar(req, res) {
   await limitar(`entrar:${ipDe(req)}`, POR_IP_ENTRAR);
   const { nombre, clave } = req.body || {};
   await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE);
+  await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE_LARGO);
   const u = await buscarCuenta(textoCorto(nombre, 80), textoCorto(clave, 120));
   if (!u) {
     await anotarFallo(claveNombre(textoCorto(nombre, 80)));

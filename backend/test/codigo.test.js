@@ -253,7 +253,7 @@ test("con el backend: entrar y crear cuenta con WhatsApp", { skip }, async (t) =
     assert.match(sexto.datos.error, /varios códigos/);
   });
 
-  await t.test("cuenta con palabra clave y ese número: con su nombre entra a la misma; /entrar sigue igual", async () => {
+  await t.test("cuenta con palabra clave y ese número: con su nombre entra a la misma; desde ahí, la palabra clave ya no la abre", async () => {
     const p = nuevoCelular();
     const sufijo = String(Date.now()).slice(-6).replace(/\d/g, (d) => "abcdefghij"[d]);
     const reg = await s.api("registro", { respuestas: { nombre: `Luisa ${sufijo}`, telefono: p.escrito, clave: `copihue${sufijo}` } });
@@ -265,9 +265,9 @@ test("con el backend: entrar y crear cuenta con WhatsApp", { skip }, async (t) =
     assert.equal(r.status, 200);
     assert.equal(r.datos.id, reg.datos.id);
     assert.equal(r.datos.nueva, undefined);
+    // Antes de verificar entraba con «copihue…»; con el WhatsApp verificado, adivinar esa palabra ya no sirve
     const entra = await s.api("entrar", { nombre: "Luisa", clave: `es copihue${sufijo}` });
-    assert.equal(entra.status, 200);
-    assert.equal(entra.datos.id, reg.datos.id);
+    assert.equal(entra.status, 404);
   });
 
   await t.test("un número dicho por otra persona (otro nombre) no abre su cuenta: se crea una nueva", async () => {
