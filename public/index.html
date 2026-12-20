@@ -115,9 +115,10 @@
 
     <!-- ═════════ A · PORTADA ═════════ -->
     <section id="bienvenida" class="pantalla fade">
-      <!-- 1 · Portada: la frase sobre un cielo de amanecer (nubes difuminadas, hechas con CSS) -->
+      <!-- 1 · Portada: la frase sobre un cielo de amanecer (foto + nubes que derivan, hechas con CSS) -->
       <div class="lp-hero">
         <div class="lp-cielo" aria-hidden="true">
+          <img class="lp-cielo-foto" src="fotos/cielo.webp" alt="" width="1600" height="1600" fetchpriority="high" decoding="async">
           <span class="lp-nube n1"></span><span class="lp-nube n2"></span><span class="lp-nube n3"></span><span class="lp-nube n4"></span><span class="lp-nube n5"></span>
           <span class="lp-grano"></span>
         </div>
@@ -140,6 +141,22 @@
         <button type="button" class="lp-pildora" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span></button>
       </section>
 
+      <!-- 2b · Fotos: saberes que pasan de mano en mano -->
+      <section class="wrap lp-fotos" aria-label="Saberes de todos los días" data-revelar>
+        <figure class="lp-foto lp-foto--ventana">
+          <img src="fotos/ventana-valparaiso-900.webp" srcset="fotos/ventana-valparaiso-900.webp 900w, fotos/ventana-valparaiso.webp 1600w" sizes="(max-width: 760px) 100vw, 40vw" alt="Una radio antigua y una taza de té en una ventana que mira a los cerros de Valparaíso" width="1600" height="1067" loading="lazy" decoding="async">
+          <figcaption>Lo que se cuenta en casa.</figcaption>
+        </figure>
+        <figure class="lp-foto lp-foto--manos">
+          <img src="fotos/manos-lana-700.webp" srcset="fotos/manos-lana-700.webp 700w, fotos/manos-lana.webp 1100w" sizes="(max-width: 760px) 50vw, 24vw" alt="Unas manos mayores le pasan un ovillo de lana a unas manos jóvenes" width="1100" height="1375" loading="lazy" decoding="async">
+          <figcaption>Lo que se enseña con las manos.</figcaption>
+        </figure>
+        <figure class="lp-foto lp-foto--huerto">
+          <img src="fotos/huerto-900.webp" srcset="fotos/huerto-900.webp 900w, fotos/huerto.webp 1600w" sizes="(max-width: 760px) 50vw, 40vw" alt="Un abuelo le muestra un injerto en un manzano a un joven, al atardecer" width="1600" height="1067" loading="lazy" decoding="async">
+          <figcaption>Lo que se aprende mirando.</figcaption>
+        </figure>
+      </section>
+
       <!-- 3 · Cómo funciona: tres tarjetas claras con íconos de puntos -->
       <section id="como" class="wrap lp-como" aria-labelledby="como-t">
         <div class="lp-cabeza" data-efecto="aparecer">
@@ -155,7 +172,7 @@
 
       <!-- 4 · Panel con el celular: el WhatsApp de Rosa sobre un paisaje difuminado -->
       <section class="lp-panel-wa" aria-labelledby="wa-t">
-        <img class="lp-panel-fondo" src="https://images.unsplash.com/photo-1581056771188-021d4a0f8ec0?auto=format&fit=crop&w=1000&q=55" alt="" loading="lazy">
+        <img class="lp-panel-fondo" src="fotos/valle-1000.webp" srcset="fotos/valle-1000.webp 1000w, fotos/valle.webp 2000w" sizes="100vw" alt="" width="2000" height="1125" loading="lazy" decoding="async">
         <span class="lp-grano" aria-hidden="true"></span>
         <div class="lp-panel-texto" data-efecto="aparecer">
           <p class="lp-ceja-mono lp-ceja-clara"><span class="lp-cuadro" aria-hidden="true"></span>Enseñe por WhatsApp</p>
@@ -229,6 +246,10 @@
 
       <!-- 7 · Cierre: empiece hoy, con una tarjeta inclinada -->
       <section class="wrap lp-cierre" aria-labelledby="cierre-t">
+        <picture class="lp-cierre-fondo" aria-hidden="true">
+          <source media="(max-width: 760px)" srcset="fotos/volcan-alto.webp">
+          <img src="fotos/volcan.webp" alt="" width="2000" height="1125" loading="lazy" decoding="async">
+        </picture>
         <div class="lp-cierre-texto" data-efecto="aparecer">
           <h2 id="cierre-t" class="lp-titulo">Empiece hoy. Es gratis.</h2>
           <div class="lp-cierre-botones">
@@ -259,7 +280,7 @@
             <p>Se usa con el teclado, la letra se agranda y todo lo que se lee también se escucha.</p>
           </div>
         </div>
-        <p class="lp-pie-final">Hack4Seniors UDD 2026 · Fotos: Unsplash</p>
+        <p class="lp-pie-final">Hack4Seniors UDD 2026</p>
       </footer>
     </section>
 
