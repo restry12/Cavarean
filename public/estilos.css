@@ -1291,9 +1291,10 @@ html.con-intro [data-efecto="aparecer"].ef-visto { opacity: 0; transform: transl
   .lp-nube.n5 { animation: lp-deriva 90s ease-in-out -10s infinite alternate-reverse; }
 }
 @keyframes lp-deriva { to { transform: translate3d(6vw, 1.2vw, 0); } }
-/* Con WebGL, el cielo es un mosaico de celdas (cielo-mosaico.js) y reemplaza a la foto y las nubes de CSS */
-.lp-cielo-mosaico { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.lp-cielo.con-mosaico .lp-cielo-foto, .lp-cielo.con-mosaico .lp-nube, .lp-cielo.con-mosaico .lp-grano { display: none; }
+/* Con WebGL, las fotos con data-mosaico se dibujan como un mosaico de celdas (mosaico.js) */
+.mosaico { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+img[data-mosaico].en-mosaico { visibility: hidden; }
+.lp-cielo.con-mosaico .lp-nube, .lp-cielo.con-mosaico .lp-grano { display: none; }
 /* La foto del cielo respira: se acerca un poco, muy lento */
 @media (prefers-reduced-motion: no-preference) {
   .lp-cielo-foto { animation: lp-respira 40s ease-in-out infinite alternate; }

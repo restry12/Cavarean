@@ -118,7 +118,7 @@
       <!-- 1 · Portada: la frase sobre un cielo de amanecer (foto + nubes que derivan, hechas con CSS) -->
       <div class="lp-hero">
         <div class="lp-cielo" aria-hidden="true">
-          <img class="lp-cielo-foto" src="fotos/cielo.webp" alt="" width="1600" height="1600" fetchpriority="high" decoding="async">
+          <img class="lp-cielo-foto" data-mosaico="0.5 0.4" src="fotos/cielo.webp" alt="" width="1600" height="1600" fetchpriority="high" decoding="async">
           <span class="lp-nube n1"></span><span class="lp-nube n2"></span><span class="lp-nube n3"></span><span class="lp-nube n4"></span><span class="lp-nube n5"></span>
           <span class="lp-grano"></span>
         </div>
@@ -172,7 +172,7 @@
 
       <!-- 4 · Panel con el celular: el WhatsApp de Rosa sobre un paisaje difuminado -->
       <section class="lp-panel-wa" aria-labelledby="wa-t">
-        <img class="lp-panel-fondo" src="fotos/valle-1000.webp" srcset="fotos/valle-1000.webp 1000w, fotos/valle.webp 2000w" sizes="100vw" alt="" width="2000" height="1125" loading="lazy" decoding="async">
+        <img class="lp-panel-fondo" data-mosaico="0.5 0.7" src="fotos/valle-1000.webp" srcset="fotos/valle-1000.webp 1000w, fotos/valle.webp 2000w" sizes="100vw" alt="" width="2000" height="1125" loading="lazy" decoding="async">
         <span class="lp-grano" aria-hidden="true"></span>
         <div class="lp-panel-texto" data-efecto="aparecer">
           <p class="lp-ceja-mono lp-ceja-clara"><span class="lp-cuadro" aria-hidden="true"></span>Enseñe por WhatsApp</p>
@@ -248,7 +248,7 @@
       <section class="wrap lp-cierre" aria-labelledby="cierre-t">
         <picture class="lp-cierre-fondo" aria-hidden="true">
           <source media="(max-width: 760px)" srcset="fotos/volcan-alto.webp">
-          <img src="fotos/volcan.webp" alt="" width="2000" height="1125" loading="lazy" decoding="async">
+          <img data-mosaico="0.5 0.7" src="fotos/volcan.webp" alt="" width="2000" height="1125" loading="lazy" decoding="async">
         </picture>
         <div class="lp-cierre-texto" data-efecto="aparecer">
           <h2 id="cierre-t" class="lp-titulo">Empiece hoy. Es gratis.</h2>
@@ -1000,7 +1000,7 @@
 <script src="mock.js"></script>
 <script src="certificados.js"></script>
 <script src="efectos.js"></script>
-<script src="cielo-mosaico.js"></script>
+<script src="mosaico.js"></script>
 <script src="historias.js"></script>
 <script src="app.js"></script>
 <script src="replay.js"></script>
