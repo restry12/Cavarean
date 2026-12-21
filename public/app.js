@@ -97,7 +97,10 @@ const nombreAutor = (n) => /^equipo\b/i.test(n || '') ? 'el ' + n : /^(don|doña
 const visible = (e) => !!e && !e.closest('[hidden]');
 const cat = (g) => CATEGORIAS[g.categoria] || { nombre: mayus(g.categoria || 'Guía'), icono: 'book', bg: '#F6EBDA', fg: '#2B1D14' };
 const iconoGuia = (g) => g.icono || cat(g).icono;
-const textoAprendieron = (n) => `${Number(n) || 0} aprendieron`;
+const textoAprendieron = (n) => {
+  const k = Number(n) || 0;
+  return k === 0 ? 'Guía nueva' : k === 1 ? '1 persona aprendió' : `${k.toLocaleString('es-CL')} aprendieron`;
+};
 // Nueva: nadie ha aprendido con ella todavía (la de Rosa en la demo parte en 0)
 const esNueva = (g) => !!g.nueva || !Number(g.aprendieron);
 
@@ -342,9 +345,12 @@ const cacheVoz = new Map(); // texto -> Promise<url del MP3>
 function audioIA(trozo) {
   const clave = trozo;
   if (!cacheVoz.has(clave)) {
+    // Con sesión: las frases nuevas solo se generan para personas con cuenta (sin ella, la voz del navegador)
+    const headers = { 'Content-Type': 'application/json' };
+    if (usuario?.token) headers.Authorization = `Bearer ${usuario.token}`;
     const pedido = fetch('/api/voz', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ texto: trozo }),
       signal: AbortSignal.timeout(9000)
     }).then(async r => {
@@ -1305,8 +1311,18 @@ function destinoPermitido(id, args) {
   return [id, args];
 }
 
+// ¿Su acceso sigue vigente? Se revisa al abrir una pantalla con cuenta, como mucho cada 5 minutos.
+// Si venció, el 403 sinPago lleva solo a «Su cuenta todavía no está activa» (ver pedirApiUnaVez).
+let ultimaRevisionCuenta = Date.now();
+function revisarCuenta(id) {
+  if (!usuario?.token || modoMock || configDe(id).sesion !== 'si' || Date.now() - ultimaRevisionCuenta < 5 * 60 * 1000) return;
+  ultimaRevisionCuenta = Date.now();
+  get('/api/cuenta').catch(() => {});
+}
+
 function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false, seccion } = {}) {
   const [id, args] = destinoPermitido(idPedido, argsPedidos);
+  revisarCuenta(id);
   return ejecutar(async (g) => {
     if (desdeVolver) {
       // Al volver, la pantalla queda marcada como cuando se dejó
@@ -1619,7 +1635,7 @@ function tarjetaGuia(g, alTocar, joven = false) {
   const b = el(`<button type="button" class="gcard tono-${TONOS[g.categoria] || 'hogar'}">
       <span class="gcard-arriba"><span class="etq">${esc(cat(g).nombre)}</span>${joven && esNueva(g) ? '<span class="etq etq-nueva">Nueva</span>' : ''}${g.muestra && !usuario ? '<span class="etq etq-nueva">Muestra gratis</span>' : ''}${g.bloqueada ? `<span class="gcard-candado">${icono('lock', 18)}Con cuenta</span>` : ''}</span>
       <span class="gcard-t">${esc(g.titulo)}</span>
-      <span class="gcard-pie"><span class="gcard-autor">${esc(quien)}<span>${textoAprendieron(g.aprendieron)}</span></span><span class="flecha-circ" aria-hidden="true">${icono('next', 20)}</span></span>
+      <span class="gcard-pie"><span class="gcard-autor">${esc(quien)}${Number(g.aprendieron) ? `<span>${textoAprendieron(g.aprendieron)}</span>` : ''}</span><span class="flecha-circ" aria-hidden="true">${icono('next', 20)}</span></span>
     </button>`);
   b.dataset.id = g.id;
   b.addEventListener('click', alTocar);
@@ -1843,7 +1859,8 @@ function esperarMensaje(g, entrada, aviso, error, yaEnviado = false) {
       // En el modo de prueba no se abre WhatsApp: este botón hace como que llegó el mensaje
       modoMock && esperando && boton('Simular que envié el mensaje', 'btn-s', () => { window.MOCK.simularMensaje(entrada.id); mirar(); }),
       boton('Prefiero que me manden un código', 'btn-s', () => fin({ accion: 'codigo' })),
-      boton('No tengo WhatsApp', 'btn-s', () => fin({ accion: 'clave' }))
+      // Al entrar: quien creó su cuenta con nombre y palabra clave también entra por aquí (tenga o no WhatsApp)
+      boton(crearCuenta ? 'No tengo WhatsApp' : 'Entrar con mi nombre y palabra clave', 'btn-s', () => fin({ accion: 'clave' }))
     ].filter(Boolean));
     controles(false);
     const empezarAEsperar = () => {
@@ -1869,7 +1886,7 @@ function sinMensajes(aviso, conCodigo) {
     const fin = (r) => { enlace.onclick = null; resolver(r); };
     ponerControles(...[
       conCodigo && boton('Prefiero que me manden un código', 'btn-s', () => fin({ accion: 'codigo' })),
-      boton(conCodigo ? 'No tengo WhatsApp' : 'Entrar con mi nombre y palabra clave', 'btn-s', () => fin({ accion: 'clave' }))
+      boton(conCodigo && crearCuenta ? 'No tengo WhatsApp' : 'Entrar con mi nombre y palabra clave', 'btn-s', () => fin({ accion: 'clave' }))
     ].filter(Boolean));
     enlace.onclick = (e) => { e.preventDefault(); pintarMensaje(aviso, AVISO_SIN_WHATSAPP); };
   });
@@ -1892,7 +1909,7 @@ async function flujoWhatsapp(g, a = {}) {
   const guardada = entradaGuardada();
   crearCuenta = !!(a.crear ?? guardada?.crear);
   // Sin WhatsApp: para crear la cuenta, las preguntas por voz; para entrar, nombre y palabra clave
-  const sinWhatsapp = () => (crearCuenta ? avisarAntes() : abrir('entrar-clave', a));
+  const sinWhatsapp = () => (crearCuenta ? empezarRegistro({ seguir: Object.keys(estadoRegistro.respuestas).length > 0 }) : abrir('entrar-clave', a));
   let reanudar = !!guardada;
   let paso = 'mensaje', entrada = guardada?.entrada || null, telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
   const entrar = (datos) => {
@@ -1947,7 +1964,7 @@ async function flujoWhatsapp(g, a = {}) {
     } else if (paso === 'pedir') {
       const d = await pensar(post('/api/pedir-codigo', { telefono }));
       vigente(g);
-      if (d.sinWhatsapp) return crearCuenta ? avisarAntes() : abrir('entrar-clave', { ...a, aviso: d.error });
+      if (d.sinWhatsapp) return crearCuenta ? empezarRegistro({ seguir: Object.keys(estadoRegistro.respuestas).length > 0 }) : abrir('entrar-clave', { ...a, aviso: d.error });
       if (d.error) { error = d.error; paso = legible && d.campo !== 'telefono' ? 'codigo' : 'numero'; continue; }
       legible = d.telefono;
       esperaHasta = Date.now() + (d.espera || 45) * 1000;
@@ -2571,7 +2588,7 @@ function fechaDeHoy() {
 
 function saludoDelDia() {
   const h = new Date().getHours();
-  return h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
+  return h < 6 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
 }
 
 function esMia(guia) {

@@ -153,7 +153,7 @@ function itemsDe(d) {
   }));
   const publicadas = d.publicadas.map((g) => ({
     clave: `publicada:${g.id}`, tipo: "publicada", d: g,
-    titulo: g.titulo, sub: `${g.muestra ? "Muestra · " : ""}${g.autor} · ${g.aprendieron} aprendieron`, cuando: g.publicada_en || g.creado_en,
+    titulo: g.titulo, sub: `${g.muestra ? "Muestra · " : ""}${g.autor} · ${g.aprendieron} ${g.aprendieron === 1 ? "persona aprendió" : "aprendieron"}`, cuando: g.publicada_en || g.creado_en,
     icono: g.muestra ? "estrella" : "guia", color: "verde",
   }));
   const deCuentas = cuentas.map((c) => {
