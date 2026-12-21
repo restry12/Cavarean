@@ -2999,6 +2999,21 @@ async function flujoOrdenando(g, { relato }) {
   const pedido = post('/api/ensenar', { relato });
   hablar('Estoy ordenando su guía. Tómese un tecito mientras tanto.').catch(() => {});
   for (let i = 1; i <= 3; i++) { await pausa(900); vigente(g); pintarTareas(i); }
+  // Mientras la IA trabaja (puede tardar 30 s o más) nunca hay más de 8 s de silencio; a los 45 s se avisa
+  const AVANCE = ['Estoy leyendo con calma lo que me contó…', 'Estoy poniendo los pasos en orden…', 'Estoy revisando que no falte nada de lo que dijo…', 'Ya casi está…'];
+  let listo = false;
+  pedido.finally(() => { listo = true; });
+  (async () => {
+    const inicio = Date.now();
+    for (let i = 0; !listo && g === generacion; i++) {
+      await pausa(8000);
+      if (listo || g !== generacion) return;
+      const tarde = Date.now() - inicio > 45000;
+      const frase = tarde ? 'Está tardando más de lo normal. No se preocupe: le aviso apenas esté.' : AVANCE[Math.min(i, AVANCE.length - 1)];
+      $('#e2-dice').textContent = frase;
+      hablar(frase).catch(() => {});
+    }
+  })();
   const guia = await pensar(pedido);
   vigente(g);
   pintarTareas(4);

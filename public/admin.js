@@ -176,7 +176,17 @@ function visibles() {
 }
 
 // ---------- Cifras ----------
+const dolares = (n) => `US$${(Number(n) || 0).toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 function pintarCifras(c) {
+  // Una guía esperando más de 48 h: alguien está esperando una respuesta (auditoría #19)
+  const horas = c.revision_mas_antigua ? Math.floor((Date.now() - new Date(c.revision_mas_antigua)) / 3600000) : 0;
+  $("#alerta-revision").hidden = horas < 48;
+  $("#alerta-revision").textContent = `Hay una guía esperando revisión hace ${horas >= 72 ? `${Math.floor(horas / 24)} días` : `${horas} horas`}. Quien la escribió espera una respuesta.`;
+  // Lo que cuesta la IA (lo informa OpenRouter en cada llamada)
+  const porGuia = c.guias_creadas_7d ? c.ia_7d_usd / c.guias_creadas_7d : 0;
+  $("#linea-ia").textContent = `IA: ${dolares(c.ia_hoy_usd)} hoy · ${dolares(c.ia_7d_usd)} en 7 días`
+    + (c.guias_creadas_7d ? ` · unos ${dolares(porGuia)} por guía` : "")
+    + (c.ia_7d_fallas ? ` · ${c.ia_7d_fallas} llamadas fallidas en 7 días` : "");
   const kpi = (titulo, valor, clase = "") => el("div", { class: `kpi ${clase}` },
     el("div", { class: "kpi-titulo" }, clase && el("span", { class: "punto" }), titulo),
     el("div", { class: "kpi-valor" }, String(valor ?? 0)));

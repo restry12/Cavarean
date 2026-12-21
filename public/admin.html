@@ -67,6 +67,7 @@
     .hora { color: #A89F97; font-size: 12px; margin-right: 6px; }
 
     .pagina { max-width: 1320px; margin: 0 auto; padding: 20px; }
+    .linea-ia { color: var(--texto-2); font-size: 13px; margin: -8px 0 18px; }
     .aviso-error { background: var(--peligro-suave); color: var(--peligro); border: 1px solid #F1C9C4; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-weight: 500; }
 
     /* ---------- Cifras ---------- */
@@ -217,7 +218,9 @@
 
     <div class="pagina">
       <p id="error-panel" class="aviso-error" role="alert" hidden></p>
+      <p id="alerta-revision" class="aviso-error" role="alert" hidden></p>
       <section class="kpis" id="kpis" aria-label="Resumen"></section>
+      <p class="linea-ia" id="linea-ia"></p>
 
       <section class="bandeja" id="bandeja">
         <aside class="panel lista" aria-label="Bandeja">

@@ -45,7 +45,7 @@ http.createServer((req, res) => {
       const user = b.messages?.find((m) => m.role === "user")?.content || "";
       const content = JSON.stringify(responder(system, typeof user === "string" ? user : JSON.stringify(user)));
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: Math.ceil(cuerpo.length / 4), completion_tokens: Math.ceil(content.length / 4) } }));
+      res.end(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: Math.ceil(cuerpo.length / 4), completion_tokens: Math.ceil(content.length / 4), cost: 0.0004 } }));
     } catch (e) {
       res.writeHead(500);
       res.end(String(e.message));

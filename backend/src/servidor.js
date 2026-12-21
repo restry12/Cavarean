@@ -21,6 +21,15 @@ import { voz } from "./rutas/voz.js";
 import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
 import { ErrorAmable } from "./util.js";
 import { montarZavu } from "./zavu.js";
+import { alUsarIA } from "../../supabase/functions/api/ia.js";
+
+// Cada llamada a la IA queda anotada (panel del equipo: cuánto cuesta por día y por guía)
+alUsarIA((u) => {
+  pool.query(
+    "insert into public.uso_ia (modelo, ms, tokens_entrada, tokens_salida, costo_usd, ok) values ($1, $2, $3, $4, $5, $6)",
+    [String(u.modelo || "?").slice(0, 120), u.ms ?? null, u.entrada ?? null, u.salida ?? null, Number.isFinite(u.costo) ? u.costo : null, u.ok !== false],
+  ).catch((e) => console.warn("[IA] no pude anotar el uso:", e.message));
+});
 
 const PORT = Number(process.env.PORT) || 8787;
 const app = express();

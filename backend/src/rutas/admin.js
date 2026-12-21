@@ -10,6 +10,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { filas, transaccion, una } from "../db.js";
 import { borrarMedia } from "../media.js";
 import { anotarFallo, falla, ipDe, revisarFallos } from "../util.js";
+import { avisarAprobada } from "../../../supabase/functions/api/avisos.js";
 
 const LARGO_MINIMO = 20;
 const MUCHOS_FALLOS = { max: 10, minutos: 15, mensaje: "Hubo muchos intentos con una llave equivocada. Espere 15 minutos." };
@@ -57,7 +58,11 @@ export async function panel(_req, res) {
       (select count(*)::int from public.usuarios where estado_acceso = 'pendiente') cuentas_pendientes,
       (select count(*)::int from public.usuarios where estado_acceso = 'activo' and acceso_hasta > now()) cuentas_activas,
       (select count(*)::int from public.usuarios where estado_acceso = 'activo' and acceso_hasta between now() and now() + interval '7 days') vencen_en_7_dias,
-      (select min(creado_en) from public.guias where estado = 'en revisión') revision_mas_antigua`),
+      (select min(creado_en) from public.guias where estado = 'en revisión') revision_mas_antigua,
+      (select coalesce(sum(costo_usd), 0)::float from public.uso_ia where creado_en > date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago') ia_hoy_usd,
+      (select coalesce(sum(costo_usd), 0)::float from public.uso_ia where creado_en > now() - interval '7 days') ia_7d_usd,
+      (select count(*)::int from public.uso_ia where creado_en > now() - interval '7 days' and not ok) ia_7d_fallas,
+      (select count(*)::int from public.guias where creado_en > now() - interval '7 days') guias_creadas_7d`),
     filas(`select ${COLUMNAS_GUIA} from public.guias where estado = 'en revisión' order by creado_en limit 100`),
     filas(`select id, autor, edad, comuna, titulo, situacion, hice, aprendi, consejo, etiquetas, relato, revision, creado_en
       from public.lecciones where estado = 'en revisión' order by creado_en limit 100`),
@@ -108,6 +113,15 @@ export async function accion(req, res) {
       where id = $1 and estado = 'en revisión' returning id`, [id]);
     if (!f) throw falla(404, "No encontré eso en revisión (quizás alguien ya lo decidió).");
     console.info(`[admin] ${tipo} ${id} aprobada`);
+    // Se le avisa a quien la escribió (sin esperar: si WhatsApp falla, la aprobación ya quedó)
+    if (tipo === "guia") {
+      una(`select g.titulo, g.autor, u.telefono from public.guias g join public.usuarios u on u.id = g.autor_id
+           where g.id = $1 and u.telefono_verificado`, [id])
+        .then((x) => x && avisarAprobada({ telefono: x.telefono, autor: x.autor, titulo: x.titulo,
+          enlace: process.env.URL_PUBLICA ? `${process.env.URL_PUBLICA.replace(/\/+$/, "")}/?guia=${encodeURIComponent(id)}` : "" }))
+        .then((r) => r?.enviado === false || console.info(`[admin] aviso de guía aprobada: ${r?.ok ? "enviado" : "falló"}`))
+        .catch((e) => console.warn("[admin] no se pudo avisar la aprobación:", e.message));
+    }
     return res.json({ ok: true, estado: "publicada" });
   }
 
