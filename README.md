@@ -129,6 +129,9 @@ Van en el **backend** (nunca en el repo ni en el navegador):
 |---|---|
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | La IA (ordenar y explicar) |
 | `ZAVUDEV_API_KEY`, `NUMERO_DEMO` | El WhatsApp de "gracias" |
+| `ACCESO_LIBRE=1` | Abre todo sin pago (por defecto, solo entra quien tiene un pago registrado) |
+| `VOZ_MAX_HORA` | Tope de frases nuevas de voz por hora para todo SABERES (por defecto 1500): controla el gasto de ElevenLabs |
+| `OPENROUTER_URL` | Solo para pruebas: apunta la IA a `backend/test/ia-falsa.js` |
 
 En este repo, `.env` (copia de `.env.example`) se usa para `SABERES_API` y para `npm run probar-ia`.
 
@@ -184,19 +187,23 @@ docs/
 
 ## ♿ Accesibilidad
 
-- Letra base de 28 px en computador (24 px en celular), ajustable con A / A+ / A++, y botones de 84 px en la vista para personas mayores.
+- Letra base de 24 px en computador (20 px en celular), ajustable con A / A+ / A++; ningún texto bajo 18 px y todo crece con A+ y A++.
 - Voz y texto siempre juntos: todo lo que la app dice aparece como subtítulo.
 - Un paso a la vez, sin límites de tiempo que apuren.
 - Si el micrófono falla, siempre aparece un campo para escribir.
 - Todo se usa con teclado: el foco nunca se pierde cuando cambian los botones y va al título de cada pantalla nueva.
-- Sin desplazamiento horizontal en celular (probado a 390 px), áreas de toque de 44 px o más y contraste AA en todo el texto.
+- Sin desplazamiento horizontal en celular (probado a 360 px), áreas de toque de 48 px y contraste AA en todo el texto.
+- La guía con voz tiene «Paso anterior» y guarda el avance; sin reconocimiento de voz (algunos iPhone) se graba y se envía el audio.
 
 ## 🔒 Seguridad
 
 - La IA **no inventa pasos**: ordena lo que la persona dijo. Si un paso trae un número que la persona no dijo, se descarta.
 - Ninguna guía puede llevar **teléfonos ni links** (el formato típico de las estafas), aunque vengan en el relato.
 - Las guías sobre temas delicados (electricidad, gas, salud, remedios) llevan advertencias y quedan **en revisión** antes de publicarse.
-- Registro con nombre y palabra clave (guardada con hash y con límite de intentos, ver `docs/API.md`); la versión real sumaría verificación por celular.
+- Solo entra quien tiene un pago registrado por el equipo (panel → Cuentas). Ver «Acceso solo con pago» en `docs/API.md`.
+- Registro con nombre y palabra clave (guardada con hash y con límite de intentos), o con WhatsApp.
+- Antes de publicar se pide el permiso de la persona; puede borrar su cuenta y cambiar su palabra clave en Mi perfil. Política en `public/privacidad.html`.
+- Content-Security-Policy y fuentes servidas desde el propio sitio (sin terceros en la página).
 - Las palabras clave nunca llegan al navegador.
 - Sesión con token: publicar o borrar una guía exige el token de su autora (nunca un id enviado por el navegador).
 - Si no hay IA, cada ruta tiene un respaldo; si el backend no responde, la página lo dice y ofrece reintentar.

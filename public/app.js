@@ -2534,7 +2534,7 @@ function fraseSueno(s) {
 }
 
 function temaPizarra() {
-  const s = (usuario && usuario.saberes && usuario.saberes[0]) || 'Mi saber';
+  const s = (usuario && usuario.saberes && usuario.saberes[0]) || 'Lo que sé';
   const t = mayus(String(s).split(/\s+y\s+|,/)[0].trim());
   if (t.length <= 14) return t;
   // Corta en una palabra completa para que quepa en la pizarra

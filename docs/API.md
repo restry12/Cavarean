@@ -113,8 +113,31 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/borrar-historia` | **obligatoria** | no |
 | `POST /api/me-gusta` | opcional | no (WhatsApp) |
 | `POST /api/voz` | — | opcional |
+| `POST /api/salir` | **obligatoria** | no |
+| `GET /api/cuenta` | **obligatoria** | no |
+| `POST /api/perfil` | **obligatoria** | no |
+| `POST /api/cambiar-clave` | **obligatoria** | no |
+| `POST /api/borrar-cuenta` | **obligatoria** | no |
 | `GET /api/admin` | **llave del equipo** | no |
 | `POST /api/admin-accion` | **llave del equipo** | no |
+| `POST /api/admin-cuentas` | **llave del equipo** | no |
+| `POST /api/admin-pago` | **llave del equipo** | no |
+| `POST /api/admin-cuenta` | **llave del equipo** | no |
+
+### Acceso solo con pago
+
+Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso = 'activo'` y `acceso_hasta` en el futuro). Con `ACCESO_LIBRE=1` (variable del backend) todo queda abierto, como antes.
+- Crear la cuenta (registro, código o mensaje de WhatsApp) la deja `pendiente`: `403 { error, sinPago: true, cuentaCreada: true, estado: "pendiente" }`, **sin** token.
+- Entrar sin pago vigente: `403 { error, sinPago: true, estado: "pendiente" | "vencido" | "bloqueado" }`. Con una palabra clave equivocada sigue siendo `404` (no revela que la cuenta existe).
+- Toda ruta con sesión revisa el acceso en cada llamada: si venció, `403 sinPago` y la página muestra la pantalla «Su cuenta todavía no está activa».
+- Sin cuenta: la portada, los títulos del catálogo (`bloqueada: true`, `numPasos`) y **una** guía de muestra completa (`muestra = true`, la elige el equipo en el panel).
+- Sesiones: 30 días que se renuevan con el uso. En un aparato compartido (`compartido: true` al entrar) la sesión se cierra tras 30 minutos sin uso. `POST /api/salir` borra la sesión en la base.
+
+### Cuenta de la persona
+- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`).
+- `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
+- `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 3 letras.
+- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre.
 
 ### `POST /api/registro`
 ```json
@@ -243,6 +266,7 @@ Dos usos:
 { "id": "g-…" }
 ```
 → `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo la autora y solo si está en borrador. Suma 1 a `ensenados` de la autora.
+- **Permiso (Ley 19.628):** la primera vez hay que mandar `"consentimiento": { "mostrarDatos": true | false }`. Sin él, y si la persona nunca lo dio → `409 { error, pedirConsentimiento: true }`. Se guarda en `usuarios.consentimiento_en` y `mostrar_datos` (edad y comuna junto a sus guías, solo si es `true`).
 
 ### `POST /api/descartar` (sesión obligatoria)
 ```json
@@ -374,7 +398,13 @@ Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equi
   - `rechazar`: borra la guía o lección en revisión (y su audio o video). Una guía con la que ya aprendió alguien no se borra (`409`): queda oculta.
   - `ocultar`: una guía o lección publicada vuelve a `en revisión` (deja de verse en la página).
   - `atender` (sin `tipo`): marca la alarma `id` como atendida.
+  - `muestra` (`tipo`: `guia`): esa guía publicada pasa a ser la única que se ve completa sin cuenta.
   - Si ya alguien lo decidió → `404`.
+  - Al aprobar una guía se le avisa por WhatsApp a quien la escribió (solo a su número verificado).
+- `cifras` también trae: `cuentas_pendientes`, `cuentas_activas`, `vencen_en_7_dias`, `revision_mas_antigua` (el panel alerta pasadas 48 h) y el costo de la IA (`ia_hoy_usd`, `ia_7d_usd`, `ia_7d_fallas`, `guias_creadas_7d`; cada llamada queda en la tabla `uso_ia`).
+- `POST /api/admin-cuentas` `{ buscar?, filtro: "pendientes" | "vencen" | "todas" }` → cuentas (nombre, comuna, estado, acceso hasta, último pago).
+- `POST /api/admin-pago` `{ usuarioId, monto, medio, referencia?, meses: 1–24 }` → `{ ok, cuenta }`. Activa la cuenta y suma los meses desde hoy o desde que vence, lo que sea más tarde.
+- `POST /api/admin-cuenta` `{ usuarioId, estado: "bloqueado" | "activo" }`: suspender (cierra sus sesiones) o reactivar.
 
 ## Implementación
 
