@@ -1,0 +1,65 @@
+# Pruebas en cada push y pull request: unitarias, contrato de la API (con el pago apagado),
+# acceso solo con pago (con el pago encendido) y entrar por WhatsApp. Sin llaves de verdad:
+# la IA es una de mentira local (backend/test/ia-falsa.js) y la base, un Postgres de servicio.
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: prueba
+          POSTGRES_DB: saberes
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:prueba@localhost:5432/saberes
+      PRUEBA_DATABASE_URL: postgres://postgres:prueba@localhost:5432/saberes
+      ADMIN_CLAVE: clave-de-prueba-del-panel-local-123
+      BASE: http://localhost:8787
+      IA: OPENROUTER_API_KEY=prueba OPENROUTER_URL=http://localhost:8799/v1
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Migraciones y datos de ejemplo
+        run: node scripts/migrar.js --semilla
+      - name: Pruebas unitarias
+        run: node --test $(ls test/*.test.js | grep -v -e contrato -e acceso -e entrada)
+      - name: IA de mentira
+        run: node test/ia-falsa.js 8799 &
+      - name: Contrato de la API (acceso libre)
+        run: |
+          env ACCESO_LIBRE=1 $IA PORT=8787 node src/servidor.js > backend-libre.log 2>&1 &
+          npx --yes wait-on -t 30000 http://localhost:8787/salud
+          node --test test/contrato.test.js
+          kill $!
+      - name: Acceso solo con pago
+        run: |
+          env $IA PORT=8787 node src/servidor.js > backend-pago.log 2>&1 &
+          npx --yes wait-on -t 30000 http://localhost:8787/salud
+          node --test test/acceso.test.js
+          kill $!
+      - name: Entrar por WhatsApp
+        run: node --test test/entrada.test.js
+      - name: Registros del backend si algo falló
+        if: failure()
+        run: tail -n 80 backend-*.log || true

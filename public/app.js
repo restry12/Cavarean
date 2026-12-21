@@ -1623,7 +1623,9 @@ async function flujoBienvenida(g) {
   const guias = (await traerGuias()).filter(x => x.estado !== 'en revisión');
   vigente(g);
   const pintar = (lista) => {
-    const orden = lista.slice().sort((a, b) => esNueva(b) - esNueva(a) || (b.aprendieron || 0) - (a.aprendieron || 0));
+    // Destacadas: guías de personas mayores; las del «Equipo SABERES» solo si no alcanzan (#28)
+    const delEquipo = (x) => /equipo saberes/i.test(x.autor || '');
+    const orden = lista.slice().sort((a, b) => delEquipo(a) - delEquipo(b) || esNueva(b) - esNueva(a) || (b.aprendieron || 0) - (a.aprendieron || 0));
     const caja = $('#destacadas');
     caja.innerHTML = '';
     // Sin guías (por ejemplo, sin conexión) no se muestra «Hay 0 guías»
@@ -3420,12 +3422,16 @@ function pintarJovenUsuario() {
   }
 }
 
-async function flujoJovenes(g) {
+async function flujoJovenes(g, { aviso = '' } = {}) {
   pintarJovenUsuario();
   guiasJovenes = (await traerGuias()).filter(x => x.estado !== 'en revisión');
   vigente(g);
   pintarFiltrosJovenes();
   pintarListaJovenes();
+  if (aviso) {
+    $('#lista-jovenes').prepend(el(`<p class="aviso-deshacer" role="status">${esc(aviso)}</p>`));
+    hablar(aviso);
+  }
   vigilarGuiasNuevas(g, guiasJovenes, (nuevas, todas) => {
     guiasJovenes = todas;
     pintarFiltrosJovenes();
@@ -3721,7 +3727,7 @@ function pintarExperiencia() {
     card.querySelector('button').addEventListener('click', () => hablar(`${l.titulo}. ${l.autor} cuenta: ${l.resumen} Su consejo: ${l.consejo}`, { forzar: true }).catch(() => {}));
     lista.append(card);
   });
-  if (!lecciones.length) lista.append(el('<p class="vacio">Todavía no hay historias con esa experiencia.</p>'));
+  if (!lecciones.length) lista.append(el(`<div class="vacio"><p>Todavía nadie cuenta una lección de vida con esa experiencia. ¿Se anima a ser la primera persona?</p><button type="button" class="btn btn-s btn-md" data-ir="leccion">${icono('mic', 24)}<span>Contar mi lección de vida</span></button></div>`));
 }
 
 let leccionesPublicadas = [];
@@ -3980,7 +3986,8 @@ function init() {
   if (idGuia) {
     traerGuias().then(guias => {
       const guia = guias.find(x => x.id === idGuia);
-      guia ? abrir('guia-joven', { guia }) : abrir(pantallaInicio());
+      // Un enlace viejo o mal copiado: se explica y se muestran las demás guías (antes caía en la portada sin decir nada)
+      guia ? abrir('guia-joven', { guia }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' });
     });
     return;
   }
