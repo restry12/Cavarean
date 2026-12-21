@@ -474,7 +474,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
   .inicio-cabeza .ceja { min-height: 44px; }
   .inicio-lado { position: static; flex-wrap: wrap; margin-top: 12px; }
   .inicio-lado .pildora { min-height: 44px; padding: 0 14px; font-size: max(18px, calc(16px * var(--escala, 1))); }
-  .nota-gracias, .grande .etq, body[data-letra="2"] .atajo-x, body[data-letra="2"] .grande-x, body[data-letra="2"] .sug .gcard-autor span, .sug .gcard .etq, .sug .gcard .flecha-circ, #g-autor, .paso-card .ceja, .paso-celular, .guia-botones > form, .logro .cert-bajar { display: none; }
+  .nota-gracias, .grande .etq, body[data-letra="2"] .atajo-x, body[data-letra="2"] .grande-x, body[data-letra="2"] .sug .gcard-autor span, .sug .gcard .etq, .sug .gcard .flecha-circ, #g-autor, .paso-card .ceja, .paso-celular, .logro .cert-bajar { display: none; }
   .inicio-grandes { flex: none; grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .sb .grande { min-height: 100px; padding: 16px 20px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; border-radius: 26px; }
   .grande .flecha-circ { position: static; width: 48px; height: 48px; order: 2; margin-left: auto; }
@@ -1671,3 +1671,11 @@ body:has(#subtitulos:not([hidden])) #app { padding-bottom: 160px; }
 .hist-deshacer { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 18px 22px; border-radius: 20px; background: var(--tinta, #2b211c); color: #fff; }
 .pc-enlaces a { display: inline-flex; align-items: center; min-height: 48px; }
 .perfil-cuenta .compartido { min-height: 48px; }
+/* Celular: el campo para escribir una duda va debajo de los botones de la guía (sin él, quien no puede hablar no puede preguntar) */
+@media (max-width: 760px) { .guia-botones > form { grid-column: 1 / -1; } }
+/* A++ en el celular: el botón de letra no crece (su etiqueta ya dice el tamaño) y el nombre no se corta a media palabra */
+@media (max-width: 760px) {
+  .sb .letra-ciclo { font-size: 18px; padding: 0 10px; }
+  .perfil-quien { flex-wrap: wrap; }
+  .perfil-quien .t1 { min-width: min(100%, 6.5em); overflow-wrap: normal; word-break: normal; }
+}
