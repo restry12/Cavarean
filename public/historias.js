@@ -147,22 +147,22 @@ function tarjetaHistoria(h, alBorrar) {
   else {
     if (!enRevision) pie.append(el(`<p class="hist-mia">${icono('heart', 26)}${h.meGusta ? textoMeGusta(h.meGusta) : 'Todavía sin me gusta'}</p>`));
     const borrar = el('<button type="button" class="btn btn-s btn-sm hist-borrar">Borrar</button>');
-    let seguro = null;
-    borrar.onclick = async () => {
-      if (!seguro) {
-        borrar.textContent = 'Tocar otra vez para borrarla';
-        anunciar('Toque otra vez para borrar su historia. No se puede recuperar.');
-        seguro = setTimeout(() => { seguro = null; borrar.textContent = 'Borrar'; }, 6000);
-        return;
-      }
-      clearTimeout(seguro);
-      borrar.disabled = true;
-      const r = await post('/api/borrar-historia', { id: h.id });
-      if (r?.ok) { pausarHistoria(); return alBorrar(); }
-      seguro = null;
-      borrar.disabled = false;
-      borrar.textContent = 'Borrar';
-      hablar(r?.error || 'No pude borrarla. Inténtelo de nuevo.').catch(() => {});
+    // Borrar: la historia se esconde y por 10 segundos se puede deshacer; recién ahí se borra de verdad
+    borrar.onclick = () => {
+      pausarHistoria();
+      const aviso = el(`<div class="hist-deshacer" role="status"><span>Borró «${esc(h.titulo)}».</span><button type="button" class="btn btn-p btn-sm">Deshacer</button></div>`);
+      t.hidden = true;
+      t.after(aviso);
+      anunciar('Borró su historia. Si fue un error, toque «Deshacer» en los próximos 10 segundos.');
+      const reloj = setTimeout(async () => {
+        const r = await post('/api/borrar-historia', { id: h.id });
+        aviso.remove();
+        if (r?.ok) return alBorrar();
+        t.hidden = false;
+        hablar(r?.error || 'No pude borrarla. Inténtelo de nuevo.').catch(() => {});
+      }, 10000);
+      aviso.querySelector('button').onclick = () => { clearTimeout(reloj); aviso.remove(); t.hidden = false; borrar.focus(); anunciar('Listo, su historia sigue ahí.'); };
+      aviso.querySelector('button').focus();
     };
     pie.append(borrar);
   }

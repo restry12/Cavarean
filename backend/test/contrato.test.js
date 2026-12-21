@@ -116,6 +116,12 @@ test("ensenar → borrador, solo visible para su autora", async () => {
   assert.ok(publico.every((g) => g.estado === "publicada"));
 });
 
+test("publicar la primera vez pide el permiso", async () => {
+  const r = await api("POST", "publicar", { token: rosa.token, body: { id: guia.id } });
+  assert.equal(r.status, 409);
+  assert.equal(r.datos.pedirConsentimiento, true);
+});
+
 test("tema delicado → en revisión al publicar", async () => {
   const { datos } = await api("POST", "ensenar", { token: rosa.token, body: {
     relato: "Para cambiar el enchufe primero corte la electricidad en el tablero. Después saque los tornillos con cuidado.",
@@ -125,7 +131,7 @@ test("tema delicado → en revisión al publicar", async () => {
   assert.ok(datos.advertencias.length);
   assert.ok(datos.aviso, "se le explica por qué espera");
   assert.ok(!("revision" in datos), "el detalle interno no sale");
-  assert.deepEqual((await api("POST", "publicar", { token: rosa.token, body: { id: datos.id } })).datos, { ok: true, estado: "en revisión" });
+  assert.deepEqual((await api("POST", "publicar", { token: rosa.token, body: { id: datos.id, consentimiento: { mostrarDatos: false } } })).datos, { ok: true, estado: "en revisión" });
   // Solo la ve su autora hasta que el equipo la apruebe
   assert.ok((await api("GET", "guias", { token: rosa.token })).datos.some((g) => g.id === datos.id));
   for (const token of [undefined, otra.token]) assert.ok(!(await api("GET", "guias", { token })).datos.some((g) => g.id === datos.id));
@@ -134,6 +140,7 @@ test("tema delicado → en revisión al publicar", async () => {
 
 test("publicar: solo la autora, solo borradores; suma ensenados", async () => {
   assert.equal((await api("POST", "publicar", { token: otra.token, body: { id: guia.id } })).status, 404);
+  // Ya dio su permiso al publicar la anterior: no se le vuelve a pedir
   assert.deepEqual((await api("POST", "publicar", { token: rosa.token, body: { id: guia.id } })).datos, { ok: true, estado: "publicada" });
   assert.equal((await api("POST", "publicar", { token: rosa.token, body: { id: guia.id } })).status, 404);
   const yo = await api("POST", "entrar", { body: { nombre: `Rosa Perez de la ${sufijo}`, clave: `clavel${sufijo}` } });

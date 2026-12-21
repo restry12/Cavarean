@@ -278,7 +278,13 @@ async function pensar(promesa) {
     setEstado('pensando');
     document.querySelectorAll('.voz[data-estado="pensando"] [data-mic-etiqueta]').forEach(l => { l.textContent = TEXTO_DESPERTANDO; });
   }, 5000);
-  try { return await promesa; } finally { clearTimeout(reloj); despertando = false; setEstado(null); }
+  // Mientras se espera, los botones de la pantalla no se pueden tocar dos veces (Volver sí)
+  const ocupados = [...document.querySelectorAll('.pantalla:not([hidden]) .btn:not([data-volver]):not(.volver)')];
+  ocupados.forEach(b => b.setAttribute('aria-busy', 'true'));
+  try { return await promesa; } finally {
+    clearTimeout(reloj); despertando = false; setEstado(null);
+    ocupados.forEach(b => b.removeAttribute('aria-busy'));
+  }
 }
 
 /* =========================================================
@@ -2366,12 +2372,49 @@ function datosDePerfil(r) {
   return { nombre: r.nombre, comuna: r.comuna, telefono: r.telefono === 'ninguno' ? '' : r.telefono, oficio: r.oficio, sueno: r.sueno, saberes: String(r.ensenar || '').split(/\s*,\s*/).filter(Boolean) };
 }
 
+// Mi perfil · Su cuenta: mostrar edad y comuna, cambiar la palabra clave y borrar la cuenta (auditoría #20, #21)
+function pintarCuentaPerfil(conCuenta) {
+  $('#perfil-cuenta').hidden = !conCuenta;
+  if (!conCuenta) return;
+  const dice = (t) => { $('#pc-dice').textContent = t; hablar(t).catch(() => {}); };
+  $('#pc-dice').textContent = '';
+  $('#pc-confirmar').hidden = true;
+  $('#pc-mostrar').checked = !!usuario.mostrarDatos;
+  $('#pc-mostrar').onchange = async (e) => {
+    const valor = e.target.checked;
+    const r = await pensar(post('/api/perfil', { mostrarDatos: valor }));
+    if (!r || r.error) { e.target.checked = !valor; return dice(r?.error || 'No pude guardar el cambio. Intente de nuevo.'); }
+    usuario.mostrarDatos = valor;
+    dice(valor ? 'Listo: sus guías muestran su edad y su comuna.' : 'Listo: sus guías muestran solo su nombre.');
+  };
+  $('#pc-clave-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const clave = $('#pc-clave').value.trim();
+    if (clave.length < 3) return dice('La palabra clave debe tener al menos 3 letras.');
+    const r = await pensar(post('/api/cambiar-clave', { clave }));
+    if (!r || r.error) return dice(r?.error || 'No pude cambiar su palabra clave. Intente de nuevo.');
+    $('#pc-clave').value = '';
+    dice(`Listo. Su nueva palabra clave es «${clave}». Anótela en un lugar seguro.`);
+  };
+  $('#pc-borrar').onclick = () => { $('#pc-confirmar').hidden = false; $('#pc-borrar-no').focus(); hablar('¿Seguro que quiere borrar su cuenta? No se puede deshacer.').catch(() => {}); };
+  $('#pc-borrar-no').onclick = () => { $('#pc-confirmar').hidden = true; $('#pc-borrar').focus(); };
+  $('#pc-borrar-si').onclick = async () => {
+    const guias = document.querySelector('input[name="pc-guias"]:checked')?.value || 'borrar';
+    const r = await pensar(post('/api/borrar-cuenta', { confirmo: true, guias }));
+    if (!r || r.error) return dice(r?.error || 'No pude borrar su cuenta. Intente de nuevo.');
+    cerrarSesion();
+    abrir('bienvenida');
+    hablar('Su cuenta fue borrada. Gracias por haber sido parte de SABERES.').catch(() => {});
+  };
+}
+
 async function flujoPerfil(g) {
   const r = estadoRegistro.respuestas;
   // «Mi perfil» (con sesión, sin un registro a medias): se muestra la cuenta y los cambios se guardan.
   const miPerfil = !!usuario && !r.nombre;
   perfilConCuenta = miPerfil;
   if (!usuario && !r.nombre) return abrir('entrar', { aviso: AVISO_ENTRAR, despues: { id: 'perfil', args: {} } });
+  pintarCuentaPerfil(miPerfil);
   if (miPerfil) Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, telefono: usuario.telefono || 'ninguno', oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
   // Cada dato que cambia se guarda al tiro en su cuenta (POST /api/perfil), no solo en este navegador
   const alGuardar = miPerfil ? async (clave) => {
@@ -3145,8 +3188,24 @@ async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
         : { aviso: 'Cuénteme de nuevo, con calma, y toque «Terminé» cuando acabe.' });
     }
     if (nueva) {
-      const r = await pensar(post('/api/publicar', { id: guia.id }));
+      // La primera vez: su permiso para mostrar la guía (y, si quiere, su edad y comuna)
+      let consentimiento;
+      if (!usuario.consentimiento) {
+        const texto = 'Su guía se va a mostrar en SABERES con su nombre y su voz. ¿Quiere mostrar también su edad y su comuna?';
+        await hablar(texto);
+        const v = await elegir([
+          { texto: 'Sí, mostrar edad y comuna', clase: 'btn-p principal', icono: 'check', valor: 'si', voz: ['si', 'mostrar', 'dale'] },
+          { texto: 'Solo mi nombre', clase: 'btn-s', icono: 'user', valor: 'no', voz: ['solo', 'nombre', 'no'] },
+          { texto: 'Ahora no publicar', clase: 'btn-s', icono: 'x', valor: 'cancelar', voz: ['ahora no', 'no publicar', 'cancelar'] }
+        ], { aviso: texto + ' Puede cambiarlo cuando quiera en Mi perfil, donde también está «Cómo cuidamos sus datos».' });
+        vigente(g);
+        if (v === 'cancelar') { aviso = 'Su guía quedó guardada sin publicar. Cuando quiera, toque «Publicar mi guía».'; continue; }
+        consentimiento = { mostrarDatos: v === 'si' };
+      }
+      const r = await pensar(post('/api/publicar', consentimiento ? { id: guia.id, consentimiento } : { id: guia.id }));
       vigente(g);
+      if (r && !r.error && consentimiento) { usuario.consentimiento = true; usuario.mostrarDatos = consentimiento.mostrarDatos; }
+      if (r?.pedirConsentimiento) { usuario.consentimiento = false; continue; }
       if (!r || r.error) {
         aviso = `${r?.error || 'No pude publicar su guía.'} Su guía no se perdió: toque «Publicar mi guía» para intentarlo de nuevo.`;
         await hablar(aviso);
@@ -3906,6 +3965,8 @@ let tamanoLetra = 0;
 function ponerTamano(i) {
   tamanoLetra = ESCALAS[i] ? i : 0;
   $('#app').style.fontSize = `calc(var(--base) * ${ESCALAS[tamanoLetra]})`;
+  // Los tamaños fijos de estilos.css (calc(Npx * var(--escala))) también crecen con A+ y A++
+  document.documentElement.style.setProperty('--escala', ESCALAS[tamanoLetra]);
   // Con la letra más grande, el celular esconde lo secundario para que lo principal quepa
   document.body.dataset.letra = tamanoLetra;
   document.querySelectorAll('[data-fs]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.fs) === tamanoLetra)));

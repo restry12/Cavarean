@@ -118,8 +118,19 @@ export async function ensenar(req, res) {
 }
 
 // ---------- POST /api/publicar (sesión obligatoria) ----------
+// La primera vez se pide el consentimiento (Ley 19.628): la guía se muestra con su nombre y su voz;
+// edad y comuna solo si lo permite. body.consentimiento = { mostrarDatos: true|false }
 export async function publicar(req, res) {
   const u = req.usuario;
+  const consentimiento = req.body?.consentimiento;
+  if (consentimiento && typeof consentimiento === "object") {
+    await una("update public.usuarios set consentimiento_en = now(), mostrar_datos = $2 where id = $1",
+      [u.id, consentimiento.mostrarDatos === true]);
+  } else if (!u.consentimiento_en) {
+    const mia = await una("select 1 from public.guias where id = $1 and autor_id = $2 and estado = 'borrador'", [String(req.body?.id ?? ""), u.id]);
+    if (!mia) throw falla(404, "No encontré esa guía.");
+    return res.status(409).json({ error: "Antes de publicar necesito su permiso para mostrar su guía.", pedirConsentimiento: true });
+  }
   const r = await transaccion(async (c) => {
     const { rows: [g] } = await c.query(
       `update public.guias set estado = case when riesgo = 'alto' or revision is not null then 'en revisión' else 'publicada' end,

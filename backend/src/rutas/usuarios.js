@@ -20,6 +20,7 @@ export async function aUsuario(u, extra = {}) {
     id: u.id, nombre: u.nombre, comuna: u.comuna, edad: u.edad, oficio: u.oficio, sueno: u.sueno,
     intereses: u.intereses, saberes: u.saberes, telefono: u.telefono, ensenados: u.ensenados,
     leccion: !!leccion?.si, telefonoVerificado: !!u.telefono_verificado, mostrarDatos: !!u.mostrar_datos,
+    consentimiento: !!u.consentimiento_en,
     ...datosDeAcceso(u), ...extra,
   };
 }

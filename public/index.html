@@ -7,9 +7,7 @@
   <meta name="description" content="Enciclopedia por voz para personas de 50+: aprenda paso a paso, enseñe lo que sabe y deje su huella.">
   <meta name="theme-color" content="#A9461F">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 4C12.4 4 4 11.6 4 21.5c0 5.3 2.5 10 6.6 13.2L9 43l9.2-4.9c1.8.4 3.8.7 5.8.7 11.6 0 20-7.6 20-17.3S35.6 4 24 4z' fill='%23C4552D'/%3E%3Cpath d='M24 32V21' stroke='%23FFF8EE' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24 22c0-4.5-3-7.5-8-7.5 0 4.5 3 7.5 8 7.5zM24 25c0-4 2.6-7 7.5-7 0 4-2.6 7-7.5 7z' fill='%23FFF8EE'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800&family=IBM+Plex+Mono:wght@500&family=Fraunces:ital,opsz,wght@1,9..144,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/fuentes/app.css">
   <link rel="stylesheet" href="estilos.css">
   <!-- La intro sale solo la primera vez en este aparato (o nunca, con movimiento reducido) -->
   <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||localStorage.getItem('saberes-intro'))document.documentElement.dataset.intro='vista';else{document.documentElement.classList.add('con-intro');localStorage.setItem('saberes-intro','1')}}catch(e){}</script>
@@ -281,7 +279,7 @@
             <p>Se usa con el teclado, la letra se agranda y todo lo que se lee también se escucha.</p>
           </div>
         </div>
-        <p class="lp-pie-final">Hack4Seniors UDD 2026</p>
+        <p class="lp-pie-final"><a href="/privacidad.html">Cómo cuidamos sus datos</a> · Fotos: Unsplash (licencia Unsplash)</p>
       </footer>
     </section>
 
@@ -306,7 +304,7 @@
               <label class="voz-estado" for="wsp-campo" id="wsp-etiqueta">Su número de WhatsApp</label>
               <div class="wsp-linea">
                 <span class="wsp-prefijo" aria-hidden="true">+56 9</span>
-                <input id="wsp-campo" class="voz-campo wsp-campo" type="tel" inputmode="tel" autocomplete="tel" placeholder="1234 5678">
+                <input id="wsp-campo" class="voz-campo wsp-campo" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ej: 1234 5678" aria-describedby="wsp-etiqueta">
               </div>
             </div>
             <button type="submit" class="btn btn-p voz-listo" id="wsp-boton">Mandarme el código</button>
@@ -400,6 +398,33 @@
           <div class="dato-perfil tono-vida" data-dato="sueno"><dt class="ceja">Su sueño</dt><dd id="perfil-sueno"></dd><button type="button" class="cambiar" data-editar="sueno" aria-label="Cambiar su sueño"><i data-icono="edit" data-s="20"></i>Cambiar</button></div>
           <div class="dato-perfil tono-huerto" data-dato="ensenar"><dt class="ceja">Puede enseñar</dt><dd id="perfil-ensena"></dd><button type="button" class="cambiar" data-editar="ensenar" aria-label="Cambiar lo que puede enseñar"><i data-icono="edit" data-s="20"></i>Cambiar</button></div>
         </dl>
+        <!-- Solo con la cuenta abierta (Mi perfil): permiso, palabra clave y borrar la cuenta -->
+        <section class="panel perfil-cuenta" id="perfil-cuenta" aria-labelledby="pc-t" hidden>
+          <h2 class="t3" id="pc-t">Su cuenta</h2>
+          <label class="compartido"><input type="checkbox" id="pc-mostrar"> Mostrar mi edad y mi comuna junto a mis guías</label>
+          <form class="pc-clave" id="pc-clave-form" novalidate>
+            <label for="pc-clave">Nueva palabra clave</label>
+            <div class="pc-linea">
+              <input id="pc-clave" class="campo" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ej: girasol">
+              <button type="submit" class="btn btn-s btn-md">Cambiar palabra clave</button>
+            </div>
+          </form>
+          <p class="pc-dice" id="pc-dice" role="status"></p>
+          <p class="pc-enlaces">
+            <a href="/privacidad.html" target="_blank" rel="noopener">Cómo cuidamos sus datos</a>
+            <button type="button" class="btn btn-s btn-md pc-borrar" id="pc-borrar">Borrar mi cuenta</button>
+          </p>
+          <div class="pc-confirmar" id="pc-confirmar" role="group" aria-labelledby="pc-c-t" hidden>
+            <p class="pc-c-t" id="pc-c-t"><strong>¿Seguro que quiere borrar su cuenta?</strong> Se borran sus datos, sus certificados y su acceso. No se puede deshacer.</p>
+            <p>¿Qué hacemos con sus guías publicadas?</p>
+            <label class="compartido"><input type="radio" name="pc-guias" value="borrar" checked> Borrarlas también</label>
+            <label class="compartido"><input type="radio" name="pc-guias" value="anonimas"> Dejarlas publicadas, sin mi nombre</label>
+            <p class="fila-botones">
+              <button type="button" class="btn btn-p btn-md" id="pc-borrar-si">Sí, borrar mi cuenta</button>
+              <button type="button" class="btn btn-s btn-md" id="pc-borrar-no">No, volver</button>
+            </p>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -565,6 +590,7 @@
             <button type="button" class="btn btn-p" id="btn-terminar" disabled><i data-icono="check" data-s="28"></i>Terminé</button>
             <button type="button" class="btn btn-s" id="btn-pausa"><i data-icono="mic" data-s="26"></i><span>Empezar a grabar</span></button>
           </div>
+          <p class="motivo-desactivado" id="motivo-terminar">«Terminé» se activa cuando haya algo grabado o escrito.</p>
           <p class="subir-m"><label class="pildora" for="e1-archivo"><i data-icono="upload" data-s="22"></i>¿Ya lo tiene grabado? Súbalo</label></p>
         </section>
       </div>

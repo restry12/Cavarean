@@ -702,7 +702,8 @@
     'POST /api/agradecer': agradecer,
     'POST /api/certificados': certificados,
     'POST /api/aprendi': aprendi,
-    'POST /api/publicar': ({ id }) => {
+    'POST /api/publicar': ({ id, consentimiento }, sesion) => {
+      if (sesion && consentimiento) { sesion.consentimiento = true; sesion.mostrarDatos = !!consentimiento.mostrarDatos; }
       const g = GUIAS.find(x => x.id === id);
       return g ? { ok: true, estado: g.estado } : { error: 'No encontré esa guía.' };
     },
