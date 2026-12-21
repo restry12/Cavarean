@@ -11,7 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800&family=IBM+Plex+Mono:wght@500&family=Fraunces:ital,opsz,wght@1,9..144,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="estilos.css">
-  <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.dataset.intro='vista';else document.documentElement.classList.add('con-intro')}catch(e){}</script>
+  <!-- La intro sale solo la primera vez en este aparato (o nunca, con movimiento reducido) -->
+  <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||localStorage.getItem('saberes-intro'))document.documentElement.dataset.intro='vista';else{document.documentElement.classList.add('con-intro');localStorage.setItem('saberes-intro','1')}}catch(e){}</script>
 </head>
 <body data-barra="landing">
   <div class="intro" id="intro" aria-hidden="true">
@@ -56,7 +57,7 @@
       <button type="button" data-ir="aprender" data-seccion="aprender"><span class="nav-ico" aria-hidden="true"><i data-icono="book" data-s="24"></i></span><span>Aprender</span></button>
       <button type="button" data-ir="ensenar" data-seccion="ensenar"><span class="nav-ico" aria-hidden="true"><i data-icono="board" data-s="24"></i></span><span>Enseñar</span></button>
       <button type="button" data-ir="historias" data-seccion="historias"><span class="nav-ico" aria-hidden="true"><i data-icono="audifonos" data-s="24"></i></span><span>Historias</span></button>
-      <button type="button" data-ir="mis-cursos" data-seccion="mis-cursos"><span class="nav-ico" aria-hidden="true"><i data-icono="award" data-s="24"></i></span><span class="hide-m">Mis cursos</span><span class="solo-m">Cursos</span></button>
+      <button type="button" data-ir="mis-cursos" data-seccion="mis-cursos"><span class="nav-ico" aria-hidden="true"><i data-icono="award" data-s="24"></i></span><span>Mi espacio</span></button>
     </nav>
     <nav class="nav-vidrio solo-landing nav-landing" aria-label="Principal">
       <a href="#como">Cómo funciona</a>
@@ -89,9 +90,8 @@
     <button type="button" class="marca" id="btn-marca-joven" aria-label="SABERES, ir a la portada"><i data-logo></i><span class="marca-nombre">SABERES</span></button>
     <nav aria-label="Aprender" class="nav-vidrio nav-joven">
       <button type="button" data-ir="jovenes" data-seccion-joven="explorar"><span class="nav-ico" aria-hidden="true"><i data-icono="search" data-s="24"></i></span><span>Explorar<span class="hide-m">&nbsp;guías</span></span></button>
-      <button type="button" data-ir="historias" data-seccion-joven="historias"><span class="nav-ico" aria-hidden="true"><i data-icono="audifonos" data-s="24"></i></span><span>Historias</span></button>
-      <button type="button" data-ir="experiencia" data-seccion-joven="experiencia"><span class="nav-ico" aria-hidden="true"><i data-icono="users" data-s="24"></i></span><span class="hide-m">Por experiencia</span><span class="solo-m">Experiencias</span></button>
-      <button type="button" data-ir="certificados" data-seccion-joven="certificados"><span class="nav-ico" aria-hidden="true"><i data-icono="award" data-s="24"></i></span><span class="hide-m">Mis certificados</span><span class="solo-m">Certificados</span></button>
+      <!-- Sin cuenta solo se explora (acceso con pago): lo demás está adentro, después de entrar -->
+      <button type="button" data-accion="entrar"><span class="nav-ico" aria-hidden="true"><i data-icono="user" data-s="24"></i></span><span class="hide-m">Ya tengo cuenta · Entrar</span><span class="solo-m">Entrar</span></button>
     </nav>
     <div class="herr" role="group" aria-label="Herramientas">
       <div class="letra vidrio" role="group" aria-label="Tamaño de letra">
@@ -365,12 +365,12 @@
       <div class="cielo" aria-hidden="true"></div>
       <div class="caja dos cuenta-caja">
         <aside class="cuenta-lista vidrio" aria-labelledby="reg-lista-t">
-          <h2 class="ceja" id="reg-lista-t">Crear su cuenta · 7 preguntas</h2>
+          <h2 class="ceja" id="reg-lista-t">Crear su cuenta · 5 preguntas</h2>
           <ol id="reg-lista"></ol>
           <p class="cuenta-pie">¿Ya tiene cuenta? <button type="button" class="enlace" data-accion="entrar-clave">Entrar</button></p>
         </aside>
         <div class="pregunta">
-          <div class="pregunta-num"><span id="reg-num">Pregunta 1 de 7</span><span class="segmentos" id="reg-puntos" aria-hidden="true"></span></div>
+          <div class="pregunta-num"><span id="reg-num">Pregunta 1 de 5</span><span class="segmentos" id="reg-puntos" aria-hidden="true"></span></div>
           <div class="pregunta-texto" data-dicho>
             <h1 class="t0" id="reg-pregunta" tabindex="-1">¿Cómo se llama?</h1>
             <p class="lead" id="reg-ayuda" role="status"></p>
@@ -453,7 +453,7 @@
         <!-- Lo demás: cinco atajos a la vista -->
         <ul class="atajos" aria-label="También puede">
           <li><button type="button" class="atajo" data-ir="mis-guias"><svg class="puntos-ico" data-puntos="corazon"></svg><span class="atajo-txt"><span class="atajo-t">Mis guías y gracias</span><span class="atajo-x" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
-          <li><button type="button" class="atajo" data-ir="mis-cursos"><svg class="puntos-ico" data-puntos="estrella"></svg><span class="atajo-txt"><span class="atajo-t">Mis cursos y certificados</span><span class="atajo-x">Lo que aprendió y sus certificados</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" data-ir="mis-cursos"><svg class="puntos-ico" data-puntos="estrella"></svg><span class="atajo-txt"><span class="atajo-t">Mi espacio</span><span class="atajo-x">Su perfil, lo que aprendió y sus certificados</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
           <li><button type="button" class="atajo" data-ir="historias"><svg class="puntos-ico" data-puntos="audifonos"></svg><span class="atajo-txt"><span class="atajo-t">Historias</span><span class="atajo-x">Recuerdos para escuchar y contar</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
           <li><button type="button" class="atajo" data-ir="mi-historia"><svg class="puntos-ico" data-puntos="brote"></svg><span class="atajo-txt"><span class="atajo-t">Mi sueño</span><span class="atajo-x" id="c-sueno-pasos">Su camino, paso a paso</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
           <li><button type="button" class="atajo" data-ir="jovenes"><svg class="puntos-ico" data-puntos="lupa"></svg><span class="atajo-txt"><span class="atajo-t">Explorar guías</span><span class="atajo-x">Las guías de otras personas</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
@@ -493,7 +493,7 @@
     <section id="guia" class="pantalla" hidden>
       <div class="caja guia">
         <header class="guia-cabeza">
-          <div><p class="ceja">Aprendiendo</p><h1 class="t2" id="g-titulo" tabindex="-1"></h1><p class="chico" id="g-autor"></p></div>
+          <div><p class="ceja">Aprendiendo</p><h1 class="t2" id="g-titulo" tabindex="-1"></h1><p class="chico" id="g-autor"></p><button type="button" class="enlace" id="g-todos">Ver todos los pasos</button></div>
           <div class="guia-avance"><p id="g-num"></p><div class="segmentos" id="g-puntos" role="img"></div></div>
         </header>
         <div class="guia-cuerpo">
@@ -751,6 +751,7 @@
           <p class="chips" id="j2-pills"></p>
           <h1 class="t1" id="j2-titulo" tabindex="-1"></h1>
           <p class="j2-cuenta"><i data-icono="heart" data-s="20"></i><span id="j2-cuenta"></span></p>
+          <button type="button" class="btn btn-p btn-md" id="j2-voz" hidden><i data-icono="speaker" data-s="24"></i><span>Seguirla paso a paso, con voz</span></button>
         </header>
         <div class="j2-cuerpo-caja">
           <div class="j2-cuerpo" id="j2-cuerpo"></div>
@@ -814,10 +815,15 @@
         <header class="mc-cabeza">
           <div>
             <p class="ceja">Su recorrido en SABERES</p>
-            <h1 class="t1" tabindex="-1">Mis cursos</h1>
+            <h1 class="t1" tabindex="-1">Mi espacio</h1>
           </div>
-          <p class="lead">Lo que aprendió, lo que enseñó y sus certificados.</p>
+          <p class="lead">Su perfil, lo que aprendió, lo que enseñó y sus certificados.</p>
         </header>
+        <p class="mc-atajos">
+          <button type="button" class="pildora" data-perfil="perfil"><i data-icono="user" data-s="20"></i>Mi perfil</button>
+          <button type="button" class="pildora" data-ir="mis-guias"><i data-icono="heart" data-s="20"></i>Mis guías y gracias</button>
+          <button type="button" class="pildora" data-ir="mi-historia"><i data-icono="sprout" data-s="20"></i>Mi sueño</button>
+        </p>
         <div class="mc-grid">
           <section class="panel mc-col" id="mc-completados" aria-labelledby="mc-t1">
             <h2 class="t3" id="mc-t1">Lo que aprendió <span class="mc-num" id="mc-n-completados">0</span></h2>

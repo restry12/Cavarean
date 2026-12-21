@@ -816,6 +816,7 @@ function confirmar({ si = 'Sí', no = 'No', iconoSi = 'check', iconoNo = 'repeat
 /* ---------- Esperar una orden: Listo, Repita, Más lento, No entendí ---------- */
 const ORDENES = [
   { tipo: 'listo', texto: 'Listo, siguiente', clase: 'btn-p principal', icono: 'check' },
+  { tipo: 'anterior', texto: 'Paso anterior', clase: 'btn-s btn-md', icono: 'back' },
   { tipo: 'repetir', texto: 'Repita', clase: 'btn-s btn-md', icono: 'repeat' },
   { tipo: 'lento', texto: 'Más lento', clase: 'btn-s btn-md', icono: 'slow' },
   { tipo: 'normal', texto: 'Velocidad normal', clase: 'btn-s btn-md', icono: 'speaker' },
@@ -825,6 +826,7 @@ const ORDENES = [
 function clasificarOrden(t) {
   const n = normal(t);
   if (/\b(esperame|espere|espera|un momento|un rato|todavia no|aun no|no estoy list)/.test(n)) return 'esperar';
+  if (/\b(paso anterior|anterior|atras|paso de antes|el de antes|volver al paso)\b/.test(n)) return 'anterior';
   if (/\b(mas rapido|mas ligero|velocidad normal|normal|rapido)\b/.test(n)) return 'normal';
   if (/\b(lento|lenta|despacio|despacito)\b/.test(n)) return 'lento';
   if (/\b(repet|repit|otra vez|de nuevo)/.test(n)) return 'repetir';
@@ -835,7 +837,8 @@ function clasificarOrden(t) {
 }
 
 // Carrera entre la voz, los botones y lo escrito. Resuelve { tipo, texto }
-function esperarOrden() {
+// anterior: se ofrece «Paso anterior» (no en los materiales ni en el primer paso)
+function esperarOrden({ anterior = false } = {}) {
   const g = generacion;
   return cancelable((resolver) => {
     let hecho = false, escribiendo = false;
@@ -849,7 +852,7 @@ function esperarOrden() {
     };
     caja.innerHTML = '';
     // «Más lento» o «Velocidad normal», según cómo esté sonando ahora
-    ORDENES.filter(o => o.tipo !== (velocidadVoz < VOZ_NORMAL ? 'lento' : 'normal')).forEach(o => caja.append(boton(o.texto, o.clase, () => fin({ tipo: o.tipo, texto: o.tipo === 'duda' ? 'No entendí' : '' }), o.icono)));
+    ORDENES.filter(o => o.tipo !== (velocidadVoz < VOZ_NORMAL ? 'lento' : 'normal') && (anterior || o.tipo !== 'anterior')).forEach(o => caja.append(boton(o.texto, o.clase, () => fin({ tipo: o.tipo, texto: o.tipo === 'duda' ? 'No entendí' : '' }), o.icono)));
     // Siempre se puede escribir: «listo», «repita» o una duda
     caja.append(formularioRespuesta('Diga «listo» o escriba su duda', 'Enviar',
       (t) => fin({ tipo: clasificarOrden(t), texto: t }),
@@ -1358,8 +1361,8 @@ function actualizarUsuario(cambios) {
    ========================================================= */
 const AVISO_REGISTRO = {
   titulo: 'Antes de empezar',
-  texto: 'Le haremos unas pocas preguntas, una por una, para armar su perfil. Toma unos 3 minutos.',
-  lista: ['Su nombre y su comuna', 'A qué se dedicó y qué le gustaría aprender', 'Qué sabe hacer que podría enseñar', 'Su WhatsApp, si quiere', 'Una palabra clave para volver a entrar'],
+  texto: 'Le haremos 5 preguntas cortas, una por una. Toma unos 2 minutos. Lo demás lo puede agregar después en su perfil.',
+  lista: ['Su nombre y su comuna', 'Qué sabe hacer que podría enseñar', 'Su WhatsApp, si quiere', 'Una palabra clave para volver a entrar'],
   si: 'Empezar', otro: '¿Ya tiene cuenta? Entrar'
 };
 
@@ -2016,8 +2019,7 @@ async function flujoEntrar(g, a = {}) {
 const PREGUNTAS_REGISTRO = [
   { clave: 'nombre', corto: 'Su nombre', q: '¿Cómo se llama?', h: 'Diga su nombre y su apellido.' },
   { clave: 'comuna', corto: 'Su comuna', q: '¿En qué comuna vive?', h: 'Por ejemplo: Maipú, Valparaíso o Temuco.' },
-  { clave: 'oficio', corto: 'A qué se dedicó', q: '¿A qué se dedicó en su vida?', h: 'Puede ser un oficio, su casa o varios trabajos.' },
-  { clave: 'sueno', corto: 'Su sueño', q: '¿A qué le hubiera gustado dedicarse?', h: 'Ese sueño que la vida dejó pendiente.' },
+  // A qué se dedicó y su sueño ya no se preguntan al crear la cuenta (auditoría #10): se agregan después en Mi perfil
   { clave: 'ensenar', corto: 'Qué puede enseñar', q: '¿Qué sabe hacer que podría enseñar?', h: 'Cocina, oficios, jardín, manualidades… todo vale.' },
   // confirmar: lo dicho con el micrófono se lee y se pregunta «¿Está bien?». Solo en el número y
   // la palabra clave, donde un error cuesta caro; lo demás se revisa al final en el perfil.
@@ -2532,7 +2534,7 @@ function interpretarMenu(t) {
   const n = normal(t);
   if (/ensen/.test(n)) return { id: 'ensenar' };
   if (/certific|diploma/.test(n)) return { id: 'certificados' };
-  if (/(mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
+  if (/(mi espacio|mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
   if (/(contar|grabar).*(histori|anecdot|recuerdo)/.test(n)) return { id: 'contar-historia' };
   if (/(histori|anecdot|podcast)/.test(n) && !/mi historia/.test(n)) return { id: 'historias' };
   if (/(suen|histori|leccion|camino)/.test(n)) return { id: 'mi-historia' };
@@ -2622,7 +2624,7 @@ async function flujoInicio(g) {
   $('#c-gracias-card').hidden = !ultimo;
   if (ultimo) $('#c-gracias').innerHTML = `<strong>${esc(ultimo.nombre)}</strong> le escribió: «${esc(ultimo.mensaje)}»`;
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.`);
   let aviso = '';
   while (true) {
     const t = await escucharBarraInicio({ aviso });
@@ -2632,7 +2634,7 @@ async function flujoInicio(g) {
     aviso = `No le entendí «${t}» · pruebe otra vez`;
     $('#c-voz-linea').textContent = aviso;
     $('#c-voz-linea').classList.add('voz-aviso');
-    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, historias, mi sueño, mis cursos, mis certificados, mis gracias o explorar guías. También puede tocar una opción.');
+    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, historias o mi espacio. También puede tocar una opción.');
   }
 }
 
@@ -2761,13 +2763,19 @@ function pintarPasoGuia(guia, i) {
     <p class="paso-siguiente">${sig ? `Después: <b>${esc(sig)}</b>` : 'Es el último paso.'}</p>`;
 }
 
-// Lee un texto y espera «listo»; atiende repetir, más lento y dudas
-async function leerHastaListo(g, texto, paso) {
+// Lee un texto y espera «listo»; atiende repetir, más lento y dudas. Resuelve 'listo' o 'anterior'
+async function leerHastaListo(g, texto, paso, { anterior = false } = {}) {
   pintarBurbuja(texto);
   await hablar(texto);
   while (true) {
-    const orden = await esperarOrden();
-    if (orden.tipo === 'listo') return;
+    const orden = await esperarOrden({ anterior });
+    if (orden.tipo === 'listo') return 'listo';
+    if (orden.tipo === 'anterior') {
+      if (anterior) return 'anterior';
+      pintarBurbuja(texto, 'Este es el comienzo de la guía');
+      await hablar('Este es el comienzo de la guía. Cuando quiera seguir, dígame «listo».', { forzar: true });
+      continue;
+    }
     // Lo que la persona pide escuchar suena siempre (forzar), aunque la voz automática esté apagada
     if (orden.tipo === 'repetir') {
       pintarBurbuja(texto, 'Se lo repito, sin apuro');
@@ -2797,6 +2805,8 @@ async function correrGuia(g, guia) {
   if (!requiereUsuario()) return;
   guiaActual = guia;
   const pasos = guia.pasos || [];
+  // Una sola guía, dos formas de verla (auditoría #8): todos los pasos juntos, para leerlos o marcarlos
+  $('#g-todos').onclick = () => abrir('guia-joven', { guia });
   $('#g-titulo').textContent = guia.titulo;
   $('#g-autor').textContent = `Una guía de ${guia.autor}${guia.edad ? ', ' + guia.edad : ''}${guia.comuna ? ' · ' + guia.comuna : ''} · ${textoAprendieron(guia.aprendieron)}`;
   pintarMateriales(guia);
@@ -2807,15 +2817,28 @@ async function correrGuia(g, guia) {
     + (guia.advertencias?.length ? 'Algo importante: ' + guia.advertencias.join(' ') + ' ' : '')
     + (mats.length ? `Va a necesitar: ${listaConY(mats)}. ` : '')
     + 'Cuando tenga todo a mano, dígame «listo» y empezamos.';
-  await leerHastaListo(g, intro, 'Materiales: ' + mats.join(', '));
+  // El avance queda guardado por guía: si sale y vuelve, sigue donde iba (auditoría #7)
+  const clave = `saberes-avance:${guia.id}`;
+  let i = Math.max(0, Math.min(pasos.length - 1, Number(leerLocal(clave)) || 0));
+  if (i > 0) {
+    $('#g-paso').innerHTML = `<p class="paso-x paso-x-grande">La última vez llegó al paso ${i + 1} de ${pasos.length}.</p>`;
+    await hablar(`La última vez llegó al paso ${i + 1}. ¿Seguimos ahí?`);
+    const seguir = await confirmar({ si: `Seguir en el paso ${i + 1}`, no: 'Empezar desde el principio', iconoNo: 'repeat', vozSi: ['segui', 'si', 'ahi'], vozNo: ['principio', 'empezar', 'de nuevo'] });
+    vigente(g);
+    if (!seguir) i = 0;
+  }
+  if (i === 0) await leerHastaListo(g, intro, 'Materiales: ' + mats.join(', '));
 
-  for (let i = 0; i < pasos.length; i++) {
+  while (i < pasos.length) {
+    guardarLocal(clave, String(i));
     pintarPasoGuia(guia, i);
     pintarAsideGuia(guia, i);
     const titulo = (guia.titulos || [])[i];
     const dicho = (guia.dichos || [])[i] || pasos[i];
-    await leerHastaListo(g, `Paso ${i + 1}. ${titulo ? titulo + '. ' : ''}${dicho}`, pasos[i]);
+    const r = await leerHastaListo(g, `Paso ${i + 1}. ${titulo ? titulo + '. ' : ''}${dicho}`, pasos[i], { anterior: i > 0 });
+    i += r === 'anterior' ? -1 : 1;
   }
+  try { localStorage.removeItem(clave); } catch (e) { /* sin almacenamiento */ }
   irAPantalla('logro', { guia });
   await flujoLogro(g, guia);
 }
@@ -3562,6 +3585,9 @@ function pintarGuiaBloqueada(guia) {
 
 async function flujoGuiaJoven(g, { guia }) {
   pintarJovenUsuario();
+  // Con cuenta: la misma guía, paso a paso y con voz (el modo guiado de Aprender)
+  $('#j2-voz').hidden = !usuario || !!guia?.leccion || !(guia?.pasos || []).length;
+  $('#j2-voz').onclick = () => abrir('guia', { guia });
   if (guia?.bloqueada && !usuario) {
     $('#j2-pills').innerHTML = `<span>${esc(cat(guia).nombre)}</span>`;
     $('#j2-titulo').textContent = guia.titulo;

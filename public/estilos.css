@@ -1650,3 +1650,4 @@ img[data-mosaico].en-mosaico { visibility: hidden; }
 .j2-bloqueada { margin-top: 8px; padding: 28px; border-radius: 20px; background: rgba(255, 255, 255, .7); display: grid; gap: 16px; }
 .j2-bloqueada .fila-botones { display: flex; flex-wrap: wrap; gap: 14px; }
 .gcard-candado { display: inline-flex; align-items: center; gap: 6px; font-size: .85em; font-weight: 700; opacity: .8; }
+.mc-atajos { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 24px; }
