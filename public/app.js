@@ -23,7 +23,14 @@ const CONTACTO_PAGO = null;
 // La sesión es este único objeto. Se guarda en localStorage («saberes-sesion») y se lee una vez al arrancar.
 let usuario = null;        // persona mayor con sesión
 const CLAVE_SESION = 'saberes-sesion';
-let velocidadVoz = 0.9;    // rate de la voz; «más lento» la baja a 0.75
+// rate de la voz: 0.9 normal; «Más lento» la baja a 0.75 y «Velocidad normal» la devuelve.
+// Queda guardada en este aparato (saberes-velocidad) para la próxima vez.
+const VOZ_NORMAL = 0.9, VOZ_LENTA = 0.75;
+let velocidadVoz = (() => { try { return localStorage.getItem('saberes-velocidad') === 'lenta' ? VOZ_LENTA : VOZ_NORMAL; } catch (e) { return VOZ_NORMAL; } })();
+function ponerVelocidad(lenta) {
+  velocidadVoz = lenta ? VOZ_LENTA : VOZ_NORMAL;
+  try { localStorage.setItem('saberes-velocidad', lenta ? 'lenta' : 'normal'); } catch (e) { /* modo privado */ }
+}
 let guiaActual = null;     // guía que se está siguiendo
 
 // ---------- Estado interno ----------
@@ -811,12 +818,14 @@ const ORDENES = [
   { tipo: 'listo', texto: 'Listo, siguiente', clase: 'btn-p principal', icono: 'check' },
   { tipo: 'repetir', texto: 'Repita', clase: 'btn-s btn-md', icono: 'repeat' },
   { tipo: 'lento', texto: 'Más lento', clase: 'btn-s btn-md', icono: 'slow' },
+  { tipo: 'normal', texto: 'Velocidad normal', clase: 'btn-s btn-md', icono: 'speaker' },
   { tipo: 'duda', texto: 'No entendí', clase: 'btn-s btn-md', icono: 'help' }
 ];
 
 function clasificarOrden(t) {
   const n = normal(t);
   if (/\b(esperame|espere|espera|un momento|un rato|todavia no|aun no|no estoy list)/.test(n)) return 'esperar';
+  if (/\b(mas rapido|mas ligero|velocidad normal|normal|rapido)\b/.test(n)) return 'normal';
   if (/\b(lento|lenta|despacio|despacito)\b/.test(n)) return 'lento';
   if (/\b(repet|repit|otra vez|de nuevo)/.test(n)) return 'repetir';
   if (/\bno (entendi|entiendo|comprendo|cache|capte)\b/.test(n)) return 'duda';
@@ -839,7 +848,8 @@ function esperarOrden() {
       resolver(orden);
     };
     caja.innerHTML = '';
-    ORDENES.forEach(o => caja.append(boton(o.texto, o.clase, () => fin({ tipo: o.tipo, texto: o.tipo === 'duda' ? 'No entendí' : '' }), o.icono)));
+    // «Más lento» o «Velocidad normal», según cómo esté sonando ahora
+    ORDENES.filter(o => o.tipo !== (velocidadVoz < VOZ_NORMAL ? 'lento' : 'normal')).forEach(o => caja.append(boton(o.texto, o.clase, () => fin({ tipo: o.tipo, texto: o.tipo === 'duda' ? 'No entendí' : '' }), o.icono)));
     // Siempre se puede escribir: «listo», «repita» o una duda
     caja.append(formularioRespuesta('Diga «listo» o escriba su duda', 'Enviar',
       (t) => fin({ tipo: clasificarOrden(t), texto: t }),
@@ -957,16 +967,38 @@ function grabarHastaQueToque() {
    ========================================================= */
 // Si el backend no responde NO se pasa al modo simulado: la persona creería que
 // su guía quedó guardada. Se avisa con calma y la pantalla ofrece reintentar.
-const SIN_CONEXION = 'No pude conectarme. Revise que haya internet y vuelva a intentarlo en un momento.';
+// Solo se culpa al internet si de verdad no hay; si no, lo más probable es que el servidor esté despertando
+// (Render duerme el backend gratis: tarda unos 50 s en volver)
+const SIN_INTERNET = 'No hay internet en este aparato. Revise la conexión y vuelva a intentarlo: lo que hizo no se perdió.';
+const SERVIDOR_DORMIDO = 'SABERES está tardando en responder. Espere un minuto y vuelva a intentarlo: lo que hizo no se perdió.';
+const DESPERTANDO = 'Estamos despertando el sistema. Espere unos segundos…';
+let SIN_CONEXION = SERVIDOR_DORMIDO;
+const textoSinConexion = () => (navigator.onLine === false ? SIN_INTERNET : SERVIDOR_DORMIDO);
 const TIEMPO_API = 25000;
 const TIEMPO_AGENTES = 52000;   // ordenar una guía o una historia pasa por varios agentes de IA
 
-function avisoConexion(hayProblema) {
+function avisoConexion(hayProblema, texto = textoSinConexion()) {
   const aviso = $('#aviso-conexion');
-  if (aviso) aviso.hidden = !hayProblema;
+  if (!aviso) return;
+  aviso.hidden = !hayProblema;
+  if (hayProblema) aviso.textContent = texto;
 }
 
+// Reintentos: hasta 3 intentos más (a los 4, 8 y 12 s) cuando el servidor no contestó o respondió 502-504
+// (está despertando). Un POST solo se repite si la petición no llegó a la app (no se crea nada dos veces).
 async function pedirApi(metodo, url, body) {
+  for (let intento = 0; ; intento++) {
+    const r = await pedirApiUnaVez(metodo, url, body);
+    if (!r?.reintentable || intento >= 3 || navigator.onLine === false) {
+      if (r?.reintentable) { SIN_CONEXION = textoSinConexion(); avisoConexion(true); return { error: SIN_CONEXION, sinConexion: true }; }
+      return r;
+    }
+    avisoConexion(true, DESPERTANDO);
+    await pausa(4000 * (intento + 1));
+  }
+}
+
+async function pedirApiUnaVez(metodo, url, body) {
   if (modoMock) {
     const r = await window.MOCK.api(metodo, url, body, usuario);
     // Igual que con el backend: una cuenta sin pago va a la pantalla que explica cómo activarla
@@ -991,12 +1023,17 @@ async function pedirApi(metodo, url, body) {
       // La sesión venció: se pide entrar de nuevo, sin perder la calma, y después sigue donde estaba
       const aviso = 'Su sesión se cerró. Por favor, entre de nuevo.';
       const donde = pantallaActual;
+      // Lo que estaba contando no se pierde: después de entrar vuelve a Enseñar con su relato
+      const relato = url === '/api/ensenar' && body?.relato;
+      const despues = relato ? { id: 'ensenar', args: { relato, aviso: 'Aquí está lo que contó. Toque «Terminé» para ordenarlo.' } }
+        : donde && PANTALLAS[donde.id]?.recarga ? { id: donde.id, args: {} } : null;
       cerrarSesion();
-      abrir('entrar', { aviso, despues: donde && PANTALLAS[donde.id]?.recarga ? { id: donde.id, args: {} } : null });
+      abrir('entrar', { aviso, despues });
       return { error: aviso, sesionVencida: true };
     }
     // Cuenta sin el pago al día (pendiente, vencida o suspendida): se cierra la sesión y se explica cómo activarla
     if (res.status === 403 && datos?.sinPago) {
+      guardarEntrada(null);
       cerrarSesion();
       abrir('sin-acceso', datos);
       return Object.assign({}, datos, { sinPago: true });
@@ -1004,9 +1041,14 @@ async function pedirApi(metodo, url, body) {
     if (res.ok && datos) return datos;
     // Error «normal» (p. ej. clave equivocada), o WhatsApp sin configurar: la página ofrece otra forma de entrar
     if (datos && datos.error && (res.status < 500 || datos.sinWhatsapp)) return datos;
+    // 502-504: el proxy no alcanzó al backend (dormido o reiniciándose): la petición no llegó, se puede repetir
+    if ([502, 503, 504].includes(res.status)) return { reintentable: true };
     throw new Error('Respuesta ' + res.status);
   } catch (e) {
     console.warn('[SABERES] El backend no respondió:', e.message);
+    // Sin respuesta (red caída o servidor dormido): un GET se puede repetir; un POST no (pudo haber llegado)
+    if (metodo === 'GET' && (e.name === 'TypeError' || e.name === 'AbortError')) return { reintentable: true };
+    SIN_CONEXION = textoSinConexion();
     avisoConexion(true);
     return { error: SIN_CONEXION, sinConexion: true };
   } finally {
@@ -1061,7 +1103,7 @@ async function traerGuias() {
 const CON_APP = (seccion, extra = {}) => ({ barra: 'app', seccion, joven: null, volver: true, ...extra });
 const PANTALLAS = {
   bienvenida: { barra: 'landing', volver: false, recarga: true },
-  entrar: { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
+  entrar: { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true, recarga: true },
   'entrar-clave': { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
   registro: { barra: 'simple', angosta: true, sesion: 'no' },
   'sin-acceso': { barra: 'simple', angosta: true, volver: false, sesion: 'no', sinHistorial: true },
@@ -1224,10 +1266,10 @@ const ENTRADAS = {
 const AVISO_SIN_WHATSAPP = 'Muy pronto podrá entrar así. Por ahora, use una de las opciones de abajo.';
 const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
 // El recorrido (?recorrido=1, simulado) muestra a Tomás sin cuenta dando las gracias: ahí no se pide entrar
-const enRecorrido = () => typeof recorrido !== 'undefined' && recorrido.activo;
+const recorridoActivo = () => typeof recorrido !== 'undefined' && recorrido.activo;
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
-  if (cfg.sesion === 'si' && !usuario && !(enRecorrido() && id === 'gracias-joven')) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
+  if (cfg.sesion === 'si' && !usuario && !(recorridoActivo() && id === 'gracias-joven')) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
   if (cfg.sesion === 'no' && usuario) return ['inicio', {}];
   return [id, args];
 }
@@ -1742,7 +1784,8 @@ function pintarMensaje(aviso, error, esperando = false) {
   });
 }
 
-function esperarMensaje(g, entrada, aviso, error) {
+// yaEnviado: se volvió a abrir la página (recarga) con una entrada en curso: se pregunta al tiro si llegó
+function esperarMensaje(g, entrada, aviso, error, yaEnviado = false) {
   const enlace = $('#wsp-abrir');
   const texto = `Hola SABERES, quiero entrar (código ${entrada.clave})`;
   enlace.href = `https://wa.me/${String(entrada.numero).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
@@ -1772,14 +1815,18 @@ function esperarMensaje(g, entrada, aviso, error) {
       boton('No tengo WhatsApp', 'btn-s', () => fin({ accion: 'clave' }))
     ].filter(Boolean));
     controles(false);
-    enlace.onclick = (e) => {
-      if (modoMock) e.preventDefault();
-      if (reloj) return;
+    const empezarAEsperar = () => {
       pintarMensaje(aviso, '', true);
       controles(true);
       reloj = setInterval(mirar, 3000);
       document.addEventListener('visibilitychange', mirar);
     };
+    enlace.onclick = (e) => {
+      if (modoMock) e.preventDefault();
+      if (reloj) return;
+      empezarAEsperar();
+    };
+    if (yaEnviado) { empezarAEsperar(); mirar(); }
   });
 }
 
@@ -1797,12 +1844,28 @@ function sinMensajes(aviso, conCodigo) {
   });
 }
 
+// La entrada en curso (el mensaje que se espera) sobrevive a una recarga: si la persona vuelve de WhatsApp
+// y la página se recargó, sigue esperando ese mismo mensaje en vez de pedir uno nuevo
+const CLAVE_ENTRADA = 'saberes-entrada';
+function entradaGuardada() {
+  try {
+    const e = JSON.parse(sessionStorage.getItem(CLAVE_ENTRADA) || 'null');
+    return e && e.entrada && new Date(e.entrada.vence) > new Date() ? e : null;
+  } catch (err) { return null; }
+}
+function guardarEntrada(entrada, crear) {
+  try { entrada ? sessionStorage.setItem(CLAVE_ENTRADA, JSON.stringify({ entrada, crear })) : sessionStorage.removeItem(CLAVE_ENTRADA); } catch (err) { /* sin almacenamiento */ }
+}
+
 async function flujoWhatsapp(g, a = {}) {
-  crearCuenta = !!a.crear;
+  const guardada = entradaGuardada();
+  crearCuenta = !!(a.crear ?? guardada?.crear);
   // Sin WhatsApp: para crear la cuenta, las preguntas por voz; para entrar, nombre y palabra clave
   const sinWhatsapp = () => (crearCuenta ? avisarAntes() : abrir('entrar-clave', a));
-  let paso = 'mensaje', entrada = null, telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
+  let reanudar = !!guardada;
+  let paso = 'mensaje', entrada = guardada?.entrada || null, telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
   const entrar = (datos) => {
+    guardarEntrada(null);
     iniciarSesion(datos);
     if (a.despues && PANTALLAS[a.despues.id]) return abrir(a.despues.id, a.despues.args || {});
     return abrir('inicio');
@@ -1825,15 +1888,18 @@ async function flujoWhatsapp(g, a = {}) {
         }
         if (d.error) { error = d.error; paso = 'numero'; continue; }
         entrada = d;
+        guardarEntrada(entrada, crearCuenta);
       }
-      const r = await esperarMensaje(g, entrada, a.aviso, error);
+      // Solo la primera vez después de una recarga: si no, un error repetido preguntaría sin parar
+      const r = await esperarMensaje(g, entrada, a.aviso, error, reanudar && entrada === guardada?.entrada);
+      reanudar = false;
       vigente(g);
       error = '';
       if (r.accion === 'clave') return sinWhatsapp();
       if (r.accion === 'codigo') { entrada = null; paso = 'numero'; continue; }
       const d = r.datos;
       if (d.necesitaNombre) { paso = 'nombre'; continue; }
-      if (d.error) { error = d.error; if (d.vencida) entrada = null; continue; }
+      if (d.error) { error = d.error; if (d.vencida) { entrada = null; guardarEntrada(null); } continue; }
       return entrar(d);
     } else if (paso === 'numero') {
       const r = await pedirWsp(0, {
@@ -2702,13 +2768,18 @@ async function leerHastaListo(g, texto, paso) {
   while (true) {
     const orden = await esperarOrden();
     if (orden.tipo === 'listo') return;
+    // Lo que la persona pide escuchar suena siempre (forzar), aunque la voz automática esté apagada
     if (orden.tipo === 'repetir') {
       pintarBurbuja(texto, 'Se lo repito, sin apuro');
-      await hablar(texto);
+      await hablar(texto, { forzar: true });
     } else if (orden.tipo === 'lento') {
-      velocidadVoz = 0.75;
+      ponerVelocidad(true);
       pintarBurbuja(texto, 'Se lo digo más despacio');
-      await hablar(texto);
+      await hablar(texto, { forzar: true });
+    } else if (orden.tipo === 'normal') {
+      ponerVelocidad(false);
+      pintarBurbuja(texto, 'Se lo digo a la velocidad de siempre');
+      await hablar(texto, { forzar: true });
     } else if (orden.tipo === 'esperar') {
       pintarBurbuja('', 'No hay apuro. Cuando quiera seguir, dígame «listo».');
       await hablar('No hay apuro. Cuando quiera seguir, dígame «listo».');
@@ -2717,7 +2788,7 @@ async function leerHastaListo(g, texto, paso) {
       vigente(g);
       const explicacion = r?.texto || `Se lo leo otra vez, con calma. ${texto}`;
       pintarBurbuja(explicacion, 'Se lo explico de otra forma', true);
-      await hablar(`${explicacion} Cuando quiera seguir, dígame «listo».`);
+      await hablar(`${explicacion} Cuando quiera seguir, dígame «listo».`, { forzar: true });
     }
   }
 }
@@ -2771,13 +2842,16 @@ async function flujoLogro(g, guia) {
 
   if (!esMia(guia)) {
     const pn = nombreAutor(guia.autor);
-    $('#d3-texto').textContent = `¿Quiere darle las gracias ${aQuien(pn)}? Le llega un mensaje por WhatsApp.`;
-    await hablar(`¿Quiere darle las gracias ${aQuien(pn)}? Le llega un mensaje por WhatsApp.`);
+    $('#d3-texto').textContent = `¿Quiere darle las gracias ${aQuien(pn)}? Se lo haremos saber.`;
+    await hablar($('#d3-texto').textContent);
     if (await confirmar({ si: 'Sí, dar las gracias', no: 'No, gracias', iconoSi: 'heart', iconoNo: 'x', vozSi: ['gracias'], vozNo: ['no gracias'] })) {
-      await pensar(post('/api/agradecer', { guiaId: guia.id, aprendiz: usuario.nombre, mensaje: '¡Gracias por enseñarme!' }));
+      const r = await pensar(post('/api/agradecer', { guiaId: guia.id, aprendiz: usuario.nombre, mensaje: '¡Gracias por enseñarme!' }));
       vigente(g);
-      $('#d3-texto').textContent = `Le enviamos su agradecimiento ${aQuien(pn)} 💌`;
-      await hablar(`Le enviamos su agradecimiento ${aQuien(pn)}.`);
+      // Solo se dice que llegó si el servidor lo confirmó
+      $('#d3-texto').textContent = r && !r.error
+        ? `Listo: ${pn || 'quien enseña'} va a saber que usted le dio las gracias 💌`
+        : `No pude mandar sus gracias ahora. ${r?.sinConexion ? '' : (r?.error || '')} Puede intentarlo más tarde desde la guía.`.replace(/\s+/g, ' ');
+      await hablar($('#d3-texto').textContent);
     }
   }
   const destino = await elegir([
@@ -2840,7 +2914,8 @@ function subirCurso() {
   input.value = '';
   if (!archivo || !usuario) return;
   if (!modoMock && archivo.size > LIMITE_SUBIDA_MB * 1024 * 1024) {
-    const aviso = `Ese archivo es muy grande para subirlo aquí (más de ${LIMITE_SUBIDA_MB} MB). Mándelo por WhatsApp, o grabe un audio más corto.`;
+    // WhatsApp solo se ofrece si SABERES tiene número; si no, grabar uno más corto (~4 MB ≈ 3 minutos de audio)
+    const aviso = `Ese archivo es muy grande para subirlo aquí (más de ${LIMITE_SUBIDA_MB} MB). ${WHATSAPP_NUMERO ? 'Mándelo por WhatsApp, o grabe' : 'Grabe'} uno más corto, de unos 3 minutos.`;
     $('#e1-subida-estado').textContent = aviso;
     hablar(aviso).catch(() => {});
     return;
@@ -3023,7 +3098,7 @@ async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
       { texto: 'Corregir lo que dije', clase: 'btn-s', icono: 'edit', valor: 'corregir', voz: ['corregir', 'corrig', 'cambiar algo', 'cambiar lo que'] }
     ], { aviso });
     aviso = '';
-    if (v === 'escuchar') { await hablar(textoGuiaCompleta(guia)); continue; }
+    if (v === 'escuchar') { await hablar(textoGuiaCompleta(guia), { forzar: true }); continue; }
     if (v === 'corregir') {
       if (nueva) await post('/api/descartar', { id: guia.id });
       vigente(g);
@@ -3131,7 +3206,13 @@ async function flujoLeccion(g) {
   const r = await pedirRespuesta({ etiqueta: 'O escriba su historia', boton: esCelular() ? 'Ordenar' : 'Ordenar mi historia', continuo: true });
   const leccion = await pensar(post('/api/lecciones', { relato: r.texto }));
   vigente(g);
-  if (leccion?.politica) { await hablar(leccion.error); return abrir('inicio'); }
+  // Va contra las normas: el mensaje queda escrito hasta que la persona toque «Entendido» (antes se iba al inicio
+  // antes de que alcanzara a leerlo)
+  if (leccion?.politica) {
+    hablar(leccion.error).catch(() => {});
+    await elegir([{ texto: 'Entendido', clase: 'btn-p', icono: 'check', valor: true, voz: ['entendido', 'listo', 'ok', 'bueno'] }], { aviso: leccion.error, sinCampo: true });
+    return abrir('inicio');
+  }
   if (!leccion || leccion.error) {
     const aviso = `${leccion?.error || 'No pude ordenar su historia esta vez.'} No es su culpa.`;
     await hablar(`${aviso} ¿Probamos de nuevo?`);
@@ -3191,7 +3272,7 @@ function pintarCelular(gracias) {
         <p><b>SABERES</b></p>
         <p><b>${esc(g1.nombre)} aprendió su ${esc(g1.guia)} gracias a usted.</b></p>
         <p>Le dejó un mensaje: «${esc(g1.mensaje)}»</p>
-      </div>` : `<div class="notificacion suave"><p>Cuando alguien aprenda de usted, le llegará un WhatsApp aquí.</p></div>`}
+      </div>` : `<div class="notificacion suave"><p>Cuando alguien aprenda de usted, se lo haremos saber aquí.</p></div>`}
       ${g2 ? `<div class="notificacion suave">
         <p class="notif-app"><span class="wa-ico">${icono('chat', 16)}</span><b>WhatsApp</b><span>${esc(g2.cuando || '')}</span></p>
         <p><b>SABERES:</b> ${esc(g2.nombre)}${g2.edad ? ', ' + g2.edad : ''}, también le dio las gracias.</p>
@@ -3636,7 +3717,7 @@ async function flujoGraciasJoven(g, { guia }) {
   $('#j3-certificado').innerHTML = '';
   $('#j3-retrato').innerHTML = avatar(guia, 88);
   $('#j3-titulo').textContent = guia.leccion ? `¿Le sirvió la historia ${deQuien(pn)}?` : `¿Le resultó «${guia.titulo}»?`;
-  $('#j3-sub').textContent = `Cuéntele ${aQuien(pn)}. Le llegará su mensaje por WhatsApp.`;
+  $('#j3-sub').textContent = `Cuéntele ${aQuien(pn)}. Se lo haremos saber.`;
   const campoNombre = $('#nombre-joven');
   const nombreCuenta = nombreCuentaAprendiz();
   campoNombre.value = nombreCuenta;
@@ -3682,15 +3763,15 @@ async function flujoGraciasJoven(g, { guia }) {
   $('#j3-pendiente').hidden = true;
   $('#j3-enviado').hidden = false;
   $('#j3-ok').textContent = guia.leccion
-    ? `¡Gracias enviadas! ${mayus(pn)} recibirá su mensaje por WhatsApp`
-    : `¡Certificado emitido! ${mayus(pn)} recibirá su agradecimiento por WhatsApp`;
+    ? `¡Gracias enviadas! Se las haremos saber ${aQuien(pn)}`
+    : `¡Certificado emitido! Le haremos saber ${aQuien(pn)} que usted aprendió con su guía`;
   $('#j3-wa').innerHTML = `<p class="ceja">WhatsApp · SABERES</p>
     <p><b>${esc(aprendiz)} aprendió su ${esc(guia.titulo.toLowerCase())} gracias a usted.</b></p>
     <p>«${esc(mensaje)}»</p>`;
   if (r.certificado) pintarCertificadoEntregado($('#j3-certificado'), r.certificado);
   $('#j3-ok').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
-  await hablar(`Le enviamos su agradecimiento a ${guia.autor}.` + (r.certificado ? ' Su certificado ya está guardado en la plataforma y puede descargarlo cuando quiera.' : ''));
+  await hablar(`Le haremos llegar su agradecimiento a ${guia.autor}.` + (r.certificado ? ' Su certificado ya está guardado en la plataforma y puede descargarlo cuando quiera.' : ''));
 }
 
 /* =========================================================
@@ -3828,7 +3909,7 @@ async function irDemo(id) {
   $('#demo-fab').setAttribute('aria-expanded', 'false');
   focoAntesDemo = null;
   // Sin cuenta solo se ve la portada, el catálogo y la guía de muestra (acceso con pago)
-  const publicas = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'sin-acceso'].concat(enRecorrido() ? ['gracias-joven'] : []);
+  const publicas = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'sin-acceso'].concat(recorridoActivo() ? ['gracias-joven'] : []);
   const necesitaUsuario = !publicas.includes(id);
   if (necesitaUsuario && !usuario) { usuario = window.MOCK.usuarioDemo(); pintarBarraUsuario(); }
   if (id === 'registro') estadoRegistro = { paso: 0, respuestas: {} };
