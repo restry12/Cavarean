@@ -9,6 +9,16 @@
 // con un número (solo dígitos, con 56), muestra el número y el enlace https://wa.me/<número>.
 const WHATSAPP_NUMERO = null;
 
+// Acceso solo con pago (auditoría dic. 2026). Cómo se paga, en pasos cortos: lo completa el equipo
+// (datos de transferencia, valor). El equipo registra cada pago en el panel (admin.html → Cuentas).
+const COMO_PAGAR = [
+  'Pague su mensualidad por transferencia, o pídale a su centro, municipio o junta de vecinos que la pague por usted.',
+  'Avísenos con su nombre completo, para saber que fue usted.',
+  'Le activamos la cuenta y puede entrar al tiro.'
+];
+// Correo para avisar el pago (null: no se muestra). Con WHATSAPP_NUMERO, también se ofrece escribir por WhatsApp.
+const CONTACTO_PAGO = null;
+
 // ---------- Estado global (mínimo) ----------
 // La sesión es este único objeto. Se guarda en localStorage («saberes-sesion») y se lee una vez al arrancar.
 let usuario = null;        // persona mayor con sesión
@@ -957,7 +967,12 @@ function avisoConexion(hayProblema) {
 }
 
 async function pedirApi(metodo, url, body) {
-  if (modoMock) return window.MOCK.api(metodo, url, body, usuario);
+  if (modoMock) {
+    const r = await window.MOCK.api(metodo, url, body, usuario);
+    // Igual que con el backend: una cuenta sin pago va a la pantalla que explica cómo activarla
+    if (r?.sinPago) { cerrarSesion(); abrir('sin-acceso', r); }
+    return r;
+  }
   const ctrl = new AbortController();
   const reloj = setTimeout(() => ctrl.abort(), /^\/api\/(ensenar|lecciones)$/.test(url) && metodo === 'POST' ? TIEMPO_AGENTES : TIEMPO_API);
   const headers = {};
@@ -980,6 +995,12 @@ async function pedirApi(metodo, url, body) {
       abrir('entrar', { aviso, despues: donde && PANTALLAS[donde.id]?.recarga ? { id: donde.id, args: {} } : null });
       return { error: aviso, sesionVencida: true };
     }
+    // Cuenta sin el pago al día (pendiente, vencida o suspendida): se cierra la sesión y se explica cómo activarla
+    if (res.status === 403 && datos?.sinPago) {
+      cerrarSesion();
+      abrir('sin-acceso', datos);
+      return Object.assign({}, datos, { sinPago: true });
+    }
     if (res.ok && datos) return datos;
     // Error «normal» (p. ej. clave equivocada), o WhatsApp sin configurar: la página ofrece otra forma de entrar
     if (datos && datos.error && (res.status < 500 || datos.sinWhatsapp)) return datos;
@@ -994,6 +1015,9 @@ async function pedirApi(metodo, url, body) {
 }
 
 const post = (url, body) => pedirApi('POST', url, body);
+// ¿Este aparato lo usan otras personas? (la casilla de las pantallas de entrar) → sesión que se cierra sola
+const aparatoCompartido = () => [...document.querySelectorAll('[data-compartido]')].some(c => c.checked);
+const conAparato = (body) => Object.assign({}, body, { compartido: aparatoCompartido() });
 const get = (url) => pedirApi('GET', url);
 
 // Gracias que recibió la persona con sesión (GET /api/gracias). «cuando» llega como
@@ -1040,6 +1064,7 @@ const PANTALLAS = {
   entrar: { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
   'entrar-clave': { barra: 'simple', angosta: true, sesion: 'no', sinHistorial: true },
   registro: { barra: 'simple', angosta: true, sesion: 'no' },
+  'sin-acceso': { barra: 'simple', angosta: true, volver: false, sesion: 'no', sinHistorial: true },
   perfil: { barra: 'simple', volver: false, conSesion: CON_APP(null), recarga: true },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true, sesion: 'si' },
   inicio: { barra: 'app', seccion: 'inicio', volver: false, sesion: 'si', recarga: true },
@@ -1054,12 +1079,12 @@ const PANTALLAS = {
   leccion: { barra: 'app', seccion: 'inicio', hereda: true, sesion: 'si', recarga: true },
   'mis-guias': { barra: 'app', seccion: 'inicio', hereda: true, sesion: 'si', recarga: true },
   'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', recarga: true },
-  certificados: { barra: 'joven', joven: 'certificados', volver: false, conSesion: CON_APP('mis-cursos', { hereda: true }), recarga: true },
+  certificados: { barra: 'joven', joven: 'certificados', volver: false, sesion: 'si', conSesion: CON_APP('mis-cursos', { hereda: true }), recarga: true },
   jovenes: { barra: 'joven', joven: 'explorar', volver: false, conSesion: CON_APP('aprender'), recarga: true },
   'guia-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender', { hereda: true }) },
-  'gracias-joven': { barra: 'joven', joven: 'explorar', conSesion: CON_APP('aprender', { hereda: true }) },
-  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, conSesion: CON_APP('inicio', { hereda: true }), reemplaza: 'leccion', recarga: true },
-  historias: { barra: 'joven', joven: 'historias', volver: false, conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
+  'gracias-joven': { barra: 'joven', joven: 'explorar', sesion: 'si', conSesion: CON_APP('aprender', { hereda: true }) },
+  experiencia: { barra: 'joven', joven: 'experiencia', volver: false, sesion: 'si', conSesion: CON_APP('inicio', { hereda: true }), reemplaza: 'leccion', recarga: true },
+  historias: { barra: 'joven', joven: 'historias', volver: false, sesion: 'si', conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
   'contar-historia': { barra: 'app', seccion: 'historias', angosta: true, sesion: 'si' }
 };
 
@@ -1169,6 +1194,7 @@ const ENTRADAS = {
   bienvenida: (g) => flujoBienvenida(g),
   entrar: (g, a) => flujoWhatsapp(g, a),
   'entrar-clave': (g, a) => flujoEntrar(g, a),
+  'sin-acceso': (g, a) => flujoSinAcceso(g, a),
   registro: (g) => flujoRegistro(g),
   perfil: (g) => flujoPerfil(g),
   transicion: (g) => flujoTransicion(g),
@@ -1197,9 +1223,11 @@ const ENTRADAS = {
 // entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
 const AVISO_SIN_WHATSAPP = 'Muy pronto podrá entrar así. Por ahora, use una de las opciones de abajo.';
 const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
+// El recorrido (?recorrido=1, simulado) muestra a Tomás sin cuenta dando las gracias: ahí no se pide entrar
+const enRecorrido = () => typeof recorrido !== 'undefined' && recorrido.activo;
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
-  if (cfg.sesion === 'si' && !usuario) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
+  if (cfg.sesion === 'si' && !usuario && !(enRecorrido() && id === 'gracias-joven')) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
   if (cfg.sesion === 'no' && usuario) return ['inicio', {}];
   return [id, args];
 }
@@ -1299,8 +1327,59 @@ function empezarRegistro({ seguir = false } = {}) {
 }
 
 // Una sola puerta: crear cuenta y entrar son lo mismo (con WhatsApp). Con sesión, lleva a Mi inicio
+const AVISO_EMPEZAR = {
+  titulo: 'Así se empieza',
+  texto: 'SABERES funciona con una mensualidad. Son tres pasos:',
+  lista: ['Cree su cuenta: toma unos 3 minutos.', 'Pague su mensualidad, o pídale a su centro que la pague por usted.', 'Le activamos la cuenta y empieza a aprender y enseñar.'],
+  si: 'Crear mi cuenta', otro: '¿Ya tiene cuenta? Entrar'
+};
 function quieroEmpezar() {
-  abrir(usuario ? 'inicio' : 'entrar');
+  if (usuario) return abrir('inicio');
+  const d = $('#antes');
+  if (!d || typeof d.showModal !== 'function') return abrir('entrar', { crear: true });
+  $('#antes-t').textContent = AVISO_EMPEZAR.titulo;
+  $('#antes-texto').textContent = AVISO_EMPEZAR.texto;
+  const lista = $('#antes-lista');
+  lista.innerHTML = '';
+  AVISO_EMPEZAR.lista.forEach(t => { const li = document.createElement('li'); li.textContent = t; lista.append(li); });
+  lista.hidden = false;
+  $('#antes-si').textContent = AVISO_EMPEZAR.si;
+  $('#antes-si').onclick = () => { d.close(); abrir('entrar', { crear: true }); };
+  $('#antes-otro').textContent = AVISO_EMPEZAR.otro;
+  $('#antes-otro').onclick = () => { d.close(); abrir('entrar'); };
+  if (!d.open) d.showModal();
+  $('#antes-si').focus();
+}
+
+/* =========================================================
+   Cuenta sin el pago al día: qué pasó y cómo activarla
+   ========================================================= */
+async function flujoSinAcceso(g, a = {}) {
+  if (!a.estado) return abrir('bienvenida');
+  // La cuenta ya existe: si vuelve a «Quiero empezar», no se repiten las preguntas
+  estadoRegistro = { paso: 0, respuestas: {} };
+  const nombre = a.nombre ? `${a.nombre}, ` : '';
+  const textos = {
+    pendiente: [a.cuentaCreada ? 'Su cuenta quedó creada' : 'Falta activar su cuenta', `${nombre}ya casi está`],
+    vencido: ['Su acceso venció', `${nombre}renueve para seguir`],
+    bloqueado: ['Cuenta suspendida', `${nombre}su cuenta está suspendida`]
+  }[a.estado] || ['Su cuenta', 'Falta activar su cuenta'];
+  $('#sa-ceja').textContent = textos[0];
+  $('#sa-titulo').textContent = mayus(textos[1]);
+  $('#sa-dice').textContent = a.error || '';
+  const pasos = a.estado === 'bloqueado' ? ['Escríbanos para saber qué pasó y cómo volver a activarla.'] : COMO_PAGAR;
+  const contacto = [WHATSAPP_NUMERO && 'por WhatsApp', CONTACTO_PAGO && `al correo ${CONTACTO_PAGO}`].filter(Boolean);
+  $('#sa-lista').replaceChildren(...pasos.concat(contacto.length ? [`Para avisarnos, escríbanos ${contacto.join(' o ')}.`] : []).map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+  const numero = String(WHATSAPP_NUMERO || '').replace(/\D/g, '');
+  const escribir = numero && el(`<a class="btn btn-p" target="_blank" rel="noopener" href="https://wa.me/${numero}?text=${encodeURIComponent(`Hola SABERES, soy ${a.nombre || ''}. Quiero activar mi cuenta.`)}">${icono('chat', 28)}<span>Escribir por WhatsApp</span></a>`);
+  ponerControles(...[
+    escribir,
+    boton('Ya pagué: entrar de nuevo', escribir ? 'btn-s' : 'btn-p', () => abrir('entrar')),
+    a.estado !== 'bloqueado' && boton('Ver la guía de muestra', 'btn-s', () => abrir('jovenes')),
+    boton(volverA('bienvenida'), 'btn-s', () => abrir('bienvenida'), 'home')
+  ].filter(Boolean));
+  await hablar(`${$('#sa-titulo').textContent}. ${a.error || ''}`);
+  vigente(g);
 }
 
 function avisarAntes() {
@@ -1393,6 +1472,7 @@ function prepararMenusBarra() {
     cerrarMenusBarra();
     const que = b.dataset.perfil;
     if (que === 'salir') {
+      if (!modoMock && usuario?.token) post('/api/salir');   // lee el token antes de borrarlo
       cerrarSesion();
       return abrir('bienvenida');
     }
@@ -1464,7 +1544,7 @@ const TONOS = { cocina: 'cocina', oficios: 'oficios', huerto: 'huerto', hogar: '
 function tarjetaGuia(g, alTocar, joven = false) {
   const quien = `${nombreAutor(g.autor) || g.autor}${g.edad ? ', ' + g.edad : ''}`;
   const b = el(`<button type="button" class="gcard tono-${TONOS[g.categoria] || 'hogar'}">
-      <span class="gcard-arriba"><span class="etq">${esc(cat(g).nombre)}</span>${joven && esNueva(g) ? '<span class="etq etq-nueva">Nueva</span>' : ''}</span>
+      <span class="gcard-arriba"><span class="etq">${esc(cat(g).nombre)}</span>${joven && esNueva(g) ? '<span class="etq etq-nueva">Nueva</span>' : ''}${g.muestra && !usuario ? '<span class="etq etq-nueva">Muestra gratis</span>' : ''}${g.bloqueada ? `<span class="gcard-candado">${icono('lock', 18)}Con cuenta</span>` : ''}</span>
       <span class="gcard-t">${esc(g.titulo)}</span>
       <span class="gcard-pie"><span class="gcard-autor">${esc(quien)}<span>${textoAprendieron(g.aprendieron)}</span></span><span class="flecha-circ" aria-hidden="true">${icono('next', 20)}</span></span>
     </button>`);
@@ -1594,7 +1674,11 @@ function formatearCelular(e) {
 }
 
 // Pinta un paso: con campo, el formulario para escribir; sin campo, el botón que abre WhatsApp
+// «Quiero empezar» abre esta misma pantalla para crear la cuenta; «Entrar», para entrar
+let crearCuenta = false;
 function pintarWsp(i, { pasos = PASOS_WSP, titulo, dice, campo = null, error = '', nota = '', hechos = [] }) {
+  if (titulo === 'Entrar con WhatsApp' && crearCuenta) titulo = 'Crear su cuenta con WhatsApp';
+  $('#wsp-abrir span').textContent = crearCuenta ? 'Crear mi cuenta con WhatsApp' : 'Entrar con WhatsApp';
   $('#wsp-num').textContent = `Paso ${i + 1} de ${pasos.length}`;
   pintarPuntos($('#wsp-puntos'), pasos.length, i);
   pintarListaCuenta($('#wsp-lista'), pasos, i, hechos);
@@ -1673,7 +1757,7 @@ function esperarMensaje(g, entrada, aviso, error) {
       if (g !== generacion) return fin({});
       if (preguntando || document.hidden) return;
       preguntando = true;
-      const d = await post('/api/estado-entrada', { id: entrada.id });
+      const d = await post('/api/estado-entrada', conAparato({ id: entrada.id }));
       preguntando = false;
       if (g !== generacion) return fin({});
       if (d.estado === 'pendiente' || d.sinConexion) return;
@@ -1712,6 +1796,9 @@ function sinMensajes(aviso, conCodigo) {
 }
 
 async function flujoWhatsapp(g, a = {}) {
+  crearCuenta = !!a.crear;
+  // Sin WhatsApp: para crear la cuenta, las preguntas por voz; para entrar, nombre y palabra clave
+  const sinWhatsapp = () => (crearCuenta ? avisarAntes() : abrir('entrar-clave', a));
   let paso = 'mensaje', entrada = null, telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
   const entrar = (datos) => {
     iniciarSesion(datos);
@@ -1732,7 +1819,7 @@ async function flujoWhatsapp(g, a = {}) {
           const r = await sinMensajes(a.aviso, d.codigos !== false);
           vigente(g);
           if (r.accion === 'codigo') { paso = 'numero'; continue; }
-          return abrir('entrar-clave', a);
+          return sinWhatsapp();
         }
         if (d.error) { error = d.error; paso = 'numero'; continue; }
         entrada = d;
@@ -1740,7 +1827,7 @@ async function flujoWhatsapp(g, a = {}) {
       const r = await esperarMensaje(g, entrada, a.aviso, error);
       vigente(g);
       error = '';
-      if (r.accion === 'clave') return abrir('entrar-clave', a);
+      if (r.accion === 'clave') return sinWhatsapp();
       if (r.accion === 'codigo') { entrada = null; paso = 'numero'; continue; }
       const d = r.datos;
       if (d.necesitaNombre) { paso = 'nombre'; continue; }
@@ -1753,7 +1840,7 @@ async function flujoWhatsapp(g, a = {}) {
         etiqueta: 'Su número de WhatsApp', boton: 'Mandarme el código', campo: 'telefono', valor: telefono, error
       }, [{ texto: 'No tengo WhatsApp', accion: 'clave' }]);
       error = '';
-      if (r.accion === 'clave') return abrir('entrar-clave', a);
+      if (r.accion === 'clave') return sinWhatsapp();
       const ocho = ochoDigitos(r.valor);
       if (ocho.length < 8) { telefono = r.valor; error = `Faltan números: son 8 después del +56 9 (lleva ${ocho.length}).`; continue; }
       telefono = `+569${ocho}`;
@@ -1761,7 +1848,7 @@ async function flujoWhatsapp(g, a = {}) {
     } else if (paso === 'pedir') {
       const d = await pensar(post('/api/pedir-codigo', { telefono }));
       vigente(g);
-      if (d.sinWhatsapp) return abrir('entrar-clave', { ...a, aviso: d.error });
+      if (d.sinWhatsapp) return crearCuenta ? avisarAntes() : abrir('entrar-clave', { ...a, aviso: d.error });
       if (d.error) { error = d.error; paso = legible && d.campo !== 'telefono' ? 'codigo' : 'numero'; continue; }
       legible = d.telefono;
       esperaHasta = Date.now() + (d.espera || 45) * 1000;
@@ -1777,7 +1864,7 @@ async function flujoWhatsapp(g, a = {}) {
       if (r.accion === 'otro') { paso = 'pedir'; continue; }
       if (r.accion === 'numero') { paso = 'numero'; legible = ''; continue; }
       codigo = r.valor.replace(/\D/g, '');
-      const d = await pensar(post('/api/verificar-codigo', { telefono, codigo }));
+      const d = await pensar(post('/api/verificar-codigo', conAparato({ telefono, codigo })));
       vigente(g);
       if (d.necesitaNombre) { paso = 'nombre'; continue; }
       if (d.error) { error = d.error; if (d.vencido) esperaHasta = 0; continue; }
@@ -1793,7 +1880,7 @@ async function flujoWhatsapp(g, a = {}) {
       error = '';
       const nombre = limpiarRespuesta('nombre', r.valor);
       if (!nombre) { error = 'Me faltó su nombre. Escríbalo con letras, por favor.'; continue; }
-      const d = await pensar(entrada ? post('/api/estado-entrada', { id: entrada.id, nombre }) : post('/api/verificar-codigo', { telefono, codigo, nombre }));
+      const d = await pensar(entrada ? post('/api/estado-entrada', conAparato({ id: entrada.id, nombre })) : post('/api/verificar-codigo', conAparato({ telefono, codigo, nombre })));
       vigente(g);
       if (d.error) {
         error = d.error;
@@ -1841,7 +1928,7 @@ async function flujoEntrar(g, a = {}) {
     r = await pedirRespuesta({ etiqueta: 'O escriba su palabra clave', boton: 'Entrar' });
     clave = limpiarRespuesta('clave', r.texto);
   }
-  const datos = await pensar(post('/api/entrar', { nombre, clave }));
+  const datos = await pensar(post('/api/entrar', conAparato({ nombre, clave })));
   vigente(g);
   if (!datos || datos.error) {
     dice.textContent = `${datos?.error || 'No encontré una cuenta con ese nombre y esa palabra clave.'} No se preocupe. ¿Lo intentamos de nuevo?`;
@@ -2121,15 +2208,23 @@ const DATOS_PERFIL = {
   ensenar: { id: 'perfil-ensena', nombre: 'lo que puede enseñar', ver: (v) => aUsted(mayus(v)) }
 };
 
+// En «Mi perfil» el WhatsApp no se cambia aquí: un número nuevo hay que verificarlo (se entra con él)
+let perfilConCuenta = false;
 function pintarPerfil(r) {
   $('#perfil-retrato').innerHTML = avatar({ nombre: r.nombre }, 96);
   for (const [clave, d] of Object.entries(DATOS_PERFIL)) {
     const caja = document.querySelector(`#perfil [data-dato="${clave}"]`);
     caja.querySelector('.editar-dato')?.remove();
     const valor = $('#' + d.id);
+    const texto = d.ver(r[clave] || '');
     valor.hidden = false;
-    caja.querySelector('[data-editar]').hidden = false;
-    valor.textContent = d.ver(r[clave] || '') || '—';
+    valor.textContent = texto || 'Todavía no lo agrega';
+    valor.classList.toggle('sin-dato', !texto);
+    const b = caja.querySelector('[data-editar]');
+    b.hidden = clave === 'telefono' && perfilConCuenta;
+    // Un dato vacío se «agrega», no se «cambia»
+    const etiqueta = [...b.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+    if (etiqueta) etiqueta.textContent = texto ? 'Cambiar' : 'Agregar';
   }
 }
 
@@ -2167,10 +2262,16 @@ function editarDatoPerfil(r, clave, alGuardar) {
       if (!c) { aviso.hidden = false; aviso.textContent = `No encontré la comuna «${v}». Elija una de la lista que aparece al escribir.`; campo.focus(); return; }
       v = c;
     }
+    const antes = r[clave];
     r[clave] = v;
-    if (alGuardar) alGuardar();
     cerrar();
-    hablar(`Listo, cambié ${d.nombre}: ${d.ver(v)}.`);
+    if (!alGuardar) return hablar(`Listo, cambié ${d.nombre}: ${d.ver(v)}.`);
+    // Con cuenta: se guarda en el servidor; si no se pudo, vuelve lo de antes y se explica
+    alGuardar(clave).then((ok) => {
+      if (ok) return hablar(`Listo, guardé ${d.nombre}: ${d.ver(v)}.`);
+      r[clave] = antes;
+      pintarPerfil(r);
+    });
   });
   caja.insertBefore(f, botonCambiar);
   campo.focus();
@@ -2198,11 +2299,21 @@ function datosDePerfil(r) {
 async function flujoPerfil(g) {
   const r = estadoRegistro.respuestas;
   // «Mi perfil» (con sesión, sin un registro a medias): se muestra la cuenta y los cambios se guardan.
-  // docs/API.md no tiene una ruta para cambiar el perfil: queda en la sesión de este navegador.
   const miPerfil = !!usuario && !r.nombre;
+  perfilConCuenta = miPerfil;
   if (!usuario && !r.nombre) return abrir('entrar', { aviso: AVISO_ENTRAR, despues: { id: 'perfil', args: {} } });
   if (miPerfil) Object.assign(r, { nombre: usuario.nombre, comuna: usuario.comuna, telefono: usuario.telefono || 'ninguno', oficio: usuario.oficio, sueno: usuario.sueno, ensenar: (usuario.saberes || []).join(', ') });
-  const alGuardar = miPerfil ? () => actualizarUsuario(datosDePerfil(r)) : null;
+  // Cada dato que cambia se guarda al tiro en su cuenta (POST /api/perfil), no solo en este navegador
+  const alGuardar = miPerfil ? async (clave) => {
+    const campo = clave === 'ensenar' ? 'saberes' : clave;
+    const d = await post('/api/perfil', { [campo]: datosDePerfil(r)[campo] });
+    if (d && !d.error) { actualizarUsuario(d); return true; }
+    if (!d?.sesionVencida && !d?.sinPago) {
+      $('#perfil-dice').textContent = d?.error || 'No pude guardar el cambio. Intente de nuevo en un rato.';
+      hablar($('#perfil-dice').textContent);
+    }
+    return false;
+  } : null;
   listaComunas();
   pintarPerfil(r);
   document.querySelectorAll('#perfil [data-editar]').forEach(b => { b.onclick = () => editarDatoPerfil(r, b.dataset.editar, alGuardar); });
@@ -2228,11 +2339,10 @@ async function flujoPerfil(g) {
     // Si quedó un dato a medio cambiar, vale lo que ya está guardado
     pintarPerfil(r);
     if (miPerfil) {
-      alGuardar();
       estadoRegistro = { paso: 0, respuestas: {} };
       return abrir('inicio');
     }
-    const datos = await pensar(post('/api/registro', { respuestas: r }));
+    const datos = await pensar(post('/api/registro', conAparato({ respuestas: r })));
     vigente(g);
     if (datos && !datos.error) {
       iniciarSesion(Object.assign({ oficio: r.oficio, sueno: r.sueno }, datos));
@@ -3332,8 +3442,31 @@ function pintarAvanceJoven(total, hechos) {
   $('#j2-barra').style.width = (total ? Math.round(hechos / total * 100) : 0) + '%';
 }
 
+// Sin cuenta, solo la guía de muestra se ve completa: las demás muestran de qué tratan y cómo empezar
+function pintarGuiaBloqueada(guia) {
+  const n = Number(guia.numPasos) || 0;
+  $('#j2-cuerpo').innerHTML = `<section class="j2-bloqueada">
+      <p class="ceja">${icono('lock', 22)} Para personas con cuenta</p>
+      <h2 class="t2">Esta guía${n ? ` tiene ${n} ${n === 1 ? 'paso' : 'pasos'} y` : ''} es para personas con cuenta en SABERES.</h2>
+      <p class="lead">Con su cuenta activa puede seguir todas las guías, preguntar cuando no entienda y recibir su certificado.</p>
+      <div class="fila-botones">
+        <button type="button" class="btn btn-p" data-accion="registro"><span>Quiero empezar</span>${icono('next', 26)}</button>
+        <button type="button" class="btn btn-s" data-accion="entrar"><span>Ya tengo cuenta · Entrar</span></button>
+      </div>
+    </section>`;
+  $('#j2-autor').innerHTML = `<div class="j2-quien">${avatar(guia, 64)}
+      <div><p class="j2-nombre">${esc(guia.autor)}${guia.edad ? ', ' + guia.edad : ''}</p>${guia.comuna ? `<p class="chico">${esc(guia.comuna)}</p>` : ''}</div></div>`;
+}
+
 async function flujoGuiaJoven(g, { guia }) {
   pintarJovenUsuario();
+  if (guia?.bloqueada && !usuario) {
+    $('#j2-pills').innerHTML = `<span>${esc(cat(guia).nombre)}</span>`;
+    $('#j2-titulo').textContent = guia.titulo;
+    $('#j2-cuenta').textContent = textoAprendieron(guia.aprendieron) || '';
+    pintarGuiaBloqueada(guia);
+    return hablar(`${guia.titulo}. Esta guía es para personas con cuenta en SABERES.`);
+  }
   const c = cat(guia);
   const pn = nombreAutor(guia.autor);
   $('#j2-pills').innerHTML = `<span>${esc(c.nombre)}</span>`
@@ -3688,7 +3821,9 @@ async function irDemo(id) {
   $('#demo').hidden = true;
   $('#demo-fab').setAttribute('aria-expanded', 'false');
   focoAntesDemo = null;
-  const necesitaUsuario = !['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'].includes(id);
+  // Sin cuenta solo se ve la portada, el catálogo y la guía de muestra (acceso con pago)
+  const publicas = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'sin-acceso'].concat(enRecorrido() ? ['gracias-joven'] : []);
+  const necesitaUsuario = !publicas.includes(id);
   if (necesitaUsuario && !usuario) { usuario = window.MOCK.usuarioDemo(); pintarBarraUsuario(); }
   if (id === 'registro') estadoRegistro = { paso: 0, respuestas: {} };
   const guias = await traerGuias();

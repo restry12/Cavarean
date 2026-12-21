@@ -1638,3 +1638,15 @@ img[data-mosaico].en-mosaico { visibility: hidden; }
   .toque-onda { position: absolute; border-radius: 50%; background: currentColor; opacity: .22; transform: scale(0); animation: toque-onda .6s cubic-bezier(.2, .8, .2, 1) forwards; }
   @keyframes toque-onda { to { transform: scale(1); opacity: 0; } }
 }
+
+/* ---------- Acceso con pago (auditoría dic. 2026) ---------- */
+.lp-ya-cuenta { margin-top: 18px; font-size: .8em; }
+.lp-ya-cuenta .enlace { font-weight: 700; }
+.compartido { display: flex; gap: 14px; align-items: flex-start; margin-top: 20px; font-size: .8em; line-height: 1.4; cursor: pointer; max-width: 36em; }
+.compartido input { width: 30px; height: 30px; flex: none; margin: 0; accent-color: var(--terracota, #A9461F); cursor: pointer; }
+.compartido small { display: block; font-size: .9em; opacity: .8; }
+.sb .sa-lista li { display: list-item; }
+.sb .sa-lista { list-style: decimal; display: grid; gap: 14px; padding-left: 1.4em; font-size: .8em; line-height: 1.45; }
+.j2-bloqueada { margin-top: 8px; padding: 28px; border-radius: 20px; background: rgba(255, 255, 255, .7); display: grid; gap: 16px; }
+.j2-bloqueada .fila-botones { display: flex; flex-wrap: wrap; gap: 14px; }
+.gcard-candado { display: inline-flex; align-items: center; gap: 6px; font-size: .85em; font-weight: 700; opacity: .8; }

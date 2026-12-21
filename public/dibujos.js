@@ -181,6 +181,10 @@ const ICONOS = {
 "f": "none",
 "d": "<circle cx=\"12\" cy=\"12\" r=\"9.5\"></circle><path d=\"M15.5 8.5l-2 5-5 2 2-5z\"></path>"
 },
+"lock": {
+"f": "none",
+"d": "<rect x=\"4.5\" y=\"10.5\" width=\"15\" height=\"10\" rx=\"2\"></rect><path d=\"M8 10.5V7.5a4 4 0 0 1 8 0v3\"></path>"
+},
 "star": {
 "f": "none",
 "d": "<path d=\"M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z\"></path>"

@@ -125,11 +125,12 @@
         <div class="wrap lp-hero-texto" data-efecto="aparecer">
           <p class="lp-ceja-mono"><span class="lp-cuadro" aria-hidden="true"></span>Hecho en Chile · para personas de 50+</p>
           <h1 tabindex="-1" class="lp-h1">Lo que usted sabe vale. <span class="lp-h1-2" id="lp-h1-wa">Enseñe lo que sabe, solo hablando.</span></h1>
-          <p class="lp-bajada">Aprenda paso a paso y comparta lo que sabe, con su voz. Gratis.</p>
+          <p class="lp-bajada">Aprenda paso a paso y comparta lo que sabe, con su voz.</p>
           <div class="lp-botones">
             <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span><i data-icono="next" data-s="26"></i></button>
             <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Explorar guías</button>
           </div>
+          <p class="lp-ya-cuenta solo-sin-sesion">¿Ya tiene cuenta? <button type="button" class="enlace" data-accion="entrar">Entrar</button></p>
           <button type="button" class="lp-recorrido" data-recorrido><span class="lp-recorrido-play" aria-hidden="true"><i data-icono="play" data-s="18"></i></span>Ver cómo funciona en un minuto</button>
         </div>
       </div>
@@ -227,7 +228,7 @@
           <h2 id="preg-t" class="lp-titulo">Preguntas</h2>
           <details class="lp-pregunta">
             <summary><span>¿Tiene algún costo?</span><span class="lp-mas" aria-hidden="true"></span></summary>
-            <p>No. SABERES es gratis, tanto para aprender como para enseñar.</p>
+            <p>SABERES funciona con una mensualidad. La puede pagar usted, o su centro, municipio o junta de vecinos por usted. Con su cuenta activa, aprende y enseña todo lo que quiera. Antes de pagar, puede ver una guía completa de muestra en «Explorar guías».</p>
           </details>
           <details class="lp-pregunta">
             <summary><span>¿Necesito saber de computación?</span><span class="lp-mas" aria-hidden="true"></span></summary>
@@ -251,7 +252,7 @@
           <img data-mosaico="0.5 0.7" src="fotos/volcan.webp" alt="" width="2000" height="1125" loading="lazy" decoding="async">
         </picture>
         <div class="lp-cierre-texto" data-efecto="aparecer">
-          <h2 id="cierre-t" class="lp-titulo">Empiece hoy. Es gratis.</h2>
+          <h2 id="cierre-t" class="lp-titulo">Empiece hoy.</h2>
           <div class="lp-cierre-botones">
             <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Quiero empezar</span><span class="solo-con-sesion">Ir a mi inicio</span><i data-icono="next" data-s="26"></i></button>
             <button type="button" class="btn lp-btn-vidrio" data-ir="jovenes">Explorar guías</button>
@@ -289,7 +290,7 @@
       <div class="cielo" aria-hidden="true"></div>
       <div class="caja dos cuenta-caja">
         <aside class="cuenta-lista vidrio" aria-labelledby="wsp-lista-t">
-          <h2 class="ceja" id="wsp-lista-t">Entrar con WhatsApp</h2>
+          <h2 class="ceja" id="wsp-lista-t">Con WhatsApp</h2>
           <ol id="wsp-lista"></ol>
           <p class="cuenta-pie">Sirve para entrar y para crear su cuenta.</p>
         </aside>
@@ -312,6 +313,7 @@
           </form>
           <p class="wsp-error" id="wsp-error" role="alert" hidden></p>
           <p class="wsp-nota" id="wsp-nota" hidden></p>
+          <label class="compartido"><input type="checkbox" data-compartido><span>Este aparato lo usan otras personas <small>(la sesión se cierra sola si nadie lo usa en 30 minutos)</small></span></label>
           <div class="controles wsp-controles" data-controles></div>
         </div>
       </div>
@@ -333,7 +335,27 @@
             <p class="lead" id="entrar-dice" role="status">Qué gusto tenerle de vuelta. Dígame su nombre y su palabra clave.</p>
           </div>
           <div data-zona-voz></div>
+          <label class="compartido"><input type="checkbox" data-compartido><span>Este aparato lo usan otras personas <small>(la sesión se cierra sola si nadie lo usa en 30 minutos)</small></span></label>
           <p class="pregunta-pie solo-m"><button type="button" class="pildora" data-accion="registro-clave">Crear una cuenta</button></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════ CUENTA SIN PAGO AL DÍA (pendiente, vencida o suspendida) ═════════ -->
+    <section id="sin-acceso" class="pantalla" hidden>
+      <div class="cielo" aria-hidden="true"></div>
+      <div class="caja dos cuenta-caja">
+        <aside class="cuenta-lista vidrio" aria-labelledby="sa-lista-t">
+          <h2 class="ceja" id="sa-lista-t">Cómo activar su cuenta</h2>
+          <ol id="sa-lista" class="sa-lista"></ol>
+        </aside>
+        <div class="pregunta">
+          <div class="pregunta-texto" data-dicho>
+            <p class="ceja" id="sa-ceja"></p>
+            <h1 class="t0" id="sa-titulo" tabindex="-1"></h1>
+            <p class="lead" id="sa-dice" role="status"></p>
+          </div>
+          <div class="controles" data-controles></div>
         </div>
       </div>
     </section>

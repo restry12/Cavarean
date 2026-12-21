@@ -13,4 +13,6 @@ insert into public.guias (id,titulo,categoria,autor,autor_id,edad,comuna,materia
 -- Acceso con pago (20-12-2026): la guía de Rosa es la de muestra (se ve completa sin cuenta),
 -- y las personas de ejemplo muestran su edad y comuna (lo permitieron)
 update public.guias set muestra = true where id = 'g-pan-amasado' and not exists (select 1 from public.guias where muestra);
-update public.usuarios set mostrar_datos = true where id like 'u-%';
+-- Son autoras y autores de ejemplo (no entran): activas, para que no aparezcan como «esperan pago» en el panel
+update public.usuarios set mostrar_datos = true, estado_acceso = 'activo', acceso_hasta = now() + interval '10 years'
+  where id in ('u-rosa', 'u-luis', 'u-carmen', 'u-equipo', 'u-hector') or id like 'u-ej-%';
