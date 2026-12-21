@@ -85,6 +85,9 @@ async function levantar(extra = {}) {
     cwd: mkdtempSync(path.join(tmpdir(), "saberes-prueba-")),
     env: {
       PATH: process.env.PATH, DATABASE_URL: BD, PORT: String(puerto), NODE_ENV: "test",
+      // Estas pruebas son del código por WhatsApp, no del pago: el cobro se prueba en acceso.test.js
+      // (y aquí abajo, «con el cobro activado»)
+      ACCESO_LIBRE: "1",
       ZAVUDEV_API_KEY: "", ZAVU_PLANTILLA_CODIGO: "", SABERES_PROXY_KEY: "", OPENROUTER_API_KEY: "", ...extra,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -290,4 +293,16 @@ test("con el backend en producción sin plantilla: 503 con sinWhatsapp, para ofr
   assert.equal(r.status, 503);
   assert.equal(r.datos.sinWhatsapp, true);
   assert.match(r.datos.error, /palabra clave/);
+});
+
+test("con el cobro activado: un número nuevo verifica su código, pero la cuenta queda esperando el pago", { skip }, async (t) => {
+  const s = await levantar({ ACCESO_LIBRE: "" });
+  t.after(() => s.cerrar());
+  const { escrito, tel } = nuevoCelular();
+  assert.equal((await s.api("pedir-codigo", { telefono: escrito })).status, 200);
+  let r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel) });
+  if (r.datos.necesitaNombre) r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel), nombre: "Pedro Prueba" });
+  assert.equal(r.status, 403);
+  assert.equal(r.datos.sinPago, true);
+  assert.ok(!("token" in r.datos), "sin pago no se entrega sesión");
 });
