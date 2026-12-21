@@ -952,7 +952,19 @@ function grabarHastaQueToque() {
     // Escribir pausa la grabación; el micrófono la retoma
     caja.onfocus = () => { if (!pausado) pausar(); };
     caja.oninput = () => { btnT.disabled = !caja.value.trim(); };
-    mic.onclick = btnP.onclick = () => (pausado ? grabar() : pausar());
+    // Sin reconocimiento de voz en el navegador (algunos iPhone, Firefox): se graba el audio y se envía,
+    // y el servidor lo transcribe igual que un audio subido (auditoría #26)
+    if (!SR && grabarArchivoPosible()) {
+      btnP.hidden = false;
+      $('#ensenar-aviso-mic').hidden = true;
+      const pintarGrabadora = (grabando) => {
+        micEstado(mic, grabando ? 'rec' : 'idle');
+        $('#e1-estado').textContent = grabando ? 'Grabando · toque otra vez para terminar y enviar' : 'Toque el micrófono para grabar';
+        btnP.innerHTML = grabando ? `${icono('check', 26)}<span>Terminar y enviar</span>` : `${icono('mic', 26)}<span>Grabar mi explicación</span>`;
+      };
+      pintarGrabadora(false);
+      mic.onclick = btnP.onclick = () => alternarGrabacionArchivo(pintarGrabadora, () => { $('#ensenar-aviso-mic').hidden = false; });
+    } else mic.onclick = btnP.onclick = () => (pausado ? grabar() : pausar());
     btnT.onclick = () => {
       const t = caja.value.trim();
       if (!t) return;
@@ -966,6 +978,14 @@ function grabarHastaQueToque() {
     $('#ensenar-aviso-mic').hidden = micOk;
     pintarTiempo();
     pintarEstado();
+    if (!SR && grabarArchivoPosible()) {   // grabar y enviar (ver arriba): su propio botón
+      $('#ensenar-aviso-mic').hidden = true;
+      btnP.hidden = false;
+      btnP.onclick = mic.onclick;
+      micEstado(mic, 'idle');
+      $('#e1-estado').textContent = 'Toque el micrófono para grabar';
+      btnP.innerHTML = `${icono('mic', 26)}<span>Grabar mi explicación</span>`;
+    }
     // Solo graba cuando la persona toca «Empezar a grabar» (o el micrófono)
     if (micOk && VOZ_AUTO) grabar();
   });
@@ -1218,6 +1238,8 @@ function irAPantalla(id, args = {}, { navegador = false } = {}) {
 function cancelarTodo() {
   generacion++;
   soltarEsperaMic();
+  // Salir de la pantalla con una grabación a medias: se apaga el micrófono y no se envía
+  if (grabadoraArchivo) { const mr = grabadoraArchivo; grabadoraArchivo = null; mr.ondataavailable = null; mr.onstop = () => mr.stream.getTracks().forEach(t => t.stop()); try { mr.stop(); } catch (e) { /* ya estaba detenida */ } }
   grabando = false;
   clearInterval(relojGrabacion);
   soltarGrabadora?.();
@@ -2974,9 +2996,33 @@ function enviarArchivo(datos, alTerminarSubida, url = '/api/subir-curso') {
   });
 }
 
-function subirCurso() {
+// Graba con el micrófono y lo manda como un audio subido (para navegadores sin reconocimiento de voz)
+const grabarArchivoPosible = () => !!(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
+let grabadoraArchivo = null;
+async function alternarGrabacionArchivo(pintar, sinMic) {
+  if (grabadoraArchivo) { grabadoraArchivo.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { sinMic(); return; }
+  callar();
+  const partes = [];
+  const mr = new MediaRecorder(stream);
+  grabadoraArchivo = mr;
+  mr.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
+  mr.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    grabadoraArchivo = null;
+    pintar(false);
+    const tipo = (mr.mimeType || 'audio/mp4').split(';')[0];
+    const ext = tipo.includes('webm') ? 'webm' : tipo.includes('ogg') ? 'ogg' : 'm4a';
+    if (partes.length) subirCurso(new File(partes, `grabacion.${ext}`, { type: tipo }));
+  };
+  mr.start(1000);
+  pintar(true);
+}
+
+function subirCurso(dado) {
   const input = $('#e1-archivo');
-  const archivo = input.files[0];
+  const archivo = dado instanceof File ? dado : input.files[0];
   input.value = '';
   if (!archivo || !usuario) return;
   if (!modoMock && archivo.size > LIMITE_SUBIDA_MB * 1024 * 1024) {
@@ -3515,7 +3561,7 @@ function pintarFiltrosJovenes() {
   const claves = ['todas', ...Object.keys(CATEGORIAS)];
   caja.innerHTML = '';
   claves.forEach(k => {
-    const ocultas = new Set(JSON.parse(leerLocal('saberes-ocultas') || '[]'));
+    const ocultas = new Set(MODO_DEMO ? JSON.parse(leerLocal('saberes-ocultas') || '[]') : []);
     const vivas = guiasJovenes.filter(x => !ocultas.has(x.id));
     const n = k === 'todas' ? vivas.length : vivas.filter(x => x.categoria === k).length;
     if (!n && k !== 'todas') return;
@@ -3532,7 +3578,7 @@ const PALABRAS_VACIAS = new Set(['quiero', 'aprender', 'como', 'hacer', 'para', 
 let ultimaOculta = null;   // la última guía ocultada, para «Deshacer»
 function pintarListaJovenes() {
   const palabras = normal($('#buscador').value).split(' ').filter(p => p.length > 2 && !PALABRAS_VACIAS.has(p));
-  const ocultas = new Set(JSON.parse(leerLocal('saberes-ocultas') || '[]'));
+  const ocultas = new Set(MODO_DEMO ? JSON.parse(leerLocal('saberes-ocultas') || '[]') : []);
   const visibles = guiasJovenes.filter(guia => {
     if (ocultas.has(guia.id)) return false;
     if (filtroCategoria !== 'todas' && guia.categoria !== filtroCategoria) return false;
@@ -3572,7 +3618,8 @@ function pintarListaJovenes() {
       anunciar(`Oculté «${guia.titulo}». Puede deshacerlo arriba de la lista.`);
       cuidarFoco($('#lista-jovenes .aviso-deshacer button') || $('#buscador'));
     });
-    caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }), true), quitar);
+    caja.append(tarjetaGuia(guia, () => abrir('guia-joven', { guia }), true));
+    if (MODO_DEMO) caja.append(quitar);
     lista.append(caja);
   });
   if (!visibles.length) lista.append(el('<p class="vacio">No hay guías con esa búsqueda todavía. Pruebe con otra palabra o categoría.</p>'));
@@ -4063,6 +4110,10 @@ function alternarDemo() {
    Arranque
    ========================================================= */
 function init() {
+  // Instalable y con lo básico guardado para cuando se corta internet (no en ?mock=1 ni en el recorrido)
+  if ('serviceWorker' in navigator && !PARAMS.has('mock') && !PARAMS.has('recorrido')) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
   pintarDibujos();
   document.querySelectorAll('[data-zona-voz]').forEach(construirZona);
   micEstado($('#e1-mic'), 'idle');

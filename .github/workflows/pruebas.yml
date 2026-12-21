@@ -40,6 +40,10 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - name: La CSP permite los scripts de la página
+        run: node ../scripts/revisar-csp.js
+      - name: Sintaxis de la página
+        run: for f in ../public/*.js; do node --check "$f" || exit 1; done
       - name: Migraciones y datos de ejemplo
         run: node scripts/migrar.js --semilla
       - name: Pruebas unitarias

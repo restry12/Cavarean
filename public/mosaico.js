@@ -9,6 +9,9 @@
 (() => {
   const fotos = [...document.querySelectorAll('img[data-mosaico]')];
   if (!fotos.length || !document.createElement('canvas').getContext('webgl')) return;
+  // Aparato modesto o datos limitados: queda la foto fija (no calienta un Android barato ni gasta datos)
+  const red = navigator.connection || {};
+  if (red.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4)) return;
 
   const VERTEX = 'attribute vec2 a_pos; void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }';
   const FRAGMENT = `
@@ -176,6 +179,9 @@ void main() {
   function bucle(ahora) {
     requestAnimationFrame(bucle);
     if (document.hidden || reducir.matches) return;
+    // A 30 cuadros por segundo: el vaivén de las nubes es lento y así gasta la mitad
+    if (ahora - (bucle.ultimo || 0) < 33) return;
+    bucle.ultimo = ahora;
     for (const yo of lienzos) if (yo.visible) dibujar(yo, ahora);
   }
   reducir.addEventListener('change', () => lienzos.forEach((yo) => dibujar(yo, performance.now())));
