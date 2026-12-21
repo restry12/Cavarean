@@ -232,6 +232,9 @@ const ICONOS = {
 ICONOS.down = { f: 'none', d: '<path d="M6 9l6 6 6-6"></path>' };
 ICONOS.user = { f: 'none', d: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"></path>' };
 ICONOS.salir = { f: 'none', d: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5M21 12H9"></path>' };
+// Mi plan (tarjeta) y Configuración (engranaje)
+ICONOS.tarjeta = { f: 'none', d: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19M6.5 15h4"></path>' };
+ICONOS.ajustes = { f: 'none', d: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>' };
 
 function icono(n, s = 24, grosor = 2) {
   const i = ICONOS[n] || ICONOS.mic;
@@ -315,5 +318,7 @@ function pintarDibujos(raiz = document) {
   raiz.querySelectorAll('[data-retrato]').forEach(el => { el.outerHTML = retrato(el.dataset.retrato, Number(el.dataset.s) || 120); });
   raiz.querySelectorAll('[data-ilustracion]').forEach(el => { el.innerHTML = ilustracion(el.dataset.ilustracion, el.dataset.texto || 'Pan amasado'); el.removeAttribute('data-ilustracion'); });
   raiz.querySelectorAll('[data-logo]').forEach(el => { el.outerHTML = logo(Number(el.dataset.s) || 48); });
-  raiz.querySelectorAll('svg[data-puntos]').forEach(el => { el.setAttribute('viewBox', '0 0 49 49'); el.setAttribute('aria-hidden', 'true'); el.innerHTML = puntos(el.dataset.puntos); });
+  // Los accesos usan íconos de trazo (los mismos del resto de la app)
+  const DE_PUNTOS = { flecha: 'next', corazon: 'heart', estrella: 'star', check: 'check', brote: 'sprout', audifonos: 'audifonos', lupa: 'search' };
+  raiz.querySelectorAll('svg[data-puntos]').forEach(el => { el.outerHTML = `<span class="atajo-ico" aria-hidden="true">${icono(DE_PUNTOS[el.dataset.puntos] || 'next', 26)}</span>`; });
 }

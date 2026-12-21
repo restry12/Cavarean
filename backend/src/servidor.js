@@ -15,7 +15,7 @@ import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
 import {
-  borrarCuenta, cambiarClave, cuenta, entrar, estadoEntrada, pedirCodigo, pedirEntrada, perfil, registro, salir, verificarCodigo,
+  activarCodigo, borrarCuenta, cambiarClave, cuenta, miPlan, entrar, estadoEntrada, infoCodigo, pedirCodigo, pedirEntrada, perfil, registro, salir, verificarCodigo,
 } from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
 import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
@@ -65,9 +65,13 @@ api.post("/pedir-codigo", r(pedirCodigo));
 api.post("/verificar-codigo", r(verificarCodigo));
 api.post("/pedir-entrada", r(pedirEntrada));
 api.post("/estado-entrada", r(estadoEntrada));
+// Código de una municipalidad, centro o club: ver de quién es y activar la cuenta con él
+api.post("/ver-codigo", r(infoCodigo));
+api.post("/activar-codigo", cualquierSesion, r(activarCodigo));
 // Cuenta: salir (aunque el pago haya vencido), datos frescos, perfil, palabra clave y borrar la cuenta
 api.post("/salir", cualquierSesion, r(salir));
 api.get("/cuenta", conSesion, r(cuenta));
+api.get("/mi-plan", conSesion, r(miPlan));
 api.post("/perfil", conSesion, r(perfil));
 api.post("/cambiar-clave", conSesion, r(cambiarClave));
 api.post("/borrar-cuenta", conSesion, r(borrarCuenta));

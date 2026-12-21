@@ -161,6 +161,7 @@ export async function accion(req, res) {
 const aCuenta = (u) => ({
   id: u.id, nombre: u.nombre, comuna: u.comuna, telefono: u.telefono, creadoEn: u.creado_en,
   estado: u.estado_acceso, accesoHasta: u.acceso_hasta, ultimoPago: u.ultimo_pago || null,
+  pruebaHasta: u.prueba_hasta || null, pruebaGuias: u.prueba_guias || 0, codigo: u.codigo_acceso || null,
 });
 
 // ---------- POST /api/admin-cuentas { buscar: <nombre o teléfono>, filtro: pendientes|vencen|todas } ----------

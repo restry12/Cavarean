@@ -131,8 +131,9 @@ let elegido = null; // "guia:g-123"
 let acciones = {}; // { principal, peligro }: botones del detalle, para el teclado
 let cuentas = []; // las que trajo /api/admin-cuentas
 let filtroCuentas = "pendientes";
-const ESTADO = { activo: "Activa", pendiente: "Espera pago", vencido: "Vencida", bloqueado: "Suspendida" };
-const estadoDe = (c) => (c.estado === "activo" && c.accesoHasta && new Date(c.accesoHasta) < new Date() ? "vencido" : c.estado);
+const ESTADO = { activo: "Activa", pendiente: "Espera pago", prueba: "En prueba gratis", vencido: "Vencida", bloqueado: "Suspendida" };
+const estadoDe = (c) => (c.estado === "activo" && c.accesoHasta && new Date(c.accesoHasta) < new Date() ? "vencido"
+  : c.estado === "pendiente" && c.pruebaHasta && new Date(c.pruebaHasta) > new Date() ? "prueba" : c.estado);
 const dia = (f) => (f ? new Date(f).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" }) : "—");
 
 function itemsDe(d) {

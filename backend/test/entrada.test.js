@@ -40,7 +40,7 @@ async function levantar(extra = {}) {
   const hijo = spawn(process.execPath, [SERVIDOR], {
     cwd: mkdtempSync(path.join(tmpdir(), "saberes-prueba-")), // sin .env con llaves de verdad
     env: {
-      PATH: process.env.PATH, DATABASE_URL: BD, PORT: String(puerto), NODE_ENV: "test", URL_PUBLICA: "https://saberes.prueba",
+      PATH: process.env.PATH, DATABASE_URL: BD, PORT: String(puerto), NODE_ENV: "test", URL_PUBLICA: "https://saberes.prueba", PRUEBAS_POR_IP: "100000",
       ZAVUDEV_API_KEY: "", ZAVU_WEBHOOK_SECRET: SECRETO, WHATSAPP_NUMERO: NUMERO, SABERES_PROXY_KEY: "", OPENROUTER_API_KEY: "", ...extra,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -129,7 +129,7 @@ test("con el backend: entrar mandando un mensaje", { skip }, async (t) => {
     assert.equal(otraVez.datos.vencida, true);
   });
 
-  await t.test("número sin cuenta: pide el nombre y crea la cuenta verificada, que espera el pago", async () => {
+  await t.test("número sin cuenta: pide el nombre y crea la cuenta verificada, con su prueba gratis", async () => {
     const tel = nuevoCelular();
     const { datos: e } = await s.api("pedir-entrada", {});
     const respuesta = await s.whatsapp(tel, `quiero entrar ${e.clave}`);
@@ -138,21 +138,31 @@ test("con el backend: entrar mandando un mensaje", { skip }, async (t) => {
     assert.deepEqual((await s.api("estado-entrada", { id: e.id })).datos, { necesitaNombre: true });
     const malo = await s.api("estado-entrada", { id: e.id, nombre: "123" });
     assert.equal(malo.datos.campo, "nombre");
-    const r = await s.api("estado-entrada", { id: e.id, nombre: "juana del valle" });
-    assert.equal(r.status, 403);
-    assert.equal(r.datos.sinPago, true);
-    assert.equal(r.datos.cuentaCreada, true);
-    assert.ok(!r.datos.token);
-    const fila = (await bd.query("select nombre, telefono_verificado, estado_acceso from public.usuarios where telefono = $1", [tel])).rows[0];
+    const r = await s.api("estado-entrada", { id: e.id, nombre: "juana del valle", comuna: "maipú", ensenar: "tejer a palillo" });
+    // Cuenta nueva: entra con su prueba gratis (3 días o 2 guías) y se le cuenta al tiro
+    assert.equal(r.status, 200);
+    assert.ok(r.datos.token?.length >= 40);
+    assert.equal(r.datos.estadoAcceso, "prueba");
+    assert.equal(r.datos.prueba.guiasQuedan, 2);
+    assert.match(r.datos.bienvenida, /3 días o 2 guías gratis/);
+    const fila = (await bd.query("select nombre, comuna, saberes, telefono_verificado, estado_acceso, prueba_hasta from public.usuarios where telefono = $1", [tel])).rows[0];
     assert.equal(fila.nombre, "Juana del Valle");
+    assert.equal(fila.comuna, "Maipú");
+    assert.deepEqual(fila.saberes, ["tejer a palillo"]);
     assert.equal(fila.telefono_verificado, true);
     assert.equal(fila.estado_acceso, "pendiente");
+    const dias = (new Date(fila.prueba_hasta) - Date.now()) / 86400000;
+    assert.ok(dias > 2.9 && dias <= 3, `prueba de ${dias} días`);
     // La entrada ya se usó: no sirve dos veces
     assert.equal((await s.api("estado-entrada", { id: e.id })).datos.vencida, true);
-    // Con esa cuenta pendiente, un nuevo mensaje explica que falta el pago
+    // Terminada la prueba, un nuevo mensaje explica cómo seguir
+    await bd.query("update public.usuarios set prueba_hasta = now() - interval '1 minute' where telefono = $1", [tel]);
     const { datos: e2 } = await s.api("pedir-entrada", {});
-    assert.match(await s.whatsapp(tel, mensaje(e2.clave)), /todavía no está activa/);
-    assert.equal((await s.api("estado-entrada", { id: e2.id })).status, 403);
+    assert.match(await s.whatsapp(tel, mensaje(e2.clave)), /Terminaron sus 3 días gratis/);
+    const fin = await s.api("estado-entrada", { id: e2.id });
+    assert.equal(fin.status, 403);
+    assert.equal(fin.datos.estado, "prueba");
+    assert.equal(fin.datos.motivoPrueba, "dias");
   });
 
   await t.test("audio desde un número sin cuenta activa: no se procesa y se explica", async () => {

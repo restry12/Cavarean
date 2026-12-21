@@ -7,8 +7,8 @@ const BASE = (process.env.BASE || "http://localhost:8787").replace(/\/+$/, "");
 const ADMIN = process.env.ADMIN_CLAVE || "clave-de-prueba-del-panel-local-123";
 let ip = 0;
 const RED = `10.${Math.floor(Math.random() * 250)}`;
-async function api(metodo, ruta, { body, token, admin } = {}) {
-  const headers = { "X-Forwarded-For": `${RED}.${Math.floor(++ip / 250)}.${ip % 250}` };
+async function api(metodo, ruta, { body, token, admin, desde } = {}) {
+  const headers = { "X-Forwarded-For": desde || `${RED}.${Math.floor(++ip / 250)}.${ip % 250}` };
   if (body) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   if (admin) headers.Authorization = `Admin ${ADMIN}`;
@@ -22,8 +22,40 @@ const entrar = (extra = {}) => api("POST", "entrar", { body: { nombre: datos.nom
 
 let marta, token;
 
+// Una conexión que ya creó 3 cuentas con prueba gratis: la cuarta queda sin prueba (esperando el pago)
+const CONEXION = `${RED}.251.${Math.floor(Math.random() * 250)}`;
+test("prueba gratis: 3 días o 2 guías; desde la misma conexión, solo 3 cuentas la reciben", async () => {
+  for (const n of ["uno", "dos", "tres"]) {
+    const r = await api("POST", "registro", { desde: CONEXION, body: { respuestas: { ...datos, nombre: `Prueba ${n} ${sufijo}`, clave: `rosa${n}${sufijo}` } } });
+    assert.equal(r.status, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.estadoAcceso, "prueba");
+    assert.equal(r.datos.prueba.guiasQuedan, 2);
+    const dias = (new Date(r.datos.prueba.hasta) - Date.now()) / 86400000;
+    assert.ok(dias > 2.9 && dias <= 3);
+    assert.ok(r.datos.token);
+  }
+});
+
+test("prueba gratis: la tercera guía pide activar la cuenta (y la segunda deja un rato para publicarla)", async () => {
+  const r = await api("POST", "registro", { body: { respuestas: { ...datos, nombre: `Guias ${sufijo}`, clave: `menta${sufijo}` } } });
+  assert.equal(r.status, 200);
+  const relato = { relato: "Para hacer pan amasado se mezcla harina con agua tibia, sal y manteca, se amasa bien y se hornea veinte minutos." };
+  for (const n of [1, 2]) assert.equal((await api("POST", "ensenar", { token: r.datos.token, body: relato })).status, 200, `guía ${n}`);
+  const cuenta = await api("GET", "cuenta", { token: r.datos.token });
+  assert.equal(cuenta.datos.estadoAcceso, "prueba");
+  assert.equal(cuenta.datos.prueba.guiasQuedan, 0);
+  const horas = (new Date(cuenta.datos.prueba.hasta) - Date.now()) / 3600000;
+  assert.ok(horas > 1.9 && horas <= 2, `quedan ${horas} horas`);
+  const tercera = await api("POST", "ensenar", { token: r.datos.token, body: relato });
+  assert.equal(tercera.status, 403);
+  assert.equal(tercera.datos.sinPago, true);
+  assert.equal(tercera.datos.estado, "prueba");
+  assert.equal(tercera.datos.motivoPrueba, "guias");
+  assert.match(tercera.datos.error, /Ya usó sus 2 guías gratis/);
+});
+
 test("registro sin pago: la cuenta queda creada pero sin sesión", async () => {
-  const r = await api("POST", "registro", { body: { respuestas: datos } });
+  const r = await api("POST", "registro", { desde: CONEXION, body: { respuestas: datos } });
   assert.equal(r.status, 403);
   assert.equal(r.datos.sinPago, true);
   assert.equal(r.datos.cuentaCreada, true);
