@@ -1,6 +1,7 @@
 // SABERES · Panel del equipo: una bandeja con lo pendiente (alarmas, guías y lecciones en revisión)
 // y las guías publicadas; a la derecha, el detalle de lo que se elige, con sus acciones.
-// Habla con /api/admin y /api/admin-accion (backend/src/rutas/admin.js).
+// Habla con /api/admin, /api/admin-accion y, para pagos y cuentas, /api/admin-cuentas, /api/admin-pago y
+// /api/admin-cuenta (backend/src/rutas/admin.js).
 // La llave queda solo en esta pestaña (sessionStorage) y nunca se escribe en la página.
 
 const LLAVE = "saberes-admin";
@@ -27,6 +28,9 @@ const ICONOS = {
   lugar: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>',
   telefono: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
   reloj: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  pago: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  estrella: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  candado: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
 };
 function icono(nombre, clase = "ico") {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -125,6 +129,11 @@ let datos = null;
 let filtro = "pendiente";
 let elegido = null; // "guia:g-123"
 let acciones = {}; // { principal, peligro }: botones del detalle, para el teclado
+let cuentas = []; // las que trajo /api/admin-cuentas
+let filtroCuentas = "pendientes";
+const ESTADO = { activo: "Activa", pendiente: "Espera pago", vencido: "Vencida", bloqueado: "Suspendida" };
+const estadoDe = (c) => (c.estado === "activo" && c.accesoHasta && new Date(c.accesoHasta) < new Date() ? "vencido" : c.estado);
+const dia = (f) => (f ? new Date(f).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" }) : "—");
 
 function itemsDe(d) {
   const alarmas = d.alarmas.map((a) => ({
@@ -144,15 +153,25 @@ function itemsDe(d) {
   }));
   const publicadas = d.publicadas.map((g) => ({
     clave: `publicada:${g.id}`, tipo: "publicada", d: g,
-    titulo: g.titulo, sub: `${g.autor} · ${g.aprendieron} aprendieron`, cuando: g.publicada_en || g.creado_en, icono: "guia", color: "verde",
+    titulo: g.titulo, sub: `${g.muestra ? "Muestra · " : ""}${g.autor} · ${g.aprendieron} aprendieron`, cuando: g.publicada_en || g.creado_en,
+    icono: g.muestra ? "estrella" : "guia", color: "verde",
   }));
-  return { pendiente: [...alarmas, ...guias, ...lecciones], alarmas, publicadas };
+  const deCuentas = cuentas.map((c) => {
+    const e = estadoDe(c);
+    return {
+      clave: `cuenta:${c.id}`, tipo: "cuenta", d: c,
+      titulo: c.nombre, sub: `${ESTADO[e]}${c.accesoHasta ? ` · hasta ${dia(c.accesoHasta)}` : ""}${c.comuna ? ` · ${c.comuna}` : ""}`,
+      cuando: c.creadoEn, icono: e === "bloqueado" ? "candado" : "pago", color: e === "activo" ? "verde" : e === "bloqueado" ? "rojo" : "naranjo",
+    };
+  });
+  return { pendiente: [...alarmas, ...guias, ...lecciones], alarmas, publicadas, cuentas: deCuentas };
 }
 
 function visibles() {
   if (!datos) return [];
   const q = $("#buscar").value.trim().toLowerCase();
   const lista = itemsDe(datos)[filtro];
+  if (filtro === "cuentas") return lista; // la búsqueda de cuentas la hace el servidor (nombre o teléfono)
   return q ? lista.filter((i) => `${i.titulo} ${i.sub}`.toLowerCase().includes(q)) : lista;
 }
 
@@ -166,9 +185,9 @@ function pintarCifras(c) {
     kpi("Personas en riesgo", c.personas_en_riesgo, c.personas_en_riesgo ? "alerta" : ""),
     kpi("Por revisar", porRevisar, porRevisar ? "pendiente" : ""),
     kpi("Alarmas sin atender", c.alarmas_pendientes, c.alarmas_pendientes ? "alerta" : ""),
-    kpi("Guías publicadas", c.guias_publicadas),
-    kpi("Nuevas en 7 días", c.guias_semana),
-    kpi("Personas registradas", c.usuarios),
+    kpi("Esperan pago", c.cuentas_pendientes, c.cuentas_pendientes ? "pendiente" : ""),
+    kpi("Cuentas activas", c.cuentas_activas),
+    kpi("Vencen en 7 días", c.vencen_en_7_dias, c.vencen_en_7_dias ? "pendiente" : ""),
   );
 }
 
@@ -177,7 +196,8 @@ function pintarLista() {
   const lista = visibles();
   const ul = $("#items");
   if (!lista.length) {
-    const textos = { pendiente: ["Todo al día", "No hay nada esperando revisión."], alarmas: ["Sin alarmas", "No hay alarmas sin atender."], publicadas: ["Nada por aquí", "No hay guías que coincidan."] };
+    const textos = { pendiente: ["Todo al día", "No hay nada esperando revisión."], alarmas: ["Sin alarmas", "No hay alarmas sin atender."], publicadas: ["Nada por aquí", "No hay guías que coincidan."],
+      cuentas: { pendientes: ["Nadie espera", "No hay cuentas esperando su pago."], vencen: ["Nada por vencer", "Ninguna cuenta vence en los próximos 7 días."], todas: ["Sin cuentas", "Todavía no hay cuentas."] }[filtroCuentas] };
     const [t, s] = $("#buscar").value.trim() ? ["Sin resultados", "Pruebe con otra palabra."] : textos[filtro];
     ul.replaceChildren(el("li", { class: "lista-vacia" }, icono("listo", "ico-lg"), el("div", { style: "font-weight:600;color:var(--texto)" }, t), el("div", {}, s)));
     return;
@@ -334,13 +354,68 @@ function detallePublicada(g) {
         el("dt", {}, "Autor"), el("dd", {}, g.autor),
         el("dt", {}, "Origen"), el("dd", {}, ORIGEN[g.origen] || "Web"),
         el("dt", {}, "Aprendieron"), el("dd", {}, String(g.aprendieron)),
-        el("dt", {}, "Publicada"), el("dd", {}, fecha(g.publicada_en || g.creado_en))),
-      el("p", { style: "margin-top:20px" }, el("a", { class: "btn btn-s", href: `/?guia=${encodeURIComponent(g.id)}`, target: "_blank", rel: "noopener", style: "text-decoration:none" }, icono("abrir"), "Ver en la página"))),
+        el("dt", {}, "Publicada"), el("dd", {}, fecha(g.publicada_en || g.creado_en)),
+        el("dt", {}, "Sin cuenta"), el("dd", {}, g.muestra ? "Es la guía de muestra: se ve completa sin pagar" : "Solo se ve el título")),
+      el("p", { style: "margin-top:20px;display:flex;gap:10px;flex-wrap:wrap" },
+        el("a", { class: "btn btn-s", href: `/?guia=${encodeURIComponent(g.id)}`, target: "_blank", rel: "noopener", style: "text-decoration:none" }, icono("abrir"), "Ver en la página"),
+        !g.muestra && el("button", { class: "btn btn-s", type: "button", onclick: (ev) => hacer(ev.currentTarget, { accion: "muestra", tipo: "guia", id: g.id }, `Ahora la muestra es «${g.titulo}»`) },
+          icono("estrella"), "Usarla como guía de muestra"))),
     el("div", { class: "acciones" },
       el("span", { class: "nota" }, "Ocultarla la saca de la página y vuelve a «Pendiente»."),
       el("span", { class: "espacio" }),
       botonConfirmar("Ocultar", "¿Ocultar de la página?", "ocultar", (b) => hacer(b, { accion: "ocultar", tipo: "guia", id: g.id }, `Oculta: «${g.titulo}»`))),
   ];
+}
+
+function detalleCuenta(c) {
+  const e = estadoDe(c);
+  const campo = (id, etiqueta, input, ancho) => el("div", { class: ancho ? "ancho" : "" }, el("label", { class: "campo-label", for: id }, etiqueta), input);
+  const meses = el("select", { id: "pago-meses", class: "campo" }, [1, 3, 6, 12].map((m) => el("option", { value: String(m) }, m === 1 ? "1 mes" : `${m} meses`)));
+  const monto = el("input", { id: "pago-monto", class: "campo", type: "number", min: "0", step: "100", inputmode: "numeric", required: true, placeholder: "Ej.: 5000" });
+  const medioPago = el("select", { id: "pago-medio", class: "campo" },
+    [["transferencia", "Transferencia"], ["efectivo", "Efectivo"], ["centro", "Lo paga un centro"], ["otro", "Otro"]].map(([v, t]) => el("option", { value: v }, t)));
+  const referencia = el("input", { id: "pago-ref", class: "campo", maxlength: "120", placeholder: "N° de transferencia, nombre del centro…" });
+  const registrar = el("button", { class: "btn btn-p", type: "submit" }, icono("ok"), "Registrar pago y activar", el("kbd", {}, "A"));
+  const form = el("form", { class: "form-pago", onsubmit: async (ev) => {
+    ev.preventDefault();
+    registrar.disabled = true;
+    try {
+      const r = await api("admin-pago", { metodo: "POST", body: { usuarioId: c.id, monto: monto.value, meses: meses.value, medio: medioPago.value, referencia: referencia.value } });
+      avisar(`Listo: ${c.nombre} tiene acceso hasta el ${dia(r.cuenta.accesoHasta)}`);
+      await cargar();
+    } catch (err) { avisar(err.message); registrar.disabled = false; }
+  } },
+  campo("pago-monto", "Monto (pesos)", monto), campo("pago-meses", "Cuánto tiempo", meses),
+  campo("pago-medio", "Cómo pagó", medioPago), campo("pago-ref", "Referencia (opcional)", referencia),
+  el("div", { class: "ancho" }, registrar));
+  const suspender = e === "bloqueado"
+    ? el("button", { class: "btn btn-s", type: "button", onclick: (ev) => cambiarEstado(ev.currentTarget, c, "activo") }, icono("ok"), "Reactivar")
+    : botonConfirmar("Suspender", "¿Suspender y cerrar sus sesiones?", "candado", (b) => cambiarEstado(b, c, "bloqueado"));
+  return [
+    el("div", { class: "detalle-cuerpo" },
+      el("div", { class: "sobretitulo" }, "Cuenta", el("span", { class: `estado ${e}` }, ESTADO[e])),
+      el("h2", {}, c.nombre),
+      metaPersona({ comuna: c.comuna, telefono: c.telefono, creado_en: c.creadoEn }),
+      el("dl", { class: "datos" },
+        el("dt", {}, "Acceso hasta"), el("dd", {}, dia(c.accesoHasta)),
+        el("dt", {}, "Último pago"), el("dd", {}, c.ultimoPago ? `$${Number(c.ultimoPago.monto).toLocaleString("es-CL")} · ${c.ultimoPago.medio} · ${fecha(c.ultimoPago.creado_en)}` : "Ninguno")),
+      el("div", { class: "callout azul" }, el("h4", {}, icono("pago"), "Registrar un pago"),
+        el("p", {}, e === "activo" ? "Los meses se suman desde que vence: pagar antes no le hace perder días." : "Al registrarlo, la cuenta queda activa al tiro y la persona puede entrar."),
+        form)),
+    el("div", { class: "acciones" },
+      suspender,
+      el("span", { class: "espacio" }),
+      el("span", { class: "nota" }, e === "bloqueado" ? "Suspendida: no puede entrar." : "Suspender cierra sus sesiones en todos sus aparatos.")),
+  ];
+}
+
+async function cambiarEstado(boton, c, estado) {
+  boton.disabled = true;
+  try {
+    await api("admin-cuenta", { metodo: "POST", body: { usuarioId: c.id, estado } });
+    avisar(estado === "bloqueado" ? `Suspendida: ${c.nombre}` : `Reactivada: ${c.nombre}`);
+    await cargar();
+  } catch (e) { avisar(e.message); boton.disabled = false; }
 }
 
 function pintarDetalle() {
@@ -350,30 +425,58 @@ function pintarDetalle() {
   if (!item) {
     det.replaceChildren(el("div", { class: "detalle-vacio" }, el("div", {},
       icono("listo", "ico-lg"),
-      el("h3", {}, filtro === "publicadas" ? "Elija una guía" : visibles().length ? "Nada seleccionado" : "Todo al día"),
-      el("p", {}, filtro === "publicadas" ? "Para verla u ocultarla." : visibles().length ? "Elija algo de la lista para revisarlo." : "No queda nada por revisar. 🎉"))));
+      el("h3", {}, filtro === "cuentas" ? "Elija una cuenta" : filtro === "publicadas" ? "Elija una guía" : visibles().length ? "Nada seleccionado" : "Todo al día"),
+      el("p", {}, filtro === "cuentas" ? "Para registrar su pago, o búsquela por nombre o teléfono." : filtro === "publicadas" ? "Para verla u ocultarla." : visibles().length ? "Elija algo de la lista para revisarlo." : "No queda nada por revisar. 🎉"))));
     return;
   }
   const volver = el("button", { class: "btn btn-s volver", type: "button", onclick: () => $("#bandeja").classList.remove("viendo") }, icono("atras"), "Volver");
-  const partes = { guia: detalleGuia, leccion: detalleLeccion, alarma: detalleAlarma, publicada: detallePublicada }[item.tipo](item.d);
+  const partes = { guia: detalleGuia, leccion: detalleLeccion, alarma: detalleAlarma, publicada: detallePublicada, cuenta: detalleCuenta }[item.tipo](item.d);
   partes[0].prepend(volver);
   det.replaceChildren(...partes);
-  acciones = { principal: det.querySelector(".acciones .btn-p"), peligro: det.querySelector(".acciones .btn-peligro") };
+  acciones = { principal: det.querySelector(".acciones .btn-p, .form-pago .btn-p"), peligro: det.querySelector(".acciones .btn-peligro") };
 }
 
 // ---------- Filtros, búsqueda y teclado ----------
 for (const b of document.querySelectorAll("[data-filtro]")) {
-  b.addEventListener("click", () => {
+  b.addEventListener("click", async () => {
     filtro = b.dataset.filtro;
     document.querySelectorAll("[data-filtro]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    $("#filtro-cuentas").hidden = filtro !== "cuentas";
+    $("#buscar").placeholder = filtro === "cuentas" ? "Buscar por nombre o teléfono" : "Buscar por título o autor";
+    if (filtro === "cuentas") await cargarCuentas().catch((e) => avisar(e.message));
     pintarLista();
     elegir(visibles()[0]?.clave ?? null);
   });
 }
+for (const b of document.querySelectorAll("[data-cuentas]")) {
+  b.addEventListener("click", async () => {
+    filtroCuentas = b.dataset.cuentas;
+    document.querySelectorAll("[data-cuentas]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    await cargarCuentas().catch((e) => avisar(e.message));
+    pintarLista();
+    elegir(visibles()[0]?.clave ?? null);
+  });
+}
+let esperaBusqueda;
 $("#buscar").addEventListener("input", () => {
+  if (filtro === "cuentas") {
+    clearTimeout(esperaBusqueda);
+    esperaBusqueda = setTimeout(async () => {
+      await cargarCuentas().catch((e) => avisar(e.message));
+      pintarLista();
+      if (!visibles().some((i) => i.clave === elegido)) elegir(visibles()[0]?.clave ?? null);
+    }, 300);
+    return;
+  }
   pintarLista();
   if (!visibles().some((i) => i.clave === elegido)) elegir(visibles()[0]?.clave ?? null);
 });
+
+// Con algo escrito en el buscador se busca en todas las cuentas; si no, según el filtro elegido
+async function cargarCuentas() {
+  const buscar = $("#buscar").value.trim();
+  cuentas = await api("admin-cuentas", { metodo: "POST", body: { buscar, filtro: buscar ? "todas" : filtroCuentas } });
+}
 
 document.addEventListener("keydown", (ev) => {
   if ($("#vista-panel").hidden || ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -414,6 +517,9 @@ async function cargar() {
   $("#n-alarmas").className = `num${enRiesgo ? " rojo" : d.alarmas.length ? " naranjo" : ""}`;
   document.title = `${pendientes ? `(${pendientes}) ` : ""}SABERES · Panel del equipo`;
   pintarCifras(d.cifras);
+  $("#n-cuentas").textContent = d.cifras.cuentas_pendientes ?? 0;
+  $("#n-cuentas").className = `num${d.cifras.cuentas_pendientes ? " naranjo" : ""}`;
+  if (filtro === "cuentas") await cargarCuentas().catch(() => {});
   pintarLista();
   if (primeraCarga || !visibles().some((i) => i.clave === elegido)) elegir(visibles()[0]?.clave ?? null);
   else elegir(elegido);

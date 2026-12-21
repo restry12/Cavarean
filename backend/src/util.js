@@ -84,9 +84,11 @@ export async function claveCorrecta(clave, guardado) {
 // ---------- Tokens de sesión: al navegador va el token; a la base, su hash ----------
 export const hashToken = (t) => createHash("sha256").update(String(t)).digest("hex");
 // c: cliente de una transacción, si la sesión tiene que nacer junto con otra escritura
-export async function crearSesion(usuarioId, c = { query: q }) {
+// compartida: el aparato lo usan otras personas (un centro): la sesión se cierra tras 30 min sin uso
+export async function crearSesion(usuarioId, c = { query: q }, { compartida = false } = {}) {
   const token = randomBytes(32).toString("base64url");
-  await c.query("insert into public.sesiones (token_hash, usuario_id) values ($1, $2)", [hashToken(token), usuarioId]);
+  await c.query("insert into public.sesiones (token_hash, usuario_id, compartida) values ($1, $2, $3)",
+    [hashToken(token), usuarioId, compartida === true]);
   return token;
 }
 

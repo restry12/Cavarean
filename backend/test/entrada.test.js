@@ -112,7 +112,8 @@ test("con el backend: entrar mandando un mensaje", { skip }, async (t) => {
   await t.test("cuenta que ya existe: el mensaje desde su número la deja entrar, una sola vez", async () => {
     const tel = nuevoCelular();
     const u = (await bd.query(
-      "insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado) values ('Rosa Prueba', 'rosa prueba', $1, true) returning id", [tel])).rows[0];
+      `insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado, estado_acceso, acceso_hasta)
+       values ('Rosa Prueba', 'rosa prueba', $1, true, 'activo', now() + interval '30 days') returning id`, [tel])).rows[0];
     const { datos: e } = await s.api("pedir-entrada", {});
     const respuesta = await s.whatsapp(tel, mensaje(e.clave));
     assert.match(respuesta, /^✅ ¡Listo, Rosa! Ya entró a SABERES\. Vuelva aquí: https:\/\/saberes\.prueba/);
@@ -128,21 +129,53 @@ test("con el backend: entrar mandando un mensaje", { skip }, async (t) => {
     assert.equal(otraVez.datos.vencida, true);
   });
 
-  await t.test("número sin cuenta: pide el nombre y crea la cuenta con ese número verificado", async () => {
+  await t.test("número sin cuenta: pide el nombre y crea la cuenta verificada, que espera el pago", async () => {
     const tel = nuevoCelular();
     const { datos: e } = await s.api("pedir-entrada", {});
-    assert.match(await s.whatsapp(tel, `quiero entrar ${e.clave}`), /Ya entró a SABERES/);
+    const respuesta = await s.whatsapp(tel, `quiero entrar ${e.clave}`);
+    assert.match(respuesta, /terminar de crear su cuenta/);
+    assert.doesNotMatch(respuesta, /Ya entró/, "no se le promete entrar antes del pago");
     assert.deepEqual((await s.api("estado-entrada", { id: e.id })).datos, { necesitaNombre: true });
     const malo = await s.api("estado-entrada", { id: e.id, nombre: "123" });
     assert.equal(malo.datos.campo, "nombre");
     const r = await s.api("estado-entrada", { id: e.id, nombre: "juana del valle" });
-    assert.equal(r.status, 200);
-    assert.equal(r.datos.nombre, "Juana del Valle");
-    assert.equal(r.datos.telefono, tel);
-    assert.equal(r.datos.nueva, true);
-    assert.match(r.datos.bienvenida, /^¡Listo, Juana!/);
-    const fila = (await bd.query("select telefono_verificado from public.usuarios where id = $1", [r.datos.id])).rows[0];
+    assert.equal(r.status, 403);
+    assert.equal(r.datos.sinPago, true);
+    assert.equal(r.datos.cuentaCreada, true);
+    assert.ok(!r.datos.token);
+    const fila = (await bd.query("select nombre, telefono_verificado, estado_acceso from public.usuarios where telefono = $1", [tel])).rows[0];
+    assert.equal(fila.nombre, "Juana del Valle");
     assert.equal(fila.telefono_verificado, true);
+    assert.equal(fila.estado_acceso, "pendiente");
+    // La entrada ya se usó: no sirve dos veces
+    assert.equal((await s.api("estado-entrada", { id: e.id })).datos.vencida, true);
+    // Con esa cuenta pendiente, un nuevo mensaje explica que falta el pago
+    const { datos: e2 } = await s.api("pedir-entrada", {});
+    assert.match(await s.whatsapp(tel, mensaje(e2.clave)), /todavía no está activa/);
+    assert.equal((await s.api("estado-entrada", { id: e2.id })).status, 403);
+  });
+
+  await t.test("audio desde un número sin cuenta activa: no se procesa y se explica", async () => {
+    const audio = async (tel) => {
+      const antes = s.salida().length;
+      const cuerpo = JSON.stringify({ type: "message.inbound", data: { channel: "whatsapp", from: tel, messageType: "audio", messageId: randomUUID(),
+        content: { mediaUrl: "https://ejemplo.invalido/a.ogg", mimeType: "audio/ogg" } } });
+      const ts = Math.floor(Date.now() / 1000);
+      const firma = createHmac("sha256", SECRETO).update(`${ts}.${cuerpo}`).digest("hex");
+      await fetch(`${s.url}/webhooks/zavu`, { method: "POST", headers: { "Content-Type": "application/json", "X-Zavu-Signature": `t=${ts},v2=${firma}` }, body: cuerpo });
+      const marca = `[zavu → ${tel}] `;
+      for (let i = 0; i < 50; i++) {
+        const k = s.salida().indexOf(marca, antes);
+        if (k >= 0) return s.salida().slice(k + marca.length).split("\n[")[0];
+        await new Promise((res) => setTimeout(res, 100));
+      }
+      throw new Error("no respondió");
+    };
+    assert.match(await audio(nuevoCelular()), /necesita una cuenta activa/);
+    const tel = nuevoCelular();
+    await bd.query("insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado) values ('Pía Prueba', 'pia prueba', $1, true)", [tel]);
+    assert.match(await audio(tel), /todavía no está activa/);
+    assert.doesNotMatch(s.salida(), /ejemplo\.invalido/, "ni siquiera se intenta bajar el audio");
   });
 
   await t.test("clave equivocada, vencida o ya usada: no deja entrar a nadie", async () => {
@@ -171,7 +204,8 @@ test("con el backend: entrar mandando un mensaje", { skip }, async (t) => {
 
   await t.test("NO por WhatsApp cierra la sesión que se abrió con ese mensaje", async () => {
     const tel = nuevoCelular();
-    await bd.query("insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado) values ('Elena Prueba', 'elena prueba', $1, true)", [tel]);
+    await bd.query(`insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado, estado_acceso, acceso_hasta)
+      values ('Elena Prueba', 'elena prueba', $1, true, 'activo', now() + interval '30 days')`, [tel]);
     const { datos: e } = await s.api("pedir-entrada", {});
     await s.whatsapp(tel, mensaje(e.clave));
     const { datos: u } = await s.api("estado-entrada", { id: e.id });

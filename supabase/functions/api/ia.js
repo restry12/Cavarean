@@ -16,7 +16,8 @@ const PRESUPUESTO_MS = 20000;
 const CATEGORIAS = ["cocina", "oficios", "huerto", "hogar", "digital", "historias"];
 const env = (k) => (globalThis.Deno ? Deno.env.get(k) : process.env[k]);
 
-const OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
+// OPENROUTER_URL: solo para pruebas (backend/test/ia-falsa.js, sin gastar ni salir a internet)
+const OPENROUTER = env("OPENROUTER_URL") || "https://openrouter.ai/api/v1/chat/completions";
 
 function proveedores() {
   const key = env("OPENROUTER_API_KEY");

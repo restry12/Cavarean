@@ -1,11 +1,13 @@
 // SABERES · Registro y entrada (sin IA)
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { tipoNombre } from "../../../supabase/functions/api/ia.js";
+import { accesoActivo, datosDeAcceso, sinAcceso } from "../acceso.js";
 import { filas, q, transaccion, una } from "../db.js";
 import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
   revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
+import { borrarMedia } from "../media.js";
 import { avisarTraspaso, mandarCodigo, numeroEntradas, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
@@ -17,8 +19,18 @@ export async function aUsuario(u, extra = {}) {
   return {
     id: u.id, nombre: u.nombre, comuna: u.comuna, edad: u.edad, oficio: u.oficio, sueno: u.sueno,
     intereses: u.intereses, saberes: u.saberes, telefono: u.telefono, ensenados: u.ensenados,
-    leccion: !!leccion?.si, ...extra,
+    leccion: !!leccion?.si, telefonoVerificado: !!u.telefono_verificado, mostrarDatos: !!u.mostrar_datos,
+    ...datosDeAcceso(u), ...extra,
   };
+}
+
+// «Este aparato lo usan otras personas»: la sesión se cierra sola tras 30 minutos sin uso
+const opcionesSesion = (req) => ({ compartida: req.body?.compartido === true });
+
+// Entra solo con el acceso pagado al día. Si no, 403 { sinPago } (la página explica cómo activarla)
+async function entregarSesion(req, res, u, extra = {}) {
+  if (!accesoActivo(u)) throw sinAcceso(u);
+  res.json(await aUsuario(u, { token: await crearSesion(u.id, undefined, opcionesSesion(req)), ...extra }));
 }
 
 // Una palabra, minúsculas, sin tildes ni puntuación ("Es CLAVEL." → "clavel")
@@ -105,7 +117,9 @@ export async function registro(req, res) {
     "¿Está todo bien?",
   ].filter(Boolean).join(" ").replace(" .", ".");
 
-  res.json(await aUsuario(u, { token: await crearSesion(u.id), bienvenida }));
+  // Sin pago, la cuenta queda creada («pendiente») y la página explica cómo activarla
+  if (!accesoActivo(u)) throw Object.assign(sinAcceso(u), { datos: { ...sinAcceso(u).datos, cuentaCreada: true } });
+  await entregarSesion(req, res, u, { bienvenida });
 }
 
 export async function entrar(req, res) {
@@ -118,7 +132,7 @@ export async function entrar(req, res) {
     await anotarFallo(claveNombre(textoCorto(nombre, 80)));
     throw falla(404, NO_ENCONTRE);
   }
-  res.json(await aUsuario(u, { token: await crearSesion(u.id) }));
+  await entregarSesion(req, res, u);
 }
 
 // ---------- Entrar con WhatsApp: celular → código por WhatsApp → adentro ----------
@@ -238,7 +252,8 @@ export async function verificarCodigo(req, res) {
     throw codigoMalo("Ese código no es el que le mandé. Mírelo en su WhatsApp y escríbalo otra vez.");
   }
   if (r.necesitaNombre) return res.json({ necesitaNombre: true });
-  res.json(await datosDeEntrada(telefono, r, await crearSesion(r.u.id)));
+  if (!accesoActivo(r.u)) throw Object.assign(sinAcceso(r.u), { datos: { ...sinAcceso(r.u).datos, cuentaCreada: r.nueva } });
+  res.json(await datosDeEntrada(telefono, r, await crearSesion(r.u.id, undefined, opcionesSesion(req))));
 }
 
 // ---------- Entrar mandando un mensaje: la página abre WhatsApp con el mensaje listo, la persona toca Enviar ----------
@@ -293,13 +308,105 @@ export async function estadoEntrada(req, res) {
         [e.id_hash, MINUTOS_PARA_EL_NOMBRE]);
       return cuenta;
     }
+    // Sin pago no hay sesión: la entrada se cierra y la página explica cómo activar la cuenta
+    if (!accesoActivo(cuenta.u)) {
+      await c.query("update public.entradas_whatsapp set estado = 'usada' where id_hash = $1", [e.id_hash]);
+      return { sinPago: true, ...cuenta };
+    }
     // Se anota la sesión: si la persona responde NO por WhatsApp, se cierra
-    const token = await crearSesion(cuenta.u.id, c);
+    const token = await crearSesion(cuenta.u.id, c, opcionesSesion(req));
     await c.query("update public.entradas_whatsapp set estado = 'usada', sesion_hash = $2 where id_hash = $1", [e.id_hash, hashToken(token)]);
     return { ...cuenta, telefono: e.telefono, token };
   });
   if (r.vencida) throw entradaVencida();
   if (r.pendiente) return res.json({ estado: "pendiente" });
   if (r.necesitaNombre) return res.json({ necesitaNombre: true });
+  if (r.sinPago) throw Object.assign(sinAcceso(r.u), { datos: { ...sinAcceso(r.u).datos, cuentaCreada: r.nueva } });
   res.json(await datosDeEntrada(r.telefono, r, r.token));
+}
+
+// ---------- POST /api/salir: cierra la sesión EN EL SERVIDOR (el token deja de servir al tiro) ----------
+// todas: true cierra también las sesiones de la cuenta en otros aparatos
+export async function salir(req, res) {
+  if (req.tokenHash) {
+    if (req.body?.todas === true && req.usuario) await q("delete from public.sesiones where usuario_id = $1", [req.usuario.id]);
+    else await q("delete from public.sesiones where token_hash = $1", [req.tokenHash]);
+  }
+  res.json({ ok: true });
+}
+
+// ---------- GET /api/cuenta: los datos de la cuenta, frescos (acceso, perfil) ----------
+export async function cuenta(req, res) {
+  res.json(await aUsuario(req.usuario));
+}
+
+// ---------- POST /api/perfil: la persona corrige sus datos desde «Mi perfil» ----------
+// El teléfono NO se cambia aquí: con él se entra (cambiarlo sería otra cuenta).
+const POR_USUARIO_PERFIL = { max: 60, minutos: 60 };
+export async function perfil(req, res) {
+  const u = req.usuario;
+  await limitar(`perfil:${u.id}`, POR_USUARIO_PERFIL);
+  const b = req.body || {};
+  const cambios = {};
+  if ("nombre" in b) {
+    const nombre = nombreLimpio(b.nombre);
+    cambios.nombre = nombre;
+    cambios.nombre_busqueda = norm(nombre);
+  }
+  if ("comuna" in b) cambios.comuna = tipoNombre(textoCorto(soloLetras(b.comuna), 60));
+  if ("oficio" in b) cambios.oficio = textoCorto(soloLetras(b.oficio), 120);
+  if ("sueno" in b) cambios.sueno = textoCorto(soloLetras(b.sueno), 160);
+  if ("saberes" in b) {
+    cambios.saberes = (Array.isArray(b.saberes) ? b.saberes : String(b.saberes ?? "").split(","))
+      .map((x) => textoCorto(soloLetras(x), 60)).filter(Boolean).slice(0, 8);
+  }
+  if ("edad" in b) {
+    const edad = Number.parseInt(b.edad, 10);
+    cambios.edad = Number.isFinite(edad) && edad >= 18 && edad <= 120 ? edad : null;
+  }
+  // Mostrar edad y comuna junto a sus guías: solo si la persona lo permite
+  if ("mostrarDatos" in b) cambios.mostrar_datos = b.mostrarDatos === true;
+  const columnas = Object.keys(cambios);
+  if (!columnas.length) throw falla(400, "No me llegó ningún cambio.");
+  const nuevo = await una(
+    `update public.usuarios set ${columnas.map((c, i) => `${c} = $${i + 2}`).join(", ")} where id = $1 returning *`,
+    [u.id, ...columnas.map((c) => cambios[c])]);
+  // Su nombre también va en sus guías y lecciones
+  if (cambios.nombre) {
+    await q("update public.guias set autor = $2 where autor_id = $1", [u.id, cambios.nombre]);
+    await q("update public.lecciones set autor = $2 where autor_id = $1", [u.id, cambios.nombre]);
+  }
+  res.json(await aUsuario(nuevo));
+}
+
+// ---------- POST /api/cambiar-clave: palabra clave nueva (con sesión) ----------
+export async function cambiarClave(req, res) {
+  const u = req.usuario;
+  await limitar(`cambiar-clave:${u.id}`, { max: 10, minutos: 60 });
+  const clave = palabraClave(soloLetras(req.body?.clave));
+  if (!clave || clave.length < 3) throw Object.assign(falla(400, "La palabra clave debe tener al menos 3 letras."), { campo: "clave" });
+  const otra = await buscarCuenta(u.nombre, clave);
+  if (otra && otra.id !== u.id) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
+  await q("update public.usuarios set clave_hash = $2 where id = $1", [u.id, await hashClave(clave)]);
+  res.json({ ok: true });
+}
+
+// ---------- POST /api/borrar-cuenta: la persona borra su cuenta y sus datos (Ley 19.628) ----------
+// guias: "borrar" (por defecto) o "anonimas" (las publicadas quedan como «Una persona de SABERES»).
+// Las guías con las que alguien ya aprendió (tienen certificados) siempre quedan, pero anónimas.
+export async function borrarCuenta(req, res) {
+  const u = req.usuario;
+  if (req.body?.confirmo !== true) throw falla(400, "Para borrar su cuenta, primero confírmelo.");
+  const anonimas = req.body?.guias === "anonimas";
+  const medias = await transaccion(async (c) => {
+    const anonimizar = anonimas ? "estado = 'publicada' or aprendieron > 0" : "aprendieron > 0";
+    await c.query(`update public.guias set autor = 'Una persona de SABERES', autor_id = null, edad = null, comuna = '', telefono = ''
+      where autor_id = $1 and (${anonimizar})`, [u.id]);
+    const { rows } = await c.query("delete from public.guias where autor_id = $1 returning media", [u.id]);
+    await c.query("delete from public.usuarios where id = $1", [u.id]);
+    return rows.map((r) => r.media?.url).filter(Boolean);
+  });
+  medias.forEach((url) => borrarMedia(url).catch((e) => console.warn("[media] no se borró:", e.message)));
+  console.info(`[cuenta] ${u.id} borrada por la persona (${anonimas ? "guías anónimas" : "guías borradas"})`);
+  res.json({ ok: true });
 }

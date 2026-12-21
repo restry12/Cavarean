@@ -14,9 +14,11 @@ import * as guias from "./rutas/guias.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
-import { entrar, estadoEntrada, pedirCodigo, pedirEntrada, registro, verificarCodigo } from "./rutas/usuarios.js";
+import {
+  borrarCuenta, cambiarClave, cuenta, entrar, estadoEntrada, pedirCodigo, pedirEntrada, perfil, registro, salir, verificarCodigo,
+} from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
-import { conSesion, sesionOpcional } from "./sesion.js";
+import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
 import { ErrorAmable } from "./util.js";
 import { montarZavu } from "./zavu.js";
 
@@ -54,30 +56,41 @@ api.post("/pedir-codigo", r(pedirCodigo));
 api.post("/verificar-codigo", r(verificarCodigo));
 api.post("/pedir-entrada", r(pedirEntrada));
 api.post("/estado-entrada", r(estadoEntrada));
+// Cuenta: salir (aunque el pago haya vencido), datos frescos, perfil, palabra clave y borrar la cuenta
+api.post("/salir", cualquierSesion, r(salir));
+api.get("/cuenta", conSesion, r(cuenta));
+api.post("/perfil", conSesion, r(perfil));
+api.post("/cambiar-clave", conSesion, r(cambiarClave));
+api.post("/borrar-cuenta", conSesion, r(borrarCuenta));
+// Acceso solo con pago: sin sesión se ve el catálogo (títulos) y la guía de muestra completa; lo demás pide cuenta
 api.get("/guias", sesionOpcional, r(guias.listar));
-api.post("/buscar", r(guias.buscar));
+api.post("/buscar", conSesion, r(guias.buscar));
 api.post("/ayuda", sesionOpcional, r(guias.ayuda));
 api.post("/ensenar", conSesion, r(guias.ensenar));
 api.post("/publicar", conSesion, r(guias.publicar));
 api.post("/descartar", conSesion, r(guias.descartar));
-api.post("/completar", sesionOpcional, r(aprendizaje.completar));
-api.post("/agradecer", sesionOpcional, r(aprendizaje.agradecer));
-api.post("/certificados", sesionOpcional, r(aprendizaje.certificados));
-api.post("/aprendi", sesionOpcional, r(aprendizaje.aprendi));
+api.post("/completar", conSesion, r(aprendizaje.completar));
+api.post("/agradecer", conSesion, r(aprendizaje.agradecer));
+api.post("/certificados", conSesion, r(aprendizaje.certificados));
+api.post("/aprendi", conSesion, r(aprendizaje.aprendi));
 api.get("/gracias", conSesion, r(aprendizaje.gracias));
-api.get("/lecciones", r(lecciones.listar));
+api.get("/lecciones", conSesion, r(lecciones.listar));
 api.post("/lecciones", conSesion, r(lecciones.crear));
 api.post("/publicar-leccion", conSesion, r(lecciones.publicar));
 api.post("/subir-curso", conSesion, r(recibirArchivo), r(subirCurso));
-api.get("/historias", sesionOpcional, r(historias.listar));
+api.get("/historias", conSesion, r(historias.listar));
 api.post("/subir-historia", conSesion, r(recibirArchivo), r(historias.subir));
 api.post("/publicar-historia", conSesion, r(historias.publicar));
 api.post("/borrar-historia", conSesion, r(historias.borrar));
-api.post("/me-gusta", sesionOpcional, r(historias.meGusta));
-api.post("/voz", r(voz));
+api.post("/me-gusta", conSesion, r(historias.meGusta));
+// Frases ya guardadas: para todos. Generar una frase nueva (cuesta): solo con sesión
+api.post("/voz", sesionOpcional, r(voz));
 // Panel del equipo (public/admin.html): solo con ADMIN_CLAVE
 api.get("/admin", admin.soloEquipo, r(admin.panel));
 api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
+api.post("/admin-cuentas", admin.soloEquipo, r(admin.cuentas));
+api.post("/admin-pago", admin.soloEquipo, r(admin.registrarPago));
+api.post("/admin-cuenta", admin.soloEquipo, r(admin.estadoCuenta));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
