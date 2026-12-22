@@ -6,6 +6,8 @@ import http from "node:http";
 const PUERTO = Number(process.argv[2]) || 8799;
 const PROHIBIDO = /plata del banco|in[uú]til|haci[eé]ndose pasar/i;
 const DELICADO = /electricidad|enchufe|remedio/i;
+// Lo que «escucha» en cualquier audio
+const DICHO = "Cuando era chica mi abuela nos contaba cuentos al lado del brasero. Un día se fue la luz y seguimos igual, riéndonos hasta tarde. Eso no se me olvida nunca.";
 const frases = (t) => String(t).split(/(?<=[.!?])\s+/).map((x) => x.trim().replace(/[.!?]+$/, "")).filter((x) => x.split(" ").length >= 3);
 
 function responder(system, user) {
@@ -43,7 +45,8 @@ http.createServer((req, res) => {
       const b = JSON.parse(cuerpo || "{}");
       const system = b.messages?.find((m) => m.role === "system")?.content || "";
       const user = b.messages?.find((m) => m.role === "user")?.content || "";
-      const content = JSON.stringify(responder(system, typeof user === "string" ? user : JSON.stringify(user)));
+      const audio = Array.isArray(user) && user.some((x) => x.type === "input_audio");
+      const content = audio ? `<texto>${DICHO}</texto>` : JSON.stringify(responder(system, typeof user === "string" ? user : JSON.stringify(user)));
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: Math.ceil(cuerpo.length / 4), completion_tokens: Math.ceil(content.length / 4), cost: 0.0004 } }));
     } catch (e) {

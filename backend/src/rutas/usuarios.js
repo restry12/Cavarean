@@ -489,6 +489,9 @@ export async function borrarCuenta(req, res) {
   await quitarTarjeta(u.id);
   const medias = await transaccion(async (c) => {
     const anonimizar = anonimas ? "estado = 'publicada' or aprendieron > 0" : "aprendieron > 0";
+    // Preguntas al autor (las suyas y las de sus guías): solo queda lo ya contestado, sin su nombre
+    await c.query(`delete from public.preguntas where estado <> 'respondida'
+      and (de_id = $1 or guia_id in (select id from public.guias where autor_id = $1))`, [u.id]);
     await c.query(`update public.guias set autor = 'Una persona de SABERES', autor_id = null, edad = null, comuna = '', telefono = ''
       where autor_id = $1 and (${anonimizar})`, [u.id]);
     const { rows } = await c.query("delete from public.guias where autor_id = $1 returning media", [u.id]);

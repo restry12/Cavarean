@@ -2130,3 +2130,35 @@ label.aj-fila { cursor: pointer; }
 .sb .cuenta-pie { padding: 0; }
 /* Con la línea de pasos a la vista, «Paso 1 de 5» y sus rayitas sobran */
 @media (min-width: 1101px) { .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num { display: none; } }
+
+/* ---------- Preguntarle al autor (preguntas.js) ---------- */
+.preg-avisos { display: flex; flex-direction: column; gap: 12px; }
+.preg-aviso { display: flex; align-items: center; gap: 16px; padding: 16px 16px 16px 24px; border-radius: var(--radio-l); background: var(--papel); box-shadow: var(--borde-fino); }
+.preg-aviso > .ico { flex: none; color: var(--terracota); }
+.preg-aviso-txt { flex: 1; min-width: 0; font-size: max(18px, .85em); line-height: 1.35; overflow-wrap: anywhere; }
+.preg-aviso-txt h2 { font-size: 1em; font-weight: 700; }
+.preg-mas { color: var(--tinta-2); font-size: max(18px, .8em); }
+.preg-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+/* Con un aviso arriba, Mi inicio se aprieta para que la barra de voz siga entrando */
+.inicio:has(.preg-avisos:not([hidden])) { gap: 12px; }
+.inicio:has(.preg-avisos:not([hidden])) .inicio-cabeza > div:first-child { gap: 4px; }
+.preg-lado { display: flex; flex-direction: column; align-items: flex-start; align-self: center; gap: 16px; font-size: max(18px, .9em); }
+.preg-reglas { display: flex; flex-direction: column; gap: 16px; }
+.preg-reglas li { padding-top: 16px; border-top: 1px solid var(--crema-3); }
+.preg-reglas li:first-child { padding-top: 0; border: 0; }
+.preg-cita { font-size: 1.25em; font-weight: 600; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere; }
+.preg-listo { justify-content: center; }
+.preg-listo .lead { max-width: 46ch; }
+.preg-lista { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 16px; font-size: max(18px, .85em); }
+.preg-lista ul { align-self: stretch; display: flex; flex-direction: column; }
+.preg-lista li { display: flex; flex-direction: column; gap: 8px; padding: 16px 0; border-top: 1px solid var(--crema-3); overflow-wrap: anywhere; }
+.preg-r b { color: var(--salvia); }
+.preg-pedir { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 8px; padding-top: 24px; border-top: 1px solid var(--crema-3); font-size: calc(18px * var(--escala, 1)); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .sb .guia-cabeza .g-todos { min-height: 48px; margin-top: 0; }
+  .preg-aviso { flex-wrap: wrap; gap: 12px; padding: 16px; }
+  .preg-aviso-txt { flex: 1 1 70%; }
+  .preg-aviso .preg-acciones { width: 100%; }
+  .preg-aviso .btn { flex: 1; }
+  .preg-lado { align-self: stretch; }
+}

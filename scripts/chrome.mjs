@@ -11,11 +11,14 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+// Cortada a la fuerza, también cierra sus Chrome y servidores (los cierra el evento «exit»)
+for (const s of ['SIGINT', 'SIGTERM', 'SIGALRM', 'SIGHUP']) process.once(s, () => process.exit(1));
+
 export const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 export const J = JSON.stringify;
 
 /* ---------- El servidor de la página ---------- */
-const puertoLibre = () => new Promise((ok, mal) => {
+export const puertoLibre = () => new Promise((ok, mal) => {
   const s = createServer().once('error', mal).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); });
 });
 
@@ -90,14 +93,15 @@ export const excepciones = [];
 export const violaciones = [];
 
 export class Pagina {
-  static async abrir(grupo, { base, ancho = 1280, alto = 900, alResponder = null } = {}) {
+  static async abrir(grupo, { base, ancho = 1280, alto = 900, alResponder = null, banderas = [] } = {}) {
     const perfil = mkdtempSync(join(tmpdir(), 'probar-flujo-'));
     const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio', '--no-first-run',
       '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${perfil}`,
-      `--window-size=${ancho},${alto}`, 'about:blank'], { stdio: 'ignore' });
+      `--window-size=${ancho},${alto}`, ...banderas, 'about:blank'], { stdio: 'ignore' });
     process.once('exit', () => proc.kill());   // si la prueba se cae, no queda un Chrome suelto
     let target;
-    for (let i = 0; i < 200 && !target; i++) {
+    // Hasta 60 s: en las máquinas de GitHub varios Chrome juntos, en frío, han tardado más de 20
+    for (const fin = Date.now() + 60000; Date.now() < fin && !target && proc.exitCode === null;) {
       // Chrome elige un puerto libre y lo anota en su perfil: dos corridas a la vez no chocan
       try {
         const port = readFileSync(join(perfil, 'DevToolsActivePort'), 'utf8').split('\n')[0];

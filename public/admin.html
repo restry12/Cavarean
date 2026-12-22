@@ -84,8 +84,8 @@
     .panel { background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; box-shadow: var(--sombra); }
     .lista { position: sticky; top: 76px; max-height: calc(100vh - 96px); display: flex; flex-direction: column; overflow: hidden; }
     .lista-cabeza { padding: 12px; border-bottom: 1px solid var(--borde-suave); display: grid; gap: 10px; }
-    .segmentos { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--fondo); border-radius: 9px; padding: 3px; gap: 2px; }
-    .segmentos button { height: 30px; border-radius: 7px; font-weight: 600; font-size: 13px; color: var(--texto-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .segmentos { display: flex; flex-wrap: wrap; background: var(--fondo); border-radius: 9px; padding: 3px; gap: 2px; }
+    .segmentos button { flex: 1 1 auto; padding: 0 8px; height: 30px; border-radius: 7px; font-weight: 600; font-size: 13px; color: var(--texto-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     .segmentos button[aria-selected="true"] { background: var(--superficie); color: var(--texto); box-shadow: 0 1px 2px rgba(31,26,23,.08); }
     .num { font-size: 11px; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--borde); color: var(--texto-2); display: inline-flex; align-items: center; justify-content: center; }
     .num.rojo { background: var(--peligro); color: #fff; }
@@ -153,7 +153,6 @@
     .datos { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; margin-top: 20px; }
     .datos dt { color: var(--texto-3); }
     .datos dd { margin: 0; font-weight: 500; }
-    .segmentos.sub { grid-template-columns: repeat(3, 1fr); }
     .estado { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
     .estado.activo { background: var(--ok-suave); color: var(--ok); }
     .estado.pendiente, .estado.vencido { background: var(--aviso-suave); color: var(--aviso); }
@@ -195,7 +194,7 @@
     <div class="entrar-caja">
       <span class="logo" data-logo>SABERES</span>
       <h1>Panel del equipo</h1>
-      <p>Aprobar guías, atender alarmas, registrar pagos y ver cómo va SABERES.</p>
+      <p>Aprobar guías, atender alarmas, registrar pagos, ver qué está fallando y cómo va SABERES.</p>
       <form id="form-entrar">
         <label class="campo-label" for="clave">Llave del equipo</label>
         <input id="clave" class="campo" type="password" autocomplete="current-password" required minlength="20">
@@ -229,6 +228,7 @@
               <button role="tab" data-filtro="alarmas" aria-selected="false">Alarmas <span class="num" id="n-alarmas">0</span></button>
               <button role="tab" data-filtro="publicadas" aria-selected="false">Publicadas</button>
               <button role="tab" data-filtro="cuentas" aria-selected="false">Cuentas <span class="num" id="n-cuentas">0</span></button>
+              <button role="tab" data-filtro="errores" aria-selected="false">Errores <span class="num" id="n-errores">0</span></button>
             </div>
             <div class="segmentos sub" id="filtro-cuentas" role="tablist" aria-label="Qué cuentas" hidden>
               <button role="tab" data-cuentas="pendientes" aria-selected="true">Esperan pago</button>
