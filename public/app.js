@@ -1190,6 +1190,7 @@ const PANTALLAS = {
   'mi-historia': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', sinHistorial: true },
   leccion: { barra: 'app', seccion: 'mis-cursos', padre: 'mis-cursos', sesion: 'si', recarga: true },
   'mis-guias': { barra: 'app', seccion: 'mis-cursos', padre: 'mis-cursos', sesion: 'si', recarga: true },
+  'mi-libro': { barra: 'app', seccion: 'mis-cursos', padre: 'mis-cursos', sesion: 'si', recarga: true },
   'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', recarga: true },
   certificados: { barra: 'joven', joven: 'certificados', volver: false, sesion: 'si', conSesion: CON_APP('mis-cursos', { padre: 'mis-cursos' }), recarga: true },
   jovenes: { barra: 'joven', joven: 'explorar', volver: false, conSesion: CON_APP('aprender', { padre: 'aprender' }), recarga: true },
@@ -1201,7 +1202,7 @@ const PANTALLAS = {
 };
 const NOMBRE_PANTALLA = {
   'mis-cursos': 'Mi espacio', perfil: 'Mi perfil', plan: 'Mi plan', ajustes: 'Configuración', certificados: 'Mis certificados',
-  'mis-guias': 'Mis guías y gracias', aprender: 'Aprender', jovenes: 'Explorar guías', leccion: 'Lección de vida', historias: 'Historias', 'contar-historia': 'Contar una historia'
+  'mi-libro': 'Mi libro', 'mis-guias': 'Mis guías y gracias', aprender: 'Aprender', jovenes: 'Explorar guías', leccion: 'Lección de vida', historias: 'Historias', 'contar-historia': 'Contar una historia'
 };
 
 // La configuración que vale ahora (con o sin sesión)
@@ -1344,6 +1345,7 @@ const ENTRADAS = {
   'mi-historia': (g) => flujoMiHistoria(g),
   leccion: async (g) => (await hayCupoGratis(g, 'historias')) && flujoLeccion(g),
   'mis-guias': (g) => flujoMisGuias(g),
+  'mi-libro': (g) => flujoMiLibro(g),
   certificados: (g) => flujoCertificados(g),
   'mis-cursos': (g, a) => flujoMisCursos(g, a),
   jovenes: (g, a) => flujoJovenes(g, a),

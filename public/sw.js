@@ -2,7 +2,7 @@
 // Primero la red, siempre: así nunca se ve una versión vieja. Si no hay conexión, lo último guardado.
 // Nunca guarda /api (datos de la persona) ni nada que no sea de este mismo sitio.
 const CAJA = 'saberes-v1';
-const BASICO = ['/', '/index.html', '/estilos.css', '/app.js', '/dibujos.js', '/historias.js', '/comunas.js', '/certificados.js', '/efectos.js', '/mosaico.js', '/fuentes/app.css', '/privacidad.html'];
+const BASICO = ['/', '/index.html', '/estilos.css', '/app.js', '/dibujos.js', '/historias.js', '/libro.js', '/libro.css', '/comunas.js', '/certificados.js', '/efectos.js', '/mosaico.js', '/fuentes/app.css', '/privacidad.html'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CAJA).then((c) => c.addAll(BASICO)).catch(() => {}).then(() => self.skipWaiting()));
