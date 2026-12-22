@@ -323,6 +323,17 @@
     { autorId: 'u-rosa', who: 'valentina', nombre: 'Valentina', edad: 21, comuna: 'Antofagasta', guia: 'lección de vida', mensaje: 'Yo también estudio y trabajo. Me hizo bien leerla.', cuando: 'Domingo' }
   ];
 
+  // Preguntarle al autor: una esperando a Rosa y otra ya contestada
+  const PREGUNTAS = [
+    { id: 'q-integral', guiaId: 'g-pan-amasado', autorId: 'u-rosa', deId: 'u-tomas', guia: 'Pan amasado', de: 'Tomás', autor: 'Rosa Muñoz', estado: 'esperando', pregunta: '¿Puedo hacerlo con harina integral?', respuesta: '' },
+    { id: 'q-duro', guiaId: 'g-pan-amasado', autorId: 'u-rosa', deId: 'u-javiera', guia: 'Pan amasado', de: 'Javiera', autor: 'Rosa Muñoz', estado: 'respondida', pregunta: '¿Por qué me queda duro al otro día?', respuesta: 'Le falta manteca o se pasó de horno. Guárdelo tapado con un paño y al otro día lo calienta un ratito.' }
+  ];
+  const sinId = ({ deId, autorId, ...p }) => p;
+  const tieneAutor = (g, sesion) => !!g?.autorId && !/^equipo/i.test(g.autor) && g.autorId !== sesion?.id;
+  // Imitación corta: el filtro de verdad está en el backend (agentes.js, senales)
+  const DATO_PERSONAL = /(\d[\s.-]?){7,}|@|https?:|www\.|\b(plata|banco|transfer\w*|whats?app)\b/i;
+  const SIN_DATOS = 'Por su seguridad, aquí no se mandan ni se piden teléfonos, correos, links ni datos del banco. Quite ese dato, por favor, y mándela de nuevo.';
+
   // Usuaria de demo: entra con WhatsApp 9 1111 1111 (código 123456) o con Rosa Muñoz / copihue
   const USUARIOS_BASE = [{
     id: 'u-rosa', nombre: 'Rosa Muñoz', comuna: 'Puente Alto', edad: 72, who: 'rosa',
@@ -751,6 +762,32 @@
       if (!!h.leGusta !== gusta) h.meGusta = Math.max(0, h.meGusta + (gusta ? 1 : -1));
       h.leGusta = gusta;
       return { ok: true, meGusta: h.meGusta, leGusta: gusta };
+    },
+    'POST /api/preguntas-guia': ({ guiaId }, sesion) => {
+      const suyas = PREGUNTAS.filter(p => p.guiaId === guiaId);
+      const mia = sesion && suyas.find(p => p.deId === sesion.id);
+      if (mia) mia.vista = mia.estado === 'respondida';
+      return { puedePreguntar: tieneAutor(GUIAS.find(g => g.id === guiaId), sesion), preguntas: suyas.filter(p => p.estado === 'respondida').map(sinId),
+        mia: mia && mia.estado !== 'respondida' ? { pregunta: mia.pregunta, estado: mia.estado, ocultaPor: mia.ocultaPor || null, conRespuesta: false } : null };
+    },
+    'POST /api/preguntar': ({ guiaId, texto }, sesion) => {
+      const g = GUIAS.find(x => x.id === guiaId);
+      if (!sesion || !tieneAutor(g, sesion)) return { error: 'En esta guía no hay una persona que pueda contestar.' };
+      if (PREGUNTAS.some(p => p.guiaId === guiaId && p.deId === sesion.id && p.estado === 'esperando')) return { error: `Ya le hizo una pregunta a ${g.autor.split(' ')[0]} en esta guía. Cuando le conteste, puede hacerle otra.` };
+      if (DATO_PERSONAL.test(texto)) return { error: SIN_DATOS };
+      PREGUNTAS.push({ id: 'q-' + Date.now().toString(36), guiaId, autorId: g.autorId, deId: sesion.id, guia: g.titulo, de: sesion.nombre.split(' ')[0], pregunta: texto, respuesta: '', autor: g.autor, estado: 'esperando' });
+      return { ok: true, estado: 'esperando', ocultaPor: null };
+    },
+    'GET /api/mis-preguntas': (_, sesion) => ({
+      porResponder: PREGUNTAS.filter(p => sesion && p.autorId === sesion.id && p.estado === 'esperando').map(sinId),
+      respuestasNuevas: PREGUNTAS.filter(p => sesion && p.deId === sesion.id && p.estado === 'respondida' && !p.vista).map(sinId)
+    }),
+    'POST /api/responder': ({ id, texto, noContesta }, sesion) => {
+      const p = PREGUNTAS.find(x => x.id === id && sesion && x.autorId === sesion.id && x.estado === 'esperando');
+      if (!p) return { error: 'No encontré esa pregunta. Quizás ya la contestó.' };
+      if (!noContesta && DATO_PERSONAL.test(texto)) return { error: SIN_DATOS };
+      Object.assign(p, noContesta ? { estado: 'oculta', ocultaPor: 'autor' } : { estado: 'respondida', respuesta: texto });
+      return { ok: true, estado: p.estado, ocultaPor: p.ocultaPor || null };
     },
     'GET /api/guias': (_, sesion) => guiasPara(sesion),
     'POST /api/perfil': perfil,

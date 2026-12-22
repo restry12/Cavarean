@@ -1,7 +1,8 @@
 # Pruebas en cada push y pull request: unitarias, contrato de la API (con el pago apagado),
 # acceso solo con pago (con el pago encendido) y entrar por WhatsApp. Sin llaves de verdad:
 # la IA es una de mentira local (backend/test/ia-falsa.js) y la base, un Postgres de servicio.
-# Además, cada botón de la página en un Chrome sin ventana, en modo simulado (npm run probar-flujo).
+# Además, en un Chrome sin ventana: cada botón de la página en modo simulado (npm run probar-flujo) y el
+# recorrido completo de dos personas contra el backend y Postgres de verdad (npm run probar-recorrido).
 name: Pruebas
 
 on:
@@ -24,6 +25,31 @@ jobs:
       - run: npm ci
       - name: Cada botón y enlace, como una persona
         run: npm run probar-flujo
+
+  recorrido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: prueba
+          POSTGRES_DB: saberes
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - name: Crear cuenta, enseñar, aprender, contar una historia y volver a entrar
+        env:
+          PRUEBA_DATABASE_URL: postgres://postgres:prueba@localhost:5432/saberes
+        run: npm run probar-recorrido
 
   backend:
     runs-on: ubuntu-latest
