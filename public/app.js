@@ -1607,6 +1607,13 @@ async function leerInvitacionDelLink() {
   else pintarInvitacion();
 }
 
+// El evento «close» llega un momento después de cerrar. Si el aviso ya se abrió otra vez, se espera al
+// próximo cierre: antes se borraba «Ya tengo cuenta» con el aviso abierto y el botón no hacía nada
+function alCerrarAviso(d, limpiar) {
+  const alCerrar = () => { if (d.open) return; d.removeEventListener('close', alCerrar); limpiar(); };
+  d.addEventListener('close', alCerrar);
+}
+
 function quieroEmpezar() {
   if (usuario) return abrir('inicio');
   const d = $('#antes');
@@ -1627,7 +1634,7 @@ function quieroEmpezar() {
   $('#antes-otro').textContent = aviso.otro;
   $('#antes-otro').onclick = () => d.close();
   d.classList.add('antes-dos');
-  d.addEventListener('close', () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); }, { once: true });
+  alCerrarAviso(d, () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); });
   if (!d.open) d.showModal();
   $('#antes-si').focus();
 }
@@ -1666,7 +1673,7 @@ function avisoSinCupo(tipo, gr = usuario?.gratis || PLANES.gratis) {
   $('#antes-otro').textContent = 'Ahora no';
   $('#antes-otro').onclick = () => d.close();
   d.classList.add('antes-dos');
-  d.addEventListener('close', () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); d.querySelector('.antes-nota').hidden = false; }, { once: true });
+  alCerrarAviso(d, () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); d.querySelector('.antes-nota').hidden = false; });
   if (!d.open) d.showModal();
   $('#antes-si').focus();
   hablar(`${titulo}. ${texto}`).catch(() => {});
@@ -2286,6 +2293,7 @@ function esperarMensaje(g, entrada, aviso, error, yaEnviado = false) {
     enlace.onclick = (e) => {
       if (modoMock) e.preventDefault();
       if (reloj) return;
+      guardarEntrada(entrada, crearCuenta);   // desde aquí se espera: antes de tocarlo no hay nada que retomar
       empezarAEsperar();
     };
     if (yaEnviado) { empezarAEsperar(); mirar(); }
@@ -2380,7 +2388,6 @@ async function flujoWhatsapp(g, a = {}) {
         }
         if (d.error) { error = d.error; paso = 'numero'; continue; }
         entrada = d;
-        guardarEntrada(entrada, crearCuenta);
       }
       // Solo la primera vez después de una recarga: si no, un error repetido preguntaría sin parar
       const r = await esperarMensaje(g, entrada, a.aviso, error, reanudar && entrada === guardada?.entrada);
