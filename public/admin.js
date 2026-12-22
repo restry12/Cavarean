@@ -157,6 +157,13 @@ function itemsDe(d) {
     titulo: g.titulo, sub: `${g.muestra ? "Muestra · " : ""}${g.autor} · ${g.aprendieron} ${g.aprendieron === 1 ? "persona aprendió" : "aprendieron"}`, cuando: g.publicada_en || g.creado_en,
     icono: g.muestra ? "estrella" : "guia", color: "verde",
   }));
+  // Preguntas al autor: las que esperan revisión van con lo pendiente; las visibles, con lo publicado
+  const preguntas = (d.preguntas || []).map((p) => ({
+    clave: `pregunta:${p.id}`, tipo: "pregunta", d: p,
+    titulo: p.pregunta, sub: `${p.respuesta ? "Respuesta" : "Pregunta"} al autor · ${p.titulo}`, cuando: p.creado_en,
+    icono: "duda", color: p.estado === "oculta" ? "naranjo" : "verde",
+  }));
+  const enRevision = preguntas.filter((p) => p.d.estado === "oculta");
   const deCuentas = cuentas.map((c) => {
     const e = estadoDe(c);
     return {
@@ -165,7 +172,7 @@ function itemsDe(d) {
       cuando: c.creadoEn, icono: e === "bloqueado" ? "candado" : "pago", color: e === "activo" ? "verde" : e === "bloqueado" ? "rojo" : "naranjo",
     };
   });
-  return { pendiente: [...alarmas, ...guias, ...lecciones], alarmas, publicadas, cuentas: deCuentas };
+  return { pendiente: [...alarmas, ...guias, ...lecciones, ...enRevision], alarmas, publicadas: [...publicadas, ...preguntas.filter((p) => p.d.estado !== "oculta")], cuentas: deCuentas };
 }
 
 function visibles() {
@@ -337,6 +344,25 @@ function detalleLeccion(l) {
   ];
 }
 
+function detallePregunta(p) {
+  const oculta = p.estado === "oculta";
+  const mandar = (accion, exito) => (b) => hacer(b, { accion, tipo: "pregunta", id: p.id }, exito);
+  return [
+    el("div", { class: "detalle-cuerpo" },
+      el("div", { class: "sobretitulo" }, `Pregunta al autor · ${p.titulo}`),
+      el("h2", {}, p.pregunta),
+      el("div", { class: "meta" }, el("span", {}, icono("persona"), `${p.de || "Una persona de SABERES"} le pregunta a ${p.autor}`), el("span", {}, icono("reloj"), fecha(p.creado_en))),
+      oculta && porQue(p.revision),
+      p.respuesta && [el("div", { class: "bloque-titulo" }, "Lo que contestó"), el("p", { class: "texto-largo" }, p.respuesta)],
+      !oculta && el("p", { class: "nota" }, p.respuesta ? "Se ve en la guía." : "Espera la respuesta del autor. Todavía no se ve en la guía.")),
+    el("div", { class: "acciones" },
+      oculta && botonConfirmar("Rechazar", "¿Rechazar para siempre?", "cruz", mandar("rechazar", "Rechazada: no la verá nadie")),
+      el("span", { class: "espacio" }),
+      oculta ? botonPrincipal(p.respuesta ? "Aprobar y poner en la guía" : "Aprobar y mandar al autor", "ok", mandar("aprobar", "Aprobada"))
+        : botonConfirmar("Ocultar", "¿Ocultarla?", "cruz", mandar("ocultar", "Oculta: vuelve a revisión"))),
+  ];
+}
+
 function detalleAlarma(a) {
   const riesgo = a.nivel === "persona en riesgo";
   return [
@@ -441,7 +467,7 @@ function pintarDetalle() {
     return;
   }
   const volver = el("button", { class: "btn btn-s volver", type: "button", onclick: () => $("#bandeja").classList.remove("viendo") }, icono("atras"), "Volver");
-  const partes = { guia: detalleGuia, leccion: detalleLeccion, alarma: detalleAlarma, publicada: detallePublicada, cuenta: detalleCuenta }[item.tipo](item.d);
+  const partes = { guia: detalleGuia, leccion: detalleLeccion, alarma: detalleAlarma, pregunta: detallePregunta, publicada: detallePublicada, cuenta: detalleCuenta }[item.tipo](item.d);
   partes[0].prepend(volver);
   det.replaceChildren(...partes);
   acciones = { principal: det.querySelector(".acciones .btn-p, .form-pago .btn-p"), peligro: det.querySelector(".acciones .btn-peligro") };
@@ -520,7 +546,7 @@ async function cargar() {
   $("#vista-panel").hidden = false;
   $("#hora").textContent = `Actualizado ${new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}`;
 
-  const pendientes = d.alarmas.length + d.guias.length + d.lecciones.length;
+  const pendientes = itemsDe(d).pendiente.length;
   const enRiesgo = d.alarmas.some((a) => a.nivel === "persona en riesgo");
   $("#n-pendiente").textContent = pendientes;
   $("#n-pendiente").className = `num${pendientes ? " naranjo" : ""}`;

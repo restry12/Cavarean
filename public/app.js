@@ -1197,11 +1197,14 @@ const PANTALLAS = {
   'gracias-joven': { barra: 'joven', joven: 'explorar', sesion: 'si', conSesion: CON_APP('aprender', { hereda: true }) },
   experiencia: { barra: 'joven', joven: 'experiencia', volver: false, sesion: 'si', conSesion: CON_APP('inicio', { hereda: true }), reemplaza: 'leccion', recarga: true },
   historias: { barra: 'joven', joven: 'historias', volver: false, sesion: 'si', conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
-  'contar-historia': { barra: 'app', seccion: 'historias', padre: 'historias', angosta: true, sesion: 'si' }
+  'contar-historia': { barra: 'app', seccion: 'historias', padre: 'historias', angosta: true, sesion: 'si' },
+  // Preguntarle al autor (preguntas.js)
+  'preguntar-autor': { barra: 'app', seccion: 'aprender', hereda: true, sesion: 'si', sinHistorial: true },
+  contestar: { barra: 'app', seccion: 'mis-cursos', padre: 'mis-guias', sesion: 'si', recarga: true }
 };
 const NOMBRE_PANTALLA = {
   'mis-cursos': 'Mi espacio', perfil: 'Mi perfil', plan: 'Mi plan', ajustes: 'Configuración', certificados: 'Mis certificados',
-  'mis-guias': 'Mis guías y gracias', aprender: 'Aprender', jovenes: 'Explorar guías', leccion: 'Lección de vida', historias: 'Historias', 'contar-historia': 'Contar una historia'
+  'mis-guias': 'Mis guías y gracias', aprender: 'Aprender', jovenes: 'Explorar guías', leccion: 'Lección de vida', historias: 'Historias', 'contar-historia': 'Contar una historia', contestar: 'Contestar preguntas'
 };
 
 // La configuración que vale ahora (con o sin sesión)
@@ -1351,7 +1354,9 @@ const ENTRADAS = {
   'gracias-joven': (g, a) => flujoGraciasJoven(g, a),
   experiencia: (g) => flujoExperiencia(g),
   historias: (g, a) => flujoHistorias(g, a),
-  'contar-historia': async (g) => (await hayCupoGratis(g, 'historias')) && flujoContarHistoria(g)
+  'contar-historia': async (g) => (await hayCupoGratis(g, 'historias')) && flujoContarHistoria(g),
+  'preguntar-autor': (g, a) => flujoPreguntarAutor(g, a),
+  contestar: (g) => flujoContestar(g)
 };
 
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
@@ -3305,6 +3310,7 @@ function interpretarMenu(t) {
   if (/(contar|grabar).*(histori|anecdot|recuerdo)/.test(n)) return { id: 'contar-historia' };
   if (/(histori|anecdot|podcast)/.test(n) && !/mi historia/.test(n)) return { id: 'historias' };
   if (/(suen|histori|leccion|camino)/.test(n)) return { id: 'mi-historia' };
+  if (/\b(ver|contestar|responder|leer) (la|las|mis|una) preguntas?\b|^(mis preguntas|contestar|responder)$/.test(n)) return { id: 'contestar' };
   if (/(gracias|mis guias)/.test(n)) return { id: 'mis-guias' };
   if (/(explor|todas las guias|ver (las )?guias)/.test(n)) return { id: 'jovenes' };
   if (/(aprend|como se|quiero (ver|hacer|saber|usar|pagar))/.test(n)) {
@@ -3395,8 +3401,10 @@ async function flujoInicio(g) {
   $('#c-atajo-gracias').classList.toggle('atajo--nuevo', nuevoGracias);
   $('#c-gracias-nuevo').hidden = !nuevoGracias;
   if (nuevoGracias) $('#c-logro').textContent = `${ultimo.nombre} le dio las gracias`;
+  const preguntas = await avisosDePreguntas($('#inicio-preguntas'));
+  vigente(g);
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}${preguntas}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.`);
   let aviso = '';
   while (true) {
     const t = await escucharBarraInicio({ aviso });
@@ -3579,6 +3587,7 @@ async function correrGuia(g, guia) {
   const pasos = guia.pasos || [];
   // Una sola guía, dos formas de verla (auditoría #8): todos los pasos juntos, para leerlos o marcarlos
   $('#g-todos').onclick = () => abrir('guia-joven', { guia });
+  pintarBotonPreguntar(guia);
   $('#g-titulo').textContent = guia.titulo;
   $('#g-autor').textContent = `Una guía de ${guia.autor}${guia.edad ? ', ' + guia.edad : ''}${guia.comuna ? ' · ' + guia.comuna : ''} · ${textoAprendieron(guia.aprendieron)}`;
   pintarMateriales(guia);
@@ -4191,8 +4200,10 @@ async function flujoMisGuias(g) {
     </article>`).join('') : '<p class="curso curso-vacio curso-x">Cuando alguien aprenda de usted, sus gracias aparecerán aquí.</p>';
   $('#mg-escuchar').onclick = () => hablar(gracias.length ? textoGracias(gracias) : 'Todavía no hay gracias. Cuando alguien aprenda de usted, le avisaremos.', { forzar: true }).catch(() => {});
   pintarCelular(gracias);
+  const preguntas = await avisosDePreguntas($('#mg-preguntas'));
+  vigente(g);
 
-  await hablar(`${total} ${frase}. ¡Gracias por compartir lo que sabe!` + (gracias[0] ? ` ${gracias[0].nombre} aprendió su ${gracias[0].guia} gracias a usted.` : ''));
+  await hablar(`${preguntas}${total} ${frase}. ¡Gracias por compartir lo que sabe!` + (gracias[0] ? ` ${gracias[0].nombre} aprendió su ${gracias[0].guia} gracias a usted.` : ''));
 }
 
 /* =========================================================
@@ -4518,6 +4529,7 @@ async function flujoGuiaJoven(g, { guia }) {
     barra.style.width = '0';
   });
   pintarPreguntas(guia);
+  await pintarPreguntasAlAutor(g, guia);
 }
 
 // Bloque «Preguntas» bajo la ficha de la guía: la persona escribe o dice su duda
@@ -4529,8 +4541,8 @@ function pintarPreguntas(guia) {
   const ejemplo = EJEMPLO_PREGUNTA[guia.categoria] || 'no entendí uno de los pasos';
   $('#j2-autor').insertAdjacentHTML('beforeend', `
     <form id="j2-preguntas" class="preguntas" novalidate>
-      <h2 class="ceja">Preguntas</h2>
-      <p class="chico">¿Tiene una duda sobre esta guía? Escríbala o dígala con el micrófono.</p>
+      <h2 class="t3">Una respuesta al tiro</h2>
+      <p class="chico">Escriba su duda o dígala con el micrófono. Contesta SABERES, con lo que dice la guía.</p>
       <textarea id="j2-pregunta" rows="3" aria-label="Escriba su pregunta" placeholder="Por ejemplo: ${esc(ejemplo)}"></textarea>
       <div class="preguntas-botones">
         <button type="button" class="btn btn-s btn-sm" id="j2-hablar" data-hablar>${icono('mic', 22)}<span>Hablar</span></button>

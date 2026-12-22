@@ -681,6 +681,8 @@
             <button type="button" class="pildora" data-ir="perfil"><i data-icono="user" data-s="22"></i>Mi perfil</button>
           </div>
         </header>
+        <!-- Le preguntaron por una guía suya, o le contestaron (preguntas.js) -->
+        <div class="preg-avisos" id="inicio-preguntas" hidden></div>
         <!-- Lo principal: dos tarjetas grandes, toda la tarjeta es el botón -->
         <nav class="inicio-grandes" aria-label="¿Qué quiere hacer hoy?">
           <button type="button" class="grande g-aprender" data-ir="aprender">
@@ -736,7 +738,7 @@
     <section id="guia" class="pantalla" hidden>
       <div class="caja guia">
         <header class="guia-cabeza">
-          <div><p class="ceja">Aprendiendo</p><h1 class="t2" id="g-titulo" tabindex="-1"></h1><p class="chico" id="g-autor"></p><button type="button" class="btn btn-s btn-sm g-todos" id="g-todos"><i data-icono="grid" data-s="20"></i>Ver todos los pasos</button></div>
+          <div><p class="ceja">Aprendiendo</p><h1 class="t2" id="g-titulo" tabindex="-1"></h1><p class="chico" id="g-autor"></p><button type="button" class="btn btn-s btn-sm g-todos" id="g-todos"><i data-icono="grid" data-s="20"></i>Ver todos los pasos</button><button type="button" class="btn btn-s btn-sm g-todos" id="g-preguntar" hidden><i data-icono="chat" data-s="20"></i><span></span></button></div>
           <div class="guia-avance"><p id="g-num"></p><div class="segmentos" id="g-puntos" role="img"></div></div>
         </header>
         <div class="guia-cuerpo">
@@ -906,6 +908,7 @@
           </div>
           <p class="pill-oro"><i data-icono="award" data-s="28"></i><span id="contador-texto"><span id="contador-numero">0</span> personas aprendieron con usted</span></p>
         </header>
+        <div class="preg-avisos" id="mg-preguntas" hidden></div>
         <div class="mc-grid mg-grid">
           <section class="panel mc-col" aria-labelledby="misg">
             <h2 class="t3" id="misg">Mis guías</h2>
@@ -967,6 +970,66 @@
           <div class="j2-cuerpo" id="j2-cuerpo"></div>
           <aside class="panel j2-autor" id="j2-autor"></aside>
         </div>
+      </div>
+    </section>
+
+    <!-- ═════════ PREGUNTARLE AL AUTOR (preguntas.js) ═════════ -->
+    <section id="preguntar-autor" class="pantalla" hidden>
+      <div class="caja dos" id="pa-pedir">
+        <div class="col-pregunta">
+          <div class="pregunta-texto" data-dicho>
+            <p class="ceja" id="pa-guia"></p>
+            <h1 class="t1" id="pa-titulo" tabindex="-1"></h1>
+            <p class="lead" id="pa-lead"></p>
+          </div>
+          <div data-zona-voz data-multilinea data-ejemplo="Escriba aquí su pregunta sobre la guía"></div>
+        </div>
+        <aside class="panel preg-lado">
+          <div class="j2-quien" id="pa-quien"></div>
+          <ul class="preg-reglas">
+            <li id="pa-nombre"></li>
+            <li>La pregunta y la respuesta quedan en la guía, para que le sirvan a otras personas.</li>
+            <li>No mande teléfonos, direcciones ni datos del banco.</li>
+          </ul>
+          <p>¿Necesita la respuesta ahora?</p>
+          <button type="button" class="btn btn-s btn-md" id="pa-ahora"><i data-icono="help" data-s="24"></i><span>Preguntarle a SABERES</span></button>
+        </aside>
+      </div>
+      <div class="caja preg-listo" id="pa-listo" hidden>
+        <h1 class="t1" id="pa-listo-t" tabindex="-1"></h1>
+        <p class="lead" id="pa-listo-x" role="status"></p>
+        <div class="controles" data-controles></div>
+      </div>
+    </section>
+
+    <section id="contestar" class="pantalla" hidden>
+      <div class="caja dos" id="ct-pedir">
+        <div class="col-pregunta">
+          <div class="pregunta-texto" data-dicho>
+            <p class="ceja" id="ct-guia"></p>
+            <h1 class="t1" id="ct-titulo" tabindex="-1"></h1>
+            <blockquote class="preg-cita" id="ct-pregunta"></blockquote>
+          </div>
+          <div class="preg-acciones">
+            <button type="button" class="pildora" id="ct-escuchar"><i data-icono="speaker" data-s="22"></i>Escuchar la pregunta</button>
+            <button type="button" class="pildora" id="ct-no">Prefiero no contestar</button>
+          </div>
+          <div data-zona-voz data-multilinea data-ejemplo="Escriba aquí su respuesta"></div>
+        </div>
+        <aside class="panel preg-lado">
+          <h2 class="t3">Antes de contestar</h2>
+          <ul class="preg-reglas">
+            <li>Su respuesta queda en la guía, con su nombre.</li>
+            <li>No tiene que contestar todo. Si no quiere, toque «Prefiero no contestar».</li>
+            <li>Nunca dé su teléfono, su dirección ni datos del banco. SABERES tampoco se los va a pedir aquí.</li>
+          </ul>
+          <p class="preg-mas" id="ct-quedan"></p>
+        </aside>
+      </div>
+      <div class="caja preg-listo" id="ct-listo" hidden>
+        <h1 class="t1" id="ct-listo-t" tabindex="-1"></h1>
+        <p class="lead" id="ct-listo-x" role="status"></p>
+        <div class="controles" data-controles></div>
       </div>
     </section>
 
@@ -1290,6 +1353,7 @@
 <script src="efectos.js"></script>
 <script src="mosaico.js"></script>
 <script src="historias.js"></script>
+<script src="preguntas.js"></script>
 <script src="app.js"></script>
 <script src="replay.js"></script>
 </body>
