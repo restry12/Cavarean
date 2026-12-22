@@ -90,7 +90,7 @@ Lo principal:
 
 Las reglas de cada pantalla (si necesita sesión, qué barra lleva, si entra al historial) están en un solo lugar: `PANTALLAS`, en `public/app.js`.
 
-`npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Son 103 checks y tardan cerca de un minuto: cada grupo usa su propio Chrome y van varios a la vez. El CI la corre en cada push. Si cambia el diseño de una pantalla, se actualiza su check en el mismo PR.
+`npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Son 116 checks y tardan cerca de un minuto: cada grupo usa su propio Chrome y van varios a la vez. El CI la corre en cada push. Si cambia el diseño de una pantalla, se actualiza su check en el mismo PR.
 
 `npm run probar-recorrido` (`scripts/probar-recorrido.mjs`) hace el recorrido completo de dos personas contra el backend y Postgres de verdad: crear cuenta por WhatsApp y sin WhatsApp, publicar una guía, aprenderla, dar las gracias, contar una historia, la revisión del equipo, una caída del servidor y volver a entrar. Solo la IA y WhatsApp son de mentira. Tarda menos de un minuto y necesita una base local: `PRUEBA_DATABASE_URL=postgres://postgres@localhost:5432/saberes_prueba npm run probar-recorrido`.
 
@@ -155,6 +155,8 @@ Lo que quedó distinto a la maqueta, y por qué:
 - **En el celular, la barra de quien aprende tiene dos filas.** Así Explorar, Experiencias y Certificados caben sin esconderse.
 - **Mis cursos:** «Lo que enseñó» muestra un resumen y no la lista completa, porque la lista vive en «Mis guías y gracias».
 - **Cambiar el WhatsApp en Mi perfil** solo se guarda en el navegador. El backend todavía no tiene una ruta para eso.
+- **En el celular, la ruta de arriba muestra solo «← Mi espacio».** El título de la pantalla ya dice dónde está la persona. Los botones largos pasan a dos líneas en vez de salirse.
+- **Las pruebas 6c y 6d abren todas las pantallas a 360 y 390 px con A, A+ y A++.** Fallan si algo queda encimado, cortado, fuera de la pantalla o detrás de la barra de abajo.
 - **Con A++ en el celular** se esconden algunos textos de apoyo para que quepa lo principal.
 
 Las capturas de las 22 pantallas en celular están en `docs/capturas/etapa-3-celular.jpg`.
