@@ -1539,15 +1539,13 @@ async function traerPlanes() {
   const gr = PLANES.gratis;
   const que = `enseñe ${cuantas(gr.guias, 'guía', 'guías')} y cuente ${cuantas(gr.historias, 'historia', 'historias')}`;
   $('#planes-t').textContent = 'Por ahora, gratis.';
-  const persona = document.querySelector('[aria-labelledby="plan-persona-t"]');
-  if (persona) {
-    persona.querySelector('.lp-plan-precio').innerHTML = '<b>Gratis</b> por ahora';
-    persona.querySelector('.lp-plan-nota').textContent = `Aprenda todo lo que quiera, ${que}. Muy pronto: ${PLANES.precio || PRECIO_MENSUAL} al mes, con tarjeta.`;
-    const conTarjeta = [...persona.querySelectorAll('.lp-plan-lista li')].find(li => /tarjeta/.test(li.textContent));
-    if (conTarjeta) conTarjeta.remove();
-    const primera = persona.querySelector('.lp-plan-lista li');
-    if (primera && /enseñe todo/.test(primera.textContent)) primera.textContent = 'Aprenda todas las guías que quiera';
-  }
+  // Prueba gratis: sin fecha de término mientras no se cobre. Persona: «Muy pronto»
+  const lista = $('#lp-prueba-lista');
+  if (lista) lista.innerHTML = ['Aprenda todas las guías que quiera', `Enseñe ${cuantas(gr.guias, 'guía', 'guías')} y cuente ${cuantas(gr.historias, 'historia', 'historias')}`, 'Sin tarjeta y sin fecha de término']
+    .map(t => `<li>${esc(t)}</li>`).join('');
+  const pronto = $('#lp-pronto');
+  if (pronto) pronto.hidden = false;
+  $('#lp-persona')?.classList.add('lp-plan--pronto');
   const costo = $('#lp-costo');
   if (costo) costo.textContent = `Por ahora, SABERES es gratis: aprenda todas las guías que quiera, ${que}. Muy pronto vendrá el plan Persona, de ${PLANES.precio || PRECIO_MENSUAL} al mes con tarjeta. Si su municipalidad, centro o club tiene convenio con SABERES, le dan un código y lo usa sin límites.`;
   AVISO_EMPEZAR.texto = 'Use SABERES gratis:';

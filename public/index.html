@@ -247,29 +247,37 @@
           <h2 id="planes-t" class="lp-titulo">Pruebe gratis. Después, elija.</h2>
         </div>
         <div class="lp-planes-grid" data-revelar>
-          <article class="lp-plan" aria-labelledby="plan-persona-t">
-            <p class="lp-plan-para">Para usted</p>
+          <!-- Tres planes, uno por tarjeta. Sin pago activo (/api/planes), app.js ajusta la prueba y marca Persona «Muy pronto» -->
+          <article class="lp-plan lp-plan--prueba" id="lp-prueba" aria-labelledby="plan-prueba-t">
+            <p class="lp-plan-para">Para empezar</p>
+            <h3 class="lp-plan-t" id="plan-prueba-t">Prueba gratis</h3>
+            <p class="lp-plan-precio"><b>$0</b></p>
+            <ul class="lp-plan-lista" id="lp-prueba-lista">
+              <li>3 días o 2 guías, lo que pase primero</li>
+              <li>Aprenda y enseñe desde el primer día</li>
+              <li>Sin tarjeta</li>
+            </ul>
+            <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Probar gratis</span><span class="solo-con-sesion">Ir a mi inicio</span></button>
+          </article>
+          <article class="lp-plan" id="lp-persona" aria-labelledby="plan-persona-t">
+            <p class="lp-plan-para">Para usted <span class="lp-plan-pronto" id="lp-pronto" hidden>Muy pronto</span></p>
             <h3 class="lp-plan-t" id="plan-persona-t">Persona</h3>
             <p class="lp-plan-precio"><b>$9.990</b> al mes</p>
             <ul class="lp-plan-lista">
               <li>Aprenda y enseñe todo lo que quiera</li>
               <li>SABERES le lee todo en voz alta</li>
-              <li>Certificados con su nombre</li>
               <li>Se paga con tarjeta y lo deja cuando quiera</li>
             </ul>
-            <p class="lp-plan-nota">Empiece gratis: 3 días o 2 guías, lo que pase primero.</p>
-            <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Probar gratis</span><span class="solo-con-sesion">Ir a mi inicio</span></button>
           </article>
           <article class="lp-plan lp-plan--org" aria-labelledby="plan-org-t">
-            <p class="lp-plan-para">Con su municipalidad, centro o club</p>
+            <p class="lp-plan-para">Con su organización</p>
             <h3 class="lp-plan-t" id="plan-org-t">Convenio</h3>
             <p class="lp-plan-precio"><b>Gratis</b> para usted</p>
             <ul class="lp-plan-lista">
-              <li>Su organización paga su cuenta</li>
+              <li>Su municipalidad, centro o club paga su cuenta</li>
               <li>Le dan un código o un link de invitación</li>
               <li>Todo lo del plan Persona</li>
             </ul>
-            <p class="lp-plan-nota">Escriba su código y su cuenta queda activa al tiro.</p>
             <button type="button" class="btn btn-s" data-accion="tengo-codigo">Tengo un código</button>
           </article>
         </div>
