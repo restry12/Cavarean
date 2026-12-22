@@ -350,6 +350,7 @@ function grabarHistoria(g) {
       correr();
     } catch (e) {
       console.warn('[SABERES] grabar historia:', e.name);
+      window.VIGIA?.mic(e.name);
       rec = null;
       apagar();
       pintar();
