@@ -608,10 +608,12 @@ grupo('Inicio con sesión', async (p) => {
       const r = await pasos(() => clic(p, `#inicio [data-ir="${id}"]`), () => en(p, id));
       if (r !== true) return `${id}: ${r}`;
     }
+    // Un gracias nuevo ilumina «Mis guías y gracias» (no hay nota aparte); al abrirla se apaga
     await irAInicio(p);
-    if (await p.v(`__t.ve(document.querySelector('.inicio-gracias-ver'))`)) {
-      const r = await pasos(() => clic(p, '.inicio-gracias-ver'), () => en(p, 'mis-guias'));
-      if (r !== true) return 'Ver sus gracias: ' + r;
+    if (await p.v(`document.querySelector('#c-atajo-gracias').classList.contains('atajo--nuevo')`)) {
+      const r = await pasos(() => clic(p, '#c-atajo-gracias'), () => en(p, 'mis-guias'));
+      if (r !== true) return 'Gracias nuevo: ' + r;
+      if (await p.v(`document.querySelector('#c-atajo-gracias').classList.contains('atajo--nuevo')`)) return 'el gracias sigue iluminado después de verlo';
     }
   });
   await check('14b · «También puede» tiene 5 atajos, con «Explorar guías» e «Historias»', async () => {
@@ -902,7 +904,15 @@ grupo('Historias', async (p) => {
     await p.hasta(`__t.P() === 'jovenes'`);
     return pasos(() => clic(p, '#barra-joven [data-ir="historias"]'), () => en(p, 'historias'), () => barra(p, 'joven'),
       async () => (await p.v(`document.querySelector('#barra-joven [data-ir="historias"]').getAttribute('aria-current')`)) === 'page' ? true : 'sin aria-current="page"',
-      async () => (await p.hasta(`__t.ve(document.querySelector('#hist-lista .hist-card .hist-play'))`)) ? true : 'no se ven historias con «Escuchar»');
+      async () => (await p.hasta(`__t.ve(document.querySelector('#hist-lista .hist-card .hist-card-escuchar'))`)) ? true : 'no se ven historias con «Escuchar»',
+      // Tocar una historia la abre en grande (ventana), con su reproductor; «Cerrar» la cierra
+      () => clic(p, '#hist-lista .hist-card'),
+      async () => (await p.hasta(`document.querySelector('#dlg-historia').open && __t.ve(document.querySelector('#dlg-historia .hist-play'))`)) ? true : 'la historia no se abrió en grande',
+      () => clic(p, '#dlg-historia .hist-dlg-cerrar'),
+      async () => (await p.v(`!document.querySelector('#dlg-historia').open`)) ? true : 'la ventana no se cerró',
+      // El buscador filtra, y sin resultados lo dice
+      async () => { await p.v(`(() => { const b = document.querySelector('#hist-buscador'); b.value = 'zzzz'; b.dispatchEvent(new Event('input')); return true; })()`); return /No encontré/.test(await p.v(`document.querySelector('#hist-lista').innerText`)) ? true : 'buscar algo que no existe no avisa'; },
+      async () => { await p.v(`(() => { const b = document.querySelector('#hist-buscador'); b.value = ''; b.dispatchEvent(new Event('input')); return true; })()`); return (await p.v(`document.querySelectorAll('#hist-lista .hist-card').length`)) > 0 ? true : 'al borrar la búsqueda no vuelven las historias'; });
   });
   await check('51 · Historias sin desborde a 390 y 1440 (sin sesión)', () => sinDesborde('historias'));
   await entrarComoRosa(p);
