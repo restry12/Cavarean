@@ -1,6 +1,6 @@
 // SABERES · Conecta los agentes (supabase/functions/api/agentes.js) con la base:
 // guarda las alarmas, recuerda a quien intentó colar algo y arma la respuesta para la persona.
-import { MENSAJE_POLITICA, MENSAJE_RIESGO_PERSONA, crearGuia, detectar, limpiarEntrada } from "../../supabase/functions/api/agentes.js";
+import { MENSAJE_POLITICA, MENSAJE_RIESGO_PERSONA, crearGuia, detectar, limpiarEntrada, senales } from "../../supabase/functions/api/agentes.js";
 import { apartarGuiaDePrueba } from "./acceso.js";
 import { q, una } from "./db.js";
 import { ErrorAmable, falla, notaSegura, textoCorto } from "./util.js";
@@ -71,20 +71,43 @@ export async function guiaSegura({ usuarioId, telefonoOrigen = "", ...datos }) {
 export const AVISO_RELATO = {
   leccion: "Una persona del equipo la va a leer y aprobar antes de compartirla. Es solo para cuidar a quienes la lean.",
   historia: "Una persona del equipo la va a escuchar y aprobar antes de compartirla. Es solo para cuidar a quienes la escuchen.",
+  pregunta: "Una persona del equipo la va a leer antes de mandarla. Es solo para cuidar a quienes enseñan.",
+  respuesta: "Una persona del equipo la va a leer antes de ponerla en la guía. Es solo para cuidar a todos.",
 };
-export async function revisarRelato({ texto, titulo = "", usuario, telefono = "", tipo = "leccion", presupuestoMs, cortado = false }) {
+const OTRA_COSA = { leccion: "enseñar otra cosa", pregunta: "preguntar otra cosa", respuesta: "contestar de otra forma" };
+export async function revisarRelato({ texto, titulo = "", usuario, telefono = "", tipo = "leccion", sobreGuia = "", presupuestoMs, cortado = false }) {
   const quien = { usuarioId: usuario.id, telefono };
   const observada = await revisarHistorial(quien);
-  const d = await detectar({ texto, titulo, autor: usuario.nombre, comuna: usuario.comuna, tipo, ...(presupuestoMs && { presupuestoMs }) });
+  const d = await detectar({ texto, titulo, autor: usuario.nombre, comuna: usuario.comuna, tipo, sobreGuia, ...(presupuestoMs && { presupuestoMs }) });
   if (d.alarma) await guardarAlarma(d, { ...quien, donde: tipo, contenido: texto });
   if (d.nivel === "prohibido") throw new FueraDePolitica(d.personaEnRiesgo ? MENSAJE_RIESGO_PERSONA
-    : tipo === "leccion" ? undefined : MENSAJE_POLITICA.replace("enseñar otra cosa", "contar otra historia"));
+    : MENSAJE_POLITICA.replace("enseñar otra cosa", OTRA_COSA[tipo] || "contar otra historia"));
   if (d.nivel === "normal" && !observada && !cortado) return null;
   return {
     motivos: [d.nivel !== "normal" && "detector", observada && "observada", cortado && "largo"].filter(Boolean), detalle: [d.motivo], categoria: d.categoria,
     aviso: d.personaEnRiesgo ? MENSAJE_RIESGO_PERSONA
       : AVISO_RELATO[tipo] || AVISO_RELATO.historia,
   };
+}
+
+// ---------- Una pregunta al autor y su respuesta: dos personas que no se conocen ----------
+const SIN_DATOS = {
+  contacto: "Por su seguridad, aquí no se mandan ni se piden teléfonos, correos ni links. Quite ese dato, por favor, y mándela de nuevo.",
+  direccion: "Por su seguridad, aquí no se mandan ni se piden direcciones. Quite ese dato, por favor, y mándela de nuevo.",
+  dinero: "Por su seguridad, aquí no se habla de plata, de bancos ni de claves. Si alguien se los pide, no los dé. Quite esa parte, por favor, y mándela de nuevo.",
+};
+/** Filtro fijo (corre aunque la IA esté caída) y después los detectores. Lanza el aviso si no puede pasar;
+ *  → null si se puede mandar, o la revisión que tiene que decidir una persona del equipo. */
+export async function revisarEntrePersonas({ texto, usuario, tipo, sobreGuia, presupuestoMs = 12000 }) {
+  const marcas = senales(texto, { entrePersonas: true });
+  const dato = ["dinero", "contacto", "direccion"].find((m) => marcas.includes(m));
+  if (dato === "dinero") {
+    // A una persona mayor le pidieron plata, o ella está por dar un dato del banco: el equipo tiene que saberlo
+    await guardarAlarma({ nivel: "sospecha", categoria: "dinero", motivo: `Filtro fijo: habla de plata, bancos o claves en una ${tipo} al autor. No se mandó.` },
+      { donde: tipo, contenido: texto, usuarioId: usuario.id }).catch((e) => console.warn("[alarma]", e.message));
+  }
+  if (dato) throw falla(422, SIN_DATOS[dato]);
+  return revisarRelato({ texto, usuario, tipo, sobreGuia, presupuestoMs });
 }
 
 // Los "gracias" los lee una persona mayor: solo pasa lo que los detectores dan por bueno. Es un texto corto y

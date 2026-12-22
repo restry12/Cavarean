@@ -271,10 +271,10 @@ body[data-barra="landing"].barra-sobre #barra-mayor { background: rgba(247, 243,
   :is([data-barra="app"] #barra-mayor, #barra-joven) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: var(--tabbar); gap: 2px; margin: 0; padding: 8px 8px 12px; border: 0; border-radius: 0; border-top: 1px solid rgba(43, 29, 20, .1);
     background: rgba(250, 247, 243, .96); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 -16px 32px -28px rgba(43, 29, 20, .55); }
-  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > * { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 0; border-radius: var(--radio-m); font-size: min(calc(16px * var(--escala, 1)), 4vw); font-weight: 600; line-height: 1.05; justify-content: flex-start; padding-top: 2px; color: var(--tinta-2); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > * { flex: 1 1 auto; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 0; border-radius: var(--radio-m); font-size: min(calc(16px * var(--escala, 1)), 4vw); font-weight: 600; line-height: 1.05; justify-content: flex-start; padding-top: 2px; color: var(--tinta-2); }
   :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > :hover { background: rgba(255, 255, 255, .7); }
   :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-vidrio > [aria-current="page"] { background: none; color: var(--tinta); font-weight: 700; }
-  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-ico { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: var(--radio-pildora); color: var(--tinta-2); }
+  :is([data-barra="app"] #barra-mayor, #barra-joven) .nav-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 56px; height: 32px; border-radius: var(--radio-pildora); color: var(--tinta-2); }
   :is([data-barra="app"] #barra-mayor, #barra-joven) [aria-current="page"] .nav-ico { background: var(--tinta); color: var(--leche); }
 }
 
@@ -347,7 +347,8 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
   .herr { gap: 8px; }
   .sb .herr-btn { min-height: 52px; min-width: 52px; padding: 0 12px; }
   .sb .salir { min-height: 52px; padding: 0 16px; }
-  .sb .barra .btn-p { min-height: 52px; padding: 0 16px; font-size: max(18px, calc(17px * var(--escala, 1))); }
+  .sb .barra .btn-p { min-height: 52px; padding: 0 16px; }
+  .sb :is(.back, .letra-ciclo, .barra .btn-p) { font-size: clamp(18px, calc(18px * var(--escala, 1)), 5vw); }   /* con A++ siguen cabiendo los cuatro en una fila */
   /* «Volver» toma el lugar del logo */
   .fila-volver { left: 12px; }
   body:has(#fila-volver:not([hidden])) .barra .marca { visibility: hidden; margin-right: 0; }
@@ -359,6 +360,7 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
   .t2 { font-size: 1.3em; }
   .lead { font-size: .9em; }
   .sb .btn { min-height: 64px; padding: 0 24px; }
+  .sb :is(.btn, .pildora) { white-space: normal; text-wrap: balance; }   /* un botón largo ocupa dos renglones: no se sale de la pantalla */
   .sb .btn-p.principal { min-height: 72px; }
   .voz-pill { min-height: 84px; gap: 8px; padding: 8px; }
   .sb .voz-mic { width: 64px; height: 64px; }
@@ -534,9 +536,10 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
   .col-pregunta .voz { margin-top: 4px; }
   .sug { padding: 16px; gap: 12px; border-radius: var(--radio-l); }
   .sug .t3 { font-size: .9em; }
-  .sug-grid { gap: 8px; }
+  .sug-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.2em), 1fr)); gap: 8px; }   /* de a dos, salvo que la letra ya no quepa */
   .sug .gcard { min-height: 112px; padding: 12px; gap: 8px; border-radius: var(--radio-l); }
   .sug .gcard-t { font-size: max(18px, .85em); }
+  .gcard-t { overflow-wrap: break-word; }
   .sug .gcard-autor { font-size: max(18px, calc(14px * var(--escala, 1))); }
   .sug .pildora { align-self: stretch; }
   /* Guía */
@@ -678,7 +681,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
   .pasos-panel h3 { font-size: max(18px, .85em); }
   .pasos-panel p { font-size: max(18px, .8em); }
   .controles.acciones { position: sticky; bottom: var(--alto-abajo, 0px); z-index: 5; margin: 0 calc(var(--lado) * -1) -16px; padding: 12px var(--lado) 16px; gap: 8px; background: rgba(247, 243, 238, .92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-  .sb .acciones .btn { padding: 0 12px; font-size: max(18px, calc(17px * var(--escala, 1))); min-height: 56px; }
+  .sb .acciones .btn { padding: 8px 12px; font-size: max(18px, calc(17px * var(--escala, 1))); min-height: 56px; }
   .sb .acciones .btn-p { min-height: 64px; }
   /* Publicada */
   .publicada .logro-cert { order: -1; }
@@ -730,6 +733,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 .wsp-error { padding: 12px 24px; border-radius: var(--radio-l); background: var(--aviso-fondo); box-shadow: inset 0 0 0 2px var(--aviso-borde); font-size: max(18px, .8em); font-weight: 700; color: var(--aviso-texto); }
 @media (max-width: 600px) {
   .sb .wsp-form { flex-direction: column; align-items: stretch; gap: 12px; border-radius: var(--radio-xl); }
+  .sb .wsp-abrir { padding: 0 16px; }
   .sb .wsp-form .voz-centro { padding: 0 8px; }
   .sb .wsp-form .voz-listo { width: 100%; }
 }
@@ -855,6 +859,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 .leccion-pie .retrato, .leccion-pie .iniciales { width: 44px; height: 44px; }
 .leccion-autor { flex: 1; min-width: 0; line-height: 1.25; font-size: max(18px, calc(16px * var(--escala, 1))); }
 .leccion-autor p:first-child { font-weight: 700; }
+@media (max-width: 760px) { .leccion-pie { flex-wrap: wrap; } .leccion-autor { min-width: min-content; } }   /* si no caben juntos, el botón baja */
 .sb .leccion-play { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px 0 12px; border-radius: var(--radio-pildora); background: var(--tinta); color: var(--leche); font-size: max(18px, calc(15px * var(--escala, 1))); font-weight: 700; }
 
 /* ---------- Guía (vista Aprender): marcar pasos, la autora y preguntas ---------- */
@@ -963,7 +968,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 }
 
 /* ---------- Mis cursos y Mis guías: tres columnas en una pantalla ---------- */
-.mc-grid { flex: 1; display: grid; gap: 16px; min-height: 0; }
+.mc-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 340px; gap: 16px; min-height: 0; }
 .mc-col { gap: 16px; padding: 24px; min-width: 0; }
 .mc-col h2, .mc-col-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .mc-num { font-family: var(--mono); font-size: max(18px, calc(15px * var(--escala, 1))); font-weight: 600; letter-spacing: .06em; color: var(--tinta-2); }
@@ -1469,8 +1474,10 @@ img[data-mosaico].en-mosaico { visibility: hidden; }
   .lp-hero { min-height: 0; padding: 152px 0 112px; }
   .lp-pasos { grid-template-columns: minmax(0, 1fr); }
   .lp-paso { min-height: 0; flex-direction: row; align-items: center; justify-content: flex-start; gap: 32px; }
-  .lp-panel-wa { height: 720px; }
-  .lp-panel-wa .lp-celular { bottom: -268px; }
+  /* El celular va debajo del texto: si la letra crece, el panel crece con ella */
+  .lp-panel-wa { display: flex; flex-direction: column; height: auto; min-height: 720px; }
+  .lp-panel-wa .lp-celular { position: relative; left: auto; bottom: auto; flex: none; align-self: center; margin: auto 0 -268px; }
+  .lp-panel-wa::before { --velo: 446px; background: linear-gradient(180deg, rgba(52, 30, 18, .5) 0%, rgba(52, 30, 18, .32) calc(100% - var(--velo)), rgba(52, 30, 18, 0) calc(100% - var(--velo) + 130px)); }   /* el velo llega hasta donde empieza el celular */
   .lp-guias-panel { padding: 40px 32px; }
   .lp-pie-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lp-pie-marca { grid-column: 1 / -1; }
@@ -1495,7 +1502,7 @@ img[data-mosaico].en-mosaico { visibility: hidden; }
   .lp-pasos { gap: 12px; }
   .lp-paso { padding: 24px; gap: 24px; align-items: flex-start; border-radius: var(--radio-l); }
   .lp-puntos { width: 48px; height: 48px; }
-  .lp-panel-wa { width: calc(100% - 24px); height: 820px; border-radius: var(--radio-l); }
+  .lp-panel-wa { width: calc(100% - 24px); min-height: 820px; border-radius: var(--radio-l); }
   .lp-fotos { gap: 12px; padding-bottom: 88px; }
   .lp-fotos { grid-template-columns: minmax(0, 1fr); }
   .lp-foto, .lp-foto--ventana { grid-column: auto; height: auto; aspect-ratio: 4 / 3; border-radius: var(--radio-l); }
@@ -1503,8 +1510,9 @@ img[data-mosaico].en-mosaico { visibility: hidden; }
   .lp-foto figcaption { left: 12px; bottom: 12px; max-width: calc(100% - 24px); padding: 8px 16px; font-size: max(18px, calc(17px * var(--escala, 1))); }
   .lp-cierre { width: calc(100% - 24px); margin-top: 88px; padding: 72px 24px 64px; border-radius: var(--radio-l); }
   .lp-cierre-fondo img { object-position: center 85%; }
-  .lp-panel-texto { padding: 32px 24px; }
-  .lp-panel-wa .lp-celular { bottom: -312px; margin-left: -175px; transform: scale(.86); transform-origin: top center; }
+  .lp-panel-texto { padding: 32px 24px 48px; }
+  .lp-panel-wa::before { --velo: 508px; }
+  .lp-panel-wa .lp-celular { margin-bottom: -312px; transform: scale(.86); transform-origin: top center; }
   .efectos .lp-panel-wa .lp-celular[data-efecto] { transform: translateY(80px) scale(.86); }
   .efectos .lp-panel-wa .lp-celular.ef-visto { transform: scale(.86); }
   #guias, #preguntas { padding-top: 88px; }
@@ -1903,6 +1911,8 @@ body:has(#subtitulos:not([hidden])) #app { padding-bottom: 160px; }
 .migas li[aria-current] { font-weight: 700; color: var(--tinta); }
 .sb .migas button { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px 0 8px; border-radius: var(--radio-m); font-weight: 600; color: var(--terracota-osc); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .sb .migas button:hover { background: rgba(169, 70, 31, .08); }
+/* Celular: arriba solo cabe adónde se vuelve; dónde está lo dice el título, justo abajo (y el lector de pantalla) */
+@media (max-width: 760px) { .migas li[aria-current] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 
 /* ---------- Configuración: lista por grupos ---------- */
 .sb .ajustes-caja { max-width: 880px; gap: 32px; }
@@ -1933,6 +1943,8 @@ label.aj-fila { cursor: pointer; }
   .aj-fila:not(label) { flex-direction: column; align-items: stretch; }
   .aj-controles { justify-content: flex-start; }
   .aj-fila { padding: 16px 16px; }
+  .aj-segmento { flex-wrap: wrap; }
+  .sb .aj-segmento button { flex: 1 1 auto; padding: 0 8px; text-align: center; }
 }
 
 /* =========================================================
@@ -1999,8 +2011,6 @@ label.aj-fila { cursor: pointer; }
 .sb .mc-col > .mc-boton { margin-top: auto; align-self: stretch; }
 .sb .mc-col > .mc-boton[hidden] { display: none; }
 .mc-col > .mc-lista, .mc-col > .mc-enseno { margin-bottom: 24px; }
-/* Mi espacio con cursos: la primera columna más ancha para que «Repasar» y «Certificado» quepan lado a lado */
-.mc-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 340px; }
 .curso-botones .btn { min-height: 52px; padding: 0 16px; }
 /* En la miniatura de Mi espacio el sello tapaba la fecha: ahí no va */
 .mc-cert-ultimo .sello { display: none; }
@@ -2130,3 +2140,35 @@ label.aj-fila { cursor: pointer; }
 .sb .cuenta-pie { padding: 0; }
 /* Con la línea de pasos a la vista, «Paso 1 de 5» y sus rayitas sobran */
 @media (min-width: 1101px) { .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num { display: none; } }
+
+/* ---------- Preguntarle al autor (preguntas.js) ---------- */
+.preg-avisos { display: flex; flex-direction: column; gap: 12px; }
+.preg-aviso { display: flex; align-items: center; gap: 16px; padding: 16px 16px 16px 24px; border-radius: var(--radio-l); background: var(--papel); box-shadow: var(--borde-fino); }
+.preg-aviso > .ico { flex: none; color: var(--terracota); }
+.preg-aviso-txt { flex: 1; min-width: 0; font-size: max(18px, .85em); line-height: 1.35; overflow-wrap: anywhere; }
+.preg-aviso-txt h2 { font-size: 1em; font-weight: 700; }
+.preg-mas { color: var(--tinta-2); font-size: max(18px, .8em); }
+.preg-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+/* Con un aviso arriba, Mi inicio se aprieta para que la barra de voz siga entrando */
+.inicio:has(.preg-avisos:not([hidden])) { gap: 12px; }
+.inicio:has(.preg-avisos:not([hidden])) .inicio-cabeza > div:first-child { gap: 4px; }
+.preg-lado { display: flex; flex-direction: column; align-items: flex-start; align-self: center; gap: 16px; font-size: max(18px, .9em); }
+.preg-reglas { display: flex; flex-direction: column; gap: 16px; }
+.preg-reglas li { padding-top: 16px; border-top: 1px solid var(--crema-3); }
+.preg-reglas li:first-child { padding-top: 0; border: 0; }
+.preg-cita { font-size: 1.25em; font-weight: 600; line-height: 1.35; text-wrap: pretty; overflow-wrap: anywhere; }
+.preg-listo { justify-content: center; }
+.preg-listo .lead { max-width: 46ch; }
+.preg-lista { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 16px; font-size: max(18px, .85em); }
+.preg-lista ul { align-self: stretch; display: flex; flex-direction: column; }
+.preg-lista li { display: flex; flex-direction: column; gap: 8px; padding: 16px 0; border-top: 1px solid var(--crema-3); overflow-wrap: anywhere; }
+.preg-r b { color: var(--salvia); }
+.preg-pedir { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 8px; padding-top: 24px; border-top: 1px solid var(--crema-3); font-size: calc(18px * var(--escala, 1)); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .sb .guia-cabeza .g-todos { min-height: 48px; margin-top: 0; }
+  .preg-aviso { flex-wrap: wrap; gap: 12px; padding: 16px; }
+  .preg-aviso-txt { flex: 1 1 70%; }
+  .preg-aviso .preg-acciones { width: 100%; }
+  .preg-aviso .btn { flex: 1; }
+  .preg-lado { align-self: stretch; }
+}

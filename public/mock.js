@@ -298,7 +298,8 @@
   // ---------- Lecciones de vida (vista Aprender, «Por experiencia») ----------
   const LECCIONES = [
     { who: 'hector', autor: 'Héctor', edad: 75, comuna: 'Temuco', titulo: 'Empecé de cero a los 50', etiqueta: 'Cambié de rumbo', resumen: 'Cerró la fábrica donde trabajé 25 años. Con una herramienta prestada abrí mi propio taller mecánico.', consejo: 'Lo que sabes hacer con las manos nadie te lo quita.', minutos: '4 min' },
-    { who: 'rosa', autor: 'Rosa Muñoz', edad: 72, comuna: 'Puente Alto', titulo: 'Lento también se llega', etiqueta: 'Estudio y trabajo', resumen: 'Dejé el colegio a los 14 para trabajar en un taller de costura. De noche leía los cuadernos de mis hermanos.', consejo: 'Si te toca estudiar y trabajar, no te avergüences de ir lento.', minutos: '3 min' },
+    { who: 'rosa', autor: 'Rosa Muñoz', autorId: 'u-rosa', edad: 72, comuna: 'Puente Alto', titulo: 'Lento también se llega', etiqueta: 'Estudio y trabajo', resumen: 'Dejé el colegio a los 14 para trabajar en un taller de costura. De noche leía los cuadernos de mis hermanos.',
+      hice: 'A los 38 volví a estudiar en un liceo nocturno, cuando mis hijos ya iban solos al colegio.', aprendi: 'Que la cabeza no se gasta por usarla tarde.', consejo: 'Si te toca estudiar y trabajar, no te avergüences de ir lento.', minutos: '3 min' },
     { who: 'luis', autor: 'Don Luis', edad: 68, comuna: 'Maipú', titulo: 'El primero de mi familia con taller propio', etiqueta: 'Primera generación', resumen: 'Nadie en mi casa había tenido negocio. Aprendí a sacar cuentas en un cuaderno, de noche.', consejo: 'Pregunta sin vergüenza. El que pregunta aprende el doble.', minutos: '5 min' },
     { who: 'carmen', autor: 'Carmen', edad: 61, comuna: 'Valparaíso', titulo: 'Cuidé a mi mamá diez años', etiqueta: 'Cuidé a mi familia', resumen: 'Dejé mi trabajo para cuidarla. El jardín fue el rato del día que era solo mío.', consejo: 'Cuidar a otros no es dejar de cuidarte. Búscate un rato tuyo.', minutos: '4 min' },
     { who: 'luis', autor: 'Don Luis', edad: 68, comuna: 'Maipú', titulo: 'Estudié de noche y trabajé de día', etiqueta: 'Estudio y trabajo', resumen: 'A los 30 terminé el liceo en un nocturno, con dos hijos chicos y turnos en la mueblería.', consejo: 'Cansado también se aprende. Lo importante es no soltar.', minutos: '3 min' },
@@ -322,6 +323,17 @@
     { autorId: 'u-rosa', who: 'matias', nombre: 'Matías', edad: 17, comuna: 'Puente Alto', guia: 'bufanda a palillo', mensaje: 'Se la regalé a mi abuelo. Dijo que estaba perfecta.', cuando: 'Lunes' },
     { autorId: 'u-rosa', who: 'valentina', nombre: 'Valentina', edad: 21, comuna: 'Antofagasta', guia: 'lección de vida', mensaje: 'Yo también estudio y trabajo. Me hizo bien leerla.', cuando: 'Domingo' }
   ];
+
+  // Preguntarle al autor: una esperando a Rosa y otra ya contestada
+  const PREGUNTAS = [
+    { id: 'q-integral', guiaId: 'g-pan-amasado', autorId: 'u-rosa', deId: 'u-tomas', guia: 'Pan amasado', de: 'Tomás', autor: 'Rosa Muñoz', estado: 'esperando', pregunta: '¿Puedo hacerlo con harina integral?', respuesta: '' },
+    { id: 'q-duro', guiaId: 'g-pan-amasado', autorId: 'u-rosa', deId: 'u-javiera', guia: 'Pan amasado', de: 'Javiera', autor: 'Rosa Muñoz', estado: 'respondida', pregunta: '¿Por qué me queda duro al otro día?', respuesta: 'Le falta manteca o se pasó de horno. Guárdelo tapado con un paño y al otro día lo calienta un ratito.' }
+  ];
+  const sinId = ({ deId, autorId, ...p }) => p;
+  const tieneAutor = (g, sesion) => !!g?.autorId && !/^equipo/i.test(g.autor) && g.autorId !== sesion?.id;
+  // Imitación corta: el filtro de verdad está en el backend (agentes.js, senales)
+  const DATO_PERSONAL = /(\d[\s.-]?){7,}|@|https?:|www\.|\b(plata|banco|transfer\w*|whats?app)\b/i;
+  const SIN_DATOS = 'Por su seguridad, aquí no se mandan ni se piden teléfonos, correos, links ni datos del banco. Quite ese dato, por favor, y mándela de nuevo.';
 
   // Usuaria de demo: entra con WhatsApp 9 1111 1111 (código 123456) o con Rosa Muñoz / copihue
   const USUARIOS_BASE = [{
@@ -418,7 +430,7 @@
   function perfil(b, sesion) {
     const u = sesion && usuarios.find(x => x.id === sesion.id);
     if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
-    for (const k of ['nombre', 'comuna', 'oficio', 'sueno', 'saberes']) if (k in b) u[k] = b[k];
+    for (const k of ['nombre', 'comuna', 'oficio', 'sueno', 'saberes', 'mostrarDatos']) if (k in b) u[k] = b[k];
     guardarUsuarios();
     return sinClave(u);
   }
@@ -703,7 +715,7 @@
     'POST /api/certificados': certificados,
     'POST /api/aprendi': aprendi,
     'POST /api/publicar': ({ id, consentimiento }, sesion) => {
-      if (sesion && consentimiento) { sesion.consentimiento = true; sesion.mostrarDatos = !!consentimiento.mostrarDatos; }
+      if (sesion && consentimiento) { sesion.consentimiento = true; sesion.mostrarDatos = !!consentimiento.mostrarDatos; perfil({ mostrarDatos: sesion.mostrarDatos }, sesion); }
       const g = GUIAS.find(x => x.id === id);
       return g ? { ok: true, estado: g.estado } : { error: 'No encontré esa guía.' };
     },
@@ -716,11 +728,11 @@
       leccionesBorrador.set(l.id, l);
       return l;
     },
-    'POST /api/publicar-leccion': ({ id }) => {
+    'POST /api/publicar-leccion': ({ id }, sesion) => {
       const l = leccionesBorrador.get(id);
       if (!l) return { error: 'No encontré esa lección.' };
       leccionesBorrador.delete(id);
-      LECCIONES.unshift({ nueva: true, minutos: '3 min', who: l.who, autor: l.autor, edad: l.edad, comuna: l.comuna,
+      LECCIONES.unshift({ nueva: true, minutos: '3 min', who: l.who, autor: l.autor, autorId: sesion?.id, hice: l.hice, aprendi: l.aprendi, edad: l.edad, comuna: l.comuna,
         titulo: l.titulo, etiqueta: (l.etiquetas || [])[0] || 'Cambié de rumbo', resumen: l.situacion, consejo: l.consejo });
       return { ok: true };
     },
@@ -751,6 +763,32 @@
       if (!!h.leGusta !== gusta) h.meGusta = Math.max(0, h.meGusta + (gusta ? 1 : -1));
       h.leGusta = gusta;
       return { ok: true, meGusta: h.meGusta, leGusta: gusta };
+    },
+    'POST /api/preguntas-guia': ({ guiaId }, sesion) => {
+      const suyas = PREGUNTAS.filter(p => p.guiaId === guiaId);
+      const mia = sesion && suyas.find(p => p.deId === sesion.id);
+      if (mia) mia.vista = mia.estado === 'respondida';
+      return { puedePreguntar: tieneAutor(GUIAS.find(g => g.id === guiaId), sesion), preguntas: suyas.filter(p => p.estado === 'respondida').map(sinId),
+        mia: mia && mia.estado !== 'respondida' ? { pregunta: mia.pregunta, estado: mia.estado, ocultaPor: mia.ocultaPor || null, conRespuesta: false } : null };
+    },
+    'POST /api/preguntar': ({ guiaId, texto }, sesion) => {
+      const g = GUIAS.find(x => x.id === guiaId);
+      if (!sesion || !tieneAutor(g, sesion)) return { error: 'En esta guía no hay una persona que pueda contestar.' };
+      if (PREGUNTAS.some(p => p.guiaId === guiaId && p.deId === sesion.id && p.estado === 'esperando')) return { error: `Ya le hizo una pregunta a ${g.autor.split(' ')[0]} en esta guía. Cuando le conteste, puede hacerle otra.` };
+      if (DATO_PERSONAL.test(texto)) return { error: SIN_DATOS };
+      PREGUNTAS.push({ id: 'q-' + Date.now().toString(36), guiaId, autorId: g.autorId, deId: sesion.id, guia: g.titulo, de: sesion.nombre.split(' ')[0], pregunta: texto, respuesta: '', autor: g.autor, estado: 'esperando' });
+      return { ok: true, estado: 'esperando', ocultaPor: null };
+    },
+    'GET /api/mis-preguntas': (_, sesion) => ({
+      porResponder: PREGUNTAS.filter(p => sesion && p.autorId === sesion.id && p.estado === 'esperando').map(sinId),
+      respuestasNuevas: PREGUNTAS.filter(p => sesion && p.deId === sesion.id && p.estado === 'respondida' && !p.vista).map(sinId)
+    }),
+    'POST /api/responder': ({ id, texto, noContesta }, sesion) => {
+      const p = PREGUNTAS.find(x => x.id === id && sesion && x.autorId === sesion.id && x.estado === 'esperando');
+      if (!p) return { error: 'No encontré esa pregunta. Quizás ya la contestó.' };
+      if (!noContesta && DATO_PERSONAL.test(texto)) return { error: SIN_DATOS };
+      Object.assign(p, noContesta ? { estado: 'oculta', ocultaPor: 'autor' } : { estado: 'respondida', respuesta: texto });
+      return { ok: true, estado: p.estado, ocultaPor: p.ocultaPor || null };
     },
     'GET /api/guias': (_, sesion) => guiasPara(sesion),
     'POST /api/perfil': perfil,

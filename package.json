@@ -12,7 +12,9 @@
     "probar-historias": "node scripts/probar-historias.js",
     "probar-casos": "node scripts/probar-casos.js",
     "probar-certificado": "node scripts/probar-certificado.js",
-    "probar-flujo": "node scripts/probar-flujo.mjs"
+    "probar-flujo": "node scripts/probar-flujo.mjs",
+    "probar-libro": "node scripts/probar-libro.mjs",
+    "probar-recorrido": "node scripts/probar-recorrido.mjs"
   },
   "repository": {
     "type": "git",
