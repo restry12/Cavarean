@@ -100,7 +100,8 @@ export class Pagina {
       `--window-size=${ancho},${alto}`, ...banderas, 'about:blank'], { stdio: 'ignore' });
     process.once('exit', () => proc.kill());   // si la prueba se cae, no queda un Chrome suelto
     let target;
-    for (let i = 0; i < 200 && !target; i++) {
+    // Hasta 60 s: en las máquinas de GitHub varios Chrome juntos, en frío, han tardado más de 20
+    for (const fin = Date.now() + 60000; Date.now() < fin && !target && proc.exitCode === null;) {
       // Chrome elige un puerto libre y lo anota en su perfil: dos corridas a la vez no chocan
       try {
         const port = readFileSync(join(perfil, 'DevToolsActivePort'), 'utf8').split('\n')[0];
