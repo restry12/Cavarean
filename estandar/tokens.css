@@ -1,0 +1,132 @@
+/* =========================================================================
+   SABERES · Estándar de estilos · tokens oficiales (versión 1, dic. 2026)
+   -------------------------------------------------------------------------
+   La única fuente de colores, letras, tamaños, radios, espacios y movimiento.
+   Las reglas de uso están en estandar/README.md y se ven en vivo en
+   http://localhost:3001/estandar/
+
+   public/estilos.css declara estas mismas variables al comienzo, dentro de
+   .sb (la app no carga este archivo: Vercel solo publica public/). Un valor
+   que cambie aquí se cambia también allá, en el mismo commit.
+   ========================================================================= */
+
+:root {
+  /* ---------- Fondos ---------- */
+  --crema:   #F7F3EE;   /* fondo de toda la app */
+  --crema-2: #EFEAE4;   /* paneles, chips, atajos */
+  --crema-3: #E7E0D8;   /* hover de paneles, líneas divisorias */
+  --papel:   #FFFDFA;   /* tarjetas que flotan (.papel) */
+  --blanco:  #FFFFFF;   /* campos para escribir, buscador */
+
+  /* ---------- Tinta (texto) ---------- */
+  --tinta:   #2B1D14;   /* texto principal y títulos · 14,7:1 sobre crema */
+  --tinta-2: #4A382B;   /* texto de apoyo, bajadas · 10:1 */
+  --tinta-3: #5A4636;   /* notas, íconos secundarios · 8:1 */
+  --tinta-placeholder: #75614F;  /* solo «Ej: …» dentro de un campo · 5,9:1 */
+  --leche:   #FFF8EE;   /* texto sobre fondos oscuros (terracota, tinta, rojo) */
+
+  /* ---------- Marca ---------- */
+  --terracota:     #A9461F;  /* botón principal, micrófono, lo activo · 5,3:1 */
+  --terracota-osc: #8E3717;  /* hover del botón principal, enlaces · 7:1 */
+  --vino:          #2B1413;  /* pie de la portada, fondos muy oscuros */
+
+  /* ---------- Estados ---------- */
+  --salvia:        #3F5A24;  /* logrado, pasos hechos, ✓ de listas · 7:1 */
+  --salvia-osc:    #2E4419;
+  --salvia-claro:  #E7EFE0;  /* fondo de mensajes de éxito, plan convenio */
+
+  --oro:           #E3A72F;  /* «¡nuevo!», recién creado, sello: llama la atención, nunca es texto */
+  --oro-claro:     #F5C86A;  /* título de avisos sobre fondo oscuro */
+  --aviso-fondo:   #FFF1D6;  /* avisos y errores suaves (prueba gratis, invitación, «no le entendí») */
+  --aviso-borde:   #E3B866;  /* borde de 2 px */
+  --aviso-texto:   #4A3208;  /* 10,7:1 sobre aviso-fondo */
+
+  --peligro:       #B3261E;  /* cerrar sesión, borrar · 6,5:1 con blanco */
+  --peligro-osc:   #941F18;  /* hover */
+  --peligro-claro: #FBE9E7;  /* fondo de la opción «Cerrar sesión» */
+
+  /* Zona de voz: tres estados */
+  --escuchando-fondo: #FCE3D3;
+  --escuchando-borde: #C4552D;
+  --pensando:         #2E4E5A;  /* micrófono mientras piensa */
+  --pensando-fondo:   #DDE8EC;
+  --pensando-borde:   #6F8E9B;
+  --pensando-texto:   #24404B;  /* 8,8:1 sobre pensando-fondo */
+
+  --whatsapp:      #1F6E42;  /* solo lo que es de WhatsApp · 6,2:1 con blanco */
+
+  /* ---------- Categorías de guías (fondo de tarjeta · color de acento) ---------- */
+  --cat-cocina:          #F7E4D5;  --cat-cocina-acento:    #8E3717;
+  --cat-oficios:         #E4E8DC;  --cat-oficios-acento:   #3F5A24;
+  --cat-huerto:          #E2ECDA;  --cat-huerto-acento:    #2F451A;  /* se muestra «Jardín» */
+  --cat-hogar:           #EEE5E1;  --cat-hogar-acento:     #6B4A0E;  /* se muestra «Manualidades» */
+  --cat-digital:         #E2EBF2;  --cat-digital-acento:   #2F5A82;  /* se muestra «Tecnología» */
+  --cat-vida:            #F6ECD6;  --cat-vida-acento:      #8E3717;  /* «Lecciones de vida» */
+
+  /* ---------- Letras ---------- */
+  --letra: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  /* IBM Plex Mono quedó retirada con el «Acabado sobrio»: cejas y etiquetas van en Atkinson, en negrita y sin mayúsculas.
+     La única letra de ancho fijo es la del sistema, para el código de 6 números al entrar. */
+  --letra-codigo: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --lema:  'Fraunces', Georgia, serif;  /* solo el lema de la intro, en cursiva */
+
+  --base: 24px;          /* tamaño del texto normal (A). A+ = ×1,11 · A++ = ×1,22 */
+  --escala: 1;           /* lo cambia el botón A / A+ / A++ */
+  --letra-min: 18px;     /* nada se lee más chico que esto, nunca */
+
+  --t0: 2.6em;   /* titular de la portada */
+  --t1: 2.25em;  /* título de pantalla (uno por pantalla) */
+  --t2: 1.6em;   /* título de sección */
+  --t3: 1.1em;   /* título de tarjeta (peso 600) */
+  --chico: max(var(--letra-min), .8em);
+
+  --peso-normal: 400;    /* texto y títulos grandes */
+  --peso-fuerte: 600;    /* botones, títulos de tarjeta */
+  --peso-negrita: 700;   /* énfasis dentro del texto */
+
+  /* ---------- Tamaños para tocar ---------- */
+  --toque-min: 48px;     /* lo más chico que se puede tocar */
+  --boton:     72px;     /* botón normal */
+  --boton-m:   60px;     /* .btn-md */
+  --boton-s:   52px;     /* .btn-sm */
+  --microfono: 80px;
+
+  /* ---------- Radios ---------- */
+  --radio-pildora: 999px;  /* botones, chips, buscador, zona de voz */
+  --radio-xl: 32px;        /* paneles grandes, planes */
+  --radio-l:  24px;        /* tarjetas y campos */
+  --radio-m:  16px;        /* cajas dentro de tarjetas, video */
+  --radio-s:  8px;         /* detalles (segmentos, íconos chicos) */
+
+  /* ---------- Espacios (grilla de 8, con 4 y 12 para lo fino) ---------- */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+  --esp-7: 48px;
+  --esp-8: 64px;
+  --lado: 40px;          /* margen a los costados (24px en celular) */
+  --ancho: 1200px;       /* ancho máximo del contenido (.wrap) */
+
+  /* ---------- Bordes y sombras (acabado sobrio: bordes finos, casi sin sombra, sin vidrio) ---------- */
+  --borde-fino:    inset 0 0 0 1px rgba(43, 29, 20, .08);  /* tarjetas */
+  --borde-control: inset 0 0 0 1px rgba(43, 29, 20, .18);  /* botón secundario, campos */
+  --borde-hover:   inset 0 0 0 2px rgba(43, 29, 20, .35);  /* tarjeta o botón bajo el mouse */
+  --sombra-boton:  0 1px 2px rgba(110, 40, 12, .25);       /* solo botones de color */
+  --sombra-suave:  0 1px 2px rgba(43, 29, 20, .06), 0 24px 48px -36px rgba(43, 29, 20, .55);  /* solo lo que flota: diálogos, avisos */
+
+  /* ---------- Foco (teclado) ---------- */
+  --foco: 4px solid var(--tinta);
+  --foco-separacion: 3px;
+
+  /* ---------- Movimiento ---------- */
+  --suave:  cubic-bezier(.2, .7, .2, 1);      /* entradas y salidas */
+  --rebote: cubic-bezier(.34, 1.56, .64, 1);  /* botón que rebota al soltar */
+  --rapido: 200ms;                            /* fundidos y cambios de color */
+  --lento:  300ms;                            /* lo que entra a la pantalla */
+
+  /* ---------- Puntos de quiebre (referencia: en @media se escriben a mano) ----------
+     celular ≤ 760px · tablet 761–1100px · computador ≥ 1101px */
+}
