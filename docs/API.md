@@ -148,7 +148,8 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - Nombre, comuna, oficio, sueño, lo que enseña y palabra clave: **solo letras** (se quitan números y símbolos). Un nombre con menos de 2 letras → `400 { error, campo: "nombre" }`.
 - `nombre` obligatorio (`400 { error: "Me faltó su nombre." }`). Nombre y comuna con mayúscula inicial ("de", "la", "y" en minúscula).
 - `telefono`: `"ninguno"` = no dejó número → guardar vacío. Aceptar `9XXXXXXXX`, `569…`, `+569…` y normalizar a `+569XXXXXXXX`.
-- `clave`: una palabra, minúsculas, sin puntuación. Guardar **solo el hash**.
+- `clave`: una palabra, minúsculas, sin puntuación. Guardar **solo el hash**. Si ya la usa alguien con quien se podría confundir por el nombre → `400 { error: "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor.", campo: "clave" }`.
+- Si 8 o más personas ya se podrían llamar como lo que dijo ("María" a secas, "María González"), no se podría reconocer a la persona al entrar → `400 { error: "Para reconocerle cuando entre, dígame su nombre con su apellido, por favor.", campo: "nombre" }` (o `con sus dos apellidos`, si ya dijo uno). Con tres palabras o más en el nombre ya no se pide.
 - `bienvenida` (se lee en voz alta): `"Así quedó su perfil: Rosa Pérez, de Maipú. Se dedicó a costurera y soñaba con ser profesora. Puede enseñar pan amasado. ¿Está todo bien?"`
 - Límite: ~5 registros por IP por hora.
 
@@ -156,8 +157,9 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 ```json
 { "nombre": "Rosa", "clave": "clavel" }
 ```
-→ Usuario + `token`, o `404 { error: "No encontré una cuenta con ese nombre y esa palabra clave." }`.
-- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → probar cada palabra contra el hash).
+→ Usuario + `token`, o `404 { error: "No encontré una cuenta con ese nombre y esa palabra clave." }`. Si dijo menos de tres palabras en el nombre, el mensaje agrega `Pruebe con su nombre y sus apellidos.` (depende solo de lo que dijo: no revela si el nombre existe).
+- **Muchas personas con el mismo nombre:** el nombre tal como se registró siempre sirve, sean cuantas sean. Solo el primer nombre ("Rosa" por "Rosa Pérez") sirve mientras haya hasta 8 cuentas que calcen; con más, o si dos tienen la misma palabra clave, se responde el mismo `404` y hay que decir los apellidos. Un apellido escrito un poco distinto ("Gonzales") también sirve.
+- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre (con el límite de arriba), y la clave puede venir dentro de una frase ("es clavel" → probar cada palabra contra el hash).
 - **Límite de intentos:** estricto **por nombre** (~20 fallos cada 10 min; los aciertos no cuentan, para que nadie adivine la palabra clave de otra persona) y amplio **por IP** (~100 cada 10 min: en un centro todos comparten el mismo WiFi) (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
 - Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
 

@@ -2734,10 +2734,12 @@ function pintarPregunta(i) {
 }
 
 // Hace una pregunta del registro hasta tener una respuesta (confirmada, si la pregunta lo pide)
-async function preguntarRegistro(i, intro = '') {
+// aviso: por qué se vuelve a preguntar. Se lee y además queda escrito, para quien no tiene sonido
+async function preguntarRegistro(i, intro = '', aviso = '') {
   estadoRegistro.paso = i;
   const p = PREGUNTAS_REGISTRO[i];
   pintarPregunta(i);
+  if (aviso) $('#reg-ayuda').textContent = aviso;
   limpiarZona(zonaActiva());
   // En la comuna, al escribir aparece la lista de comunas de Chile
   const campoZona = zonaActiva()?.querySelector('[data-campo]');
@@ -3187,7 +3189,7 @@ async function flujoPerfil(g) {
     if (i >= 0) {
       delete r[campoMalo];
       irAPantalla('registro');
-      await preguntarRegistro(i, `${datos.error} `);
+      await preguntarRegistro(i, `${datos.error} `, datos.error);
       vigente(g);
       irAPantalla('perfil');
       pintarPerfil(r);
