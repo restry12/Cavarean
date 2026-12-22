@@ -1,7 +1,8 @@
 // SABERES · Panel del equipo (public/admin.html)
 // Solo con la llave ADMIN_CLAVE (Authorization: Admin <clave>). Sin ella configurada, el panel está apagado.
-//   GET  /api/admin          → resumen, guías y lecciones en revisión, alarmas sin atender, guías publicadas y preguntas al autor
+//   GET  /api/admin          → resumen, guías y lecciones en revisión, alarmas sin atender, guías publicadas, preguntas al autor y errores abiertos
 //   POST /api/admin-accion   → { accion, tipo, id }: aprobar, rechazar u ocultar una guía, lección o pregunta al autor; atender una alarma;
+//                              «resolver»: un error (si vuelve a pasar, se abre solo);
 //                              «muestra»: la guía que se ve completa sin cuenta
 //   POST /api/admin-cuentas  → buscar cuentas (pendientes de pago, por vencer, todas)
 //   POST /api/admin-pago     → registrar un pago (activa la cuenta y suma meses)
@@ -46,7 +47,7 @@ const COLUMNAS_GUIA = `id, titulo, categoria, autor, autor_id, edad, comuna, mat
 
 // ---------- GET /api/admin ----------
 export async function panel(_req, res) {
-  const [cifras, guias, lecciones, alarmas, publicadas, preguntas] = await Promise.all([
+  const [cifras, guias, lecciones, alarmas, publicadas, preguntas, errores] = await Promise.all([
     una(`select
       (select count(*)::int from public.usuarios) usuarios,
       (select count(*)::int from public.guias where estado = 'publicada') guias_publicadas,
@@ -72,13 +73,15 @@ export async function panel(_req, res) {
     filas(`select id, titulo, categoria, autor, origen, aprendieron, publicada_en, creado_en, muestra from public.guias
       where estado = 'publicada' order by coalesce(publicada_en, creado_en) desc limit 100`),
     paraElPanel(),
+    filas(`select id, origen, mensaje, donde, pantalla, version, navegador, veces, primera_vez, ultima_vez, reabierto_en
+      from public.errores where resuelto_en is null order by ultima_vez desc limit 200`),
   ]);
-  res.json({ cifras, guias, lecciones, alarmas, publicadas, preguntas });
+  res.json({ cifras, guias, lecciones, alarmas, publicadas, preguntas, errores });
 }
 
 // ---------- POST /api/admin-accion ----------
 const TABLA = { guia: "guias", leccion: "lecciones" };
-const ACCIONES = new Set(["aprobar", "rechazar", "ocultar", "atender", "muestra"]);
+const ACCIONES = new Set(["aprobar", "rechazar", "ocultar", "atender", "resolver", "muestra"]);
 
 export async function accion(req, res) {
   const { accion: que, tipo } = req.body || {};
@@ -96,6 +99,13 @@ export async function accion(req, res) {
     const estado = await decidir(que, id);
     console.info(`[admin] pregunta ${id}: ${que}`);
     return res.json({ ok: true, estado });
+  }
+
+  if (que === "resolver") {
+    const x = await una("update public.errores set resuelto_en = now() where id = $1 and resuelto_en is null returning id", [id]);
+    if (!x) throw falla(404, "Ese error no existe o ya estaba resuelto.");
+    console.info(`[admin] error ${id} resuelto`);
+    return res.json({ ok: true });
   }
 
   const tabla = TABLA[tipo];
