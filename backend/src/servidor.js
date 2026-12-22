@@ -13,6 +13,7 @@ import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as guias from "./rutas/guias.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
+import * as preguntas from "./rutas/preguntas.js";
 import * as tarjeta from "./rutas/tarjeta.js";
 import { cobrosDelMes } from "./tarjeta.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
@@ -123,6 +124,10 @@ api.post("/subir-historia", conSesion, r(recibirArchivo), r(historias.subir));
 api.post("/publicar-historia", conSesion, r(historias.publicar));
 api.post("/borrar-historia", conSesion, r(historias.borrar));
 api.post("/me-gusta", conSesion, r(historias.meGusta));
+api.post("/preguntas-guia", sesionOpcional, r(preguntas.deGuia));
+api.post("/preguntar", conSesion, r(preguntas.preguntar));
+api.get("/mis-preguntas", conSesion, r(preguntas.mias));
+api.post("/responder", conSesion, r(preguntas.responder));
 // Frases ya guardadas: para todos. Generar una frase nueva (cuesta): solo con sesión
 api.post("/voz", sesionOpcional, r(voz));
 // Panel del equipo (public/admin.html): solo con ADMIN_CLAVE

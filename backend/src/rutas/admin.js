@@ -1,7 +1,7 @@
 // SABERES · Panel del equipo (public/admin.html)
 // Solo con la llave ADMIN_CLAVE (Authorization: Admin <clave>). Sin ella configurada, el panel está apagado.
-//   GET  /api/admin          → resumen, guías y lecciones en revisión, alarmas sin atender y guías publicadas
-//   POST /api/admin-accion   → { accion, tipo, id }: aprobar, rechazar u ocultar una guía o lección; atender una alarma;
+//   GET  /api/admin          → resumen, guías y lecciones en revisión, alarmas sin atender, guías publicadas y preguntas al autor
+//   POST /api/admin-accion   → { accion, tipo, id }: aprobar, rechazar u ocultar una guía, lección o pregunta al autor; atender una alarma;
 //                              «muestra»: la guía que se ve completa sin cuenta
 //   POST /api/admin-cuentas  → buscar cuentas (pendientes de pago, por vencer, todas)
 //   POST /api/admin-pago     → registrar un pago (activa la cuenta y suma meses)
@@ -10,6 +10,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { filas, transaccion, una } from "../db.js";
 import { borrarMedia } from "../media.js";
 import { anotarFallo, falla, ipDe, revisarFallos } from "../util.js";
+import { decidir, paraElPanel } from "./preguntas.js";
 import { avisarAprobada } from "../../../supabase/functions/api/avisos.js";
 
 const LARGO_MINIMO = 20;
@@ -45,7 +46,7 @@ const COLUMNAS_GUIA = `id, titulo, categoria, autor, autor_id, edad, comuna, mat
 
 // ---------- GET /api/admin ----------
 export async function panel(_req, res) {
-  const [cifras, guias, lecciones, alarmas, publicadas] = await Promise.all([
+  const [cifras, guias, lecciones, alarmas, publicadas, preguntas] = await Promise.all([
     una(`select
       (select count(*)::int from public.usuarios) usuarios,
       (select count(*)::int from public.guias where estado = 'publicada') guias_publicadas,
@@ -70,8 +71,9 @@ export async function panel(_req, res) {
       where atendida_en is null order by nivel = 'persona en riesgo' desc, creado_en limit 200`),
     filas(`select id, titulo, categoria, autor, origen, aprendieron, publicada_en, creado_en, muestra from public.guias
       where estado = 'publicada' order by coalesce(publicada_en, creado_en) desc limit 100`),
+    paraElPanel(),
   ]);
-  res.json({ cifras, guias, lecciones, alarmas, publicadas });
+  res.json({ cifras, guias, lecciones, alarmas, publicadas, preguntas });
 }
 
 // ---------- POST /api/admin-accion ----------
@@ -90,8 +92,14 @@ export async function accion(req, res) {
     return res.json({ ok: true });
   }
 
+  if (tipo === "pregunta") {
+    const estado = await decidir(que, id);
+    console.info(`[admin] pregunta ${id}: ${que}`);
+    return res.json({ ok: true, estado });
+  }
+
   const tabla = TABLA[tipo];
-  if (!tabla) throw falla(400, "El tipo debe ser «guia» o «leccion».");
+  if (!tabla) throw falla(400, "El tipo debe ser «guia», «leccion» o «pregunta».");
 
   // La guía de muestra: la única que se ve completa sin cuenta (solo una a la vez)
   if (que === "muestra") {

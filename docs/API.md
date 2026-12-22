@@ -370,13 +370,13 @@ La base no deja guardar combinaciones imposibles (una `respondida` sin respuesta
 ```
 `de` es **solo el primer nombre**. Nunca sale el id, el teléfono, la edad ni la comuna de quien preguntó.
 
-- **`POST /api/preguntas-guia`** `{ "guiaId", "vista"?: true }` (sesión opcional, igual que `/api/ayuda`: sin cuenta solo la guía de muestra) → `{ "puedePreguntar": true, "preguntas": Pregunta[], "mia": { "pregunta", "estado", "ocultaPor", "conRespuesta" } | null }`.
+- **`POST /api/preguntas-guia`** `{ "guiaId" }` (sesión opcional, igual que `/api/ayuda`: sin cuenta solo la guía de muestra) → `{ "puedePreguntar": true, "preguntas": Pregunta[], "mia": { "pregunta", "estado", "ocultaPor", "conRespuesta" } | null }`.
   - `preguntas`: las `respondida`, más nuevas primero (máx. 50).
   - `puedePreguntar`: `false` en las guías del Equipo SABERES, en las de alguien sin cuenta para entrar (o suspendida) y en las propias.
   - `mia`: la última pregunta de esta persona en esta guía, si todavía no está publicada.
-  - `vista: true`: quien preguntó ya vio las respuestas (dejan de salir en Mi inicio).
+  - Al pedirla, quien preguntó ya vio las respuestas: dejan de salir en `respuestasNuevas`.
 - **`POST /api/preguntar`** (sesión obligatoria, IA) `{ "guiaId", "texto" }` → `{ "ok": true, "estado": "esperando" | "oculta", "ocultaPor": null | "revision", "aviso"? }`. Hasta 300 letras.
-  - Una pregunta sin contestar por persona y guía (`409`) y **5 al día** por persona (`429`).
+  - Una pregunta sin contestar por persona y guía (`409`) y **5 en 24 horas** por persona (`429`).
 - **`GET /api/mis-preguntas`** (sesión obligatoria) → `{ "porResponder": Pregunta[], "respuestasNuevas": Pregunta[] }`. `porResponder`: las que esperan a esta persona, la más antigua primero. `respuestasNuevas`: le contestaron y todavía no las ve.
 - **`POST /api/responder`** (sesión obligatoria, IA) `{ "id", "texto" }` → `{ "ok": true, "estado", "ocultaPor", "aviso"? }`, o `{ "id", "noContesta": true }` → queda `oculta` por `autor`. Hasta 800 letras. Solo el autor de la guía: para cualquier otra persona es `404`.
 
