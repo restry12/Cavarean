@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+// Cortada a la fuerza, también cierra sus Chrome y servidores (los cierra el evento «exit»)
+for (const s of ['SIGINT', 'SIGTERM', 'SIGALRM', 'SIGHUP']) process.once(s, () => process.exit(1));
+
 export const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 export const J = JSON.stringify;
 

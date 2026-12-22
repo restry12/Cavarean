@@ -163,6 +163,8 @@ function componer(caja, libro, { titulo, dedicatoria }) {
   const nueva = (clase, contenido, capitulo = null) => {
     const h = el(`<section class="lb-hoja ${clase}">${contenido}</section>`);
     h.dataset.capitulo = capitulo ?? '';
+    // Las páginas ya llenas se esconden mientras se arma: si no, cada medida las calcula todas de nuevo
+    if (hojas.length) hojas.at(-1).hidden = true;
     caja.append(h);
     hojas.push(h);
     return h;
@@ -222,6 +224,7 @@ function componer(caja, libro, { titulo, dedicatoria }) {
     ${HILO_FINAL}`);
 
   hojas.forEach((h, i) => {
+    h.hidden = false;
     const num = h.querySelector('.lb-pagina');
     if (num) num.textContent = i + 1;
   });
@@ -393,8 +396,10 @@ async function flujoMiLibro(g) {
     const abierta = libroHecho && paginaAbierta();
     $('#lb-libro').classList.toggle('doble', doble);
     const paginas = componer($('#lb-libro'), libro, arreglos());
-    const hojas = componer($('#lb-papel'), libro, arreglos());
-    libroHecho = { libro, paginas, hojas, doble, vista: 0, arreglos, alDia: () => { if (reloj) rehacer(); } };
+    // El papel no depende de la letra ni del ancho de la pantalla: se rearma solo si cambió lo escrito
+    const escrito = JSON.stringify(arreglos());
+    const hojas = libroHecho?.escrito === escrito ? libroHecho.hojas : componer($('#lb-papel'), libro, arreglos());
+    libroHecho = { libro, paginas, hojas, escrito, doble, vista: 0, arreglos, alDia: () => { if (reloj) rehacer(); } };
     // Sigue abierto en el mismo capítulo, aunque ahora esté en otra página
     let i = 0;
     if (abierta) i = abierta.capitulo === '' ? Math.min(abierta.pagina, paginas.length - 1) : paginas.findIndex(p => p.dataset.capitulo === abierta.capitulo);
