@@ -14,6 +14,7 @@ Navegador ──► Vercel (public/ + api/[ruta].js)  ──► SABERES_API + /a
 2. Se pone la URL del backend en **`SABERES_API`** (sin `/api` al final), por ejemplo `https://api-saberes.onrender.com`:
    - **Producción (Vercel):** Vercel → proyecto → *Settings → Environment Variables* → `SABERES_API`, y luego *Redeploy*. No hay que tocar código.
    - **Local:** en `.env`, y `npm start` (`GET /salud` dice si hay backend configurado).
+   - `GET /api/version` → `{ version }`: el commit que corre la página. Lo contesta el proxy, sin llamar al backend. El backend dice el suyo en `GET /salud` → `{ ok, version }`.
 
 Los dos usan el mismo código de reenvío (`lib/reenviar.js`): en Vercel lo llama `api/[ruta].js`; en local, `server.js`.
 
@@ -118,6 +119,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/perfil` | **obligatoria** | no |
 | `POST /api/cambiar-clave` | **obligatoria** | no |
 | `POST /api/borrar-cuenta` | **obligatoria** | no |
+| `POST /api/error` | — | no |
 | `GET /api/admin` | **llave del equipo** | no |
 | `POST /api/admin-accion` | **llave del equipo** | no |
 | `POST /api/admin-cuentas` | **llave del equipo** | no |
@@ -408,12 +410,13 @@ La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES g
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
 
 - Cabecera: `Authorization: Admin <ADMIN_CLAVE>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
-- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
+- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas, errores }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) las 100 guías publicadas más recientes y los errores abiertos (el último en pasar, primero).
 - `POST /api/admin-accion` `{ accion, tipo, id }`:
   - `aprobar` (`tipo`: `guia` | `leccion`): `en revisión` → `publicada`.
   - `rechazar`: borra la guía o lección en revisión (y su audio o video). Una guía con la que ya aprendió alguien no se borra (`409`): queda oculta.
   - `ocultar`: una guía o lección publicada vuelve a `en revisión` (deja de verse en la página).
   - `atender` (sin `tipo`): marca la alarma `id` como atendida.
+  - `resolver` (sin `tipo`): marca el error `id` como resuelto. Si vuelve a pasar, se abre solo (`reabierto_en`).
   - `muestra` (`tipo`: `guia`): esa guía publicada pasa a ser la única que se ve completa sin cuenta.
   - Si ya alguien lo decidió → `404`.
   - Al aprobar una guía se le avisa por WhatsApp a quien la escribió (solo a su número verificado).
@@ -421,6 +424,22 @@ Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equi
 - `POST /api/admin-cuentas` `{ buscar?, filtro: "pendientes" | "vencen" | "todas" }` → cuentas (nombre, comuna, estado, acceso hasta, último pago).
 - `POST /api/admin-pago` `{ usuarioId, monto, medio, referencia?, meses: 1–24 }` → `{ ok, cuenta }`. Activa la cuenta y suma los meses desde hoy o desde que vence, lo que sea más tarde.
 - `POST /api/admin-cuenta` `{ usuarioId, estado: "bloqueado" | "activo" }`: suspender (cierra sus sesiones) o reactivar.
+
+## Errores: `POST /api/error`
+
+La página avisa sola cuando algo le falla a la persona (`public/vigia.js`). No pide sesión.
+
+```json
+{ "tipo": "codigo", "nombre": "TypeError", "mensaje": "guia.pasos is not iterable", "archivo": "app.js", "linea": 2101,
+  "pantalla": "guia", "version": "<commit>", "navegador": "Safari en iPhone o iPad" }
+{ "tipo": "api", "ruta": "ensenar", "estado": "500 a 599 | tiempo | red", "pantalla": "…", "version": "…", "navegador": "…" }
+{ "tipo": "microfono", "codigo": "not-allowed", "pantalla": "…", "version": "…", "navegador": "…" }
+```
+→ `{ ok: true }`. Si no se entiende → `400`; más de 2 KB → `413`; más de 60 por IP en 10 minutos → `429`.
+
+- **Privacidad:** nunca se guarda lo que la persona dijo o escribió, ni nombres, teléfonos, códigos, llaves o la parte «?…» de una dirección. Del texto de un error se guarda solo la parte que calza con un mensaje conocido del navegador, de Node o de Postgres (`backend/src/errores.js`). Si no calza ninguno, queda «sin texto», con el archivo y la línea.
+- **Repetidos:** el mismo mensaje en el mismo lugar es una sola fila de la tabla `errores`, con `veces`, `primera_vez` y `ultima_vez`. La página avisa cada error una vez por visita y a lo más 10 en total, así que `veces` cuenta visitas con problemas, no clics.
+- Los errores `500` del backend quedan en la misma tabla (`origen: "servidor"`), con la ruta en `pantalla`.
 
 ## Implementación
 
