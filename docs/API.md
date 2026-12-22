@@ -322,10 +322,10 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
 
 **`GET /api/lecciones`** → lecciones publicadas, más nuevas primero:
 ```json
-[{ "id": "l-…", "autor": "Héctor", "edad": 75, "comuna": "Temuco", "titulo": "Empecé de cero a los 50",
+[{ "id": "l-…", "autor": "Héctor", "autorId": "u-…", "edad": 75, "comuna": "Temuco", "titulo": "Empecé de cero a los 50",
    "etiqueta": "Cambié de rumbo", "resumen": "(= situacion)", "consejo": "…", "minutos": "3 min", "nueva": true }]
 ```
-`nueva: true` en las de los últimos 7 días.
+`nueva: true` en las de los últimos 7 días. Trae también `hice` y `aprendi`. *Mi libro* usa `autorId` para poner solo las lecciones de su dueña (dos personas pueden llamarse igual).
 
 ### Historias (audios libres, como un podcast)
 No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. La IA solo transcribe, revisa que se pueda publicar y propone un título y una frase.
