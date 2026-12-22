@@ -41,7 +41,7 @@ const AYUDAS = `(() => {
     B: () => document.body.dataset.barra,
     ve: (e) => !!e && e.isConnected && !e.closest('[hidden]') && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden',
     q: (sel) => { const todos = [...document.querySelectorAll(sel)]; return todos.find(t.ve) || todos[0] || null; },
-    clic: (sel) => { const e = typeof sel === 'string' ? t.q(sel) : sel; if (!e) return false; e.click(); return true; },
+    clic: (sel) => { const e = typeof sel === 'string' ? t.q(sel) : sel; if (!e) return false; e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); e.click(); return true; },   // como un dedo: la página distingue si la persona ya tocó algo
     escribir: (sel, v) => { const e = t.q(sel); if (!e) return false; e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); return true; },
     enviar: (sel) => { const f = t.q(sel); const b = f && f.querySelector('button[type="submit"]'); if (!b) return false; b.click(); return true; },
     txt: (sel) => (t.q(sel)?.innerText || '').replace(/\\s+/g, ' ').trim(),
@@ -95,6 +95,7 @@ export class Pagina {
     const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio', '--no-first-run',
       '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${perfil}`,
       `--window-size=${ancho},${alto}`, 'about:blank'], { stdio: 'ignore' });
+    process.once('exit', () => proc.kill());   // si la prueba se cae, no queda un Chrome suelto
     let target;
     for (let i = 0; i < 200 && !target; i++) {
       // Chrome elige un puerto libre y lo anota en su perfil: dos corridas a la vez no chocan
