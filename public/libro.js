@@ -117,7 +117,10 @@ function escucharEnCasa(titulo, que, id) {
 /* ---------- 2 · Repartir las piezas en páginas ---------- */
 // El hilo de lana: entra por la izquierda y sale por la derecha a la misma altura, de una página a la otra
 const HILO = '<svg class="lb-hilo" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20C70 20 90 32 150 30S250 8 300 11S360 20 400 20"></path></svg>';
-const HILO_PORTADA = '<svg class="lb-hilo lb-hilo-portada" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><path d="M154 0C150 34 96 40 98 62S176 92 214 66S196 26 176 44S236 84 400 60"></path></svg>';
+// La foto y el hilo van en el mismo dibujo: aunque la foto se recorte, el hilo sale siempre del ovillo
+const FOTO_PORTADA = `<svg class="lb-foto" viewBox="0 0 1100 1376" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Unas manos mayores le pasan un ovillo de lana a unas manos de niño">
+    <image href="/fotos/manos-lana.webp" width="1100" height="1376"></image>
+    <path d="M548 742C520 860 380 850 330 940S420 1110 540 1060S610 900 500 930S470 1130 700 1120S960 1010 1100 1050"></path></svg>`;
 const HILO_FINAL = `<span class="lb-hilo-final"><svg class="lb-hilo" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20C90 20 130 34 220 31S340 24 400 20"></path></svg>${icono('yarn', 72, 1.3)}</span>`;
 
 const desborda = (cuerpo) => cuerpo.scrollHeight > cuerpo.clientHeight + 1;
@@ -141,6 +144,16 @@ function cortarTexto(nodo, cuerpo, obligado) {
   (sigue.matches('[data-parte]') ? sigue : sigue.querySelector('[data-parte]')).textContent = trozos.slice(cabe).join('');
   sigue.classList.add('lb-sigue');
   return sigue;
+}
+
+function portada(titulo, { autor, comuna, anio }) {
+  const largo = titulo.length > 44 ? 'lb-largo' : titulo.length > 24 ? 'lb-medio' : '';
+  return `${FOTO_PORTADA}
+    <div class="lb-portada-texto">
+      <h2 class="lb-portada-t ${largo}">${esc(titulo)}</h2>
+      <p class="lb-portada-a">${esc(autor)}</p>
+      <p class="lb-portada-l">${esc([comuna, anio].filter(Boolean).join(' · '))}</p>
+    </div>`;
 }
 
 // Llena «caja» con las páginas del libro. La caja tiene que estar en la página (aunque no se vea): aquí se mide.
@@ -171,12 +184,16 @@ function componer(caja, libro, { titulo, dedicatoria }) {
           // No cabe: pasa entera a la página siguiente, con los títulos que la anuncian
           const pasan = [nodo];
           while (pasan[0].previousElementSibling?.hasAttribute('data-pegado')) pasan.unshift(pasan[0].previousElementSibling);
-          if (pasan[0].previousElementSibling) {
+          // Los títulos llenan la página: se corta aquí mismo, o pasa la pieza sola (con su subtítulo, si algo queda antes)
+          if (!pasan[0].previousElementSibling && !(sigue = cortarTexto(nodo, cuerpo, pasan.length === 2))) {
+            const conSubtitulo = pasan.length > 2 && pasan.at(-2).matches('.lb-sub');
+            pasan.splice(0, pasan.length - (conSubtitulo ? 2 : 1));
+          }
+          if (!sigue) {
             otra();
             cuerpo.append(...pasan);
             continue;
           }
-          sigue = cortarTexto(nodo, cuerpo, true);   // solo tiene títulos encima: se corta aquí mismo
         }
         if (!sigue) { nodo.classList.add('lb-apretada'); break; }
         otra();
@@ -186,18 +203,11 @@ function componer(caja, libro, { titulo, dedicatoria }) {
     }
   };
 
-  const largo = (t) => t.length > 44 ? 'lb-largo' : t.length > 24 ? 'lb-medio' : '';
-  nueva('lb-portada', `<img src="/fotos/manos-lana.webp" alt="Unas manos mayores le pasan un ovillo de lana a unas manos de niño" width="1100" height="1376">
-    ${HILO_PORTADA}
-    <div class="lb-portada-texto">
-      <h2 class="lb-portada-t ${largo(titulo)}">${esc(titulo)}</h2>
-      <p class="lb-portada-a">${esc(libro.autor)}</p>
-      <p class="lb-portada-l">${esc([libro.comuna, libro.anio].filter(Boolean).join(' · '))}</p>
-    </div>`);
+  nueva('lb-portada', portada(titulo, libro));
   if (dedicatoria) repartir([pieza(`<p class="lb-p lb-dedicada" data-parte>${esc(dedicatoria)}</p>`)], 'lb-dedica');
 
   repartir([pieza('<h2 class="lb-titulo lb-indice-t">En este libro</h2>', true),
-    ...libro.capitulos.map((c, i) => pieza(`<button type="button" class="lb-linea" data-va="${i}">${icono(c.icono, 24)}<span class="lb-linea-t">${esc(c.titulo)}<small>${esc(c.tipo)}</small></span><span class="lb-linea-n"></span></button>`))], 'lb-indice');
+    ...libro.capitulos.map((c, i) => pieza(`<button type="button" class="lb-linea" data-va="${i}">${icono(c.icono, 24)}<span class="lb-linea-t">${esc(c.titulo)}<small>${esc(c.tipo)}</small></span><span class="lb-linea-n">000</span></button>`))], 'lb-indice');
 
   libro.capitulos.forEach((c, i) => repartir(c.piezas, '', i, c.titulo));
 
@@ -247,7 +257,7 @@ function mostrarVista(vista, animar = false) {
   const vistas = [izq, der].filter(i => paginas[i]).map(i => i + 1);
   $('#lb-donde').textContent = vista === 0 ? 'La portada' : `${vistas.length > 1 ? `Páginas ${vistas.join(' y ')}` : `Página ${vistas[0]}`} de ${paginas.length}`;
   $('#lb-antes').disabled = vista === 0;
-  $('#lb-despues span').textContent = vista === 0 ? 'Abrir el libro' : vista === ultima ? 'Volver a la portada' : 'Página siguiente';
+  $('#lb-despues span').textContent = vista === 0 ? 'Abrir el libro' : vista === ultima ? 'Volver a la portada' : 'Siguiente';
   if (animar && vista !== antes && !sinMovimiento.matches) girarHoja(antes, vista);
 }
 
@@ -349,13 +359,15 @@ async function flujoMiLibro(g) {
     vacio.append(boton('Intentar de nuevo', 'btn-p', () => abrir('mi-libro'), 'repeat'));
     return;
   }
+  const porDefecto = `Los saberes de ${primerNombre(usuario.nombre)}`;
   const libro = armarLibro({ guias, historias, lecciones, cuenta });
   if (!libro.capitulos.length) {
     const esperando = [...guias, ...historias].some(x => x.autorId === usuario.id && x.estado === 'en revisión');
     dice.textContent = esperando
       ? 'Lo que contó está en revisión. Apenas se publique, será la primera página de su libro.'
       : 'Todavía está en blanco, y no hay apuro. Enseñe algo que sabe hacer: esa será la primera página.';
-    vacio.append(boton('Enseñar algo', 'btn-p', () => abrir('ensenar'), 'mic'));
+    vacio.append(boton('Enseñar algo', 'btn-p', () => abrir('ensenar'), 'mic'),
+      el(`<div class="lb-libro lb-tapa" aria-hidden="true"><div class="lb-hoja lb-portada">${portada(porDefecto, libro)}</div></div>`));
     return hablar(dice.textContent);
   }
 
@@ -366,7 +378,6 @@ async function flujoMiLibro(g) {
   vigente(g);
 
   const titulo = $('#lb-titulo'), dedicatoria = $('#lb-dedicatoria');
-  const porDefecto = `Los saberes de ${primerNombre(usuario.nombre)}`;
   let guardado = {};
   try { guardado = JSON.parse(leerLocal(claveLibro())) || {}; } catch (e) { /* nada guardado */ }
   titulo.value = guardado.titulo || porDefecto;
@@ -431,7 +442,7 @@ async function flujoMiLibro(g) {
   const alCambiarLetra = new MutationObserver(() => (g === generacion ? rehacer() : alCambiarLetra.disconnect()));
   alCambiarLetra.observe(document.body, { attributeFilter: ['data-letra'] });
 
-  await hablar(dice.textContent + ' Puede cambiar el título, escribir o decir una dedicatoria, e imprimirlo.');
+  await hablar(dice.textContent);
 }
 
 /* ---------- Código QR (bytes, corrección M, versiones 1 a 6), hecho aquí mismo ---------- */

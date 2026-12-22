@@ -1216,12 +1216,12 @@
       <div class="caja lb-caja">
         <header class="lb-cabeza">
           <h1 class="t1" tabindex="-1">Mi libro</h1>
-          <p class="lead" id="lb-dice"></p>
+          <p class="lead" id="lb-dice" data-dicho></p>
         </header>
         <div class="lb-mirar" id="lb-mirar" hidden>
           <div class="lb-escena" id="lb-escena"><div class="lb-libro" id="lb-libro"></div></div>
           <div class="lb-pasar">
-            <button type="button" class="btn btn-s btn-md" id="lb-antes"><i data-icono="back" data-s="26"></i><span>Atrás</span></button>
+            <button type="button" class="btn btn-s btn-md" id="lb-antes"><i data-icono="back" data-s="26"></i><span>Anterior</span></button>
             <p class="lb-donde" id="lb-donde" role="status"></p>
             <button type="button" class="btn btn-s btn-md" id="lb-despues"><span>Abrir el libro</span><i data-icono="next" data-s="26"></i></button>
           </div>
@@ -1229,11 +1229,11 @@
         <div class="lb-arreglos" id="lb-arreglos" hidden>
           <div class="lb-campo">
             <label for="lb-titulo">Título del libro</label>
-            <input id="lb-titulo" type="text" maxlength="70" autocomplete="off">
+            <input id="lb-titulo" class="campo" type="text" maxlength="70" autocomplete="off">
           </div>
           <div class="lb-campo voz" id="lb-dedicar" data-estado="reposo">
             <label for="lb-dedicatoria">Dedicatoria, si quiere</label>
-            <textarea id="lb-dedicatoria" rows="3" maxlength="400" placeholder="Por ejemplo: Para mis nietos, con cariño."></textarea>
+            <textarea id="lb-dedicatoria" class="campo" rows="3" maxlength="400" placeholder="Por ejemplo: Para mis nietos, con cariño."></textarea>
             <div class="lb-dictar">
               <button type="button" class="voz-mic mic idle" id="lb-mic"></button>
               <p class="lb-dictar-dice" data-mic-etiqueta aria-live="polite"></p>
