@@ -149,6 +149,11 @@ grupo('Portada sin sesión', async (p) => {
     () => clic(p, EMPEZAR[0]), () => clicTexto(p, 'Crear mi cuenta'), () => en(p, 'entrar'), () => contiene(p, '#wsp-q', 'Crear su cuenta'),
     () => clic(p, '#btn-marca'), () => en(p, 'bienvenida'),
     () => clic(p, EMPEZAR[0]), () => clicTexto(p, 'Ya tengo cuenta'), () => en(p, 'entrar'), () => contiene(p, '#wsp-q', 'Iniciar sesión')));
+  await check('9b · Cerrar y reabrir el aviso al tiro no deja muerto «Ya tengo cuenta»', async () => {
+    await p.v(`abrir('bienvenida')`);
+    await p.v(`(async () => { quieroEmpezar(); document.querySelector('#antes').close(); quieroEmpezar(); await new Promise(r => setTimeout(r, 200)); })()`);
+    return pasos(() => dialogoAbierto(p), () => clicTexto(p, 'Ya tengo cuenta'), () => en(p, 'entrar'), () => contiene(p, '#wsp-q', 'Iniciar sesión'));
+  });
   await portada(p);
   await check('23a · Los botones de crear cuenta dicen «Quiero empezar» (en los planes, «Probar gratis»)', async () => {
     const dicen = await p.v(`[...document.querySelectorAll('#bienvenida [data-accion="registro"]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim() + (b.closest('.lp-planes') ? ' (planes)' : ''))`);
@@ -689,7 +694,15 @@ grupo('Historias', async (p) => {
   await check('52 · Con sesión, la pestaña Historias abre la lista y queda marcada', () => pasos(
     () => clic(p, '.nav-app [data-ir="historias"]'), () => en(p, 'historias'), () => barra(p, 'app'),
     async () => (await p.v(`document.querySelector('.nav-app [data-ir="historias"]').getAttribute('aria-current')`)) === 'page' ? true : 'sin aria-current="page"',
-    async () => (await p.hasta(`__t.ve(document.querySelector('#hist-lista .hist-card'))`)) ? true : 'no se ven historias'));
+    async () => (await p.hasta(`__t.ve(document.querySelector('#hist-lista .hist-card .hist-card-escuchar'))`)) ? true : 'no se ven historias con «Escuchar»'));
+  await check('52b · Una historia se abre en grande, con su reproductor, y «Cerrar» la cierra', () => pasos(
+    () => clic(p, '#hist-lista .hist-card'),
+    async () => (await p.hasta(`document.querySelector('#dlg-historia').open && __t.ve(document.querySelector('#dlg-historia .hist-play'))`)) ? true : 'la historia no se abrió en grande',
+    () => clic(p, '#dlg-historia .hist-dlg-cerrar'),
+    async () => (await p.hasta(`!document.querySelector('#dlg-historia').open`)) ? true : 'la ventana no se cerró'));
+  await check('52c · El buscador de Historias avisa si no hay resultados y al borrarlo vuelven todas', () => pasos(
+    async () => { await p.v(`__t.escribir('#hist-buscador', 'zzzz')`); return contiene(p, '#hist-lista', 'No encontré'); },
+    async () => { await p.v(`__t.escribir('#hist-buscador', '')`); return (await p.hasta(`document.querySelectorAll('#hist-lista .hist-card').length > 0`)) ? true : 'al borrar la búsqueda no vuelven las historias'; }));
   await check('53 · Historias sin desborde a 390 y 1440 (con sesión)', () => sinDesborde('historias'));
   await check('54 · «Contar una historia» abre Contar con el micrófono a la vista y tocable', async () => {
     await p.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });

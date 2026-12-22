@@ -1607,6 +1607,13 @@ async function leerInvitacionDelLink() {
   else pintarInvitacion();
 }
 
+// El evento «close» llega un momento después de cerrar. Si el aviso ya se abrió otra vez, se espera al
+// próximo cierre: antes se borraba «Ya tengo cuenta» con el aviso abierto y el botón no hacía nada
+function alCerrarAviso(d, limpiar) {
+  const alCerrar = () => { if (d.open) return; d.removeEventListener('close', alCerrar); limpiar(); };
+  d.addEventListener('close', alCerrar);
+}
+
 function quieroEmpezar() {
   if (usuario) return abrir('inicio');
   const d = $('#antes');
@@ -1627,7 +1634,7 @@ function quieroEmpezar() {
   $('#antes-otro').textContent = aviso.otro;
   $('#antes-otro').onclick = () => d.close();
   d.classList.add('antes-dos');
-  d.addEventListener('close', () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); }, { once: true });
+  alCerrarAviso(d, () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); });
   if (!d.open) d.showModal();
   $('#antes-si').focus();
 }
@@ -1666,7 +1673,7 @@ function avisoSinCupo(tipo, gr = usuario?.gratis || PLANES.gratis) {
   $('#antes-otro').textContent = 'Ahora no';
   $('#antes-otro').onclick = () => d.close();
   d.classList.add('antes-dos');
-  d.addEventListener('close', () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); d.querySelector('.antes-nota').hidden = false; }, { once: true });
+  alCerrarAviso(d, () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); d.querySelector('.antes-nota').hidden = false; });
   if (!d.open) d.showModal();
   $('#antes-si').focus();
   hablar(`${titulo}. ${texto}`).catch(() => {});
@@ -1965,40 +1972,35 @@ function confirmarSalir() {
    ========================================================= */
 function descargarCertificado(certificado) {
   if (!certificado || !window.SABERES_CERTIFICADOS) return;
-  window.SABERES_CERTIFICADOS.descargarCertificado(certificado);
+  return window.SABERES_CERTIFICADOS.descargarCertificado(certificado);
 }
 
 function tarjetaCertificado(certificado, guia = null) {
   const fecha = window.SABERES_CERTIFICADOS?.fechaLarga(certificado.emitidoEn) || '';
-  const tarjeta = el(`<article class="certificado-tarjeta certificado-fila">
-      <span class="certificado-fila-ico" aria-hidden="true">${icono('award', 28)}</span>
-      <div class="certificado-mini" aria-hidden="true">
-        <span class="certificado-mini-franja"></span>
-        <div class="certificado-mini-contenido">
-          <p class="certificado-mini-marca">SABERES <span>· APRENDA, ENSEÑE Y DEJE SU HUELLA</span></p>
-          <p class="certificado-mini-tipo">CERTIFICADO <strong>DE APRENDIZAJE</strong></p>
-          <p class="certificado-mini-otorgado">Otorgado a</p>
-          <p class="certificado-mini-nombre">${esc(certificado.aprendiz)}</p>
-          <p class="certificado-mini-curso">${esc(certificado.cursoTitulo)}</p>
-          <p class="certificado-mini-autor">Compartido por ${esc(certificado.autor)}</p>
-        </div>
-        <span class="certificado-mini-sello">S</span>
-      </div>
-      <div class="certificado-cuerpo">
-        <h2 class="certificado-titulo">${esc(certificado.cursoTitulo)}</h2>
-        <p class="chico">Enseñado por <strong>${esc(certificado.autor)}</strong>${fecha ? `. Terminado el ${esc(fecha)}.` : '.'}</p>
-        <p class="chico">Código del certificado: ${esc(certificado.codigo)}</p>
-        <button type="button" class="btn btn-p btn-m">${icono('download', 24)}Descargar certificado</button>
+  // El mismo certificado que se descarga, enmarcado: así la persona ve lo que gana
+  const tarjeta = el(`<article class="cert-logro">
+      <button type="button" class="cert-logro-cuadro" aria-label="Descargar el certificado de «${esc(certificado.cursoTitulo)}»">
+        <span class="cert-logro-marco"><img class="cert-logro-img" alt="" width="1400" height="989"><span class="cert-logro-brillo" aria-hidden="true"></span></span>
+      </button>
+      <div class="cert-logro-cuerpo">
+        <p class="cert-logro-ceja">${icono('award', 22)}${fecha ? `Logrado el ${esc(fecha)}` : 'Logrado'}</p>
+        <h2 class="cert-logro-t">${esc(certificado.cursoTitulo)}</h2>
+        <p class="cert-logro-x">Enseñado por <strong>${esc(certificado.autor)}</strong>. A nombre de <strong>${esc(certificado.aprendiz)}</strong>.</p>
+        <p class="cert-logro-codigo">Certificado N.º ${esc(certificado.codigo)}</p>
+        <p class="fila-botones cert-logro-botones"><button type="button" class="btn btn-p btn-m cert-logro-bajar">${icono('download', 24)}Descargar certificado</button></p>
       </div>
     </article>`);
-  const bajar = tarjeta.querySelector('button');
-  bajar.addEventListener('click', () => descargarCertificado(certificado));
+  const img = tarjeta.querySelector('.cert-logro-img');
+  window.SABERES_CERTIFICADOS?.imagenCertificado?.(certificado, 1400).then((url) => { img.src = url; img.alt = `Certificado de «${certificado.cursoTitulo}» a nombre de ${certificado.aprendiz}`; tarjeta.classList.add('cert-listo'); }).catch(() => {});
+  const bajar = tarjeta.querySelector('.cert-logro-bajar');
+  const descargar = async () => {
+    bajar.disabled = true;
+    try { await descargarCertificado(certificado); anunciar('Su certificado se está descargando.'); } finally { bajar.disabled = false; }
+  };
+  bajar.addEventListener('click', descargar);
+  tarjeta.querySelector('.cert-logro-cuadro').addEventListener('click', descargar);
   // Repasar el curso (con sesión y si la guía sigue publicada)
-  if (guia && usuario) {
-    const fila = el('<p class="fila-botones certificado-botones"></p>');
-    bajar.replaceWith(fila);
-    fila.append(bajar, boton('Repasar el curso', 'btn-s btn-m', () => abrir(esMia(guia) ? 'guia-joven' : 'guia', { guia }), 'repeat'));
-  }
+  if (guia && usuario) bajar.parentElement.append(boton('Repasar el curso', 'btn-s btn-m', () => abrir(esMia(guia) ? 'guia-joven' : 'guia', { guia }), 'repeat'));
   return tarjeta;
 }
 
@@ -2006,6 +2008,7 @@ function pintarCertificadoEntregado(caja, certificado) {
   if (!caja || !certificado) return;
   const fecha = window.SABERES_CERTIFICADOS?.fechaLarga(certificado.emitidoEn) || '';
   caja.hidden = false;
+  // El mismo certificado que se descarga (mientras se dibuja, se ve la tarjeta simple)
   caja.innerHTML = `<figure class="certificado" aria-label="Su certificado: ${esc(certificado.cursoTitulo)}">
       <div class="cert-marco">
         <p class="cert-marca">${logo(24)}SABERES · CERTIFICADO</p>
@@ -2017,6 +2020,12 @@ function pintarCertificadoEntregado(caja, certificado) {
       <span class="sello" aria-hidden="true">${icono('award', 40)}</span>
     </figure>
     <button type="button" class="btn btn-s btn-m cert-bajar">${icono('download', 24)}Descargar certificado</button>`;
+  window.SABERES_CERTIFICADOS?.imagenCertificado?.(certificado, 1400).then((url) => {
+    const fig = caja.querySelector('.certificado');
+    if (!fig) return;
+    fig.classList.add('certificado--real');
+    fig.innerHTML = `<img src="${url}" alt="Certificado de «${esc(certificado.cursoTitulo)}» a nombre de ${esc(certificado.aprendiz)}" width="1400" height="989">`;
+  }).catch(() => {});
   caja.querySelector('button').addEventListener('click', () => descargarCertificado(certificado));
 }
 
@@ -3249,7 +3258,7 @@ async function flujoTransicion(g) {
   estadoRegistro = { paso: 0, respuestas: {} };
   await hablar(`${titulo} Aquí puede enseñar desde hoy.${p || gr ? ' ' + $('#bt-prueba').textContent : ''}`);
   // Solo el botón (y la voz): escribir aquí no aporta
-  await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-w', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }], { sinCampo: true });
+  await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-s', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }], { sinCampo: true });
   irAPantalla('inicio');
   await flujoInicio(g);
 }
@@ -3379,13 +3388,15 @@ async function flujoInicio(g) {
   // Su sueño: el avance como subtítulo de la fila
   $('#c-sueno-pasos').textContent = logrados >= 5 ? '¡Completó su camino!' : `${logrados} de 5 pasos`;
 
-  // El último gracias, como una nota (si no hay, no se muestra nada)
+  // Un gracias que todavía no ve: «Mis guías y gracias» se ilumina y lo dice con palabras (se apaga al abrirla)
   const [ultimo] = await traerGracias();
   vigente(g);
-  $('#c-gracias-card').hidden = !ultimo;
-  if (ultimo) $('#c-gracias').innerHTML = `<strong>${esc(ultimo.nombre)}</strong> le escribió: «${esc(ultimo.mensaje)}»`;
+  const nuevoGracias = !!ultimo && leerLocal(claveGraciasVisto()) !== claveGracias(ultimo);
+  $('#c-atajo-gracias').classList.toggle('atajo--nuevo', nuevoGracias);
+  $('#c-gracias-nuevo').hidden = !nuevoGracias;
+  if (nuevoGracias) $('#c-logro').textContent = `${ultimo.nombre} le dio las gracias`;
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.`);
   let aviso = '';
   while (true) {
     const t = await escucharBarraInicio({ aviso });
@@ -4100,7 +4111,7 @@ async function flujoLeccion(g) {
   ponerControles(listo);
   await hablar(dice);
   const fin = await elegir([
-    { texto: 'Ver cómo la ven', clase: 'btn-o', valor: 'ver', voz: ['ver'] },
+    { texto: 'Ver cómo la ven', clase: 'btn-s', valor: 'ver', voz: ['ver'] },
     { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
   return fin === 'ver' ? abrir('experiencia') : abrir('inicio');
@@ -4137,8 +4148,15 @@ function textoGracias(gracias) {
   return gracias.map(x => `${x.nombre}${x.edad ? ', de ' + x.edad + ' años' : ''}, aprendió su ${x.guia} gracias a usted. Le dice: ${x.mensaje}`).join(' ');
 }
 
+// El último gracias que la persona ya vio (para no iluminar «Mis guías y gracias» otra vez)
+const claveGraciasVisto = () => `saberes-gracias-visto-${usuario?.id || ''}`;
+const claveGracias = (x) => `${x.nombre}|${x.mensaje}`;
+
 async function flujoMisGuias(g) {
   if (!requiereUsuario()) return;
+  traerGracias().then(([ultimo]) => { if (ultimo && usuario) guardarLocal(claveGraciasVisto(), claveGracias(ultimo)); }).catch(() => {});
+  $('#c-atajo-gracias').classList.remove('atajo--nuevo');
+  $('#c-gracias-nuevo').hidden = true;
   const guias = await traerGuias();
   vigente(g);
   const mias = guias.filter(esMia);
@@ -4232,7 +4250,7 @@ async function flujoCertificados(g) {
   const lista = $('#lista-certificados');
   lista.innerHTML = '';
   $('#certificados-resumen').textContent = certificados.length
-    ? `${certificados.length === 1 ? 'Tiene 1 certificado' : `Tiene ${certificados.length} certificados`}. Puede descargarlos cuando quiera.`
+    ? 'Cada uno es algo que usted aprendió, con su nombre. Guárdelos, imprímalos o compártalos con su familia.'
     : 'Cada guía que termine le da un certificado con su nombre.';
 
   if (!certificados.length) {
@@ -4248,7 +4266,19 @@ async function flujoCertificados(g) {
       </div>`);
     vacio.querySelector('button').addEventListener('click', () => abrir(usuario ? 'aprender' : 'jovenes'));
     lista.append(vacio);
-  } else certificados.forEach(certificado => lista.append(tarjetaCertificado(certificado, guiaDe.get(certificado.guiaId))));
+  } else {
+    // El orgullo primero: cuántos lleva, con una medalla
+    const n = certificados.length;
+    const nombre = primerNombre(usuario?.nombre || certificados[0]?.aprendiz || '');
+    lista.append(el(`<div class="cert-orgullo">
+        <span class="cert-orgullo-medalla" aria-hidden="true"><span class="cert-orgullo-n">${n}</span></span>
+        <div class="cert-orgullo-txt">
+          <p class="cert-orgullo-t">${n === 1 ? '1 certificado ganado' : `${n} certificados ganados`}</p>
+          <p class="cert-orgullo-x">${nombre ? `¡Felicitaciones, ${esc(nombre)}! ` : '¡Felicitaciones! '}${n === 1 ? 'Ya aprendió algo nuevo de principio a fin.' : 'Cada uno lo aprendió de principio a fin.'}</p>
+        </div>
+      </div>`));
+    certificados.forEach(certificado => lista.append(tarjetaCertificado(certificado, guiaDe.get(certificado.guiaId))));
+  }
 }
 
 /* =========================================================
@@ -4520,7 +4550,7 @@ function pintarPreguntas(guia) {
     caja.innerHTML = `<p class="preguntas-dijo">Usted preguntó: «${esc(texto)}»</p><p>${esc(respuesta)}</p>`;
     const rel = r?.guiaRelacionada;
     if (rel) {
-      const ir = el(`<button type="button" class="btn btn-w btn-md">${icono('book', 22)}<span>Ver la guía «${esc(rel.titulo)}»</span></button>`);
+      const ir = el(`<button type="button" class="btn btn-s btn-md">${icono('book', 22)}<span>Ver la guía «${esc(rel.titulo)}»</span></button>`);
       ir.addEventListener('click', async () => {
         const otra = (await traerGuias()).find(x => x.id === rel.id);
         if (otra) abrir('guia-joven', { guia: otra });

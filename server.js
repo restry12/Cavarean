@@ -21,6 +21,8 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static("public"));
+// Estándar de estilos (estandar/): solo en local, Vercel publica únicamente public/
+app.use("/estandar", express.static("estandar"));
 
 app.get("/salud", (_req, res) => res.json({ ok: true, backend: Boolean(urlBackend()) }));
 

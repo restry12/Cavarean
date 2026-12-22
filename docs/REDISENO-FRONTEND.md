@@ -90,7 +90,7 @@ Lo principal:
 
 Las reglas de cada pantalla (si necesita sesión, qué barra lleva, si entra al historial) están en un solo lugar: `PANTALLAS`, en `public/app.js`.
 
-`npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Son 100 checks y tardan cerca de un minuto: cada grupo usa su propio Chrome y van varios a la vez. El CI la corre en cada push. Si cambia el diseño de una pantalla, se actualiza su check en el mismo PR.
+`npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Son 103 checks y tardan cerca de un minuto: cada grupo usa su propio Chrome y van varios a la vez. El CI la corre en cada push. Si cambia el diseño de una pantalla, se actualiza su check en el mismo PR.
 
 ### Etapa 3 · Estilo Cleo en todas las pantallas
 

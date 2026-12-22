@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estándar de estilos · SABERES</title>
+<!-- Se sirve con server.js en http://localhost:3001/estandar/ : usa las fuentes y el estilos.css reales de la app -->
+<link rel="stylesheet" href="/fuentes/app.css">
+<link rel="stylesheet" href="/estilos.css">
+<link rel="stylesheet" href="/estandar/tokens.css">
+<style>
+  /* Solo el armado de esta página de muestra (prefijo est-). Los componentes vienen de estilos.css. */
+  .est { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--esp-7); max-width: 1320px; margin: 0 auto; padding: var(--esp-6) var(--lado) 120px; }
+  .est-nav { position: sticky; top: var(--esp-6); align-self: start; display: flex; flex-direction: column; gap: var(--esp-1); }
+  .est-nav a { display: flex; align-items: center; min-height: var(--toque-min); padding: 0 var(--esp-4); border-radius: var(--radio-pildora); color: var(--tinta); text-decoration: none; font-size: max(18px, .78em); font-weight: 600; }
+  .est-nav a:hover { background: var(--crema-2); }
+  .est-nav .est-marca { font-weight: 700; letter-spacing: .06em; margin-bottom: var(--esp-3); color: var(--terracota-osc); }
+  .est-letra { display: flex; gap: var(--esp-2); margin: var(--esp-4) 0 0 var(--esp-2); }
+  .est-main { display: flex; flex-direction: column; gap: 96px; min-width: 0; }
+  .est-sec { display: flex; flex-direction: column; gap: var(--esp-5); scroll-margin-top: var(--esp-6); }
+  .est-sec > header { display: flex; flex-direction: column; gap: var(--esp-2); }
+  .est-sub { font-weight: 700; font-size: 1.05em; margin-top: var(--esp-4); }
+  .est-regla { padding: var(--esp-4) var(--esp-5); border-radius: var(--radio-m); background: var(--aviso-fondo); box-shadow: inset 0 0 0 2px var(--aviso-borde); color: var(--aviso-texto); font-size: max(18px, .8em); line-height: 1.45; max-width: 70ch; }
+  .est-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--esp-4); }
+  .est-color { display: flex; flex-direction: column; border-radius: var(--radio-l); background: var(--blanco); box-shadow: var(--borde-fino); overflow: hidden; }
+  .est-muestra { height: 112px; display: flex; align-items: flex-end; justify-content: space-between; padding: var(--esp-3) var(--esp-4); font-weight: 700; box-shadow: inset 0 -1px 0 rgba(43, 29, 20, .08); }
+  .est-color-txt { display: flex; flex-direction: column; gap: 2px; padding: var(--esp-3) var(--esp-4) var(--esp-4); font-size: max(18px, .75em); line-height: 1.35; }
+  .est-color-txt code { font-size: 18px; color: var(--tinta-2); }
+  .est-color-txt b { font-weight: 700; }
+  .est-ok { color: var(--salvia); font-weight: 700; } .est-mal { color: var(--peligro); font-weight: 700; }
+  .est-caja { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-4); padding: var(--esp-6); border-radius: var(--radio-xl); background: var(--blanco); box-shadow: var(--borde-fino); }
+  .est-caja.crema { background: var(--crema); }
+  .est-fila { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--esp-5); align-items: baseline; padding: var(--esp-4) 0; border-bottom: 1px solid var(--crema-3); }
+  .est-fila small { font-size: 18px; color: var(--tinta-3); line-height: 1.4; }
+  .est-tabla { width: 100%; border-collapse: collapse; font-size: max(18px, .78em); }
+  .est-tabla th, .est-tabla td { text-align: left; padding: var(--esp-3) var(--esp-4); border-bottom: 1px solid var(--crema-3); vertical-align: top; }
+  .est-tabla th { font-weight: 700; color: var(--tinta-2); }
+  .est-tabla code, .est-sec code { font-family: var(--letra-codigo); font-size: .9em; }
+  .est-radios { display: flex; flex-wrap: wrap; gap: var(--esp-5); align-items: flex-end; }
+  .est-radio { width: 120px; height: 96px; background: var(--crema-2); box-shadow: inset 0 0 0 2px var(--tinta-3); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
+  .est-esp { display: flex; flex-direction: column; gap: var(--esp-2); }
+  .est-esp div { display: flex; align-items: center; gap: var(--esp-4); font-size: 18px; }
+  .est-esp i { display: block; height: 24px; background: var(--terracota); border-radius: 4px; }
+  .est-voz { max-width: 720px; display: flex; flex-direction: column; gap: var(--esp-5); }
+  .est-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--esp-4); }
+  .est-tarjetas .gcard { min-height: 200px; }
+  .est-hacer { display: grid; grid-template-columns: 1fr 1fr; gap: var(--esp-4); }
+  .est-hacer > div { padding: var(--esp-5); border-radius: var(--radio-l); background: var(--blanco); display: flex; flex-direction: column; gap: var(--esp-3); align-items: flex-start; }
+  .est-hacer .si { box-shadow: inset 0 0 0 2px var(--salvia); }
+  .est-hacer .no { box-shadow: inset 0 0 0 2px var(--peligro); }
+  .est-hacer strong { font-size: max(18px, .8em); }
+  .est-pendiente { list-style: decimal !important; padding-left: 1.4em !important; display: grid; gap: var(--esp-3); font-size: max(18px, .85em); line-height: 1.45; max-width: 75ch; }
+  .est-pendiente li { display: list-item; }
+  @media (max-width: 960px) {
+    .est { grid-template-columns: 1fr; padding-left: 24px; padding-right: 24px; }
+    .est-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+    .est-fila, .est-hacer { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="sb" id="app">
+<div class="est">
+  <nav class="est-nav" aria-label="Secciones del estándar">
+    <span class="est-marca">SABERES · Estándar v1</span>
+    <a href="#principios">Principios</a>
+    <a href="#colores">Colores</a>
+    <a href="#letras">Letras</a>
+    <a href="#botones">Botones</a>
+    <a href="#campos">Campos y voz</a>
+    <a href="#tarjetas">Tarjetas y superficies</a>
+    <a href="#avisos">Avisos</a>
+    <a href="#medidas">Radios y espacios</a>
+    <a href="#ordenar">Estado</a>
+    <div class="est-letra" role="group" aria-label="Tamaño de letra">
+      <button type="button" class="chip on" data-escala="1">A</button>
+      <button type="button" class="chip" data-escala="1.11">A+</button>
+      <button type="button" class="chip" data-escala="1.22">A++</button>
+    </div>
+  </nav>
+
+  <main class="est-main" id="contenido">
+    <section class="est-sec" id="principios">
+      <header>
+        <p class="ceja">Estándar de estilos · versión 1 · diciembre 2026</p>
+        <h1 class="t1">Cómo se ve SABERES</h1>
+        <p class="lead">Las reglas de colores, letras, botones y tarjetas. Todo lo nuevo las sigue.</p>
+      </header>
+      <div class="est-regla">Esta página usa el <b>estilos.css real</b> de la app: lo que se ve aquí es lo que ve la persona. Los valores oficiales están en <code>estandar/tokens.css</code> y las reglas completas en <code>estandar/README.md</code>. Pruebe los botones A / A+ / A++ del costado: todo debe crecer.</div>
+      <ol class="est-pendiente">
+        <li><b>Se lee sin esfuerzo.</b> Texto de 24 px; nada nuevo bajo 18 px. Contraste 4,5:1 mínimo, 7:1 ideal.</li>
+        <li><b>Se toca sin errar.</b> Nada tocable bajo 48 px; botones de 72 px.</li>
+        <li><b>Una cosa importante por pantalla.</b> Un solo botón terracota.</li>
+        <li><b>Sobrio.</b> Colores planos, bordes finos, sin vidrio, sin degradados, sin MAYÚSCULAS.</li>
+        <li><b>La voz primero</b>, y escribir siempre como alternativa.</li>
+        <li><b>Se puede agrandar</b> con A / A+ / A++.</li>
+        <li><b>Movimiento mínimo</b>, y nada si la persona pidió menos movimiento.</li>
+      </ol>
+    </section>
+
+    <section class="est-sec" id="colores">
+      <header><p class="ceja">Colores</p><h2 class="t2">Paleta oficial</h2>
+      <p class="lead">Cada muestra calcula su contraste en vivo con el texto que lleva encima.</p></header>
+      <h3 class="est-sub">Fondos y texto</h3><div class="est-grid" data-colores="fondos"></div>
+      <h3 class="est-sub">Marca y estados</h3><div class="est-grid" data-colores="marca"></div>
+      <h3 class="est-sub">Zona de voz</h3><div class="est-grid" data-colores="voz"></div>
+      <h3 class="est-sub">Categorías de guías</h3><div class="est-grid" data-colores="categorias"></div>
+      <div class="est-regla"><b>Regla:</b> un color que no está aquí no va en la app. Si hace falta uno nuevo, se agrega primero a <code>tokens.css</code>. El oro nunca es texto: es para llamar la atención.</div>
+    </section>
+
+    <section class="est-sec" id="letras">
+      <header><p class="ceja">Letras</p><h2 class="t2">Atkinson Hyperlegible Next</h2>
+      <p class="lead">Una sola letra para todo, hecha para personas con baja visión.</p></header>
+      <div>
+        <div class="est-fila"><small>.t0 · 2,6em · 400<br>Titular de portada</small><p class="t0">Lo que usted sabe vale.</p></div>
+        <div class="est-fila"><small>.t1 · 2,25em · 400<br>Título de pantalla</small><p class="t1">Mis certificados</p></div>
+        <div class="est-fila"><small>.t2 · 1,6em · 400<br>Título de sección</small><p class="t2">Guías contadas por personas mayores</p></div>
+        <div class="est-fila"><small>.t3 · 1,1em · 600<br>Título de tarjeta</small><p class="t3">Pan amasado de la señora Rosa</p></div>
+        <div class="est-fila"><small>Texto · 1em (24 px) · 400</small><p>Cuente lo que sabe con su voz. SABERES lo ordena en pasos y lo convierte en una guía.</p></div>
+        <div class="est-fila"><small>.lead · tinta-2</small><p class="lead">Aprenda paso a paso y comparta lo que sabe, con su voz.</p></div>
+        <div class="est-fila"><small>.ceja · 700 · terracota-osc</small><p class="ceja">Paso 2 de 5</p></div>
+        <div class="est-fila"><small>.chico · mín. 18 px</small><p class="chico">Puede cambiar esto cuando quiera en Configuración.</p></div>
+        <div class="est-fila"><small>Lema · Fraunces cursiva<br>Solo en la intro</small><p style="font-family: var(--lema); font-style: italic; font-weight: 500; color: var(--terracota-osc);">Nunca es tarde para enseñar.</p></div>
+      </div>
+      <div class="est-hacer">
+        <div class="si"><strong class="est-ok">✓ Así</strong><span class="btn btn-p">Quiero empezar</span><p class="chico">Sentence case, trato de usted, verbo + qué.</p></div>
+        <div class="no"><strong class="est-mal">✗ Así no</strong><span class="btn btn-p" style="text-transform: uppercase; letter-spacing: .08em;">Enviar</span><p class="chico">Mayúsculas, palabras sueltas, «OK», «Enviar».</p></div>
+      </div>
+    </section>
+
+    <section class="est-sec" id="botones">
+      <header><p class="ceja">Botones</p><h2 class="t2">Píldoras, una principal por pantalla</h2></header>
+      <div class="est-caja crema">
+        <button type="button" class="btn btn-p">Quiero empezar <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button type="button" class="btn btn-s">Explorar guías</button>
+        <button type="button" class="btn btn-rojo">Cerrar sesión</button>
+        <button type="button" class="btn btn-p" disabled>Terminar</button>
+      </div>
+      <table class="est-tabla">
+        <thead><tr><th>Clase</th><th>Cuándo</th></tr></thead>
+        <tbody>
+          <tr><td><code>.btn .btn-p</code></td><td><b>La</b> acción de la pantalla. Una sola.</td></tr>
+          <tr><td><code>.btn .btn-s</code></td><td>Todo lo demás: alternativas, volver, explorar. (<code>.btn-w</code> y <code>.btn-o</code> son lo mismo: no usar.)</td></tr>
+          <tr><td><code>.btn .btn-rojo</code></td><td>Solo cerrar sesión y borrar, con confirmación.</td></tr>
+          <tr><td>Deshabilitado</td><td>Al 45 % y con una línea que diga por qué (<code>.motivo-desactivado</code>).</td></tr>
+        </tbody>
+      </table>
+      <h3 class="est-sub">Tamaños</h3>
+      <div class="est-caja crema">
+        <button type="button" class="btn btn-s">Normal · 72 px</button>
+        <button type="button" class="btn btn-s btn-md">Mediano · 60 px</button>
+        <button type="button" class="btn btn-s btn-sm">Chico · 52 px</button>
+      </div>
+      <h3 class="est-sub">Otros tocables</h3>
+      <div class="est-caja crema">
+        <a class="pildora" href="#botones">← Volver</a>
+        <button type="button" class="chip on">Todas</button>
+        <button type="button" class="chip">Cocina</button>
+        <button type="button" class="chip">Jardín</button>
+        <span class="flecha-circ" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        <p class="lp-ya-cuenta">¿Ya tiene cuenta? <a class="enlace" href="#botones">Iniciar sesión</a></p>
+      </div>
+    </section>
+
+    <section class="est-sec" id="campos">
+      <header><p class="ceja">Campos y voz</p><h2 class="t2">Hablar o escribir</h2>
+      <p class="lead">La zona de voz es el componente central. Tiene tres estados.</p></header>
+      <div class="est-voz">
+        <div class="voz" data-estado="reposo">
+          <div class="voz-pill">
+            <button type="button" class="voz-mic" aria-label="Hablar"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="voz-stop"></span><span class="voz-puntos"><i></i><i></i><i></i></span></button>
+            <div class="voz-centro"><label class="voz-estado" for="est-campo-1">Toque y hable</label><input id="est-campo-1" class="voz-campo" placeholder="O escriba aquí su pregunta"></div>
+          </div>
+        </div>
+        <div class="voz" data-estado="escuchando">
+          <div class="voz-pill">
+            <button type="button" class="voz-mic" aria-label="Dejar de escuchar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="voz-stop"></span><span class="voz-puntos"><i></i><i></i><i></i></span></button>
+            <div class="voz-centro"><span class="voz-estado">Le escucho<span class="voz-nivel"><i></i><i></i><i></i><i></i><i></i><i></i></span></span><span class="voz-campo">¿Cómo se hace la masa del pan…</span></div>
+          </div>
+        </div>
+        <div class="voz" data-estado="pensando">
+          <div class="voz-pill">
+            <button type="button" class="voz-mic" aria-label="Pensando"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"></svg><span class="voz-stop"></span><span class="voz-puntos"><i></i><i></i><i></i></span></button>
+            <div class="voz-centro"><span class="voz-estado">Pensando…</span><span class="voz-campo">¿Cómo se hace la masa del pan amasado?</span></div>
+          </div>
+        </div>
+      </div>
+      <h3 class="est-sub">Campo simple y buscador</h3>
+      <div class="est-voz">
+        <label class="est-sub" for="est-campo-2" style="margin: 0;">Su nombre</label>
+        <input id="est-campo-2" class="campo" value="Rosa Martínez">
+        <div class="buscador" role="search"><input aria-label="Buscar guías" placeholder="Buscar: pan, tejido, celular…" style="flex: 1; border: 0; background: none; font: inherit; min-height: 48px;"><button type="button" class="btn btn-p btn-md">Buscar</button></div>
+        <label class="compartido"><input type="checkbox" checked> <span>Quiero que mi guía se pueda compartir<small>Otras personas la podrán ver.</small></span></label>
+      </div>
+    </section>
+
+    <section class="est-sec" id="tarjetas">
+      <header><p class="ceja">Tarjetas y superficies</p><h2 class="t2">Un color plano por tema</h2></header>
+      <div class="est-tarjetas" data-tarjetas></div>
+      <h3 class="est-sub">Superficies</h3>
+      <div class="est-grid">
+        <div class="panel"><p class="t3">.panel</p><p class="chico">Crema-2, radio 32. Agrupa una sección.</p></div>
+        <div class="papel" style="padding: 32px;"><p class="t3">.papel</p><p class="chico">Flota: diálogos. Única con sombra.</p></div>
+        <div class="lp-plan lp-plan--org" style="padding: 32px;"><p class="t3">Plan convenio</p><p class="chico">Verde claro, radio 32.</p></div>
+      </div>
+    </section>
+
+    <section class="est-sec" id="avisos">
+      <header><p class="ceja">Avisos</p><h2 class="t2">Decir las cosas con calma</h2></header>
+      <p class="prueba-aviso">Le quedan <b>2 días</b> de prueba gratis. <button type="button" class="enlace">Ver planes</button></p>
+      <p class="lp-invitacion" style="margin: 0;">Invitación de la Municipalidad de La Reina: su cuenta es gratis.</p>
+      <div class="est-caja" style="background: var(--salvia-claro); box-shadow: none;"><b style="color: var(--salvia);">✓ Guía publicada.</b> Ya la pueden ver otras personas.</div>
+      <div class="est-caja" style="background: var(--peligro-claro); box-shadow: inset 0 0 0 2px var(--peligro);"><b style="color: var(--peligro);">¿Borrar esta guía?</b> No se puede deshacer. <button type="button" class="btn btn-rojo btn-sm">Sí, borrar</button> <button type="button" class="btn btn-s btn-sm">No, volver</button></div>
+      <div class="est-regla"><b>Nunca solo color:</b> cada aviso lo dice también con palabras (✓, «¿Borrar…?»). Los errores dicen qué hacer, no solo qué falló.</div>
+    </section>
+
+    <section class="est-sec" id="medidas">
+      <header><p class="ceja">Radios y espacios</p><h2 class="t2">Cinco radios, ocho espacios</h2></header>
+      <div class="est-radios">
+        <div class="est-radio" style="border-radius: 999px;">999 píldora</div>
+        <div class="est-radio" style="border-radius: 32px;">32 panel</div>
+        <div class="est-radio" style="border-radius: 24px;">24 tarjeta</div>
+        <div class="est-radio" style="border-radius: 16px;">16 caja</div>
+        <div class="est-radio" style="border-radius: 8px;">8 detalle</div>
+      </div>
+      <div class="est-esp" data-espacios></div>
+      <table class="est-tabla">
+        <thead><tr><th>Medida</th><th>Valor</th></tr></thead>
+        <tbody>
+          <tr><td>Lo mínimo para tocar</td><td>48 px</td></tr>
+          <tr><td>Margen a los costados</td><td>40 px · 24 px en celular</td></tr>
+          <tr><td>Ancho máximo</td><td>1200 px</td></tr>
+          <tr><td>Celular · tablet · computador</td><td>≤ 760 · 761–1100 · ≥ 1101 px</td></tr>
+          <tr><td>Foco con teclado</td><td>Contorno de 4 px tinta, separado 3 px <button type="button" class="btn btn-s btn-sm" style="outline: 4px solid var(--tinta); outline-offset: 3px; margin-left: 16px;">Así</button></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="est-sec" id="ordenar">
+      <header><p class="ceja">Estado</p><h2 class="t2">Lo que ya se ordenó y lo que queda</h2>
+      <p class="lead">estilos.css ya usa estas variables. Se comparó cada pantalla antes y después.</p></header>
+      <ol class="est-pendiente">
+        <li><b>Hecho:</b> colores con nombre como variable, <code>btn-w</code>/<code>btn-o</code> → <code>btn-s</code>, variables inexistentes arregladas, un solo rojo y un solo verde de WhatsApp, 5 radios, espacios en la grilla, pesos 400/600/700, 79 declaraciones muertas borradas.</li>
+        <li><b>Queda a propósito:</b> los textos bajo 18 px que ya existen («Muy pronto», «Para empezar», etiquetas, Mi plan). La regla de 18 px rige para lo nuevo.</li>
+        <li><b>Queda:</b> 93 colores de un solo uso (intro, certificado, ilustraciones) sin nombre en el estándar.</li>
+      </ol>
+    </section>
+  </main>
+</div>
+</div>
+
+<script src="/estandar/muestras.js"></script>
+</body>
+</html>

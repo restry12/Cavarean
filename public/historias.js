@@ -123,57 +123,108 @@ function botonMeGusta(h) {
   return b;
 }
 
-/* ---------- Tarjeta ---------- */
+/* ---------- Tarjeta: compacta; al tocarla la historia se abre en grande ---------- */
+const lineaAutor = (h) => `${esc(h.autor)}${h.edad ? ', ' + h.edad : ''}${h.comuna ? ' · ' + esc(h.comuna) : ''}`;
+const etiquetaHistoria = (h) => h.estado === 'en revisión' ? '<span class="leccion-nueva hist-espera">En revisión</span>' : h.nueva ? '<span class="leccion-nueva">Nueva</span>' : '';
+
 function tarjetaHistoria(h, alBorrar) {
+  const t = el(`<button type="button" class="hist-card" id="${esc(h.id)}">
+      <span class="hist-cabeza">
+        ${avatar(h, 76)}
+        <span class="hist-quien">
+          ${etiquetaHistoria(h)}
+          <span class="hist-titulo">${esc(h.titulo)}</span>
+          <span class="hist-autor">${lineaAutor(h)}</span>
+        </span>
+      </span>
+      ${h.resumen ? `<span class="hist-resumen">${esc(h.resumen)}</span>` : ''}
+      <span class="hist-card-pie">
+        <span class="hist-card-escuchar">${icono('play', 26)}Escuchar${h.segundos ? ` · ${textoMinutos(h.segundos)}` : ''}</span>
+        <span class="hist-card-gusta"><span class="hist-corazon-ico">${icono('heart', 24)}</span><span class="hist-card-n">${h.meGusta}</span><span class="sr-only">me gusta</span></span>
+      </span>
+    </button>`);
+  t.onclick = () => abrirHistoria(h, t, alBorrar);
+  return t;
+}
+
+// Al cerrar la ventana, lo que suena se detiene y la tarjeta muestra los me gusta al día
+function cerrarHistoria() {
+  const d = $('#dlg-historia');
+  if (d?.open) d.close();
+}
+
+function abrirHistoria(h, tarjeta, alBorrar) {
+  const d = $('#dlg-historia');
+  if (!d || typeof d.showModal !== 'function') return;
   const mia = !!usuario && h.autorId === usuario.id;
   const enRevision = h.estado === 'en revisión';
-  const t = el(`<article class="hist-card" id="${esc(h.id)}" tabindex="-1">
-      <div class="hist-cabeza">
-        ${avatar(h, 76)}
-        <div class="hist-quien">
-          <h3 class="hist-titulo">${esc(h.titulo)}</h3>
-          <p>${esc(h.autor)}${h.edad ? ', ' + h.edad : ''}${h.comuna ? ' · ' + esc(h.comuna) : ''}${h.segundos ? ' · ' + textoMinutos(h.segundos) : ''}</p>
-        </div>
-        ${enRevision ? '<span class="leccion-nueva hist-espera">En revisión</span>' : h.nueva ? '<span class="leccion-nueva">Nueva</span>' : ''}
+  const caja = $('#dlg-historia-caja');
+  caja.innerHTML = `
+    <button type="button" class="pildora hist-dlg-cerrar">${icono('x', 22)}Cerrar</button>
+    <div class="hist-dlg-cabeza">
+      ${avatar(h, 104)}
+      <div class="hist-quien">
+        ${etiquetaHistoria(h)}
+        <h2 class="t2" id="dlg-historia-t">${esc(h.titulo)}</h2>
+        <p class="hist-autor">${lineaAutor(h)}${h.segundos ? ' · ' + textoMinutos(h.segundos) : ''}</p>
       </div>
-      ${h.resumen ? `<p class="hist-resumen">${esc(h.resumen)}</p>` : ''}
-      ${h.aviso ? `<p class="hist-aviso">${esc(h.aviso)}</p>` : ''}
-      <div class="hist-pie"></div>
-      <details class="hist-leer"><summary>Leer la historia</summary><p>${esc(h.texto)}</p></details>
-    </article>`);
-  const pie = t.querySelector('.hist-pie');
-  t.insertBefore(reproductorHistoria(h), pie);
+    </div>
+    ${h.aviso ? `<p class="hist-aviso">${esc(h.aviso)}</p>` : ''}
+    <div class="hist-dlg-reproductor"></div>
+    <div class="hist-pie"></div>
+    ${h.texto ? `<section class="hist-dlg-texto" aria-labelledby="dlg-historia-leer"><h3 class="ceja" id="dlg-historia-leer">La historia</h3><p>${esc(h.texto)}</p></section>` : ''}`;
+  caja.querySelector('.hist-dlg-reproductor').replaceWith(reproductorHistoria(h));
+  caja.querySelector('.hist-dlg-cerrar').onclick = cerrarHistoria;
+  const pie = caja.querySelector('.hist-pie');
   if (!mia) pie.append(botonMeGusta(h));
   else {
     if (!enRevision) pie.append(el(`<p class="hist-mia">${icono('heart', 26)}${h.meGusta ? textoMeGusta(h.meGusta) : 'Todavía sin me gusta'}</p>`));
     const borrar = el('<button type="button" class="btn btn-s btn-sm hist-borrar">Borrar</button>');
-    // Borrar: la historia se esconde y por 10 segundos se puede deshacer; recién ahí se borra de verdad
-    borrar.onclick = () => {
-      pausarHistoria();
-      const aviso = el(`<div class="hist-deshacer" role="status"><span>Borró «${esc(h.titulo)}».</span><button type="button" class="btn btn-p btn-sm">Deshacer</button></div>`);
-      t.hidden = true;
-      t.after(aviso);
-      anunciar('Borró su historia. Si fue un error, toque «Deshacer» en los próximos 10 segundos.');
-      const reloj = setTimeout(async () => {
-        const r = await post('/api/borrar-historia', { id: h.id });
-        aviso.remove();
-        if (r?.ok) return alBorrar();
-        t.hidden = false;
-        hablar(r?.error || 'No pude borrarla. Inténtelo de nuevo.').catch(() => {});
-      }, 10000);
-      aviso.querySelector('button').onclick = () => { clearTimeout(reloj); aviso.remove(); t.hidden = false; borrar.focus(); anunciar('Listo, su historia sigue ahí.'); };
-      aviso.querySelector('button').focus();
-    };
+    borrar.onclick = () => { cerrarHistoria(); borrarHistoria(h, tarjeta, alBorrar); };
     pie.append(borrar);
   }
-  return t;
+  // Atrás del navegador con la historia abierta: se cierra la ventana (solo mientras está abierta)
+  window.addEventListener('popstate', cerrarHistoria);
+  d.onclose = () => {
+    window.removeEventListener('popstate', cerrarHistoria);
+    callar();   // corta la historia y también la lectura en voz alta
+    const n = tarjeta?.querySelector('.hist-card-n');
+    if (n) n.textContent = h.meGusta;
+    if (tarjeta?.isConnected && !tarjeta.hidden) tarjeta.focus({ preventScroll: true });
+  };
+  // Tocar fuera de la ventana también la cierra
+  d.onclick = (e) => { if (e.target === d) cerrarHistoria(); };
+  d.showModal();
+  caja.scrollTop = 0;
+  d.scrollTop = 0;
+  caja.querySelector('.hist-play')?.focus();
 }
+
+// Borrar: la historia se esconde y por 10 segundos se puede deshacer; recién ahí se borra de verdad
+function borrarHistoria(h, t, alBorrar) {
+  pausarHistoria();
+  const aviso = el(`<div class="hist-deshacer" role="status"><span>Borró «${esc(h.titulo)}».</span><button type="button" class="btn btn-p btn-sm">Deshacer</button></div>`);
+  t.hidden = true;
+  t.after(aviso);
+  anunciar('Borró su historia. Si fue un error, toque «Deshacer» en los próximos 10 segundos.');
+  const reloj = setTimeout(async () => {
+    const r = await post('/api/borrar-historia', { id: h.id });
+    aviso.remove();
+    if (r?.ok) return alBorrar();
+    t.hidden = false;
+    hablar(r?.error || 'No pude borrarla. Inténtelo de nuevo.').catch(() => {});
+  }, 10000);
+  aviso.querySelector('button').onclick = () => { clearTimeout(reloj); aviso.remove(); t.hidden = false; t.focus(); anunciar('Listo, su historia sigue ahí.'); };
+  aviso.querySelector('button').focus();
+}
+
 
 /* ---------- H1 · Escuchar ---------- */
 async function flujoHistorias(g, { id } = {}) {
+  cerrarHistoria();
   pintarJovenUsuario();
   $('#hist-contar').onclick = () => (usuario ? abrir('contar-historia') : avisarAntes('registro'));
-  const lista = $('#hist-lista'), mias = $('#hist-mias');
+  const lista = $('#hist-lista'), mias = $('#hist-mias'), buscador = $('#hist-buscador');
   const r = await pensar(get('/api/historias'));
   vigente(g);
   if (!Array.isArray(r)) {
@@ -186,30 +237,47 @@ async function flujoHistorias(g, { id } = {}) {
     return;
   }
   let todas = r;
+  // Busca en el título, quién la cuenta, la comuna, el resumen y el texto (sin importar tildes)
+  const calza = (h) => {
+    const palabras = normal(buscador.value).split(' ').filter(p => p.length > 1);
+    if (!palabras.length) return true;
+    const donde = normal([h.titulo, h.autor, h.comuna, h.resumen, h.texto].filter(Boolean).join(' '));
+    return palabras.every(p => donde.includes(p));
+  };
   const pintar = () => {
     const propias = todas.filter(h => usuario && h.autorId === usuario.id);
     // Igual que las guías: primero las nuevas y después las más queridas
     const otras = todas.filter(h => !propias.includes(h)).sort((a, b) => !!b.nueva - !!a.nueva || b.meGusta - a.meGusta);
+    const buscando = !!buscador.value.trim();
+    const hallas = otras.filter(calza);
     const tarjeta = (h) => tarjetaHistoria(h, () => {
       todas = todas.filter(x => x !== h);
       pintar();
       anunciar('Su historia se borró.');
       cuidarFoco(tituloVisible());
     });
-    $('#hist-mias-caja').hidden = !propias.length;
+    $('#hist-mias-caja').hidden = !propias.length || buscando;
     mias.replaceChildren(...propias.map(tarjeta));
-    $('#hist-cuenta').textContent = otras.length ? `${otras.length === 1 ? '1 historia' : otras.length + ' historias'} · las nuevas y las más queridas primero` : '';
-    lista.replaceChildren(...otras.map(tarjeta));
-    if (!otras.length) lista.append(el(`<div class="vacio hist-vacio"><p>${propias.length ? 'Todavía no hay historias de otras personas.' : 'Todavía no hay historias. ¿Se anima a contar la primera?'}</p></div>`));
+    const n = (k) => k === 1 ? '1 historia' : k + ' historias';
+    $('#hist-cuenta').textContent = buscando ? `${n(hallas.length)} con «${buscador.value.trim()}»` : otras.length ? `${n(otras.length)} · las nuevas y las más queridas primero` : '';
+    lista.replaceChildren(...hallas.map(tarjeta));
+    if (buscando && !hallas.length) {
+      const caja = el(`<div class="vacio hist-vacio"><p>No encontré historias con «${esc(buscador.value.trim())}». Pruebe con otra palabra.</p></div>`);
+      caja.append(boton('Ver todas las historias', 'btn-s btn-md', () => { buscador.value = ''; pintar(); buscador.focus(); }));
+      lista.append(caja);
+    } else if (!otras.length) lista.append(el(`<div class="vacio hist-vacio"><p>${propias.length ? 'Todavía no hay historias de otras personas.' : 'Todavía no hay historias. ¿Se anima a contar la primera?'}</p></div>`));
   };
+  buscador.value = '';
+  buscador.oninput = pintar;
+  $('#hist-buscar').onsubmit = (e) => { e.preventDefault(); pintar(); anunciar($('#hist-cuenta').textContent); };
   pintar();
   if (!id) return;
-  // Llegó con el link de WhatsApp: directo a esa historia
+  // Llegó con el link de WhatsApp: directo a esa historia, abierta en grande
+  const h = todas.find(x => x.id === id);
   const t = document.getElementById(id);
-  if (!t) return void hablar('Esa historia ya no está disponible, pero puede escuchar estas otras.').catch(() => {});
-  t.classList.add('hist-elegida');
+  if (!h || !t) return void hablar('Esa historia ya no está disponible, pero puede escuchar estas otras.').catch(() => {});
   t.scrollIntoView({ block: 'center', behavior: 'instant' });
-  t.focus({ preventScroll: true });
+  abrirHistoria(h, t, () => { todas = todas.filter(x => x !== h); pintar(); });
 }
 
 /* ---------- H2 · Contar ---------- */
