@@ -92,6 +92,8 @@ Las reglas de cada pantalla (si necesita sesión, qué barra lleva, si entra al 
 
 `npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Son 103 checks y tardan cerca de un minuto: cada grupo usa su propio Chrome y van varios a la vez. El CI la corre en cada push. Si cambia el diseño de una pantalla, se actualiza su check en el mismo PR.
 
+`npm run probar-recorrido` (`scripts/probar-recorrido.mjs`) hace el recorrido completo de dos personas contra el backend y Postgres de verdad: crear cuenta por WhatsApp y sin WhatsApp, publicar una guía, aprenderla, dar las gracias, contar una historia, la revisión del equipo, una caída del servidor y volver a entrar. Solo la IA y WhatsApp son de mentira. Tarda menos de un minuto y necesita una base local: `PRUEBA_DATABASE_URL=postgres://postgres@localhost:5432/saberes_prueba npm run probar-recorrido`.
+
 ### Etapa 3 · Estilo Cleo en todas las pantallas
 
 Valentín (@Lilvecp), esto es lo que cambió en esta etapa. Las 22 pantallas se ven ahora como la maqueta aprobada: fondo crema, paneles claros, botones en píldora y una sola forma de hablar con SABERES.
