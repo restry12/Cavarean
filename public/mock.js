@@ -775,7 +775,7 @@
       if (!sesion || !tieneAutor(g, sesion)) return { error: 'En esta guía no hay una persona que pueda contestar.' };
       if (PREGUNTAS.some(p => p.guiaId === guiaId && p.deId === sesion.id && p.estado === 'esperando')) return { error: `Ya le hizo una pregunta a ${g.autor.split(' ')[0]} en esta guía. Cuando le conteste, puede hacerle otra.` };
       if (DATO_PERSONAL.test(texto)) return { error: SIN_DATOS };
-      PREGUNTAS.unshift({ id: 'q-' + Date.now().toString(36), guiaId, autorId: g.autorId, deId: sesion.id, guia: g.titulo, de: sesion.nombre.split(' ')[0], pregunta: texto, respuesta: '', autor: g.autor, estado: 'esperando' });
+      PREGUNTAS.push({ id: 'q-' + Date.now().toString(36), guiaId, autorId: g.autorId, deId: sesion.id, guia: g.titulo, de: sesion.nombre.split(' ')[0], pregunta: texto, respuesta: '', autor: g.autor, estado: 'esperando' });
       return { ok: true, estado: 'esperando', ocultaPor: null };
     },
     'GET /api/mis-preguntas': (_, sesion) => ({

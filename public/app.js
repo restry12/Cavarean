@@ -1204,7 +1204,7 @@ const PANTALLAS = {
 };
 const NOMBRE_PANTALLA = {
   'mis-cursos': 'Mi espacio', perfil: 'Mi perfil', plan: 'Mi plan', ajustes: 'Configuración', certificados: 'Mis certificados',
-  'mis-guias': 'Mis guías y gracias', aprender: 'Aprender', jovenes: 'Explorar guías', leccion: 'Lección de vida', historias: 'Historias', 'contar-historia': 'Contar una historia', contestar: 'Contestar preguntas'
+  'mis-guias': 'Mis guías y gracias', aprender: 'Aprender', jovenes: 'Explorar guías', leccion: 'Lección de vida', historias: 'Historias', 'contar-historia': 'Contar una historia', contestar: 'Contestar'
 };
 
 // La configuración que vale ahora (con o sin sesión)
@@ -4806,7 +4806,7 @@ async function irDemo(id) {
   const video = guias.find(x => x.id === 'g-videollamada') || guias[0];
   const args = {
     guia: { guia: video }, logro: { guia: video }, ordenando: { relato: RELATO_DEMO },
-    'guia-creada': { guia: pan }, publicada: { guia: pan }, 'guia-joven': { guia: pan }, 'gracias-joven': { guia: pan }
+    'guia-creada': { guia: pan }, publicada: { guia: pan }, 'guia-joven': { guia: pan }, 'gracias-joven': { guia: pan }, 'preguntar-autor': { guia: video }
   }[id] || {};
   abrir(id, args);
 }
