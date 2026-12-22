@@ -37,7 +37,7 @@ PRUEBA_DATABASE_URL=postgres://postgres@localhost:5432/saberes_prueba npm run pr
 1. **Supabase:** crear un proyecto. Copiar *Project Settings → Database → Connection string → Session pooler* (IPv4, puerto 5432) como `DATABASE_URL`, y *Project URL* y la llave `service_role` como `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (para guardar audios y videos en Storage).
 2. **Render:** *New → Blueprint* → este repo. Usa [`render.yaml`](../render.yaml): instala `backend/`, corre las migraciones antes de cada deploy (`npm run migrar`) y revisa `/salud`. Poner las variables que pide (ver [`.env.example`](.env.example)).
    - La semilla (guías de ejemplo) no se carga sola: una vez, `npm run migrar -- --semilla` con la `DATABASE_URL` de producción.
-   - Plan *Starter* o más: el gratis se duerme y la página solo espera 25 s.
+   - Plan *Starter* o más: el gratis se duerme (ver «Que no se duerma») y la página solo espera 25 s.
 3. **Vercel (frontend):** *Settings → Environment Variables* → `SABERES_API=https://saberes-api.onrender.com` (sin `/api`) y `SABERES_PROXY_KEY` (la misma llave que en Render; generarla con `openssl rand -hex 32`) → *Redeploy*.
 4. **Zavu:** *Webhooks* → evento `message.inbound` → `https://saberes-api.onrender.com/webhooks/zavu`. Copiar el secreto a `ZAVU_WEBHOOK_SECRET`. Sin secreto, en producción el webhook queda apagado (503).
 
@@ -56,6 +56,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `src/rutas/voz.js` | `voz` (opcional, con `?voz=ia`): texto → MP3 con OpenRouter, con caché en memoria. |
 | `src/rutas/subir.js` + `src/cursos.js` | `subir-curso`: ffmpeg → Storage + transcripción → guía en borrador. |
 | `src/zavu.js` | Webhook de WhatsApp con firma. Pendientes y mensajes vistos en la base. |
+| `src/errores.js` + `src/rutas/errores.js` | `error`: limpia, agrupa y guarda lo que le falla a la gente y al servidor (tabla `errores`). |
 | `src/media.js` | Supabase Storage (o carpeta local en desarrollo). |
 | `scripts/migrar.js` | Aplica `supabase/migrations/*.sql` (y `seed.sql`) una sola vez cada una. |
 
@@ -72,6 +73,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `ayuda` con IA | 60 por IP por hora (después responde sin IA) |
 | `voz` | 400 por IP por hora (las frases repetidas salen de la caché y no cuentan) |
 | `agradecer` | 10 por IP por hora, y 1 por IP y guía cada 10 min |
+| `error` | 60 avisos por IP cada 10 min; 2 KB por aviso |
 | `completar` | suma `aprendieron` 1 vez por IP y guía cada 10 min |
 
 La IP es la primera de `X-Forwarded-For`, que pone el proxy del frontend. Ojo: alguien que llame **directo** al backend puede inventarla. Si se quiere cerrar eso, el siguiente paso es un secreto compartido entre el proxy (`lib/reenviar.js`) y el backend.
@@ -82,6 +84,22 @@ Cómo deciden los agentes, las alarmas y las consultas para revisar: [`docs/AGEN
 
 Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la llave `ADMIN_CLAVE` (ponerla en Render; generarla con `openssl rand -hex 24` y compartirla solo con el equipo). Ahí se aprueban o rechazan las guías y lecciones en revisión (con el audio o video, la transcripción y por qué quedaron en espera), se atienden las alarmas y se puede ocultar una guía ya publicada. Rutas: `GET /api/admin` y `POST /api/admin-accion` (ver `docs/API.md`, *Moderación*).
 
+## Errores y versión en producción
+
+- **Errores:** lo que le falla a la gente y al servidor se ve en el panel → *Errores* (ver `docs/API.md`, *Errores*). Nunca queda lo que la persona dijo.
+- **Versión:** `GET /salud` responde `{ ok, version }` y `GET <la página>/api/version` responde `{ version }`: el commit que corre cada uno. Los ponen Render (`RENDER_GIT_COMMIT`) y Vercel (`VERCEL_GIT_COMMIT_SHA`). Si la página responde `null`: Vercel → *Settings → Environment Variables* → activar *Automatically expose System Environment Variables*.
+- **Vigía:** `node scripts/vigia-produccion.mjs` (desde la raíz) dice si la página, el backend y las guías responden y si corren lo último de `main`. Un cambio nuevo tiene 30 minutos para publicarse. GitHub lo corre 31 minutos después de cada subida a `main` y cada pocas horas (`.github/workflows/vigia.yml`): si algo está mal, la tarea queda en rojo.
+
+## Que no se duerma
+
+El plan gratis de Render duerme el backend tras 15 minutos sin visitas. **Nada de este repo lo evita:**
+
+- `mantener-despierto.yml` pide una visita cada 10 minutos, pero GitHub la hace cada 3 a 9 horas.
+- La página ya llama al backend (`/api/planes` y `/api/guias`) entre 0,2 y 1,4 segundos después de abrirse, así que ya lo despierta mientras la persona lee. Pedir `/salud` antes no ganaría ni dos segundos.
+- Los mensajes de WhatsApp llegan directo al backend: si duerme, el primero espera igual.
+
+Lo que sí sirve, de mejor a peor: el plan *Starter* en Render, o un servicio de monitoreo externo que visite `/salud` cada 10 minutos. Mirar primero en Render → *Settings → Instance Type* qué plan tiene de verdad: `render.yaml` pide *Starter*, pero no sabemos si se aplicó.
+
 ## Limpieza automática (cada hora)
 
-`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp.
+`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp. Además se borran los errores que no se repiten hace 90 días (y quedan a lo más 500).

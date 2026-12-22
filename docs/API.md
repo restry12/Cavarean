@@ -14,6 +14,7 @@ Navegador ──► Vercel (public/ + api/[ruta].js)  ──► SABERES_API + /a
 2. Se pone la URL del backend en **`SABERES_API`** (sin `/api` al final), por ejemplo `https://api-saberes.onrender.com`:
    - **Producción (Vercel):** Vercel → proyecto → *Settings → Environment Variables* → `SABERES_API`, y luego *Redeploy*. No hay que tocar código.
    - **Local:** en `.env`, y `npm start` (`GET /salud` dice si hay backend configurado).
+   - `GET /api/version` → `{ version }`: el commit que corre la página. Lo contesta el proxy, sin llamar al backend. El backend dice el suyo en `GET /salud` → `{ ok, version }`.
 
 Los dos usan el mismo código de reenvío (`lib/reenviar.js`): en Vercel lo llama `api/[ruta].js`; en local, `server.js`.
 
@@ -112,12 +113,17 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/publicar-historia` | **obligatoria** | solo si cambia el título |
 | `POST /api/borrar-historia` | **obligatoria** | no |
 | `POST /api/me-gusta` | opcional | no (WhatsApp) |
+| `POST /api/preguntas-guia` | opcional | no |
+| `POST /api/preguntar` | **obligatoria** | **sí** |
+| `GET /api/mis-preguntas` | **obligatoria** | no |
+| `POST /api/responder` | **obligatoria** | **sí** |
 | `POST /api/voz` | — | opcional |
 | `POST /api/salir` | **obligatoria** | no |
 | `GET /api/cuenta` | **obligatoria** | no |
 | `POST /api/perfil` | **obligatoria** | no |
 | `POST /api/cambiar-clave` | **obligatoria** | no |
 | `POST /api/borrar-cuenta` | **obligatoria** | no |
+| `POST /api/error` | — | no |
 | `GET /api/admin` | **llave del equipo** | no |
 | `POST /api/admin-accion` | **llave del equipo** | no |
 | `POST /api/admin-cuentas` | **llave del equipo** | no |
@@ -137,7 +143,7 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`).
 - `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
 - `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 3 letras.
-- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre.
+- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre. Sus preguntas a otros autores: las contestadas quedan sin su nombre; las demás se borran.
 
 ### `POST /api/registro`
 ```json
@@ -344,6 +350,47 @@ No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. 
 - **`POST /api/me-gusta`** `{ "historiaId", "propietarioClave", "gusta": true | false }` → `{ ok, meGusta, leGusta }`. Uno por persona (misma `propietarioClave` que los certificados) y se puede quitar. Nadie se da me gusta a sí mismo. Sin cuenta: máximo 5 por IP e historia cada hora. Avisa por WhatsApp a la autora en los mismos hitos que las guías (1, 10, 50, 100…), una sola vez por hito.
 - Los borradores de más de 24 h se borran con su audio.
 
+### Preguntarle al autor
+La ayuda con IA (`/api/ayuda`) contesta al tiro. Esto es otra cosa: **contesta la persona que hizo la guía**, cuando pueda, y su respuesta queda en la guía para todos.
+
+Tabla `preguntas`. Cada pregunta está en **un solo estado**:
+
+| `estado` | `oculta_por` | Quién la ve | Pasa a |
+|---|---|---|---|
+| `esperando` | — | el autor de la guía y quien preguntó | `respondida` · `oculta` |
+| `respondida` | — | todos los que pueden abrir la guía | `oculta` (la oculta el equipo) |
+| `oculta` | `revision` | el equipo (la pregunta o la respuesta es dudosa, o falló la IA) | `esperando` o `respondida` si la aprueban · `equipo` si la rechazan |
+| `oculta` | `autor` | nadie: el autor prefirió no contestar | final |
+| `oculta` | `equipo` | nadie: el equipo la rechazó | final |
+
+La base no deja guardar combinaciones imposibles (una `respondida` sin respuesta, una `oculta` sin motivo). No se guarda quién es el autor: es siempre el de la guía (`guias.autor_id`).
+
+```json
+{ "id": "q-1a2b3c", "guiaId": "g-…", "guia": "Pan amasado", "de": "Tomás", "pregunta": "¿Sirve la harina integral?",
+  "respuesta": "Sirve, pero échele un poquito más de agua.", "autor": "Rosa Pérez",
+  "creadaEn": "2026-12-22T15:00:00Z", "respondidaEn": "2026-12-22T18:00:00Z" }
+```
+`de` es **solo el primer nombre**. Nunca sale el id, el teléfono, la edad ni la comuna de quien preguntó.
+
+- **`POST /api/preguntas-guia`** `{ "guiaId" }` (sesión opcional, igual que `/api/ayuda`: sin cuenta solo la guía de muestra) → `{ "puedePreguntar": true, "preguntas": Pregunta[], "mia": { "pregunta", "estado", "ocultaPor", "conRespuesta" } | null }`.
+  - `preguntas`: las `respondida`, más nuevas primero (máx. 50).
+  - `puedePreguntar`: `false` en las guías del Equipo SABERES, en las de alguien sin cuenta para entrar (o suspendida) y en las propias.
+  - `mia`: la última pregunta de esta persona en esta guía, si todavía no está publicada.
+  - Al pedirla, quien preguntó ya vio las respuestas: dejan de salir en `respuestasNuevas`.
+- **`POST /api/preguntar`** (sesión obligatoria, IA) `{ "guiaId", "texto" }` → `{ "ok": true, "estado": "esperando" | "oculta", "ocultaPor": null | "revision", "aviso"? }`. Hasta 300 letras.
+  - Una pregunta sin contestar por persona y guía (`409`) y **5 en 24 horas** por persona (`429`).
+- **`GET /api/mis-preguntas`** (sesión obligatoria) → `{ "porResponder": Pregunta[], "respuestasNuevas": Pregunta[] }`. `porResponder`: las que esperan a esta persona, la más antigua primero. `respuestasNuevas`: le contestaron y todavía no las ve.
+- **`POST /api/responder`** (sesión obligatoria, IA) `{ "id", "texto" }` → `{ "ok": true, "estado", "ocultaPor", "aviso"? }`, o `{ "id", "noContesta": true }` → queda `oculta` por `autor`. Hasta 800 letras. Solo el autor de la guía: para cualquier otra persona es `404`.
+
+**Seguridad** (`revisarEntrePersonas` en `backend/src/seguridad.js`, igual para la pregunta y la respuesta):
+1. **Filtro fijo, sin IA** (`senales(texto, { entrePersonas: true })` en `agentes.js`): teléfonos (también dictados: «nueve ochenta y siete…»), links, correos («arroba»), direcciones, plata, bancos y claves → `422 { error }`, con la explicación para quien escribió. No se guarda y nunca llega a la otra persona. Si pedía plata o claves queda además una alarma para el equipo.
+2. **Los dos detectores de IA.** Prohibido → `422 { error, politica: true }` y alarma. Dudoso → `oculta` por `revision` hasta que lo mire una persona del equipo.
+3. **Sin IA** el filtro fijo sigue igual, y todo lo demás queda `oculta` por `revision`: nada se muestra sin revisar.
+
+**Al borrar:** si se borra la guía, se van sus preguntas. Si quien preguntó borra su cuenta, lo ya contestado queda en la guía sin su nombre («Una persona de SABERES») y lo demás se borra. Si borra su cuenta el autor, lo contestado sigue la suerte de la guía (se borra con ella, o queda sin su nombre) y lo pendiente se borra.
+
+**Próximo paso, sin hacer:** avisar por WhatsApp («Tomás le hizo una pregunta sobre su pan amasado»). Necesita plantillas nuevas aprobadas por Meta (ver [`WHATSAPP.md`](WHATSAPP.md)). Hoy las preguntas se ven solo en la página.
+
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
 `multipart/form-data` con `archivo` (audio/* o video/*), y opcionales `titulo`, `autor`, `comuna` (la cuenta sale del token).
@@ -408,19 +455,37 @@ La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES g
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
 
 - Cabecera: `Authorization: Admin <ADMIN_CLAVE>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
-- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
+- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas, preguntas, errores }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero), las 100 guías publicadas más recientes, las preguntas al autor y los errores abiertos (el último en pasar, primero).
 - `POST /api/admin-accion` `{ accion, tipo, id }`:
   - `aprobar` (`tipo`: `guia` | `leccion`): `en revisión` → `publicada`.
   - `rechazar`: borra la guía o lección en revisión (y su audio o video). Una guía con la que ya aprendió alguien no se borra (`409`): queda oculta.
   - `ocultar`: una guía o lección publicada vuelve a `en revisión` (deja de verse en la página).
   - `atender` (sin `tipo`): marca la alarma `id` como atendida.
+  - `resolver` (sin `tipo`): marca el error `id` como resuelto. Si vuelve a pasar, se abre solo (`reabierto_en`).
   - `muestra` (`tipo`: `guia`): esa guía publicada pasa a ser la única que se ve completa sin cuenta.
+  - `tipo: "pregunta"` (preguntas al autor): `aprobar` y `rechazar` las que esperan revisión, `ocultar` una visible (vuelve a revisión). `GET /api/admin` las trae en `preguntas`, primero las que esperan.
   - Si ya alguien lo decidió → `404`.
   - Al aprobar una guía se le avisa por WhatsApp a quien la escribió (solo a su número verificado).
 - `cifras` también trae: `cuentas_pendientes`, `cuentas_activas`, `vencen_en_7_dias`, `revision_mas_antigua` (el panel alerta pasadas 48 h) y el costo de la IA (`ia_hoy_usd`, `ia_7d_usd`, `ia_7d_fallas`, `guias_creadas_7d`; cada llamada queda en la tabla `uso_ia`).
 - `POST /api/admin-cuentas` `{ buscar?, filtro: "pendientes" | "vencen" | "todas" }` → cuentas (nombre, comuna, estado, acceso hasta, último pago).
 - `POST /api/admin-pago` `{ usuarioId, monto, medio, referencia?, meses: 1–24 }` → `{ ok, cuenta }`. Activa la cuenta y suma los meses desde hoy o desde que vence, lo que sea más tarde.
 - `POST /api/admin-cuenta` `{ usuarioId, estado: "bloqueado" | "activo" }`: suspender (cierra sus sesiones) o reactivar.
+
+## Errores: `POST /api/error`
+
+La página avisa sola cuando algo le falla a la persona (`public/vigia.js`). No pide sesión.
+
+```json
+{ "tipo": "codigo", "nombre": "TypeError", "mensaje": "guia.pasos is not iterable", "archivo": "app.js", "linea": 2101,
+  "pantalla": "guia", "version": "<commit>", "navegador": "Safari en iPhone o iPad" }
+{ "tipo": "api", "ruta": "ensenar", "estado": "500 a 599 | tiempo | red", "pantalla": "…", "version": "…", "navegador": "…" }
+{ "tipo": "microfono", "codigo": "not-allowed", "pantalla": "…", "version": "…", "navegador": "…" }
+```
+→ `{ ok: true }`. Si no se entiende → `400`; más de 2 KB → `413`; más de 60 por IP en 10 minutos → `429`.
+
+- **Privacidad:** nunca se guarda lo que la persona dijo o escribió, ni nombres, teléfonos, códigos, llaves o la parte «?…» de una dirección. Del texto de un error se guarda solo la parte que calza con un mensaje conocido del navegador, de Node o de Postgres (`backend/src/errores.js`). Si no calza ninguno, queda «sin texto», con el archivo y la línea.
+- **Repetidos:** el mismo mensaje en el mismo lugar es una sola fila de la tabla `errores`, con `veces`, `primera_vez` y `ultima_vez`. La página avisa cada error una vez por visita y a lo más 10 en total, así que `veces` cuenta visitas con problemas, no clics.
+- Los errores `500` del backend quedan en la misma tabla (`origen: "servidor"`), con la ruta en `pantalla`.
 
 ## Implementación
 

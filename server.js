@@ -16,6 +16,9 @@ app.set("trust proxy", 1); // detrás de un proxy, la IP real llega en X-Forward
 const CABECERAS = JSON.parse(readFileSync(new URL("./vercel.json", import.meta.url), "utf8"))
   .headers.find((h) => h.source === "/(.*)").headers
   .filter((h) => h.key !== "Strict-Transport-Security"); // en local no hay https
+// Sin Supabase, los audios los sirve el backend local: sin esto las historias no suenan
+const csp = CABECERAS.find((h) => h.key === "Content-Security-Policy");
+if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(urlBackend())) csp.value = csp.value.replace("media-src 'self'", `media-src 'self' ${urlBackend()}`);
 app.use((req, res, next) => {
   for (const { key, value } of CABECERAS) res.set(key, value);
   next();
