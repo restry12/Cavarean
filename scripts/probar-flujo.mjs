@@ -10,12 +10,15 @@ import { J, barra, check, clic, clicTexto, contiene, correr, en, falla, pasos, s
 
 async function dialogoAbierto(p, abierto = true) {
   if (await p.hasta(`document.querySelector('#antes').open === ${abierto}`, 2000)) return true;
-  return falla(`el aviso «Antes de empezar» ${abierto ? 'abierto' : 'cerrado'}`, abierto ? 'no se abrió' : 'sigue abierto');
+  return falla(`el aviso ${abierto ? 'abierto' : 'cerrado'}`, abierto ? 'no se abrió' : 'sigue abierto');
 }
 
+// La portada como la ve alguien que llega por primera vez: sin sesión ni nada guardado
 async function portada(p) {
+  await p.v(`location.protocol.startsWith('http') && (localStorage.clear(), sessionStorage.clear())`);
+  await p.send('Page.navigate', { url: 'about:blank' });   // ir a la misma dirección es recargar: guarda la pantalla
   await p.ir('/?mock=1');
-  await p.hasta(`__t.P() === 'bienvenida' && !!document.querySelector('#destacadas .gcard')`, 5000);
+  if (!await p.hasta(`__t.P() === 'bienvenida' && !!document.querySelector('#destacadas .gcard')`, 5000)) throw new Error('no cargó la portada');
 }
 
 // Entrar sin WhatsApp (respaldo): nombre y palabra clave
@@ -26,42 +29,51 @@ async function escribirEntrar(p, nombre, clave) {
   await p.v(`__t.escribir('#campo-zona-0', ${J(clave)}); __t.enviar('#entrar-clave [data-escribir]')`);
 }
 
-// Entrar con WhatsApp: escribe en el paso que se pide (número, código o nombre) y toca el botón
+// Con WhatsApp: escribe en el paso que se pide y toca el botón
 async function pasoWsp(p, paso, texto) {
-  if (!await p.hasta(`__t.P() === 'entrar' && __t.txt('#wsp-num') === ${J(`Paso ${paso} de 3`)} && !!document.querySelector('#wsp-form').onsubmit`, 3000)) {
-    throw new Error(`no llegó al paso ${paso} de Entrar con WhatsApp (dice «${await p.v(`__t.txt('#wsp-num')`)}» en ${await p.P()})`);
+  if (!await p.hasta(`__t.P() === 'entrar' && __t.txt('#wsp-num').startsWith(${J(`Paso ${paso} de`)}) && __t.ve(document.querySelector('#wsp-form')) && !!document.querySelector('#wsp-form').onsubmit`, 3000)) {
+    throw new Error(`no llegó al paso ${paso} (dice «${await p.v(`__t.txt('#wsp-num')`)}» en ${await p.P()})`);
   }
   await p.v(`__t.escribir('#wsp-campo', ${J(texto)}); __t.enviar('#wsp-form')`);
 }
 
-// Entrar con WhatsApp abre en el paso del mensaje; cuando el botón ya abre WhatsApp, se elige el código
-async function elegirCodigo(p) {
+// El paso del botón verde: listo cuando ya tiene el enlace a WhatsApp
+async function pasoMensaje(p, crear) {
+  if (crear !== undefined) await p.v(`void abrir('entrar', { crear: ${crear} })`);
   if (!await p.hasta(`__t.P() === 'entrar' && !!document.querySelector('#wsp-abrir').getAttribute('href')`, 4000)) throw new Error('no llegó al paso del mensaje');
-  const r = await clicTexto(p, 'Prefiero que me manden un código');
+}
+
+// «¿No se abrió WhatsApp? Pídame un código» aparece después de tocar el botón verde
+async function elegirCodigo(p, crear) {
+  await pasoMensaje(p, crear);
+  await p.v(`__t.clic('#wsp-abrir')`);
+  const r = await clicTexto(p, 'Pídame un código');
   if (r !== true) throw new Error(r);
 }
 
 // La Rosa de demo tiene el WhatsApp 9 1111 1111; en el modo simulado el código es 123456
-async function entrarConWhatsapp(p, numero = '9 1111 1111', nombre = '') {
+async function entrarConWhatsapp(p) {
   await elegirCodigo(p);
-  await pasoWsp(p, 1, numero);
+  await pasoWsp(p, 1, '9 1111 1111');
   await pasoWsp(p, 2, '123456');
-  if (nombre) await pasoWsp(p, 3, nombre);
+}
+
+async function crearCuentaDeJuana(p) {
+  await elegirCodigo(p);
+  await pasoWsp(p, 1, '9 8765 4321');
+  await pasoWsp(p, 2, '123456');
+  await pasoWsp(p, 3, 'Juana Prueba');
+  await pasoWsp(p, 4, 'Maipú');
+  await pasoWsp(p, 5, 'Tejer');
 }
 
 async function entrarComoRosa(p) {
-  await p.v(`void abrir('entrar')`);
+  await p.v(`void abrir('entrar', { crear: false })`);
   await entrarConWhatsapp(p);
   if (!await p.hasta(`__t.P() === 'inicio' && __t.txt('#inicio-saludo').includes('Rosa')`, 4000)) throw new Error('no llegó a Mi inicio como Rosa');
 }
 
-// El aviso «Antes de empezar» (registro por voz) ahora se abre desde Entrar sin WhatsApp
-async function abrirAviso(p) {
-  await p.v(`void abrir('entrar-clave')`);
-  await p.hasta(`__t.P() === 'entrar-clave'`, 2000);
-  await p.v(`__t.clic('#entrar-clave [data-accion="registro-clave"]')`);
-  return dialogoAbierto(p);
-}
+const menuPerfil = (p, que) => pasos(() => clic(p, '#btn-perfil'), () => siVe(p, '#menu-perfil'), () => clic(p, `[data-perfil="${que}"]`));
 
 async function irAInicio(p) {
   await p.v(`__t.clic('.nav-app [data-ir="inicio"]') || void abrir('inicio')`);
@@ -81,7 +93,7 @@ grupo('Estáticos', async (p) => {
     return malos.length ? falla('que todos existan', 'no existen: ' + malos.join(', ')) : true;
   });
   await check('2 · Cada [data-ir] apunta a una pantalla', async () => {
-    const malos = await p.v(`[...new Set([...document.querySelectorAll('[data-ir]')].map(b => b.dataset.ir))].filter(id => !document.querySelector('section.pantalla#' + CSS.escape(id)))`);
+    const malos = await p.v(`[...new Set([...document.querySelectorAll('[data-ir]')].map(b => b.dataset.ir))].filter(id => !PANTALLAS[id])`);
     return malos.length ? falla('pantallas existentes', 'no existen: ' + malos.join(', ')) : true;
   });
   await check('3 · Cada [data-ir-a] apunta a algo que existe', async () => {
@@ -91,9 +103,9 @@ grupo('Estáticos', async (p) => {
   await check('26 · El aviso de conexión existe en la página', async () =>
     (await p.v(`!!document.getElementById('aviso-conexion')`)) ? true : falla('#aviso-conexion en el HTML', 'no está'));
 
-  const PUBLICAS = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'gracias-joven', 'certificados', 'experiencia', 'historias'];
+  const PUBLICAS = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven'];
   const TODAS = ['bienvenida', 'entrar', 'registro', 'perfil', 'transicion', 'inicio', 'aprender', 'guia', 'logro', 'ensenar', 'ordenando',
-    'guia-creada', 'publicada', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
+    'guia-creada', 'publicada', 'leccion', 'plan', 'ajustes', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
     'historias', 'contar-historia'];
   const barrer = async (ids) => {
     const sinSalida = [];
@@ -118,30 +130,31 @@ grupo('Estáticos', async (p) => {
 
 grupo('Portada sin sesión', async (p) => {
   await portada(p);
-  await check('7 · «Quiero empezar» abre Entrar con WhatsApp (una sola puerta), sin aviso', () => pasos(
-    () => clic(p, '#bienvenida .lp-botones [data-accion="registro"]'),
-    () => en(p, 'entrar'),
-    () => contiene(p, '#wsp-q', 'Entrar con WhatsApp'),
-    async () => (await p.v(`document.querySelector('#antes').open`)) ? 'abrió «Antes de empezar»' : true));
-  await portada(p);
-  await check('8 · «Ahora no», Esc y tocar fuera cierran el aviso del registro por voz', () => pasos(
-    () => abrirAviso(p), () => clic(p, '#antes-no'), () => dialogoAbierto(p, false), () => en(p, 'entrar-clave'),
-    () => abrirAviso(p), async () => { await p.tecla('Escape'); return dialogoAbierto(p, false); },
-    () => abrirAviso(p), () => clic(p, '#antes'), () => dialogoAbierto(p, false), () => en(p, 'entrar-clave')));
-  await check('9 · «¿Ya tiene cuenta? Entrar» del aviso lleva a Entrar sin WhatsApp', () => pasos(
-    () => abrirAviso(p), () => clic(p, '#antes-otro'), () => dialogoAbierto(p, false), () => en(p, 'entrar-clave')));
-  await portada(p);
-  await check('10 · Cada botón de crear cuenta abre Entrar con WhatsApp', async () => {
-    for (const sel of ['.lp-frase [data-accion="registro"]', '.lp-cierre [data-accion="registro"]', '.barra-empezar']) {
-      const r = await pasos(() => clic(p, sel), () => en(p, 'entrar', 1500), () => clic(p, '#btn-marca'), () => en(p, 'bienvenida'));
+  const EMPEZAR = ['.lp-botones', '.lp-frase', '.lp-planes', '.lp-cierre'].map(s => `#bienvenida ${s} [data-accion="registro"]`).concat('.barra-empezar');
+  await check('7 · Cada botón de empezar abre «Así se empieza»', async () => {
+    for (const sel of EMPEZAR) {
+      const r = await pasos(() => clic(p, sel), () => dialogoAbierto(p), () => contiene(p, '#antes-t', 'Así se empieza'),
+        () => clicTexto(p, 'Ahora no'), () => dialogoAbierto(p, false));
       if (r !== true) return `${sel}: ${r}`;
     }
   });
-  await check('23a · Todos los botones de crear cuenta dicen «Quiero empezar»', async () => {
-    const malos = await p.v(`[...document.querySelectorAll('#bienvenida [data-accion="registro"]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim()).filter(t => t !== 'Quiero empezar')`);
-    const barraTxt = await p.v(`document.querySelector('.barra-empezar .hide-m')?.innerText.trim()`);
-    if (barraTxt !== 'Quiero empezar') malos.push('barra: ' + barraTxt);
-    return malos.length ? falla('«Quiero empezar»', 'dicen: ' + malos.join(' | ')) : true;
+  await check('8 · «Ahora no», Esc y tocar fuera cierran el aviso y dejan en la portada', async () => {
+    for (const cerrar of [() => clicTexto(p, 'Ahora no'), () => p.tecla('Escape'), () => clic(p, '#antes')]) {
+      const r = await pasos(() => clic(p, EMPEZAR[0]), () => dialogoAbierto(p), async () => { await cerrar(); return true; },
+        () => dialogoAbierto(p, false), () => en(p, 'bienvenida'));
+      if (r !== true) return r;
+    }
+  });
+  await check('9 · «Crear mi cuenta» y «Ya tengo cuenta» abren cada uno su camino', () => pasos(
+    () => clic(p, EMPEZAR[0]), () => clicTexto(p, 'Crear mi cuenta'), () => en(p, 'entrar'), () => contiene(p, '#wsp-q', 'Crear su cuenta'),
+    () => clic(p, '#btn-marca'), () => en(p, 'bienvenida'),
+    () => clic(p, EMPEZAR[0]), () => clicTexto(p, 'Ya tengo cuenta'), () => en(p, 'entrar'), () => contiene(p, '#wsp-q', 'Iniciar sesión')));
+  await portada(p);
+  await check('23a · Los botones de crear cuenta dicen «Quiero empezar» (en los planes, «Probar gratis»)', async () => {
+    const dicen = await p.v(`[...document.querySelectorAll('#bienvenida [data-accion="registro"]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim() + (b.closest('.lp-planes') ? ' (planes)' : ''))`);
+    dicen.push(await p.v(`document.querySelector('.barra-empezar .hide-m')?.innerText.trim()`));
+    const malos = dicen.filter(t => !['Quiero empezar', 'Probar gratis (planes)'].includes(t));
+    return malos.length ? falla('«Quiero empezar» o «Probar gratis»', 'dicen: ' + malos.join(' | ')) : true;
   });
   await check('23b · Todo lo que lleva a Explorar guías se llama «Explorar guías»', async () => {
     const malos = await p.v(`[...document.querySelectorAll('[data-ir="jovenes"]')].map(b => (b.querySelector(".atajo-t") || b).textContent.replace(/\\s+/g, ' ').trim()).filter(t => !/^Explorar( guías)?$/.test(t))`);
@@ -178,7 +191,7 @@ grupo('Portada sin sesión', async (p) => {
     return pasos(() => en(p, 'bienvenida'), async () => (await p.v(`location.href.startsWith(${J(p.base)})`)) ? true : falla('seguir en SABERES', 'salió del sitio'));
   });
   await portada(p);
-  await check('13 · «Entrar» (barra y pie) abre Entrar de un toque, sin aviso', async () => {
+  await check('13 · «Iniciar sesión» (barra y pie) abre la entrada de un toque, sin aviso', async () => {
     for (const sel of ['.nav-landing [data-accion="entrar"]', '#btn-tengo-cuenta']) {
       const r = await pasos(() => clic(p, sel), () => en(p, 'entrar', 1500),
         async () => (await p.v(`document.querySelector('#antes').open`)) ? 'quedó abierto un aviso' : true);
@@ -187,9 +200,9 @@ grupo('Portada sin sesión', async (p) => {
       await p.hasta(`__t.P() === 'bienvenida'`);
     }
   });
-  await check('23d · El pie dice «Entrar», igual que la barra', async () => {
-    const t = await p.v(`document.querySelector('#btn-tengo-cuenta').innerText.trim()`);
-    return t === 'Entrar' ? true : falla('«Entrar»', `«${t}»`);
+  await check('23d · Entrar se llama igual en toda la portada: «Iniciar sesión»', async () => {
+    const malos = await p.v(`[...document.querySelectorAll('.nav-landing [data-accion="entrar"], #bienvenida [data-accion="entrar"]')].map(b => b.innerText.trim()).filter(t => t !== 'Iniciar sesión')`);
+    return malos.length ? falla('«Iniciar sesión»', malos.join(' | ')) : true;
   });
   await check('14 · Una guía destacada abre esa guía', () => pasos(
     () => clic(p, '#destacadas .gcard'), () => en(p, 'guia-joven'),
@@ -201,9 +214,9 @@ grupo('Portada sin sesión', async (p) => {
     await clic(p, '#btn-marca');
     return (await p.hasta(`scrollY === 0`, 3000)) ? true : falla('scrollY 0', `scrollY ${await p.v('scrollY')}`);
   });
-  await check('36a · «Quiero enseñar» (barra de Explorar) sin sesión abre Entrar con WhatsApp', () => pasos(
+  await check('36a · «Quiero enseñar» (barra de Explorar) sin sesión explica cómo se empieza', () => pasos(
     () => clic(p, '.lp-botones [data-ir="jovenes"]'), () => en(p, 'jovenes'),
-    () => clic(p, '#btn-soy-mayor'), () => en(p, 'entrar')));
+    () => clic(p, '#btn-soy-mayor'), () => dialogoAbierto(p), () => contiene(p, '#antes-t', 'Así se empieza')));
   await check('41 · El enlace a una guía (?guia=) la abre, y Volver lleva a la portada', async () => {
     await p.ir('/?mock=1&guia=g-pan-amasado');
     return pasos(() => en(p, 'guia-joven'), () => clic(p, '#btn-volver'), () => en(p, 'bienvenida'));
@@ -222,9 +235,8 @@ grupo('Portada sin sesión', async (p) => {
 
 grupo('Entrar', async (p) => {
   await portada(p);
-  await check('M1 · «Entrar con WhatsApp»: el botón abre WhatsApp con el mensaje listo; al llegar, Mi inicio', async () => {
-    await p.v(`void abrir('entrar')`);
-    if (!await p.hasta(`!!document.querySelector('#wsp-abrir').getAttribute('href')`, 4000)) return 'el botón no recibió el enlace a WhatsApp';
+  await check('M1 · El botón verde abre WhatsApp con el mensaje listo; al llegar, Mi inicio', async () => {
+    await pasoMensaje(p, false);
     const href = await p.v(`document.querySelector('#wsp-abrir').href`);
     if (!/^https:\/\/wa\.me\/\d+\?text=Hola%20SABERES%2C%20quiero%20entrar%20\(c%C3%B3digo%20\d{6}\)$/.test(href)) return falla('un enlace wa.me con el mensaje y el código', href);
     return pasos(() => contiene(p, '#wsp-num', 'Paso 1 de 2'), () => siVe(p, '#wsp-form', false),
@@ -232,59 +244,53 @@ grupo('Entrar', async (p) => {
       () => clicTexto(p, 'Simular que envié el mensaje'), () => en(p, 'inicio', 6000), () => contiene(p, '#inicio-saludo', 'Rosa'));
   });
   await portada(p);
-  await p.v(`__t.clic('#btn-perfil'); __t.clic('[data-perfil="salir"]')`);
-  await p.hasta(`__t.P() === 'bienvenida'`);
-  await check('M2 · «Prefiero que me manden un código» lleva al número (paso 1 de 3)', async () => {
-    await p.v(`void abrir('entrar')`);
-    await elegirCodigo(p);
-    return pasos(() => contiene(p, '#wsp-num', 'Paso 1 de 3'), () => contiene(p, '#wsp-q', 'Su número de WhatsApp'), () => siVe(p, '#wsp-abrir', false));
+  await check('M2 · Volver a «Iniciar sesión» sin haber tocado el botón verde no dice que está esperando', async () => {
+    await pasoMensaje(p, false);
+    await p.v(`void abrir('bienvenida')`);
+    await pasoMensaje(p, false);
+    return contiene(p, '#wsp-dice', 'Toque el botón verde');
   });
-  await check('M3 · «No tengo WhatsApp» desde el paso del mensaje abre nombre y palabra clave', async () => {
-    await p.v(`void abrir('entrar')`);
-    if (!await p.hasta(`!!document.querySelector('#wsp-abrir').getAttribute('href')`, 4000)) return 'no llegó al paso del mensaje';
-    return pasos(() => clicTexto(p, 'No tengo WhatsApp'), () => en(p, 'entrar-clave'), () => contiene(p, '#entrar-q', 'Su nombre'));
-  });
-  await check('W1 · Número nuevo → código → nombre → Mi inicio', async () => {
-    await p.v(`void abrir('entrar')`);
-    await elegirCodigo(p);
-    await pasoWsp(p, 1, '9 8765 4321');
-    const r = await pasos(() => contiene(p, '#wsp-dice', '+56 9 8765 4321'), () => contiene(p, '#wsp-nota', '123456'),
-      async () => (await p.v(`document.querySelector('#wsp-campo').getAttribute('autocomplete')`)) === 'one-time-code' ? true : 'el campo del código no es one-time-code');
-    if (r !== true) return r;
-    await pasoWsp(p, 2, '123456');
-    await pasoWsp(p, 3, 'Juana Prueba');
-    return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Juana'));
+  await check('M3 · Si ya tocó el botón verde, salir y volver sigue esperando ese mismo mensaje', async () => {
+    await p.v(`__t.clic('#wsp-abrir')`);
+    const antes = await p.v(`document.querySelector('#wsp-abrir').href`);
+    await p.v(`void abrir('bienvenida')`);
+    await pasoMensaje(p, false);
+    return pasos(() => contiene(p, '#wsp-dice', 'Yo le espero'),
+      async () => (await p.v(`document.querySelector('#wsp-abrir').href`)) === antes ? true : 'pidió un mensaje nuevo');
   });
   await portada(p);
-  await p.v(`__t.clic('#btn-perfil'); __t.clic('[data-perfil="salir"]')`);
-  await p.hasta(`__t.P() === 'bienvenida'`);
-  await check('W2 · Número con cuenta → Mi inicio directo, sin pedir el nombre', async () => {
-    await p.v(`void abrir('entrar')`);
-    await entrarConWhatsapp(p);
-    return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Rosa'));
-  });
-  await portada(p);
-  await p.v(`__t.clic('#btn-perfil'); __t.clic('[data-perfil="salir"]')`);
-  await p.hasta(`__t.P() === 'bienvenida'`);
-  await check('W3 · Código equivocado: lo dice y deja escribirlo de nuevo; «Pedir otro código» espera', async () => {
-    await p.v(`void abrir('entrar')`);
-    await elegirCodigo(p);
-    await pasoWsp(p, 1, '9 1111 1111');
-    await pasoWsp(p, 2, '000000');
-    return pasos(() => contiene(p, '#wsp-error', 'no es el que le mandé'), () => contiene(p, '#wsp-num', 'Paso 2 de 3'),
-      async () => (await p.v(`document.querySelector('[data-wsp="otro"]').disabled`)) ? true : '«Pedir otro código» no espera los 45 s');
+  await check('M4 · «¿Primera vez? Crear una cuenta» y «¿Ya tiene cuenta? Iniciar sesión» cambian de camino', async () => {
+    await pasoMensaje(p, false);
+    return pasos(() => clicTexto(p, 'Crear una cuenta'), () => contiene(p, '#wsp-q', 'Crear su cuenta'),
+      () => clicTexto(p, 'Iniciar sesión'), () => contiene(p, '#wsp-q', 'Iniciar sesión'));
   });
   await check('W4 · Número que no sirve: lo dice y se queda en el paso 1', async () => {
-    await p.v(`void abrir('entrar')`);
-    await elegirCodigo(p);
+    await elegirCodigo(p, false);
     await pasoWsp(p, 1, '1234');
-    return pasos(() => contiene(p, '#wsp-error', 'son 8 después del +56 9'), () => contiene(p, '#wsp-num', 'Paso 1 de 3'));
+    return pasos(() => contiene(p, '#wsp-error', 'son 8 después del +56 9'), () => contiene(p, '#wsp-num', 'Paso 1 de 2'));
   });
-  await check('W5 · «No tengo WhatsApp» abre Entrar con nombre y palabra clave', () => pasos(
-    () => clicTexto(p, 'No tengo WhatsApp'), () => en(p, 'entrar-clave'), () => contiene(p, '#entrar-q', 'Su nombre')));
+  await check('W3 · Código equivocado: lo dice y deja escribirlo de nuevo; «Pedir otro código» espera', async () => {
+    await elegirCodigo(p, false);
+    await pasoWsp(p, 1, '9 1111 1111');
+    await pasoWsp(p, 2, '000000');
+    return pasos(() => contiene(p, '#wsp-error', 'no es el que le mandé'), () => contiene(p, '#wsp-num', 'Paso 2 de 2'),
+      async () => (await p.v(`document.querySelector('[data-wsp="otro"]').disabled`)) ? true : '«Pedir otro código» no espera los 45 s');
+  });
+  await check('W2 · Número con cuenta: el código lleva directo a Mi inicio', async () => {
+    await portada(p);
+    await elegirCodigo(p, false);
+    await pasoWsp(p, 1, '9 1111 1111');
+    await pasoWsp(p, 2, '123456');
+    return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Rosa'));
+  });
+});
+
+grupo('Entrar sin WhatsApp', async (p) => {
   await portada(p);
-  await check('17 · Sin WhatsApp: nombre y palabra clave llevan directo a Mi inicio, sin otro toque', async () => {
-    await p.v(`void abrir('entrar-clave')`);
+  await check('17 · Nombre y palabra clave llevan directo a Mi inicio, sin otro toque', async () => {
+    await pasoMensaje(p, false);
+    const r = await pasos(() => clicTexto(p, 'Entrar con mi nombre y palabra clave'), () => en(p, 'entrar-clave'), () => contiene(p, '#entrar-q', 'Su nombre'));
+    if (r !== true) return r;
     await escribirEntrar(p, 'Rosa', 'copihue');
     return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Rosa'));
   });
@@ -293,86 +299,94 @@ grupo('Entrar', async (p) => {
     return /inicio/i.test(a) && !/portada/i.test(a) ? true : falla('un aria-label con «inicio»', `«${a}»`);
   });
   await portada(p);
-  await p.v(`__t.clic('#btn-perfil'); __t.clic('[data-perfil="salir"]')`);
-  await p.hasta(`__t.P() === 'bienvenida'`);
-  await check('18 · Palabra clave equivocada: «Intentar de nuevo» o «Volver a la portada»', async () => {
+  await check('18 · Palabra clave equivocada: deja intentar de nuevo o pedir ayuda, y la ayuda ofrece WhatsApp', async () => {
     await p.v(`void abrir('entrar-clave')`);
     await escribirEntrar(p, 'Rosa', 'xxx');
     return pasos(async () => (await p.hasta(`__t.hayTexto('Intentar de nuevo')`)) ? true : 'no ofreció «Intentar de nuevo»',
-      () => clicTexto(p, 'Volver a la portada'), () => en(p, 'bienvenida'));
+      () => clicTexto(p, 'Olvidé mi palabra clave'), () => contiene(p, '#entrar-q', '¿Olvidó su palabra clave?'),
+      () => clicTexto(p, 'Entrar con WhatsApp'), () => en(p, 'entrar'));
   });
 });
 
-grupo('Registro', async (p) => {
+grupo('Crear cuenta con WhatsApp', async (p) => {
   await portada(p);
-  const responder = async (texto, num) => {
+  await check('W1 · Número nuevo → código → nombre, comuna y qué enseña → Mi inicio', async () => {
+    await elegirCodigo(p, true);
+    await pasoWsp(p, 1, '9 8765 4321');
+    const r = await pasos(() => contiene(p, '#wsp-dice', '+56 9 8765 4321'), () => contiene(p, '#wsp-nota', '123456'),
+      async () => (await p.v(`document.querySelector('#wsp-campo').getAttribute('autocomplete')`)) === 'one-time-code' ? true : 'el campo del código no es one-time-code');
+    if (r !== true) return r;
+    await pasoWsp(p, 2, '123456');
+    await pasoWsp(p, 3, 'Juana Prueba');
+    await pasoWsp(p, 4, 'Maipú');
+    await pasoWsp(p, 5, 'Tejer');
+    return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Juana'));
+  });
+  await check('26b · Recién creada la cuenta, recargar no la saca', async () => {
+    await p.recargar();
+    return pasos(() => en(p, 'inicio', 3000), () => barra(p, 'app'), () => contiene(p, '#barra-hola', 'Juana'));
+  });
+});
+
+grupo('Registro por voz', async (p) => {
+  await portada(p);
+  const PREGUNTAS = 5;
+  const pregunta = (n) => contiene(p, '#reg-num', `Pregunta ${n} de ${PREGUNTAS}`);
+  const responder = async (texto, siguiente) => {
     await p.hasta(`!!document.querySelector('#registro [data-escribir]').onsubmit`, 3000);
     await p.v(`__t.escribir('#campo-zona-1', ${J(texto)}); __t.enviar('#registro [data-escribir]')`);
-    if (num && !await p.hasta(`__t.txt('#reg-num').includes(${J(`Pregunta ${num} de 7`)})`, 3000)) throw new Error(`no pasó a la pregunta ${num} (dice «${await p.v(`__t.txt('#reg-num')`)}»)`);
+    if (!siguiente) return;
+    const r = await pregunta(siguiente);
+    if (r !== true) throw new Error(r);
   };
-  const empezar = () => abrirAviso(p);
   await check('11 · Lo que se dice con el micrófono no pide «¿Está bien?» (nombre)', async () => {
-    await empezar();
-    await p.v(`__t.clic('#antes-si')`);
-    await p.hasta(`__t.P() === 'registro' && !!document.querySelector('#registro [data-escribir]').onsubmit`);
-    await p.v(`__t.voz(['Rosa Prueba'])`);
-    await p.v(`__t.clic('#registro [data-mic]')`);
-    if (await p.hasta(`__t.txt('#reg-num').includes('Pregunta 2 de 7')`, 2500)) return true;
-    return falla('pasar a la pregunta 2 sin confirmar', `se quedó en «${await p.v(`__t.txt('#reg-num')`)}» con: ${await p.v(`__t.botones().filter(b => b.closest('#registro')).map(b => b.innerText.trim()).filter(Boolean).join(' | ')`)}`);
+    await pasoMensaje(p, true);
+    const r = await pasos(() => clicTexto(p, 'Crear mi cuenta sin WhatsApp'), () => en(p, 'registro'), () => pregunta(1));
+    if (r !== true) return r;
+    await p.hasta(`!!document.querySelector('#registro [data-escribir]').onsubmit`);
+    await p.v(`__t.voz(['Rosa Prueba']); __t.clic('#registro [data-mic]')`);
+    return pregunta(2);
   });
-  await p.v(`__t.hayTexto('Sí, está bien') && __t.clicTexto('Sí, está bien')`);
-  await p.hasta(`__t.txt('#reg-num').includes('Pregunta 2 de 7')`, 2000);
   await check('8 · El micrófono no aparenta escuchar si nadie lo tocó', async () => {
     const r = await p.v(`({ clase: document.querySelector('#registro [data-mic]').className, etiqueta: __t.txt('#registro [data-mic-etiqueta]') })`);
     return /listening/.test(r.clase) ? falla('micrófono en reposo', `«${r.clase}» · «${r.etiqueta}»`) : true;
   });
   await check('11b · El teléfono sí se confirma si se dijo con el micrófono', async () => {
     await responder('Maipú', 3);
-    for (const [t, n] of [['Costurera', 4], ['Ser profesora', 5], ['Pan amasado', 6]]) await responder(t, n);
-    await p.v(`__t.voz(['nueve ocho siete seis cinco cuatro tres dos uno'])`);
-    await p.v(`__t.clic('#registro [data-mic]')`);
-    const r = await pasos(async () => (await p.hasta(`__t.hayTexto('Sí, está bien')`, 2500)) ? true : 'no pidió confirmar el número',
-      () => clicTexto(p, 'Sí, está bien'), () => contiene(p, '#reg-num', 'Pregunta 7 de 7'));
+    await responder('Pan amasado', 4);
+    await p.v(`__t.voz(['nueve ocho siete seis cinco cuatro tres dos uno']); __t.clic('#registro [data-mic]')`);
+    const r = await pasos(() => clicTexto(p, 'Sí, está bien'), () => pregunta(5));
     await p.v(`__t.voz([])`);
     return r;
   });
   await check('20 · Volver en el registro retrocede una pregunta, y Atrás también', () => pasos(
-    () => clic(p, '#btn-volver'), () => contiene(p, '#reg-num', 'Pregunta 6 de 7'),
-    async () => { await responder('no tengo', 7); return true; },
-    async () => { await p.v('history.back()'); return contiene(p, '#reg-num', 'Pregunta 6 de 7'); },
-    async () => { await responder('no tengo', 7); return true; }));
-  await check('20b · El logo a mitad del registro no borra lo respondido («Seguir donde quedó»)', () => pasos(
-    () => clic(p, '#btn-marca'), () => en(p, 'bienvenida'),
-    async () => { await empezar(); return true; },
-    () => clicTexto(p, 'Seguir donde quedó', 1500), () => en(p, 'registro'),
-    () => contiene(p, '#reg-num', 'Pregunta 7 de 7')));
+    () => clic(p, '#btn-volver'), () => pregunta(4),
+    async () => { await responder('no tengo', 5); return true; },
+    async () => { await p.v('history.back()'); return pregunta(4); },
+    async () => { await responder('no tengo', 5); return true; }));
+  await check('20b · El logo a mitad del registro no borra lo respondido', async () => {
+    const r = await pasos(() => clic(p, '#btn-marca'), () => en(p, 'bienvenida'));
+    if (r !== true) return r;
+    await pasoMensaje(p, true);
+    return pasos(() => clicTexto(p, 'Crear mi cuenta sin WhatsApp'), () => en(p, 'registro'), () => pregunta(5));
+  });
   await check('17 · El perfil del registro no tiene «Volver» (tiene «Cambiar»)', async () => {
-    if (!await p.v(`__t.P() === 'registro' && __t.txt('#reg-num').includes('Pregunta 7 de 7')`)) {
-      await portada(p);
-      await empezar();
-      await p.v(`__t.clic('#antes-si')`);
-      for (const [t, n] of [['Rosa Prueba', 2], ['Maipú', 3], ['Costurera', 4], ['Ser profesora', 5], ['Pan amasado', 6], ['no tengo', 7]]) await responder(t, n);
-    }
     await responder('margarita');
     return pasos(() => en(p, 'perfil'), () => siVe(p, '#fila-volver', false));
   });
   await check('Registro · «Todo correcto» crea la cuenta y «Ir a mi inicio» lleva a Mi inicio', () => pasos(
     () => clicTexto(p, 'Todo correcto'), () => en(p, 'transicion'),
     () => clicTexto(p, 'Ir a mi inicio'), () => en(p, 'inicio'), () => contiene(p, '#inicio-saludo', 'Rosa')));
-  await check('26b · Recién registrada, recargar no la saca', async () => {
-    await p.recargar();
-    return pasos(async () => (await p.hasta(`__t.B() === 'app'`, 3000)) ? true : falla('la barra de la app', `barra «${await p.v('__t.B()')}» en «${await p.P()}»`),
-      () => contiene(p, '#barra-hola', 'Rosa'));
-  });
 });
 
 grupo('Inicio con sesión', async (p) => {
   await portada(p);
   await entrarComoRosa(p);
   await check('19 · Cada tarjeta y fila del inicio abre su pantalla', async () => {
-    for (const id of ['aprender', 'ensenar', 'mis-guias', 'mis-cursos', 'mi-historia', 'jovenes']) {
+    for (const id of ['aprender', 'ensenar', 'mis-guias', 'mis-cursos', 'historias', 'mi-historia', 'jovenes', 'perfil']) {
       await irAInicio(p);
-      const r = await pasos(() => clic(p, `#inicio [data-ir="${id}"]`), () => en(p, id));
+      // «Mi sueño» vive dentro de Mi espacio
+      const r = await pasos(() => clic(p, `#inicio [data-ir="${id}"]`), () => en(p, id === 'mi-historia' ? 'mis-cursos' : id));
       if (r !== true) return `${id}: ${r}`;
     }
     await irAInicio(p);
@@ -405,21 +419,19 @@ grupo('Inicio con sesión', async (p) => {
     await ventana(1280, 900);
     return c.abajo === c.vh && c.pestanas === 5 && c.sw <= c.vw && c.marcada === e.marcada ? true : falla('5 pestañas pegadas abajo, la misma marcada y sin desborde', J(c));
   });
-  await check('23f · La barra tiene 5 pestañas (sin «Mi sueño») y Mi sueño marca «Inicio»', async () => {
-    const tabs = await p.v(`[...document.querySelectorAll('.nav-app [data-ir]')].map(b => b.innerText.trim())`);
-    if (tabs.join('|') !== 'Inicio|Aprender|Enseñar|Historias|Mis cursos') return falla('Inicio, Aprender, Enseñar, Historias, Mis cursos', tabs.join(', '));
-    // Como lo hace la persona: desde Inicio, el atajo «Mi sueño» (la barra recuerda de dónde se llegó)
+  await check('23f · La barra tiene 5 pestañas y el atajo «Mi sueño» abre su camino en Mi espacio', async () => {
+    const tabs = await p.v(`[...document.querySelectorAll('.nav-app [data-ir]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim())`);
+    if (tabs.join('|') !== 'Inicio|Aprender|Enseñar|Historias|Mi espacio') return falla('Inicio, Aprender, Enseñar, Historias, Mi espacio', tabs.join(', '));
     await irAInicio(p);
-    await p.v(`document.querySelector('#inicio .atajo[data-ir="mi-historia"]').click()`);
-    return pasos(() => en(p, 'mi-historia'),
-      async () => (await p.v(`document.querySelector('.nav-app [data-ir="inicio"]').getAttribute('aria-current')`)) === 'page' ? true : 'Inicio no queda marcada');
+    return pasos(() => clic(p, '#inicio .atajo[data-ir="mi-historia"]'), () => en(p, 'mis-cursos'), () => siVe(p, '#mc-camino'),
+      async () => (await p.v(`document.querySelector('.nav-app [data-ir="mis-cursos"]').getAttribute('aria-current')`)) === 'page' ? true : 'Mi espacio no queda marcada');
   });
   const decir = async (frase) => {
     await irAInicio(p);
     await p.v(`__t.escribir('#c-in', ${J(frase)}); __t.enviar('#c-escribir')`);
   };
   await check('21a · Lo escrito en el inicio lleva a su pantalla', async () => {
-    for (const [frase, id] of [['aprender', 'aprender'], ['quiero enseñar', 'ensenar'], ['mi sueño', 'mi-historia'], ['mis cursos', 'mis-cursos'], ['mis gracias', 'mis-guias']]) {
+    for (const [frase, id] of [['aprender', 'aprender'], ['quiero enseñar', 'ensenar'], ['mi sueño', 'mis-cursos'], ['mi espacio', 'mis-cursos'], ['mis cursos', 'mis-cursos'], ['mis gracias', 'mis-guias']]) {
       await decir(frase);
       const r = await en(p, id);
       if (r !== true) return `«${frase}»: ${r}`;
@@ -489,17 +501,21 @@ grupo('Inicio con sesión', async (p) => {
     return pasos(async () => (await p.hasta(`__t.B() === 'app'`, 3000)) ? true : falla('seguir con sesión', `barra «${await p.v('__t.B()')}» en «${await p.P()}»`),
       () => en(p, 'mis-cursos'), () => contiene(p, '#barra-hola', 'Rosa'));
   });
-  await check('27 · Atrás del navegador hace lo mismo que «Volver»', async () => {
+  await check('27 · Las migas y Atrás del navegador devuelven a Mi espacio', async () => {
     await irAInicio(p);
     return pasos(() => clic(p, '#inicio [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
-      () => clic(p, '#mis-cursos .mc-cifra-cert'), () => en(p, 'certificados'),
-      () => clic(p, '#btn-volver'), () => en(p, 'mis-cursos'),
-      () => clic(p, '#mis-cursos .mc-cifra-cert'), () => en(p, 'certificados'),
-      async () => { await p.v('history.back()'); return en(p, 'mis-cursos'); },
-      async () => { await p.v('history.back()'); return en(p, 'inicio'); });
+      () => clic(p, '#mc-t-aprendio'), () => en(p, 'certificados'),
+      () => clic(p, '#migas [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
+      () => clic(p, '#mc-t-aprendio'), () => en(p, 'certificados'),
+      async () => { await p.v('history.back()'); return en(p, 'mis-cursos'); });
   });
-  await check('22b · «Salir» cierra la sesión y la olvida al recargar', () => pasos(
-    () => clic(p, '#btn-perfil'), () => clic(p, '[data-perfil="salir"]'), () => en(p, 'bienvenida'),
+  await check('22a · «Cerrar sesión» pregunta antes, y «No, seguir aquí» no saca a nadie', async () => {
+    await irAInicio(p);
+    return pasos(() => menuPerfil(p, 'salir'), () => dialogoAbierto(p), () => clicTexto(p, 'No, seguir aquí'),
+      () => dialogoAbierto(p, false), () => en(p, 'inicio'), () => barra(p, 'app'));
+  });
+  await check('22b · Cerrar sesión la olvida, también al recargar', () => pasos(
+    () => menuPerfil(p, 'salir'), () => clicTexto(p, 'Sí, cerrar sesión'), () => en(p, 'bienvenida'),
     () => barra(p, 'landing'),
     async () => (await p.v(`!!localStorage.getItem('saberes-sesion')`)) ? 'quedó la sesión guardada' : true,
     async () => { await p.recargar(); return en(p, 'bienvenida'); },
@@ -539,27 +555,17 @@ grupo('Aprender con sesión', async (p) => {
   await check('14 · Aprender tiene «Explorar guías» y lleva a Explorar con la barra de la app', () => pasos(
     () => clic(p, '.nav-app [data-ir="aprender"]'), () => en(p, 'aprender'),
     () => clic(p, '#aprender [data-ir="jovenes"]'), () => en(p, 'jovenes'), () => barra(p, 'app'), () => siVe(p, '#fila-volver')));
-  await check('30 · Mis cursos cabe en una pantalla: lo que aprendió, lo que enseñó y sus certificados a la vista', async () => {
-    await p.v(`MOCK.sinDemora(false)`);
-    await p.v(`void abrir('mis-cursos'); true`);
-    await sleep(1200);
-    await p.v(`MOCK.sinDemora(true)`);
-    if (!await p.hasta(`__t.P() === 'mis-cursos' && document.querySelectorAll('#mc-lista-completados li').length > 0`, 4000)) return 'no cargó la lista';
-    const fuera = await p.v(`[...document.querySelectorAll('#mis-cursos .mc-col')].filter(c => c.getBoundingClientRect().top > innerHeight - 60).length`);
-    return fuera ? falla('las tres columnas a la vista', `${fuera} quedan bajo el borde`) : true;
-  });
-  await check('29 · Mis cursos: certificados y enlace a «Mis guías y gracias»', () => pasos(
-    () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
-    () => clic(p, '#mis-cursos .mc-cifra-cert'), () => en(p, 'certificados'),
-    () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
-    () => clic(p, '#mis-cursos [data-ir="mis-guias"]'), () => en(p, 'mis-guias')));
-  await check('24 · Mis cursos no repite «Mis guías» (solo cursos y certificados)', async () => {
-    await p.v(`__t.clic('.nav-app [data-ir="mis-cursos"]')`);
-    await p.hasta(`__t.P() === 'mis-cursos'`);
-    return (await p.v(`!!document.querySelector('#mc-lista-subidos')`)) ? falla('sin la lista de guías que subió', 'sigue #mc-lista-subidos') : true;
+  await check('30 · Mi espacio: las tres tarjetas dicen su cifra y abren su pantalla', async () => {
+    for (const [id, destino] of [['aprendio', 'certificados'], ['enseno', 'mis-guias'], ['sigue', 'aprender']]) {
+      const r = await pasos(() => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
+        async () => (await p.hasta(`/^[1-9]/.test(__t.txt('#mc-n-${id}'))`)) ? true : `${id}: la cifra dice «${await p.v(`__t.txt('#mc-n-${id}')`)}»`,
+        () => clic(p, `#mc-t-${id}`), () => en(p, destino));
+      if (r !== true) return r;
+    }
   });
   await check('15 · Su propia guía se abre como la ven otros (sin certificarse)', () => pasos(
-    () => clic(p, '#mis-cursos [data-ir="mis-guias"]'), () => en(p, 'mis-guias'),
+    () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'),
+    () => clic(p, '#mc-t-enseno'), () => en(p, 'mis-guias'),
     () => clicTexto(p, 'Ver guía'), () => en(p, 'guia-joven'),
     () => contiene(p, '#j2-resulto', 'Esta es su guía'), () => barra(p, 'app')));
 });
@@ -577,12 +583,21 @@ grupo('Enseñar con sesión', async (p) => {
     await p.hasta(`!document.querySelector('#btn-terminar').disabled`, 1500);
     await p.v(`__t.clic('#btn-terminar')`);
   };
+  // Publicar por primera vez pide permiso para mostrar sus datos; después ya no
+  const publicar = () => pasos(
+    async () => (await p.hasta(`__t.ve(document.querySelector('#guia-creada .barra-acciones .btn-p'))`)) ? true : 'sin «Publicar mi guía»',
+    () => clicTexto(p, 'Publicar mi guía'));
+  await check('31a · La primera vez pide permiso, y «Ahora no publicar» no publica', async () => {
+    await abrirEnsenar();
+    await dictar(RELATO);
+    return pasos(() => en(p, 'guia-creada', 8000), publicar,
+      () => clicTexto(p, 'Ahora no publicar'), () => en(p, 'guia-creada'), () => contiene(p, '#guia-creada', 'quedó guardada sin publicar'));
+  });
   await check('31 · Grabar, ordenar y publicar; «publicada» sin Volver y Atrás no vuelve al borrador', async () => {
     await abrirEnsenar();
     await dictar(RELATO);
     return pasos(() => en(p, 'ordenando'), () => en(p, 'guia-creada', 8000),
-      async () => (await p.hasta(`__t.ve(document.querySelector('#guia-creada .barra-acciones .btn-p'))`)) ? true : 'sin «Publicar mi guía»',
-      () => clic(p, '#guia-creada .barra-acciones .btn-p'), () => en(p, 'publicada'),
+      publicar, () => clicTexto(p, 'Solo mi nombre'), () => en(p, 'publicada'),
       () => siVe(p, '#fila-volver', false),
       () => clicTexto(p, 'Ver cómo la ven'), () => en(p, 'guia-joven'), () => barra(p, 'app'),
       async () => { await p.v('history.back()'); await sleep(400); return (await p.P()) === 'guia-creada' ? 'Atrás volvió al borrador ya publicado' : true; },
@@ -624,7 +639,7 @@ grupo('Enseñar con sesión', async (p) => {
   const contarLeccion = async () => {
     await irAInicio(p);
     await p.v(`__t.clic('#inicio .atajo[data-ir="mi-historia"]')`);
-    await p.hasta(`__t.P() === 'mi-historia'`);
+    await p.hasta(`__t.P() === 'mis-cursos' && document.querySelector('#f1-sig-boton').dataset.ir === 'leccion'`);
     await p.v(`__t.clic('#f1-sig-boton')`);
     if (!await p.hasta(`__t.P() === 'leccion' && !!document.querySelector('#leccion [data-escribir]').onsubmit`)) throw new Error('no abrió la lección');
     await p.v(`__t.escribir('#campo-zona-3', 'Me quedé sin trabajo a los 50. Aprendí a coser. Nunca es tarde para empezar.'); __t.enviar('#leccion [data-escribir]')`);
@@ -664,15 +679,13 @@ grupo('Historias', async (p) => {
     return malos.length ? falla('nada más ancho que la pantalla', malos.join(' · ')) : true;
   };
   await portada(p);
-  await check('50 · Sin sesión, la pestaña Historias abre la lista y queda marcada', async () => {
-    await p.v(`void abrir('jovenes')`);
-    await p.hasta(`__t.P() === 'jovenes'`);
-    return pasos(() => clic(p, '#barra-joven [data-ir="historias"]'), () => en(p, 'historias'), () => barra(p, 'joven'),
-      async () => (await p.v(`document.querySelector('#barra-joven [data-ir="historias"]').getAttribute('aria-current')`)) === 'page' ? true : 'sin aria-current="page"',
-      async () => (await p.hasta(`__t.ve(document.querySelector('#hist-lista .hist-card .hist-play'))`)) ? true : 'no se ven historias con «Escuchar»');
+  await check('50 · Sin sesión, Historias pide entrar y después sigue ahí', async () => {
+    await p.v(`void abrir('historias')`);
+    const r = await en(p, 'entrar');
+    if (r !== true) return r;
+    await entrarConWhatsapp(p);
+    return en(p, 'historias');
   });
-  await check('51 · Historias sin desborde a 390 y 1440 (sin sesión)', () => sinDesborde('historias'));
-  await entrarComoRosa(p);
   await check('52 · Con sesión, la pestaña Historias abre la lista y queda marcada', () => pasos(
     () => clic(p, '.nav-app [data-ir="historias"]'), () => en(p, 'historias'), () => barra(p, 'app'),
     async () => (await p.v(`document.querySelector('.nav-app [data-ir="historias"]').getAttribute('aria-current')`)) === 'page' ? true : 'sin aria-current="page"',
@@ -693,71 +706,45 @@ grupo('Historias', async (p) => {
 
 grupo('Explorar sin sesión', async (p) => {
   await portada(p);
-  await p.v(`__t.clic('.lp-botones [data-ir="jovenes"]')`);
-  await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .gcard')`);
-  await check('35 · La barra de Explorar abre sus tres pantallas', async () => {
-    for (const id of ['experiencia', 'certificados', 'jovenes']) {
-      const r = await pasos(() => clic(p, `#barra-joven [data-ir="${id}"]`), () => en(p, id), () => barra(p, 'joven'));
-      if (r !== true) return `${id}: ${r}`;
-    }
-  });
-  await check('38 · Las sugerencias buscan y «Por experiencia» abre las historias', () => pasos(
-    () => clic(p, '.j-sug[data-buscar="pan"]'),
-    async () => (await p.v(`document.querySelector('#buscador').value`)) === 'pan' ? true : 'el buscador no dice «pan»',
-    async () => (await p.hasta(`document.querySelectorAll('#lista-jovenes .gcard').length > 0`)) ? true : 'no hay resultados',
-    () => clic(p, '.j-exp-card'), () => en(p, 'experiencia')));
-  await check('29b · Ocultar una guía es claro y se puede deshacer', async () => {
-    await p.v(`__t.clic('#barra-joven [data-ir="jovenes"]')`);
-    await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .gcard')`);
-    await p.v(`document.querySelector('#buscador').value = ''; document.querySelector('#buscador').dispatchEvent(new Event('input'))`);
-    const antes = await p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
-    const rotulo = await p.v(`document.querySelector('.btn-ocultar').innerText.trim()`);
-    if (!/ocultar/i.test(rotulo)) return falla('un botón que diga «Ocultar»', `dice «${rotulo}»`);
-    await p.v(`__t.clic('.btn-ocultar')`);
-    const despues = await p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
-    if (despues !== antes - 1) return falla(`${antes - 1} guías`, `${despues}`);
-    if (!await p.v(`__t.hayTexto('Deshacer')`)) return 'no hay «Deshacer» a la vista';
-    await p.v(`__t.clicTexto('Deshacer')`);
-    const final = await p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
-    return final === antes ? true : falla(`${antes} guías otra vez`, `${final}`);
-  });
-  await check('39 · Seguir una guía, dar las gracias y ver «Por experiencia»', async () => {
-    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="g-pan-amasado"]')`);
+  const abrirExplorar = async () => {
+    await p.v(`void abrir('jovenes')`);
+    if (!await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .gcard')`)) throw new Error('no abrió Explorar');
+  };
+  const completar = async (id) => {
+    await abrirExplorar();
+    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="${id}"]')`);
     return pasos(() => en(p, 'guia-joven'),
       async () => { await p.v(`document.querySelectorAll('#j2-pasos .steprow').forEach(b => b.click())`); return true; },
       async () => (await p.hasta(`!document.querySelector('#j2-gracias').disabled`, 1500)) ? true : 'el botón final sigue deshabilitado',
-      () => clic(p, '#j2-gracias'), () => en(p, 'gracias-joven'),
-      async () => { await p.v(`document.querySelector('#nombre-joven').readOnly || __t.escribir('#nombre-joven', 'Tomás')`); return true; },
-      () => clic(p, '#j3-enviar'), () => siVe(p, '#j3-enviado'),
-      () => clic(p, '#j3-enviado [data-ir="experiencia"]'), () => en(p, 'experiencia'));
+      () => clic(p, '#j2-gracias'));
+  };
+  await check('35 · Sin sesión la barra ofrece Explorar e Iniciar sesión, y las dos funcionan', async () => {
+    await abrirExplorar();
+    return pasos(() => barra(p, 'joven'),
+      async () => { const n = await p.v(`[...document.querySelectorAll('.nav-joven button')].filter(__t.ve).length`); return n === 2 ? true : falla('2 botones', `${n}`); },
+      () => clic(p, '.nav-joven [data-accion="entrar"]'), () => en(p, 'entrar'));
   });
-  await check('39b · Después de agradecer, «Explorar guías» vuelve a la lista', async () => {
-    await p.v(`__t.clic('#barra-joven [data-ir="jovenes"]')`);
-    await p.hasta(`__t.P() === 'jovenes' && !!document.querySelector('#lista-jovenes .gcard')`);
-    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="g-huerto"]')`);
-    await p.hasta(`__t.P() === 'guia-joven'`);
-    await p.v(`document.querySelectorAll('#j2-pasos .steprow').forEach(b => b.click()); __t.clic('#j2-gracias')`);
-    await p.hasta(`__t.P() === 'gracias-joven'`);
-    await p.v(`__t.clic('#j3-enviar')`);
-    return pasos(() => siVe(p, '#j3-enviado'), () => clic(p, '#j3-enviado [data-ir="jovenes"]'), () => en(p, 'jovenes'));
+  await check('38 · Buscar y elegir un tema filtran la lista', async () => {
+    await abrirExplorar();
+    const total = await p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
+    await p.v(`__t.escribir('#buscador', 'quiero aprender a hacer pan')`);
+    const titulos = await p.v(`[...document.querySelectorAll('#lista-jovenes .gcard')].map(c => c.innerText)`);
+    if (!titulos.length || titulos.length >= total || !titulos.some(t => /pan/i.test(t))) return falla('menos guías, y de pan', J(titulos).slice(0, 160));
+    await p.v(`__t.escribir('#buscador', '')`);
+    const tema = await p.v(`(() => { const s = document.querySelector('#j-temas'); s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); return s.options[1].textContent; })()`);
+    const n = await p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
+    await p.v(`(() => { const s = document.querySelector('#j-temas'); s.value = 'todas'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    return tema.includes(`(${n})`) ? true : falla(`tantas guías como dice «${tema}»`, `${n}`);
   });
-  await check('25 · Una lección de vida no promete certificado', async () => {
-    await p.hasta(`!!document.querySelector('#lista-jovenes .gcard[data-id="g-leccion-hector"]')`);
-    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="g-leccion-hector"]')`);
-    return pasos(() => en(p, 'guia-joven'),
-      async () => /certificado/i.test(await p.v(`__t.txt('#j2-gracias')`)) ? falla('sin «certificado»', `«${await p.v(`__t.txt('#j2-gracias')`)}»`) : true,
-      () => clic(p, '#j2-gracias'), () => en(p, 'gracias-joven'),
-      async () => /certificado/i.test(await p.v(`__t.txt('#j3-enviar')`)) ? falla('«Dar las gracias…»', `«${await p.v(`__t.txt('#j3-enviar')`)}»`) : true);
-  });
-  await check('40 · Mis certificados vacío sin sesión: «Elegir algo para aprender» abre Explorar', async () => {
-    await p.v(`localStorage.clear()`);   // los agradecimientos de arriba ya dieron certificados
-    await p.ir('/?mock=1');
-    await p.v(`void abrir('certificados')`);
-    return pasos(() => en(p, 'certificados'),
-      async () => (await p.hasta(`!!document.querySelector('.cert-vacio .btn-p')`)) ? true : 'no se ve el certificado vacío',
-      () => clic(p, '.cert-vacio .btn-p'), () => en(p, 'jovenes'));
+  await check('42 · Sin sesión, las pantallas de la cuenta piden entrar y lo dicen', async () => {
+    for (const id of ['inicio', 'aprender', 'ensenar', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'certificados', 'experiencia', 'historias', 'plan', 'ajustes']) {
+      await p.v(`void abrir(${J(id)})`);
+      const r = await pasos(() => en(p, 'entrar'), async () => /\bentre\b/i.test(await p.v(`__t.txt('#wsp-dice')`)) ? true : falla('un aviso «… entre …»', `«${await p.v(`__t.txt('#wsp-dice')`)}»`));
+      if (r !== true) return `${id}: ${r}`;
+    }
   });
   await check('27c · El aviso «¡Nuevo curso!» se puede cerrar', async () => {
+    await abrirExplorar();
     await p.v(`anunciarNuevas([{ id: 'g-pan-amasado', titulo: 'Prueba', autor: 'Rosa' }])`);
     const boton = `[...document.querySelectorAll('button')].find(b => /cerrar/i.test(b.getAttribute('aria-label') || '') && b.closest('[class*="aviso-nuevo"]'))`;
     if (!await p.v(`!!${boton}`)) return 'el aviso no tiene botón para cerrar';
@@ -765,17 +752,41 @@ grupo('Explorar sin sesión', async (p) => {
     await sleep(200);
     return pasos(async () => (await p.v(`!!document.querySelector('.aviso-nuevo')`)) ? 'no se cerró' : true, () => en(p, 'jovenes'));
   });
-  await check('42 · Sin sesión, las pantallas de la cuenta piden entrar y lo dicen', async () => {
-    for (const id of ['inicio', 'aprender', 'ensenar', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos']) {
-      await p.v(`void abrir(${J(id)})`);
-      const r = await pasos(() => en(p, 'entrar'), async () => /\bentre\b/i.test(await p.v(`__t.txt('#wsp-dice')`)) ? true : falla('un aviso «… entre …»', `«${await p.v(`__t.txt('#wsp-dice')`)}»`));
-      if (r !== true) return `${id}: ${r}`;
-    }
+  await check('39 · Terminar una guía sin sesión: pide entrar y sigue justo en «dar las gracias»', async () => {
+    const r = await pasos(() => completar('g-pan-amasado'), () => en(p, 'entrar'));   // la guía de muestra
+    if (r !== true) return r;
+    await crearCuentaDeJuana(p);
+    return pasos(() => en(p, 'gracias-joven'), () => clic(p, '#j3-enviar'), () => siVe(p, '#j3-enviado'),
+      () => clic(p, '#j3-enviado [data-ir="experiencia"]'), () => en(p, 'experiencia'));
   });
-  await check('42b · Después de entrar, llega a donde quería ir', async () => {
-    await p.v(`void abrir('mis-cursos')`);
-    await entrarConWhatsapp(p);
-    return en(p, 'mis-cursos', 4000);
+  await check('39b · El certificado de esa guía queda en Mis certificados', async () => {
+    await p.v(`void abrir('certificados')`);
+    return pasos(() => en(p, 'certificados'), async () => (await p.hasta(`document.querySelectorAll('#lista-certificados > *').length > 0 && !document.querySelector('.cert-vacio')`)) ? true : 'no aparece el certificado');
+  });
+  await check('25 · Una lección de vida no promete certificado', async () => {
+    await abrirExplorar();
+    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="g-leccion-hector"]')`);
+    return pasos(() => en(p, 'guia-joven'), () => contiene(p, '#j2-gracias', 'Dar las gracias'),
+      async () => /certificado/i.test(await p.v(`__t.txt('#j2-gracias')`)) ? falla('sin «certificado»', `«${await p.v(`__t.txt('#j2-gracias')`)}»`) : true);
+  });
+  await check('36 · Sin cuenta, una guía que no es la de muestra explica cómo seguir', async () => {
+    await portada(p);
+    await abrirExplorar();
+    await p.v(`__t.clic('#lista-jovenes .gcard[data-id="g-huerto"]')`);
+    return pasos(() => en(p, 'guia-joven'), () => contiene(p, '.j2-bloqueada', 'es para personas con cuenta'),
+      () => clic(p, '.j2-bloqueada [data-accion="registro"]'), () => dialogoAbierto(p));
+  });
+  await check('29b · «Ocultar» existe solo en la demo, y se puede deshacer', async () => {
+    await abrirExplorar();
+    if (await p.v(`!!document.querySelector('.btn-ocultar')`)) return 'se ve «Ocultar» fuera de la demo';
+    await p.ir('/?mock=1&demo=1');
+    await abrirExplorar();
+    const cuantas = () => p.v(`document.querySelectorAll('#lista-jovenes .gcard').length`);
+    const antes = await cuantas();
+    await p.v(`__t.clic('.btn-ocultar')`);
+    if (await cuantas() !== antes - 1) return falla(`${antes - 1} guías`, `${await cuantas()}`);
+    const r = await clicTexto(p, 'Deshacer');
+    return r !== true ? r : await cuantas() === antes ? true : falla(`${antes} guías otra vez`, `${await cuantas()}`);
   });
 });
 
@@ -836,7 +847,7 @@ grupo('Recorrido', async (p) => {
     await p.esperarCarga(false);
     return pasos(async () => (await p.v('location.search')) === '' ? true : falla('una dirección sin «?…»', await p.v('location.search')), () => en(p, 'bienvenida'));
   });
-  await check('45 · El botón final del recorrido abre Entrar con WhatsApp', async () => {
+  await check('45 · El botón final del recorrido explica cómo se empieza', async () => {
     await p.ir('/?recorrido=1', { listo: false });
     await p.hasta(`!!document.querySelector('#rec-siguiente')`);
     for (let i = 0; i < 10; i++) { await p.v(`__t.clic('#rec-siguiente')`); await sleep(250); }
@@ -844,7 +855,7 @@ grupo('Recorrido', async (p) => {
     await p.v(`__t.clic('#rec-probar')`);
     await sleep(500);
     await p.esperarCarga(false);
-    return en(p, 'entrar', 3000);
+    return pasos(() => dialogoAbierto(p), () => contiene(p, '#antes-t', 'Así se empieza'));
   });
 });
 
