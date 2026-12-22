@@ -335,7 +335,7 @@
           </div>
           <div class="lp-pie-col solo-sin-sesion">
             <p class="lp-pie-t">¿Ya tiene cuenta?</p>
-            <button type="button" class="btn btn-w btn-md" id="btn-tengo-cuenta" data-accion="entrar">Iniciar sesión</button>
+            <button type="button" class="btn btn-s btn-md" id="btn-tengo-cuenta" data-accion="entrar">Iniciar sesión</button>
           </div>
           <div class="lp-pie-col">
             <p class="lp-pie-t">Accesibilidad</p>
@@ -678,12 +678,6 @@
             <button type="button" class="prueba-aviso prueba-aviso--boton" id="inicio-prueba" data-ir="plan" hidden><span id="inicio-prueba-t"></span><i data-icono="next" data-s="20"></i></button>
           </div>
           <div class="inicio-lado">
-            <!-- El último gracias, solo si hay uno -->
-            <p class="nota-gracias papel" id="c-gracias-card" hidden>
-              <i data-icono="heart" data-s="26"></i>
-              <span id="c-gracias"></span>
-              <button type="button" class="inicio-gracias-ver" data-ir="mis-guias">Ver</button>
-            </p>
             <button type="button" class="pildora" data-ir="perfil"><i data-icono="user" data-s="22"></i>Mi perfil</button>
           </div>
         </header>
@@ -702,7 +696,7 @@
         </nav>
         <!-- Lo demás: cinco atajos a la vista -->
         <ul class="atajos" aria-label="También puede">
-          <li><button type="button" class="atajo" data-ir="mis-guias"><svg class="puntos-ico" data-puntos="corazon"></svg><span class="atajo-txt"><span class="atajo-t">Mis guías y gracias</span><span class="atajo-x" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
+          <li><button type="button" class="atajo" id="c-atajo-gracias" data-ir="mis-guias"><svg class="puntos-ico" data-puntos="corazon"></svg><span class="atajo-txt"><span class="atajo-nuevo" id="c-gracias-nuevo" hidden>Nuevo</span><span class="atajo-t">Mis guías y gracias</span><span class="atajo-x" id="c-logro">Lo que enseñó y quién le dio las gracias</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
           <li><button type="button" class="atajo" data-ir="mis-cursos"><svg class="puntos-ico" data-puntos="estrella"></svg><span class="atajo-txt"><span class="atajo-t">Mi espacio</span><span class="atajo-x">Su perfil, lo que aprendió y sus certificados</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
           <li><button type="button" class="atajo" data-ir="historias"><svg class="puntos-ico" data-puntos="audifonos"></svg><span class="atajo-txt"><span class="atajo-t">Historias</span><span class="atajo-x">Recuerdos para escuchar y contar</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
           <li><button type="button" class="atajo" data-ir="mi-historia"><svg class="puntos-ico" data-puntos="brote"></svg><span class="atajo-txt"><span class="atajo-t">Mi sueño</span><span class="atajo-x" id="c-sueno-pasos">Su camino, paso a paso</span></span><svg class="ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></li>
@@ -1100,13 +1094,22 @@
     <!-- ═════════ H1 · HISTORIAS PARA ESCUCHAR ═════════ -->
     <section id="historias" class="pantalla joven" hidden>
       <div class="caja hist-caja">
-        <header class="explorar-cabeza hist-cabecera">
-          <div>
-            <h1 class="t1" tabindex="-1">Póngase cómodo y escuche.</h1>
-            <p class="lead">Recuerdos, anécdotas y aventuras, en la voz de quien las vivió.</p>
-          </div>
-          <button type="button" class="btn btn-p" id="hist-contar"><i data-icono="mic" data-s="28"></i>Contar una historia</button>
+        <header class="hist-cabecera">
+          <h1 class="t1" tabindex="-1">Póngase cómodo y escuche.</h1>
+          <p class="lead">Recuerdos, anécdotas y aventuras, en la voz de quien las vivió.</p>
         </header>
+        <!-- Lo principal de la pantalla: contar la suya (grande, de lado a lado) -->
+        <button type="button" class="hist-contar" id="hist-contar">
+          <span class="hist-contar-mic" aria-hidden="true"><i data-icono="mic" data-s="40"></i></span>
+          <span class="hist-contar-txt"><span class="hist-contar-t">Cuente su historia</span><span class="hist-contar-x">Grábela con su voz. Otras personas la van a escuchar.</span></span>
+          <span class="hist-contar-flecha" aria-hidden="true"><i data-icono="next" data-s="28"></i></span>
+        </button>
+        <form role="search" id="hist-buscar" class="buscador hist-buscador">
+          <i data-icono="search" data-s="26"></i>
+          <label for="hist-buscador" class="sr-only">Buscar historias</label>
+          <input id="hist-buscador" type="search" placeholder="Busque una historia" autocomplete="off">
+          <button type="submit" class="btn btn-p">Buscar</button>
+        </form>
         <section id="hist-mias-caja" class="hist-grupo" aria-labelledby="hist-mias-t" hidden>
           <h2 id="hist-mias-t" class="ceja">Mis historias</h2>
           <div class="hist-lista" id="hist-mias"></div>
@@ -1217,8 +1220,8 @@
     <div class="wrap lectura-fila">
       <span class="speaker" aria-hidden="true" id="estado"><span class="eq"><i></i><i></i><i></i></span></span>
       <div><p id="lectura-titulo" class="lectura-titulo">SABERES está leyendo en voz alta</p><p id="subtitulo" class="subtitulo"></p></div>
-      <button type="button" class="btn btn-w btn-md" id="btn-detener"><i data-icono="pause" data-s="24"></i>Detener</button>
-      <button type="button" class="btn btn-w btn-md" id="btn-otra-vez" hidden><i data-icono="speaker" data-s="24"></i>Escuchar</button>
+      <button type="button" class="btn btn-s btn-md" id="btn-detener"><i data-icono="pause" data-s="24"></i>Detener</button>
+      <button type="button" class="btn btn-s btn-md" id="btn-otra-vez" hidden><i data-icono="speaker" data-s="24"></i>Escuchar</button>
       <button type="button" class="lectura-cerrar" id="btn-cerrar-lectura" aria-label="Cerrar la lectura" title="Cerrar"><i data-icono="x" data-s="26"></i></button>
     </div>
   </div>
@@ -1244,6 +1247,11 @@
         <button type="button" class="btn btn-s" id="dlg-codigo-no">Cancelar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Una historia abierta en grande (Historias): reproductor, texto completo y me gusta -->
+  <dialog class="antes hist-dlg" id="dlg-historia" aria-labelledby="dlg-historia-t">
+    <div class="hist-dlg-caja" id="dlg-historia-caja"></div>
   </dialog>
 
   <dialog class="antes" id="antes" aria-labelledby="antes-t">
