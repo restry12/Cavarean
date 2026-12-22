@@ -143,20 +143,21 @@ async function flujoPreguntarAutor(g, { guia }) {
 /* ---------- Pantalla: contestar, una pregunta a la vez ---------- */
 async function flujoContestar(g) {
   if (!requiereUsuario()) return;
+  $('#ct-pedir').hidden = $('#ct-listo').hidden = true;   // nada que tocar hasta tener la pregunta
   const r = await pensar(get('/api/mis-preguntas'));
   vigente(g);
   if (r?.error) return terminarDeContestar(g, 'No pude traer las preguntas', r.error);
   const [p] = r?.porResponder || [];
   if (!p) return terminarDeContestar(g, 'No tiene preguntas esperando', 'Cuando alguien le pregunte por una de sus guías, la verá aquí y en Mi inicio.');
   const quedan = r.porResponder.length - 1;
-  $('#ct-pedir').hidden = false;
-  $('#ct-listo').hidden = true;
   $('#ct-guia').textContent = `Sobre su guía «${p.guia}»`;
   $('#ct-titulo').textContent = `${p.de} le pregunta`;
   $('#ct-pregunta').textContent = p.pregunta;
   $('#ct-quedan').textContent = quedan ? `Después de esta ${quedan === 1 ? 'queda 1 pregunta' : `quedan ${quedan} preguntas`}.` : '';
   $('#ct-escuchar').onclick = () => hablar(p.pregunta, { forzar: true }).catch(() => {});
   $('#ct-no').onclick = () => ejecutar((g2) => noContestar(g2, p));
+  $('#ct-pedir').hidden = false;
+  $('#ct-titulo').focus({ preventScroll: true });
   await hablar(`${p.de} le pregunta por «${p.guia}»: ${p.pregunta} Puede contestar con su voz o escribiendo.`);
   const d = await dictarYMandar(g, { que: 'respuesta', mandar: (texto) => post('/api/responder', { id: p.id, texto }) });
   return terminarDeContestar(g, d.aviso ? 'Recibimos su respuesta' : `¡Gracias! ${p.de} ya puede ver su respuesta`,

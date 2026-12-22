@@ -1200,7 +1200,7 @@ const PANTALLAS = {
   'contar-historia': { barra: 'app', seccion: 'historias', padre: 'historias', angosta: true, sesion: 'si' },
   // Preguntarle al autor (preguntas.js)
   'preguntar-autor': { barra: 'app', seccion: 'aprender', hereda: true, sesion: 'si', sinHistorial: true },
-  contestar: { barra: 'app', seccion: 'mis-cursos', padre: 'mis-guias', sesion: 'si', recarga: true }
+  contestar: { barra: 'app', seccion: 'inicio', padre: 'inicio', sesion: 'si', recarga: true }
 };
 const NOMBRE_PANTALLA = {
   'mis-cursos': 'Mi espacio', perfil: 'Mi perfil', plan: 'Mi plan', ajustes: 'Configuración', certificados: 'Mis certificados',
