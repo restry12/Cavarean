@@ -503,6 +503,7 @@ function escucharAhora({ onParcial = null, continuo = false } = {}) {
     };
     r.onerror = (e) => {
       fallo = e.error;
+      window.VIGIA?.mic(e.error);
       if (ERRORES_MIC.includes(e.error)) micOk = false;
     };
     r.onend = () => {
@@ -952,6 +953,7 @@ function grabarHastaQueToque() {
         pintar(parcial);
       };
       r.onerror = (e) => {
+        window.VIGIA?.mic(e.error);
         if (ERRORES_MIC.includes(e.error)) { micOk = false; pausar(); $('#ensenar-aviso-mic').hidden = false; }
       };
       // Chrome corta la grabación cada cierto rato: se reanuda sola
@@ -1052,7 +1054,7 @@ async function pedirApi(metodo, url, body) {
   for (let intento = 0; ; intento++) {
     const r = await pedirApiUnaVez(metodo, url, body);
     if (!r?.reintentable || intento >= 3 || navigator.onLine === false) {
-      if (r?.reintentable) { SIN_CONEXION = textoSinConexion(); avisoConexion(true); return { error: SIN_CONEXION, sinConexion: true }; }
+      if (r?.reintentable) { window.VIGIA?.api(url, r.estado); SIN_CONEXION = textoSinConexion(); avisoConexion(true); return { error: SIN_CONEXION, sinConexion: true }; }
       return r;
     }
     avisoConexion(true, DESPERTANDO);
@@ -1104,12 +1106,14 @@ async function pedirApiUnaVez(metodo, url, body) {
     // Error «normal» (p. ej. clave equivocada), o WhatsApp sin configurar: la página ofrece otra forma de entrar
     if (datos && datos.error && (res.status < 500 || datos.sinWhatsapp)) return datos;
     // 502-504: el proxy no alcanzó al backend (dormido o reiniciándose): la petición no llegó, se puede repetir
-    if ([502, 503, 504].includes(res.status)) return { reintentable: true };
-    throw new Error('Respuesta ' + res.status);
+    if ([502, 503, 504].includes(res.status)) return { reintentable: true, estado: res.status };
+    throw Object.assign(new Error('Respuesta ' + res.status), { estado: res.status });
   } catch (e) {
     console.warn('[SABERES] El backend no respondió:', e.message);
     // Sin respuesta (red caída o servidor dormido): un GET se puede repetir; un POST no (pudo haber llegado)
-    if (metodo === 'GET' && (e.name === 'TypeError' || e.name === 'AbortError')) return { reintentable: true };
+    const estado = e.estado || (e.name === 'AbortError' ? 'tiempo' : 'red');
+    if (metodo === 'GET' && (e.name === 'TypeError' || e.name === 'AbortError')) return { reintentable: true, estado };
+    window.VIGIA?.api(url, estado);
     SIN_CONEXION = textoSinConexion();
     avisoConexion(true);
     return { error: SIN_CONEXION, sinConexion: true };
@@ -1849,6 +1853,7 @@ function volverA(destino) {
 
 function manejarError(e) {
   console.error('[SABERES]', e);
+  window.VIGIA?.codigo(e);
   setEstado(null);
   const aviso = el('<div class="aviso-error" role="alert"><p>Disculpe, algo no funcionó. No es su culpa.</p></div>');
   const destino = pantallaInicio();
@@ -3697,8 +3702,11 @@ function enviarArchivo(datos, alTerminarSubida, url = '/api/subir-curso') {
     x.open('POST', url);
     if (usuario?.token) x.setRequestHeader('Authorization', `Bearer ${usuario.token}`);
     x.upload.onload = alTerminarSubida;
-    x.onload = () => { try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error('Respuesta ' + x.status)); } };
-    x.onerror = () => rej(new Error('Sin conexión'));
+    x.onload = () => {
+      if (x.status >= 500) window.VIGIA?.api(url, x.status);
+      try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error('Respuesta ' + x.status)); }
+    };
+    x.onerror = () => { window.VIGIA?.api(url, 'red'); rej(new Error('Sin conexión')); };
     x.send(datos);
   });
 }
@@ -3709,7 +3717,7 @@ let grabadoraArchivo = null;
 async function alternarGrabacionArchivo(pintar, sinMic) {
   if (grabadoraArchivo) { grabadoraArchivo.stop(); return; }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { sinMic(); return; }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { window.VIGIA?.mic(e.name); sinMic(); return; }
   callar();
   const partes = [];
   const mr = new MediaRecorder(stream);
