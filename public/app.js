@@ -1359,11 +1359,9 @@ const ENTRADAS = {
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
 // entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
 const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
-// El recorrido (?recorrido=1, simulado) muestra a Tomás sin cuenta dando las gracias: ahí no se pide entrar
-const recorridoActivo = () => typeof recorrido !== 'undefined' && recorrido.activo;
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
-  if (cfg.sesion === 'si' && !usuario && !(recorridoActivo() && id === 'gracias-joven')) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
+  if (cfg.sesion === 'si' && !usuario) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
   if (cfg.sesion === 'no' && usuario) return ['inicio', {}];
   return [id, args];
 }
@@ -4772,22 +4770,30 @@ const RELATO_DEMO = 'Ya, mijo, mire: primero se pone la harina en el mesón, har
 
 const GRUPOS_DEMO = [
   { g: 'BIENVENIDA', items: [['bienvenida', 'A · Portada'], ['entrar', 'Entrar con WhatsApp'], ['entrar-clave', 'Entrar sin WhatsApp']] },
-  { g: 'REGISTRO', items: [['registro', 'B · Registro por voz'], ['perfil', 'B2 · Su perfil'], ['transicion', 'Transición emotiva']] },
+  { g: 'CREAR CUENTA', items: [['crear-cuenta', 'B · Crear cuenta con WhatsApp'], ['registro', 'B2 · Crear cuenta sin WhatsApp'], ['perfil', 'B3 · Mi perfil'], ['transicion', 'Transición emotiva']] },
   { g: 'INICIO Y APRENDER', items: [['inicio', 'C · Inicio'], ['aprender', 'D1 · ¿Qué quiere aprender?'], ['guia', 'D2 · Paso a paso'], ['logro', 'D3 · ¡Lo logró!']] },
   { g: 'ENSEÑAR', items: [['ensenar', 'E1 · Grabar'], ['ordenando', 'E2 · Ordenando'], ['guia-creada', 'E3 · Guía creada'], ['publicada', 'E4 · Publicada']] },
   { g: 'MI HISTORIA Y GRACIAS', items: [['mi-historia', 'F1 · Mi sueño'], ['leccion', 'F2 · Lección de vida'], ['mis-guias', 'G · Guías y gracias']] },
   { g: 'VISTA APRENDER', items: [['jovenes', 'J1 · Explorar'], ['guia-joven', 'J2 · Guía'], ['gracias-joven', 'J3 · Dar las gracias'], ['certificados', 'J4 · Mis certificados'], ['experiencia', 'J5 · Por experiencia']] },
   { g: 'HISTORIAS', items: [['historias', 'H1 · Escuchar'], ['contar-historia', 'H2 · Contar']] }
 ];
-const RECORRIDO_DEMO = [['bienvenida', 'Portada'], ['registro', 'Registro'], ['perfil', 'Perfil'], ['inicio', 'Inicio'], ['ensenar', 'Enseñar'],
-  ['guia-creada', 'Guía creada'], ['publicada', 'Publicada'], ['jovenes', 'Alguien explora'], ['gracias-joven', 'Da las gracias'], ['mis-guias', 'WhatsApp'], ['mi-historia', 'Su sueño']];
+// El mismo orden que el recorrido automático («Ver cómo funciona»)
+const RECORRIDO_DEMO = [['bienvenida', 'Portada'], ['crear-cuenta', 'Crear cuenta'], ['inicio', 'Inicio'], ['ensenar', 'Enseñar'], ['ordenando', 'Ordenando'],
+  ['guia-creada', 'Guía creada'], ['publicada', 'Publicada'], ['jovenes', 'Alguien explora'], ['guia-joven', 'Aprende'], ['gracias-joven', 'Da las gracias'],
+  ['mis-guias', 'Guías y gracias']];
 
 async function irDemo(id) {
   $('#demo').hidden = true;
   $('#demo-fab').setAttribute('aria-expanded', 'false');
   focoAntesDemo = null;
+  // «Crear cuenta»: la pantalla real (Entrar con WhatsApp en modo crear), sin sesión y sin entrada a medias
+  if (id === 'crear-cuenta') {
+    if (usuario) cerrarSesion();
+    try { sessionStorage.removeItem('saberes-entrada'); } catch (e) { /* sin almacenamiento */ }
+    return abrir('entrar', { crear: true });
+  }
   // Sin cuenta solo se ve la portada, el catálogo y la guía de muestra (acceso con pago)
-  const publicas = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'sin-acceso'].concat(recorridoActivo() ? ['gracias-joven'] : []);
+  const publicas = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven', 'sin-acceso'];
   const necesitaUsuario = !publicas.includes(id);
   if (necesitaUsuario && !usuario) { usuario = window.MOCK.usuarioDemo(); pintarBarraUsuario(); }
   if (id === 'registro') estadoRegistro = { paso: 0, respuestas: {} };
@@ -4818,7 +4824,8 @@ function alternarDemo() {
   const actual = pantallaActual && pantallaActual.id;
   $('#demo-recorrido').innerHTML = '';
   RECORRIDO_DEMO.forEach(([id, l], i) => {
-    const li = el(`<li><button type="button" class="chip ${id === actual ? 'on' : ''}">${i + 1} · ${l}</button></li>`);
+    const on = id === actual || (id === 'crear-cuenta' && actual === 'entrar' && crearCuenta);
+    const li = el(`<li><button type="button" class="chip ${on ? 'on' : ''}">${i + 1} · ${l}</button></li>`);
     li.querySelector('button').addEventListener('click', () => irDemo(id));
     $('#demo-recorrido').append(li);
   });
@@ -4826,7 +4833,7 @@ function alternarDemo() {
   GRUPOS_DEMO.forEach(gr => {
     const caja = el(`<div class="demo-grupo"><p class="ceja">${gr.g}</p></div>`);
     gr.items.forEach(([id, l]) => {
-      const b = el(`<button type="button" class="demo-item" aria-current="${id === actual}">${l}</button>`);
+      const b = el(`<button type="button" class="demo-item" aria-current="${id === actual || (id === 'crear-cuenta' && actual === 'entrar' && crearCuenta)}">${l}</button>`);
       b.addEventListener('click', () => irDemo(id));
       caja.append(b);
     });
