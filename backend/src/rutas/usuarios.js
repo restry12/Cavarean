@@ -39,25 +39,83 @@ export async function entregarSesion(req, res, u, extra = {}) {
 const palabraClave = (c) => norm(c).split(" ").filter(Boolean).pop() || "";
 const palabrasDe = (c) => [...new Set(norm(c).split(" ").filter(Boolean))].slice(0, 8);
 
-// Personas con ese nombre (completo o solo el primero) que tienen palabra clave.
+// ---------- Personas con el mismo primer nombre ----------
+// Cada palabra clave se revisa con scrypt, lento a propósito: con 50 «María» no se pueden probar todas cada vez.
+// Reglas: quien dice su nombre tal como se registró siempre entra, sean cuantas sean; las demás se prueban solo
+// si son pocas. Si son muchas, a la persona se le piden también sus apellidos.
+const MAX_PARECIDAS = 8;
+// Con nombre y dos apellidos ya no se pide más
+const nombreCorto = (nombre) => norm(nombre).split(" ").length < 3;
+
+// Con su palabra clave y el mismo primer nombre, de la más nueva a la más antigua.
 // Una cuenta con su WhatsApp verificado entra solo con WhatsApp: su palabra clave ya no abre nada.
-async function candidatos(nombre) {
-  const n = norm(nombre);
-  if (!n) return [];
-  return filas(
-    `select * from public.usuarios
-     where clave_hash <> '' and not telefono_verificado
-       and (nombre_busqueda = $1 or split_part(nombre_busqueda, ' ', 1) = $2)
-     order by creado_en desc limit 20`, [n, n.split(" ")[0]]);
+const tocayas = (nombre) => filas(
+  `select * from public.usuarios
+   where clave_hash <> '' and not telefono_verificado and split_part(nombre_busqueda, ' ', 1) = $1
+   order by creado_en desc`, [norm(nombre).split(" ")[0]]);
+
+// «rosa» cabe en «rosa munoz»: la misma persona puede decir su nombre de las dos formas
+const cabeEn = (corto, largo) => corto.split(" ").every((p) => largo.split(" ").includes(p));
+
+// De 0 a 1, según los pares de letras en común: «gonzales» se parece mucho a «gonzalez»
+const pares = (t) => new Set(Array.from(t.slice(1), (letra, i) => t[i] + letra));
+function parecido(a, b) {
+  const x = pares(a), y = pares(b);
+  return (2 * [...x].filter((p) => y.has(p)).length) / (x.size + y.size || 1);
 }
 
+// Devuelve { u } con la cuenta, o { u: null }. sinProbar: eran demasiadas y no se probó ninguna palabra.
+// Solo el nombre exacto abre directo: si no, dos personas pueden calzar con lo dicho y tener la misma palabra,
+// así que se entra solo cuando abre una sola cuenta.
 async function buscarCuenta(nombre, clave) {
+  const n = norm(nombre);
   const palabras = palabrasDe(clave);
-  if (!palabras.length) return null;
-  for (const u of await candidatos(nombre)) {
-    for (const p of palabras) if (await claveCorrecta(p, u.clave_hash)) return u;
-  }
-  return null;
+  if (!n || !palabras.length) return { u: null };
+  const abre = async (u) => {
+    for (const p of palabras) if (await claveCorrecta(p, u.clave_hash)) return true;
+    return false;
+  };
+  const todas = await tocayas(n);
+
+  const lasQueAbren = async (cuentas) => {
+    const abiertas = [];
+    for (const u of cuentas) if (await abre(u)) abiertas.push(u);
+    return abiertas;
+  };
+
+  for (const u of todas.filter((x) => x.nombre_busqueda === n)) if (await abre(u)) return { u };
+
+  // Las que se registraron con menos («Rosa», y dijo «Rosa Muñoz»)
+  const dichas = todas.filter((u) => cabeEn(u.nombre_busqueda, n));
+  const conMenos = await lasQueAbren(dichas.filter((u) => u.nombre_busqueda !== n));
+  if (conMenos.length) return { u: conMenos.length === 1 ? conMenos[0] : null };
+
+  // Las que se registraron con más («Rosa Muñoz», y dijo «Rosa»). Si no se pueden probar todas, no se prueba ninguna
+  const otras = todas.filter((u) => !dichas.includes(u));
+  const conMas = otras.filter((u) => cabeEn(n, u.nombre_busqueda));
+  if (conMas.length > MAX_PARECIDAS) return { u: null, sinProbar: !dichas.length };
+  // Y las de otro apellido, por si se escuchó o se escribió distinto. Si no caben todas, solo las de apellido parecido
+  const apellidos = (nombreCompleto) => nombreCompleto.split(" ").slice(1).join(" ");
+  const parecidas = otras.filter((u) => !conMas.includes(u))
+    .map((u) => ({ u, p: parecido(apellidos(u.nombre_busqueda), apellidos(n)) }))
+    .filter(({ p }) => otras.length <= MAX_PARECIDAS || p >= 0.5)
+    .sort((a, b) => b.p - a.p).map(({ u }) => u);
+  const abiertas = await lasQueAbren([...conMas, ...parecidas].slice(0, MAX_PARECIDAS));
+  return { u: abiertas.length === 1 ? abiertas[0] : null };
+}
+
+// ¿Ya hay tantas personas que se podrían llamar así que no la reconoceríamos al entrar?
+const faltanApellidos = (nombre, otras) =>
+  nombreCorto(nombre) && otras.filter((u) => cabeEn(norm(nombre), u.nombre_busqueda)).length >= MAX_PARECIDAS;
+
+// Dos personas que podrían decir el mismo nombre no pueden tener la misma palabra. Si las tocayas son muchas,
+// se compara solo con las que calzan («Rosa Muñoz» y «Rosa Soto» sí pueden repetirla): buscarCuenta no elige entre dos
+async function palabraOcupada(nombre, clave, otras) {
+  const n = norm(nombre);
+  const confundibles = otras.length <= MAX_PARECIDAS ? otras
+    : otras.filter((u) => cabeEn(n, u.nombre_busqueda) || cabeEn(u.nombre_busqueda, n));
+  for (const u of confundibles) if (await claveCorrecta(clave, u.clave_hash)) return true;
+  return false;
 }
 
 // Límites. En un centro todos comparten el mismo WiFi (la misma IP): el límite por IP es amplio
@@ -93,7 +151,12 @@ export async function registro(req, res) {
   await revisarFallos(claveNombre(nombre), POR_NOMBRE);
   // Si otra persona con el mismo nombre ya usa esa palabra, no se podría saber quién entra
   // (campo: "clave" le permite a la página volver a preguntar solo la palabra clave)
-  if (await buscarCuenta(nombre, clave)) {
+  const otras = await tocayas(nombre);
+  if (faltanApellidos(nombre, otras)) {
+    const cuales = norm(nombre).includes(" ") ? "sus dos apellidos" : "su apellido";
+    throw Object.assign(falla(400, `Para reconocerle cuando entre, dígame su nombre con ${cuales}, por favor.`), { campo: "nombre" });
+  }
+  if (await palabraOcupada(nombre, clave, otras)) {
     await anotarFallo(claveNombre(nombre));
     throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor."), { campo: "clave" });
   }
@@ -131,10 +194,12 @@ export async function entrar(req, res) {
   const { nombre, clave } = req.body || {};
   await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE);
   await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE_LARGO);
-  const u = await buscarCuenta(textoCorto(nombre, 80), textoCorto(clave, 120));
+  const { u, sinProbar } = await buscarCuenta(textoCorto(nombre, 80), textoCorto(clave, 120));
   if (!u) {
-    await anotarFallo(claveNombre(textoCorto(nombre, 80)));
-    throw falla(404, NO_ENCONTRE);
+    // Si no se probó ninguna palabra, nadie adivinó nada: contarlo bloquearía a todas las personas de ese nombre
+    if (!sinProbar) await anotarFallo(claveNombre(textoCorto(nombre, 80)));
+    // La ayuda depende solo de lo que dijo la persona: no cuenta si ese nombre existe ni cuántas lo tienen
+    throw falla(404, nombreCorto(nombre) ? `${NO_ENCONTRE} Pruebe con su nombre y sus apellidos.` : NO_ENCONTRE);
   }
   await entregarSesion(req, res, u);
 }
@@ -472,8 +537,8 @@ export async function cambiarClave(req, res) {
   await limitar(`cambiar-clave:${u.id}`, { max: 10, minutos: 60 });
   const clave = palabraClave(soloLetras(req.body?.clave));
   if (!clave || clave.length < 3) throw Object.assign(falla(400, "La palabra clave debe tener al menos 3 letras."), { campo: "clave" });
-  const otra = await buscarCuenta(u.nombre, clave);
-  if (otra && otra.id !== u.id) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
+  const otras = (await tocayas(u.nombre)).filter((o) => o.id !== u.id);
+  if (await palabraOcupada(u.nombre, clave, otras)) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
   await q("update public.usuarios set clave_hash = $2 where id = $1", [u.id, await hashClave(clave)]);
   res.json({ ok: true });
 }
