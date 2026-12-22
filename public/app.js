@@ -1336,12 +1336,13 @@ const ENTRADAS = {
   aprender: (g, a) => flujoAprender(g, a),
   guia: (g, a) => correrGuia(g, a.guia),
   logro: (g, a) => flujoLogro(g, a.guia),
-  ensenar: (g, a) => flujoEnsenar(g, a),
+  // Plan Gratis: si ya usó sus guías o su historia, se avisa ANTES de grabar (no después)
+  ensenar: async (g, a) => (await hayCupoGratis(g, 'guias')) && flujoEnsenar(g, a),
   ordenando: (g, a) => flujoOrdenando(g, a),
   'guia-creada': (g, a) => flujoGuiaCreada(g, a),
   publicada: (g, a) => flujoPublicada(g, a),
   'mi-historia': (g) => flujoMiHistoria(g),
-  leccion: (g) => flujoLeccion(g),
+  leccion: async (g) => (await hayCupoGratis(g, 'historias')) && flujoLeccion(g),
   'mis-guias': (g) => flujoMisGuias(g),
   certificados: (g) => flujoCertificados(g),
   'mis-cursos': (g, a) => flujoMisCursos(g, a),
@@ -1350,7 +1351,7 @@ const ENTRADAS = {
   'gracias-joven': (g, a) => flujoGraciasJoven(g, a),
   experiencia: (g) => flujoExperiencia(g),
   historias: (g, a) => flujoHistorias(g, a),
-  'contar-historia': (g) => flujoContarHistoria(g)
+  'contar-historia': async (g) => (await hayCupoGratis(g, 'historias')) && flujoContarHistoria(g)
 };
 
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
@@ -1629,6 +1630,46 @@ function quieroEmpezar() {
   d.addEventListener('close', () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); }, { once: true });
   if (!d.open) d.showModal();
   $('#antes-si').focus();
+}
+
+/* =========================================================
+   Plan Gratis: ¿le quedan guías o historias? Si no, se le dice antes de grabar
+   ========================================================= */
+async function hayCupoGratis(g, tipo) {
+  if (usuario?.estadoAcceso !== 'gratis' || modoMock) return true;
+  // Datos frescos: cada guía u historia descuenta una
+  const d = await get('/api/cuenta').catch(() => null);
+  if (d && !d.error && usuario) actualizarUsuario(d);
+  if (g !== generacion) return false;
+  const gr = usuario?.gratis;
+  if (usuario?.estadoAcceso !== 'gratis' || !gr) return true;
+  if ((tipo === 'guias' ? gr.guiasQuedan : gr.historiasQuedan) > 0) return true;
+  avisoSinCupo(tipo, gr);
+  return false;
+}
+function avisoSinCupo(tipo, gr = usuario?.gratis || PLANES.gratis) {
+  const titulo = tipo === 'guias' ? `Ya enseñó sus ${cuantas(gr.guias, 'guía', 'guías')} gratis` : 'Ya contó su historia gratis';
+  const texto = `Puede seguir aprendiendo todas las guías que quiera. Muy pronto podrá ${tipo === 'guias' ? 'enseñar' : 'contar'} más con el plan Persona, o ahora mismo sin límites con el código de su municipalidad, centro o club.`;
+  abrir('inicio');
+  const d = $('#antes');
+  if (!d || typeof d.showModal !== 'function') return;
+  $('#antes-t').textContent = titulo;
+  $('#antes-texto').textContent = texto;
+  $('#antes-lista').hidden = true;
+  d.querySelector('.antes-nota').hidden = true;
+  $('#antes-si').classList.remove('btn-rojo');
+  $('#antes-si').textContent = 'Aprender una guía';
+  $('#antes-si').onclick = () => { d.close(); abrir('aprender'); };
+  $('#antes-no').textContent = 'Tengo un código';
+  $('#antes-no').onclick = () => { d.close(); tengoCodigo(); };
+  $('#antes-otro').hidden = false;
+  $('#antes-otro').textContent = 'Ahora no';
+  $('#antes-otro').onclick = () => d.close();
+  d.classList.add('antes-dos');
+  d.addEventListener('close', () => { $('#antes-no').onclick = null; $('#antes-no').textContent = 'Ahora no'; d.classList.remove('antes-dos'); d.querySelector('.antes-nota').hidden = false; }, { once: true });
+  if (!d.open) d.showModal();
+  $('#antes-si').focus();
+  hablar(`${titulo}. ${texto}`).catch(() => {});
 }
 
 /* =========================================================
@@ -3788,6 +3829,7 @@ async function flujoOrdenando(g, { relato }) {
   vigente(g);
   // Va en contra de las normas: se explica con respeto, sin ofrecer «probar de nuevo» lo mismo
   if (guia?.politica) return sinGuia('Esta guía no se puede publicar', guia.error, { si: 'Enseñar otra cosa' });
+  if (guia?.limiteGratis) return avisoSinCupo('guias');
   if (!guia || guia.error || !Array.isArray(guia.pasos)) {
     const aviso = `${guia?.error || 'No pude ordenar su guía esta vez.'} No es su culpa: lo que contó no se perdió.`;
     await hablar(`Disculpe. ${aviso} ¿Probamos de nuevo?`);
@@ -4016,6 +4058,7 @@ async function flujoLeccion(g) {
   const r = await pedirRespuesta({ etiqueta: 'O escriba su historia', boton: esCelular() ? 'Ordenar' : 'Ordenar mi historia', continuo: true });
   const leccion = await pensar(post('/api/lecciones', { relato: r.texto }));
   vigente(g);
+  if (leccion?.limiteGratis) return avisoSinCupo('historias');
   // Va contra las normas: el mensaje queda escrito hasta que la persona toque «Entendido» (antes se iba al inicio
   // antes de que alcanzara a leerlo)
   if (leccion?.politica) {
