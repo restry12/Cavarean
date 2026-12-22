@@ -1649,14 +1649,22 @@ function quieroEmpezar() {
    ========================================================= */
 async function hayCupoGratis(g, tipo) {
   if (usuario?.estadoAcceso !== 'gratis' || modoMock) return true;
+  const leQueda = () => {
+    const gr = usuario?.gratis;
+    return usuario?.estadoAcceso !== 'gratis' || !gr || (tipo === 'guias' ? gr.guiasQuedan : gr.historiasQuedan) > 0;
+  };
   // Datos frescos: cada guía u historia descuenta una
-  const d = await get('/api/cuenta').catch(() => null);
-  if (d && !d.error && usuario) actualizarUsuario(d);
+  const alDia = get('/api/cuenta').catch(() => null).then(d => { if (d && !d.error && usuario) actualizarUsuario(d); });
+  if (leQueda()) {
+    // Se parte al tiro: esperando al servidor, «Empezar a grabar» quedaba a la vista y no hacía nada
+    const { id } = pantallaActual;
+    alDia.then(() => { if (g === generacion && pantallaActual.id === id && !leQueda()) avisoSinCupo(tipo); });
+    return true;
+  }
+  await pensar(alDia);
   if (g !== generacion) return false;
-  const gr = usuario?.gratis;
-  if (usuario?.estadoAcceso !== 'gratis' || !gr) return true;
-  if ((tipo === 'guias' ? gr.guiasQuedan : gr.historiasQuedan) > 0) return true;
-  avisoSinCupo(tipo, gr);
+  if (leQueda()) return true;
+  avisoSinCupo(tipo);
   return false;
 }
 function avisoSinCupo(tipo, gr = usuario?.gratis || PLANES.gratis) {
@@ -4429,6 +4437,15 @@ function pintarGuiaBloqueada(guia) {
 
 async function flujoGuiaJoven(g, { guia }) {
   pintarJovenUsuario();
+  // La vio antes de entrar a su cuenta (en la lista vieja o con Atrás): esa copia viene sin los pasos
+  if (guia?.bloqueada && usuario) {
+    $('#j2-titulo').textContent = guia.titulo;
+    $('#j2-pills').innerHTML = $('#j2-cuenta').innerHTML = $('#j2-cuerpo').innerHTML = $('#j2-autor').innerHTML = '';
+    const deAhora = (await pensar(traerGuias())).find(x => x.id === guia.id);
+    vigente(g);
+    if (!deAhora || deAhora.bloqueada) return abrir('jovenes', { aviso: 'No pude abrir esa guía. Tóquela de nuevo, por favor.' });
+    guia = deAhora;
+  }
   // Con cuenta: la misma guía, paso a paso y con voz (el modo guiado de Aprender)
   $('#j2-voz').hidden = !usuario || !!guia?.leccion || !(guia?.pasos || []).length;
   $('#j2-voz').onclick = () => abrir('guia', { guia });
