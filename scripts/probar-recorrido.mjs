@@ -204,8 +204,8 @@ const grupos = [{ nombre: 'Recorrido', opciones: { banderas: ['--use-fake-device
   const equipo = await abrir('Equipo');
   try {
     await equipo.send('Page.navigate', { url: `${base}/admin.html` });
-    await paso('12 · El equipo la aprueba en el panel', async () => (await equipo.hasta(`!!document.querySelector('#clave') && !!window.__t`, 6000)) ? true : 'no abrió el panel',
-      async () => { await equipo.v(`__t.escribir('#clave', ${J(ADMIN_CLAVE)}); __t.enviar('#form-entrar')`); return (await equipo.hasta(`[...document.querySelectorAll('#items button, #items li')].some(x => x.innerText.includes(${J(DELICADA)}))`, 6000)) ? true : 'la guía no está en Pendiente'; },
+    await paso('12 · El equipo la aprueba en el panel', async () => (await equipo.hasta(`document.readyState === 'complete' && !!document.querySelector('#clave') && !!window.__t`, 6000)) ? true : 'no abrió el panel',
+      async () => { await equipo.v(`__t.escribir('#clave', ${J(ADMIN_CLAVE)}); __t.enviar('#form-entrar')`); return (await equipo.hasta(`[...document.querySelectorAll('#items button, #items li')].some(x => x.innerText.includes(${J(DELICADA)}))`, 6000)) ? true : `la guía no está en Pendiente: «${await equipo.v(`document.body.innerText.replace(/\\s+/g, ' ').slice(0, 200)`)}»`; },
       async () => { await equipo.v(`__t.clic([...document.querySelectorAll('#items button')].find(x => x.innerText.includes(${J(DELICADA)})))`); return contiene(equipo, '#detalle', DELICADA); },
       () => clic(equipo, '#detalle .acciones .btn-p'),
       async () => (await equipo.hasta(`![...document.querySelectorAll('#items li')].some(x => x.innerText.includes(${J(DELICADA)}))`, 6000)) ? true : 'sigue en Pendiente');
