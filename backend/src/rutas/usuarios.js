@@ -64,39 +64,52 @@ function parecido(a, b) {
   return (2 * [...x].filter((p) => y.has(p)).length) / (x.size + y.size || 1);
 }
 
+// Devuelve { u } con la cuenta, o { u: null }. sinProbar: eran demasiadas y no se probó ninguna palabra.
+// Solo el nombre exacto abre directo: si no, dos personas pueden calzar con lo dicho y tener la misma palabra,
+// así que se entra solo cuando abre una sola cuenta.
 async function buscarCuenta(nombre, clave) {
   const n = norm(nombre);
   const palabras = palabrasDe(clave);
-  if (!n || !palabras.length) return null;
+  if (!n || !palabras.length) return { u: null };
   const abre = async (u) => {
     for (const p of palabras) if (await claveCorrecta(p, u.clave_hash)) return true;
     return false;
   };
   const todas = await tocayas(n);
 
-  // Las que se llaman justo así y, después, las que se registraron con menos («Rosa», y dijo «Rosa Muñoz»)
-  const dichas = todas.filter((u) => cabeEn(u.nombre_busqueda, n))
-    .sort((a, b) => (b.nombre_busqueda === n) - (a.nombre_busqueda === n));
-  for (const u of dichas) if (await abre(u)) return u;
+  const lasQueAbren = async (cuentas) => {
+    const abiertas = [];
+    for (const u of cuentas) if (await abre(u)) abiertas.push(u);
+    return abiertas;
+  };
 
-  // Las que se registraron con más («Rosa Muñoz», y dijo «Rosa»). Si no se pueden probar todas, no se prueba
-  // ninguna: otra persona podría tener la misma palabra, y entraría a la cuenta equivocada.
+  for (const u of todas.filter((x) => x.nombre_busqueda === n)) if (await abre(u)) return { u };
+
+  // Las que se registraron con menos («Rosa», y dijo «Rosa Muñoz»)
+  const dichas = todas.filter((u) => cabeEn(u.nombre_busqueda, n));
+  const conMenos = await lasQueAbren(dichas.filter((u) => u.nombre_busqueda !== n));
+  if (conMenos.length) return { u: conMenos.length === 1 ? conMenos[0] : null };
+
+  // Las que se registraron con más («Rosa Muñoz», y dijo «Rosa»). Si no se pueden probar todas, no se prueba ninguna
   const otras = todas.filter((u) => !dichas.includes(u));
   const conMas = otras.filter((u) => cabeEn(n, u.nombre_busqueda));
-  if (conMas.length > MAX_PARECIDAS) return null;
-  // Y las de apellido más parecido, por si se escuchó o se escribió distinto
+  if (conMas.length > MAX_PARECIDAS) return { u: null, sinProbar: !dichas.length };
+  // Y las de otro apellido, por si se escuchó o se escribió distinto. Si no caben todas, solo las de apellido parecido
+  const apellidos = (nombreCompleto) => nombreCompleto.split(" ").slice(1).join(" ");
   const parecidas = otras.filter((u) => !conMas.includes(u))
-    .map((u) => ({ u, p: parecido(u.nombre_busqueda, n) })).sort((a, b) => b.p - a.p).map(({ u }) => u);
-  const abiertas = [];
-  for (const u of [...conMas, ...parecidas].slice(0, MAX_PARECIDAS)) if (await abre(u)) abiertas.push(u);
-  return abiertas.length === 1 ? abiertas[0] : null;
+    .map((u) => ({ u, p: parecido(apellidos(u.nombre_busqueda), apellidos(n)) }))
+    .filter(({ p }) => otras.length <= MAX_PARECIDAS || p >= 0.5)
+    .sort((a, b) => b.p - a.p).map(({ u }) => u);
+  const abiertas = await lasQueAbren([...conMas, ...parecidas].slice(0, MAX_PARECIDAS));
+  return { u: abiertas.length === 1 ? abiertas[0] : null };
 }
 
 // ¿Ya hay tantas personas que se podrían llamar así que no la reconoceríamos al entrar?
 const faltanApellidos = (nombre, otras) =>
   nombreCorto(nombre) && otras.filter((u) => cabeEn(norm(nombre), u.nombre_busqueda)).length >= MAX_PARECIDAS;
 
-// Dos personas que podrían decir el mismo nombre no pueden tener la misma palabra: una entraría a la cuenta de la otra
+// Dos personas que podrían decir el mismo nombre no pueden tener la misma palabra. Si las tocayas son muchas,
+// se compara solo con las que calzan («Rosa Muñoz» y «Rosa Soto» sí pueden repetirla): buscarCuenta no elige entre dos
 async function palabraOcupada(nombre, clave, otras) {
   const n = norm(nombre);
   const confundibles = otras.length <= MAX_PARECIDAS ? otras
@@ -181,9 +194,10 @@ export async function entrar(req, res) {
   const { nombre, clave } = req.body || {};
   await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE);
   await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE_LARGO);
-  const u = await buscarCuenta(textoCorto(nombre, 80), textoCorto(clave, 120));
+  const { u, sinProbar } = await buscarCuenta(textoCorto(nombre, 80), textoCorto(clave, 120));
   if (!u) {
-    await anotarFallo(claveNombre(textoCorto(nombre, 80)));
+    // Si no se probó ninguna palabra, nadie adivinó nada: contarlo bloquearía a todas las personas de ese nombre
+    if (!sinProbar) await anotarFallo(claveNombre(textoCorto(nombre, 80)));
     // La ayuda depende solo de lo que dijo la persona: no cuenta si ese nombre existe ni cuántas lo tienen
     throw falla(404, nombreCorto(nombre) ? `${NO_ENCONTRE} Pruebe con su nombre y sus apellidos.` : NO_ENCONTRE);
   }

@@ -154,6 +154,40 @@ test("muchas personas con el mismo primer nombre", { skip }, async (t) => {
     assert.equal((await entrar(`${N} Vera`, "ulmo")).datos.id, vera);
   });
 
+  await t.test("dos personas con la misma palabra: decir los dos apellidos no abre la cuenta de la otra", async () => {
+    const N = nombreNuevo();
+    const munoz = await cuenta(`${N} Muñoz`, "sol", 90);
+    await tocayas(N, 9);
+    const soto = await cuenta(`${N} Soto`, "sol", 1);
+    for (const nombre of [`${N} Muñoz Soto`, `${N} Soto Muñoz`]) assert.equal((await entrar(nombre, "sol")).status, 404, nombre);
+    assert.equal((await entrar(`${N} Muñoz`, "sol")).datos.id, munoz);
+    assert.equal((await entrar(`${N} Soto`, "sol")).datos.id, soto);
+  });
+
+  await t.test("son muchas: con un apellido que no se parece no se entra a la cuenta de otra persona", async () => {
+    const N = nombreNuevo();
+    for (let i = 0; i < 9; i++) await cuenta(`${N} Soto${azar(14)}`, "relleno");
+    await cuenta(`${N} Vera`, "sol", 1);
+    assert.equal((await entrar(`${N} Fuentes`, "sol")).status, 404);
+  });
+
+  await t.test("un taller donde todas dicen solo su primer nombre no bloquea a las demás", async () => {
+    const N = nombreNuevo();
+    const id = await cuenta(`${N} Rojas`, "litre", 90);
+    await tocayas(N, 11);
+    for (let i = 0; i < 24; i++) assert.equal((await entrar(N, "litre")).status, 404);
+    assert.equal((await entrar(`${N} Rojas`, "litre")).datos.id, id);
+  });
+
+  await t.test("adivinar la palabra de alguien con su nombre completo sí se bloquea", async () => {
+    const N = nombreNuevo();
+    await cuenta(`${N} Rojas`, "maqui", 90);
+    await tocayas(N, 11);
+    const r = [];
+    for (let i = 0; i < 21; i++) r.push((await entrar(`${N} Rojas`, `mala${azar(4)}`)).status);
+    assert.deepEqual([r[0], r.at(-1)], [404, 429]);
+  });
+
   await t.test("cambiar la palabra clave: tampoco puede ser la de otra persona con su nombre, por antigua que sea", async () => {
     const N = nombreNuevo();
     await cuenta(`${N} Rojas`, "tineo", 90);
