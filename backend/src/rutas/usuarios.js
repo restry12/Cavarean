@@ -205,7 +205,7 @@ async function cuentaDelNumero(c, telefono, nombreDicho, extra = {}, darPrueba =
       : (await c.query(
         `insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado, comuna, saberes, prueba_hasta)
          values ($1, $2, $3, true, $4, $5, $6) returning *`,
-        [nombre, norm(nombre), telefono, comunaOficial(textoCorto(soloLetras(extra.comuna), 60)) || null,
+        [nombre, norm(nombre), telefono, comunaOficial(textoCorto(soloLetras(extra.comuna), 60)),
           textoLimpio(textoCorto(soloLetras(extra.ensenar), 120)) ? [textoLimpio(textoCorto(soloLetras(extra.ensenar), 120))] : [], await darPrueba()])).rows[0];
     nueva = !antigua;
   }

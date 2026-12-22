@@ -178,7 +178,7 @@ async function crearHistoriaWsp(p, antes) {
 // Si el teléfono es de una cuenta de SABERES, lo que mande queda a su nombre
 // Solo una cuenta que verificó este teléfono (respondiendo SÍ por WhatsApp): el teléfono del registro puede ser de otra persona
 const cuentaDe = (tel) => una(
-  `select id, nombre, edad, comuna, estado_acceso, acceso_hasta from public.usuarios
+  `select * from public.usuarios
    where telefono = $1 and telefono_verificado order by creado_en limit 1`, [tel]);
 
 // Acceso solo con pago: enseñar o contar por WhatsApp también pide una cuenta activa

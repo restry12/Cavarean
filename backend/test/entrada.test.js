@@ -40,7 +40,7 @@ async function levantar(extra = {}) {
   const hijo = spawn(process.execPath, [SERVIDOR], {
     cwd: mkdtempSync(path.join(tmpdir(), "saberes-prueba-")), // sin .env con llaves de verdad
     env: {
-      PATH: process.env.PATH, DATABASE_URL: BD, PORT: String(puerto), NODE_ENV: "test", URL_PUBLICA: "https://saberes.prueba", PRUEBAS_POR_IP: "100000",
+      PATH: process.env.PATH, DATABASE_URL: BD, PORT: String(puerto), NODE_ENV: "test", URL_PUBLICA: "https://saberes.prueba", PRUEBAS_POR_IP: "100000", PAGO_TARJETA: "1", // el flujo con cobro (prueba gratis y pago)
       ZAVUDEV_API_KEY: "", ZAVU_WEBHOOK_SECRET: SECRETO, WHATSAPP_NUMERO: NUMERO, SABERES_PROXY_KEY: "", OPENROUTER_API_KEY: "", ...extra,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -148,7 +148,7 @@ test("con el backend: entrar mandando un mensaje", { skip }, async (t) => {
     const fila = (await bd.query("select nombre, comuna, saberes, telefono_verificado, estado_acceso, prueba_hasta from public.usuarios where telefono = $1", [tel])).rows[0];
     assert.equal(fila.nombre, "Juana del Valle");
     assert.equal(fila.comuna, "Maipú");
-    assert.deepEqual(fila.saberes, ["tejer a palillo"]);
+    assert.deepEqual(fila.saberes, ["Tejer a palillo"]);
     assert.equal(fila.telefono_verificado, true);
     assert.equal(fila.estado_acceso, "pendiente");
     const dias = (new Date(fila.prueba_hasta) - Date.now()) / 86400000;

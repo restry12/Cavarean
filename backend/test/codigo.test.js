@@ -295,14 +295,27 @@ test("con el backend en producción sin plantilla: 503 con sinWhatsapp, para ofr
   assert.match(r.datos.error, /palabra clave/);
 });
 
-test("con el cobro activado: un número nuevo verifica su código, pero la cuenta queda esperando el pago", { skip }, async (t) => {
-  const s = await levantar({ ACCESO_LIBRE: "" });
+// Con el cobro activado, un número nuevo entra con su prueba gratis (sin prueba, la cuenta espera el pago: acceso.test.js)
+test("con el cobro activado: un número nuevo verifica su código y entra con su prueba gratis", { skip }, async (t) => {
+  const s = await levantar({ ACCESO_LIBRE: "", PAGO_TARJETA: "1" });
   t.after(() => s.cerrar());
   const { escrito, tel } = nuevoCelular();
   assert.equal((await s.api("pedir-codigo", { telefono: escrito })).status, 200);
   let r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel) });
   if (r.datos.necesitaNombre) r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel), nombre: "Pedro Prueba" });
-  assert.equal(r.status, 403);
-  assert.equal(r.datos.sinPago, true);
-  assert.ok(!("token" in r.datos), "sin pago no se entrega sesión");
+  assert.equal(r.status, 200);
+  assert.equal(r.datos.estadoAcceso, "prueba");
+  assert.ok(r.datos.token);
+});
+
+test("plan Gratis (sin PAGO_TARJETA): un número nuevo entra en el plan Gratis", { skip }, async (t) => {
+  const s = await levantar({ ACCESO_LIBRE: "" });
+  t.after(() => s.cerrar());
+  const { escrito, tel } = nuevoCelular();
+  assert.equal((await s.api("pedir-codigo", { telefono: escrito })).status, 200);
+  let r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel) });
+  if (r.datos.necesitaNombre) r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel), nombre: "Pedro Gratis" });
+  assert.equal(r.status, 200);
+  assert.equal(r.datos.estadoAcceso, "gratis");
+  assert.equal(r.datos.gratis.guiasQuedan, 2);
 });
