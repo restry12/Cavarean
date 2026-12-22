@@ -83,6 +83,10 @@ async function irAInicio(p) {
 /* =========================================================
    Grupos de checks
    ========================================================= */
+const PUBLICAS = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven'];
+const TODAS = ['bienvenida', 'entrar', 'registro', 'perfil', 'transicion', 'inicio', 'aprender', 'guia', 'logro', 'ensenar', 'ordenando',
+  'guia-creada', 'publicada', 'leccion', 'plan', 'ajustes', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
+  'historias', 'contar-historia', 'preguntar-autor', 'contestar', 'mi-libro'];
 const GRUPOS = [];
 const grupo = (nombre, fn, opciones) => GRUPOS.push({ nombre, fn, opciones });
 
@@ -103,10 +107,6 @@ grupo('Estáticos', async (p) => {
   await check('26 · El aviso de conexión existe en la página', async () =>
     (await p.v(`!!document.getElementById('aviso-conexion')`)) ? true : falla('#aviso-conexion en el HTML', 'no está'));
 
-  const PUBLICAS = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven'];
-  const TODAS = ['bienvenida', 'entrar', 'registro', 'perfil', 'transicion', 'inicio', 'aprender', 'guia', 'logro', 'ensenar', 'ordenando',
-    'guia-creada', 'publicada', 'leccion', 'plan', 'ajustes', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
-    'historias', 'contar-historia', 'preguntar-autor', 'contestar', 'mi-libro'];
   const barrer = async (ids) => {
     const sinSalida = [];
     for (const id of ids) {
@@ -127,6 +127,41 @@ grupo('Estáticos', async (p) => {
     return malas.length ? falla('Volver, una barra o botones', 'sin salida en: ' + malas.join(', ')) : true;
   });
 });
+
+// Dos celulares, con las tres letras: qué cuenta como «no se lee» está en __t.ilegible (chrome.mjs)
+const seLee = async (p, ids) => {
+  const problemas = new Map();   // problema → dónde pasa
+  // Sin transiciones: la letra nueva bajaría de caja en caja, un cuadro por cada una, y se mediría a medio camino
+  await p.v(`(() => { const s = new CSSStyleSheet(); s.replaceSync('*, *::before, *::after { transition: none !important; animation: none !important; }'); document.adoptedStyleSheets = [s]; })()`);
+  for (const id of ids) {
+    await p.v(`ponerTamano(0); irDemo(${J(id)})`);
+    if (!await p.hasta(`__t.P() === ${J(id)}`, 1500)) problemas.set(`no abrió ${id}`, [`quedó en ${await p.P()}`]);
+    await p.v('__t.quieta()');
+    for (const [ancho, alto] of [[360, 740], [390, 844]]) {
+      await p.send('Emulation.clearDeviceMetricsOverride');   // si algo se salió, el celular alejó la página: se parte de nuevo
+      await p.send('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: true });
+      for (const letra of [0, 1, 2]) {
+        for (const malo of await p.v(`(async () => { ponerTamano(${letra}); await __t.quieta(1); return __t.ilegible(); })()`)) {
+          problemas.set(malo, [...problemas.get(malo) || [], `${id} ${ancho} ${['A', 'A+', 'A++'][letra]}`]);
+        }
+      }
+    }
+  }
+  const lineas = [...problemas].map(([malo, donde]) => `${malo} (${donde.slice(0, 3).join(', ')}${donde.length > 3 ? ` y ${donde.length - 3} más` : ''})`);
+  return lineas.length ? `no se lee:\n             ${lineas.slice(0, 25).join('\n             ')}${lineas.length > 25 ? `\n             … y ${lineas.length - 25} problemas más` : ''}` : true;
+};
+const CELULAR = { ancho: 390, alto: 844 };
+
+grupo('Celular con sesión', async (p) => {
+  await portada(p);
+  await entrarComoRosa(p);
+  await check('6d · En el celular, con sesión, nada queda encimado, cortado ni tapado', () => seLee(p, TODAS.filter(id => !['entrar', 'registro'].includes(id))));
+}, CELULAR);
+
+grupo('Celular sin sesión', async (p) => {
+  await portada(p);
+  await check('6c · En el celular, sin sesión, nada queda encimado, cortado ni tapado', () => seLee(p, PUBLICAS));
+}, CELULAR);
 
 grupo('Portada sin sesión', async (p) => {
   await portada(p);
