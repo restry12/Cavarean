@@ -151,7 +151,7 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - `clave`: una palabra, minúsculas, sin puntuación. Guardar **solo el hash**. Si ya la usa alguien con quien se podría confundir por el nombre → `400 { error: "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor.", campo: "clave" }`.
 - Si 8 o más personas ya se podrían llamar como lo que dijo ("María" a secas, "María González"), no se podría reconocer a la persona al entrar → `400 { error: "Para reconocerle cuando entre, dígame su nombre con su apellido, por favor.", campo: "nombre" }` (o `con sus dos apellidos`, si ya dijo uno). Con tres palabras o más en el nombre ya no se pide.
 - `bienvenida` (se lee en voz alta): `"Así quedó su perfil: Rosa Pérez, de Maipú. Se dedicó a costurera y soñaba con ser profesora. Puede enseñar pan amasado. ¿Está todo bien?"`
-- Límite: ~5 registros por IP por hora.
+- Límite: ~60 registros por IP por hora (en un centro todos comparten el mismo WiFi).
 
 ### `POST /api/entrar`
 ```json
