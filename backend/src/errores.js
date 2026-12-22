@@ -115,7 +115,10 @@ export function anotarErrorServidor(e, req) {
   } catch (x) { console.warn("[errores]", x.message); }
 }
 
+// Los avisos de la página no piden sesión, así que cualquiera puede inventarlos: los que llegaron una sola vez van al final,
+// para que no tapen los del servidor ni los que se repiten
+export const SUELTOS_AL_FINAL = "(origen = 'pagina' and veces = 1)";
 // Cada hora: se borra lo que no pasa hace 90 días, y quedan a lo más 500 (nadie llena la base inventando errores)
 export const borrarErroresViejos = () => q(
   `delete from public.errores where ultima_vez < now() - interval '90 days'
-     or id in (select id from public.errores order by resuelto_en is not null, ultima_vez desc offset 500)`);
+     or id in (select id from public.errores order by resuelto_en is not null, ${SUELTOS_AL_FINAL}, ultima_vez desc offset 500)`);

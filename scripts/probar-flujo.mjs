@@ -880,6 +880,16 @@ grupo('Preguntarle al autor', async (p) => {
     await sleep(400);
     return (await p.v(`!!document.querySelector('#j2-autor .preg-pedir')`)) ? 'ofrece preguntar' : true;
   });
+  await check('P2b · Si el backend todavía no sabe de preguntas, el paso a paso no ofrece preguntar', async () => {
+    await p.v(`window.__api = MOCK.api; MOCK.api = (m, url, ...x) => url === '/api/mis-preguntas' ? Promise.resolve({ error: 'Ruta no encontrada.' }) : __api(m, url, ...x); true`);
+    await abrirGuia('g-pan-amasado', 'guia');
+    await en(p, 'guia');
+    await sleep(400);
+    const sobra = await p.v(`!document.querySelector('#g-preguntar').hidden`);
+    await p.v(`MOCK.api = __api; void abrir('inicio'); true`);
+    await en(p, 'inicio');
+    return sobra ? 'ofrece preguntar' : true;
+  });
   await check('P3 · Desde el paso a paso se le pregunta a la autora; un teléfono no pasa y se explica por qué', async () => {
     await abrirGuia('g-pan-amasado', 'guia');
     return pasos(() => en(p, 'guia'), () => clicTexto(p, 'Preguntarle a Rosa'), () => en(p, 'preguntar-autor'),

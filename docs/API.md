@@ -481,7 +481,7 @@ La página avisa sola cuando algo le falla a la persona (`public/vigia.js`). No 
 { "tipo": "api", "ruta": "ensenar", "estado": "500 a 599 | tiempo | red", "pantalla": "…", "version": "…", "navegador": "…" }
 { "tipo": "microfono", "codigo": "not-allowed", "pantalla": "…", "version": "…", "navegador": "…" }
 ```
-→ `{ ok: true }`. Si no se entiende → `400`; más de 2 KB → `413`; más de 60 por IP en 10 minutos → `429`.
+→ `{ ok: true }`. Si no se entiende → `400`; más de 2 KB → `413`; más de 60 por IP en una hora → `429`.
 
 - **Privacidad:** nunca se guarda lo que la persona dijo o escribió, ni nombres, teléfonos, códigos, llaves o la parte «?…» de una dirección. Del texto de un error se guarda solo la parte que calza con un mensaje conocido del navegador, de Node o de Postgres (`backend/src/errores.js`). Si no calza ninguno, queda «sin texto», con el archivo y la línea.
 - **Repetidos:** el mismo mensaje en el mismo lugar es una sola fila de la tabla `errores`, con `veces`, `primera_vez` y `ultima_vez`. La página avisa cada error una vez por visita y a lo más 10 en total, así que `veces` cuenta visitas con problemas, no clics.

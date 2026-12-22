@@ -154,6 +154,20 @@ test("con el backend: errores de la gente", { skip }, async (t) => {
     assert.equal(await cuantos(), antes);
   });
 
+  await t.test("avisos inventados: ni en el panel ni en la limpieza tapan los errores de verdad", async () => {
+    const { borrarErroresViejos } = await import("../src/errores.js");
+    const db = await import("../src/db.js");
+    await bd.query(`insert into public.errores (id, origen, mensaje, ultima_vez) values ('e-real', 'servidor', 'de verdad', now() - interval '2 days')
+      on conflict (id) do update set ultima_vez = excluded.ultima_vez, resuelto_en = null`);
+    await bd.query(`insert into public.errores (id, origen, mensaje) select 'e-falso-' || n, 'pagina', 'inventado ' || n from generate_series(1, 600) n`);
+    const enElPanel = async () => (await s.pedir("GET", "/api/admin", { admin: true })).datos.errores.some((e) => e.id === "e-real");
+    assert.ok(await enElPanel(), "se ve aunque haya 600 más nuevos");
+    await borrarErroresViejos();
+    assert.ok(await enElPanel(), "sigue después de la limpieza");
+    await bd.query("delete from public.errores where id = 'e-real' or id like 'e-falso-%'");
+    await db.pool?.end?.();
+  });
+
   await t.test("límite por IP", async () => {
     const ip = `10.251.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
     const r = [];

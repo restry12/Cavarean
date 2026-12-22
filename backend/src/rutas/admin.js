@@ -9,6 +9,7 @@
 //   POST /api/admin-cuenta   → suspender o reactivar una cuenta
 import { createHash, timingSafeEqual } from "node:crypto";
 import { filas, transaccion, una } from "../db.js";
+import { SUELTOS_AL_FINAL } from "../errores.js";
 import { borrarMedia } from "../media.js";
 import { anotarFallo, falla, ipDe, revisarFallos } from "../util.js";
 import { decidir, paraElPanel } from "./preguntas.js";
@@ -74,7 +75,7 @@ export async function panel(_req, res) {
       where estado = 'publicada' order by coalesce(publicada_en, creado_en) desc limit 100`),
     paraElPanel(),
     filas(`select id, origen, mensaje, donde, pantalla, version, navegador, veces, primera_vez, ultima_vez, reabierto_en
-      from public.errores where resuelto_en is null order by ultima_vez desc limit 200`),
+      from public.errores where resuelto_en is null order by ${SUELTOS_AL_FINAL}, ultima_vez desc limit 200`),
   ]);
   res.json({ cifras, guias, lecciones, alarmas, publicadas, preguntas, errores });
 }

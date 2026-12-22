@@ -186,6 +186,21 @@ const grupos = [
       () => p.v(`__datos['/api/lecciones'] = { error: 'Falla de prueba.' }; void abrir('mi-libro')`), () => contiene(p, '#lb-dice', 'Falla de prueba'),
       () => p.v(`delete __datos['/api/lecciones']; delete __datos['/api/guias']; true`), () => clicTexto(p, 'Intentar de nuevo'), async () => await p.hasta('!!libroHecho') || 'no se armó'));
   } },
+  { nombre: 'Al salir', opciones: {}, fn: async (p) => {
+    for (const compartido of [true, false]) {
+      await comoRosa(p, MUCHO);
+      await check(compartido ? 'En un aparato compartido, al salir se borra la dedicatoria' : 'En su propio aparato, al salir la dedicatoria se conserva', () => p.v(`(() => {
+        document.querySelector('[data-compartido]').checked = ${compartido};
+        conAparato({});
+        const clave = claveLibro();
+        guardarLocal(clave, '{"dedicatoria":"Para mis nietos"}');
+        cerrarSesion();
+        const quedo = localStorage.getItem(clave) !== null;
+        localStorage.removeItem(clave);
+        return quedo === ${!compartido} || (quedo ? 'quedó en el aparato' : 'se borró');
+      })()`));
+    }
+  } },
   { nombre: 'Celular con letra A++', opciones: { ancho: 390, alto: 844 }, fn: async (p) => {
     await comoRosa(p, MUCHO);
     await check('Se arma', () => abrirLibro(p));

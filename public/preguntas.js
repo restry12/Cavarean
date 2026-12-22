@@ -88,7 +88,12 @@ async function pintarPreguntasAlAutor(g, guia) {
 // En la guía paso a paso: un botón junto a «Ver todos los pasos»
 function pintarBotonPreguntar(guia) {
   const b = $('#g-preguntar');
-  b.hidden = !tieneAutorQueContesta(guia);
+  b.hidden = true;
+  // Solo si el backend ya sabe de preguntas: la página se puede publicar antes, y la pregunta dictada se perdería
+  const g = generacion;
+  if (tieneAutorQueContesta(guia)) {
+    get('/api/mis-preguntas').then((r) => { if (g === generacion) b.hidden = !Array.isArray(r?.porResponder); }).catch(() => {});
+  }
   b.querySelector('span').textContent = `Preguntarle ${aQuien(nombreAutor(guia.autor))}`;
   b.onclick = () => abrir('preguntar-autor', { guia });
 }

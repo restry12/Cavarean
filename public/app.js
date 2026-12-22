@@ -1125,7 +1125,11 @@ async function pedirApiUnaVez(metodo, url, body) {
 const post = (url, body) => pedirApi('POST', url, body);
 // ¿Este aparato lo usan otras personas? (la casilla de las pantallas de entrar) → sesión que se cierra sola
 const aparatoCompartido = () => [...document.querySelectorAll('[data-compartido]')].some(c => c.checked);
-const conAparato = (body) => Object.assign({}, body, { compartido: aparatoCompartido() });
+const CLAVE_COMPARTIDO = 'saberes-aparato-compartido';   // se anota al entrar: al salir se borra lo que quedó en el aparato
+const conAparato = (body) => {
+  guardarLocal(CLAVE_COMPARTIDO, aparatoCompartido() ? '1' : '');
+  return Object.assign({}, body, { compartido: aparatoCompartido() });
+};
 const get = (url) => pedirApi('GET', url);
 
 // Gracias que recibió la persona con sesión (GET /api/gracias). «cuando» llega como
@@ -1521,6 +1525,8 @@ function tengoCodigo() {
 
 // Solo «Salir» (o una sesión vencida) cierra la sesión
 function cerrarSesion() {
+  // En un aparato que usan otras personas no queda la dedicatoria de «Mi libro»
+  try { if (usuario && localStorage.getItem(CLAVE_COMPARTIDO) === '1') localStorage.removeItem(claveLibro()); } catch (e) { /* sin almacenamiento */ }
   usuario = null;
   estadoRegistro = { paso: 0, respuestas: {} };
   historial = [];
