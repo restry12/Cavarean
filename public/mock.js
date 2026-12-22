@@ -392,6 +392,34 @@
     ].filter(Boolean).join(' ').replace(' .', '.');
     usuarios.push(u);
     guardarUsuarios();
+    // ?mock=1&sinpago=1: como en producción, la cuenta nueva espera el pago (para probar esa pantalla)
+    if (SIN_PAGO) return sinPagoDe(u, true);
+    return sinClave(u);
+  }
+
+  // Acceso solo con pago, como el backend (backend/src/acceso.js): con ?sinpago=1 las cuentas nuevas quedan pendientes
+  const SIN_PAGO = new URLSearchParams(location.search).get('sinpago') === '1';
+  const sinPagoDe = (u, cuentaCreada = false) => ({
+    error: 'Su cuenta ya está creada, pero todavía no está activa. Apenas registremos su pago, podrá entrar.',
+    sinPago: true, estado: 'pendiente', nombre: primerNombre(u.nombre), cuentaCreada
+  });
+  // Sin cuenta: títulos de todas, y completa solo la guía de muestra
+  const SOLO_CATALOGO = ['id', 'titulo', 'categoria', 'autor', 'edad', 'comuna', 'aprendieron', 'estado', 'creadoEn', 'nueva', 'nivel', 'duracion', 'autorId', 'claves'];
+  function guiasPara(sesion) {
+    return GUIAS.map((g) => {
+      const muestra = g.id === 'g-pan-amasado';
+      if (sesion || muestra) return Object.assign({}, g, { muestra });
+      const c = { muestra: false, bloqueada: true, pasos: [], numPasos: (g.pasos || []).length };
+      SOLO_CATALOGO.forEach((k) => { if (k in g) c[k] = g[k]; });
+      return c;
+    });
+  }
+  // Mi perfil: lo mismo que POST /api/perfil (el teléfono no se cambia aquí)
+  function perfil(b, sesion) {
+    const u = sesion && usuarios.find(x => x.id === sesion.id);
+    if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+    for (const k of ['nombre', 'comuna', 'oficio', 'sueno', 'saberes']) if (k in b) u[k] = b[k];
+    guardarUsuarios();
     return sinClave(u);
   }
 
@@ -402,6 +430,7 @@
       const mismoNombre = nx === n || nx.split(' ')[0] === n.split(' ')[0];
       return mismoNombre && k && (c === k || c.split(' ').includes(k));
     });
+    if (u && SIN_PAGO && !USUARIOS_BASE.includes(u)) return sinPagoDe(u);
     return u ? sinClave(u) : { error: 'No encontré una cuenta con ese nombre y esa palabra clave.' };
   }
 
@@ -673,7 +702,8 @@
     'POST /api/agradecer': agradecer,
     'POST /api/certificados': certificados,
     'POST /api/aprendi': aprendi,
-    'POST /api/publicar': ({ id }) => {
+    'POST /api/publicar': ({ id, consentimiento }, sesion) => {
+      if (sesion && consentimiento) { sesion.consentimiento = true; sesion.mostrarDatos = !!consentimiento.mostrarDatos; }
       const g = GUIAS.find(x => x.id === id);
       return g ? { ok: true, estado: g.estado } : { error: 'No encontré esa guía.' };
     },
@@ -722,7 +752,24 @@
       h.leGusta = gusta;
       return { ok: true, meGusta: h.meGusta, leGusta: gusta };
     },
-    'GET /api/guias': () => GUIAS
+    'GET /api/guias': (_, sesion) => guiasPara(sesion),
+    'POST /api/perfil': perfil,
+    'GET /api/cuenta': (_, sesion) => (sesion ? perfil({}, sesion) : { error: 'Su sesión se cerró.' }),
+    'POST /api/salir': () => ({ ok: true }),
+    'POST /api/cambiar-clave': ({ clave }, sesion) => {
+      const u = sesion && usuarios.find(x => x.id === sesion.id);
+      if (!u || String(clave || '').trim().length < 3) return { error: 'La palabra clave debe tener al menos 3 letras.' };
+      u.palabra_clave = String(clave).trim().toLowerCase();
+      guardarUsuarios();
+      return { ok: true };
+    },
+    'POST /api/borrar-cuenta': ({ confirmo }, sesion) => {
+      if (confirmo !== true) return { error: 'Falta confirmar.' };
+      const i = usuarios.findIndex(x => sesion && x.id === sesion.id);
+      if (i >= 0) usuarios.splice(i, 1);
+      guardarUsuarios();
+      return { ok: true };
+    }
   };
 
   async function api(metodo, url, body, sesion) {

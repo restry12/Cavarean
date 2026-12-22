@@ -3,6 +3,7 @@
 // La URL del backend va en SABERES_API (.env). El contrato está en docs/API.md.
 import "dotenv/config";
 import express from "express";
+import { readFileSync } from "node:fs";
 import { reenviar, urlBackend } from "./lib/reenviar.js";
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -11,15 +12,12 @@ const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // detrás de un proxy, la IP real llega en X-Forwarded-For
 
-// Mismas cabeceras que vercel.json
+// Mismas cabeceras que vercel.json (se leen de ahí: una sola fuente, incluida la CSP)
+const CABECERAS = JSON.parse(readFileSync(new URL("./vercel.json", import.meta.url), "utf8"))
+  .headers.find((h) => h.source === "/(.*)").headers
+  .filter((h) => h.key !== "Strict-Transport-Security"); // en local no hay https
 app.use((req, res, next) => {
-  res.set({
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "same-origin",
-    "X-Frame-Options": "DENY",
-    // El micrófono se usa en esta misma página (reconocimiento de voz)
-    "Permissions-Policy": "microphone=(self), camera=()",
-  });
+  for (const { key, value } of CABECERAS) res.set(key, value);
   next();
 });
 app.use(express.static("public"));
@@ -36,7 +34,9 @@ app.all("/api/:ruta", async (req, res) => {
     autorizacion: req.get("Authorization"),
     ip: req.ip,
     cuerpo: Buffer.isBuffer(req.body) ? req.body : undefined,
+    consulta: req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "",
   });
+  if (r.ubicacion) return res.set("Cache-Control", "no-store").redirect(r.status, r.ubicacion);
   res.status(r.status).type(r.tipo).set("Cache-Control", "no-store").send(r.cuerpo);
 });
 app.all("/api/*resto", (_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));

@@ -6,6 +6,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { MENSAJE_RIESGO_PERSONA, clasificar } from "../../supabase/functions/api/agentes.js";
+import { accesoActivo, accesoLibre, mensajeSinAcceso } from "./acceso.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
@@ -177,7 +178,13 @@ async function crearHistoriaWsp(p, antes) {
 // Si el teléfono es de una cuenta de SABERES, lo que mande queda a su nombre
 // Solo una cuenta que verificó este teléfono (respondiendo SÍ por WhatsApp): el teléfono del registro puede ser de otra persona
 const cuentaDe = (tel) => una(
-  "select id, nombre, edad, comuna from public.usuarios where telefono = $1 and telefono_verificado order by creado_en limit 1", [tel]);
+  `select * from public.usuarios
+   where telefono = $1 and telefono_verificado order by creado_en limit 1`, [tel]);
+
+// Acceso solo con pago: enseñar o contar por WhatsApp también pide una cuenta activa
+const sinCuentaActiva = (cuenta) => cuenta
+  ? `${mensajeSinAcceso(cuenta)} 💛`
+  : `Para enseñar o contar historias en SABERES necesita una cuenta activa. Créela en ${urlPublica()} y, cuando esté activa, mándeme su audio. 💛`;
 
 // Lo que mandó por WhatsApp sin una cuenta verificada. Pasa a una cuenta solo si responde SÍ desde ese teléfono:
 // el teléfono del registro no se verifica, el de WhatsApp sí. Al responder SÍ, la cuenta queda verificada.
@@ -284,7 +291,14 @@ async function confirmarEntrada(tel, clave, perfil) {
     `update public.entradas_whatsapp set estado = 'confirmada', telefono = $2, vence_en = now() + interval '10 minutes'
      where clave = $1 and estado = 'pendiente' and vence_en > now() returning 1 as ok`, [clave, tel]);
   if (!e) return "Ese código ya no sirve. Vuelva a la página de SABERES y toque otra vez «Entrar con WhatsApp». 💛";
-  const nombre = primerNombre((await cuentaDe(tel))?.nombre || perfil);
+  const cuenta = await cuentaDe(tel);
+  // Con cuenta pero sin el pago al día: la página le explica cómo activarla
+  if (cuenta && !accesoActivo(cuenta)) return `Recibí su mensaje. ${mensajeSinAcceso(cuenta)} Vuelva a la página para ver cómo. 💛`;
+  const nombre = primerNombre(cuenta?.nombre || perfil);
+  // Número nuevo: la cuenta se crea en la página y queda esperando el pago (salvo ACCESO_LIBRE)
+  if (!cuenta && !accesoLibre()) {
+    return `✅ Recibí su mensaje${nombre ? ", " + nombre : ""}. Vuelva a la página de SABERES para terminar de crear su cuenta: ${urlPublica()}\n\nSi no fue usted, responda NO.`;
+  }
   return `✅ ¡Listo${nombre ? ", " + nombre : ""}! Ya entró a SABERES. Vuelva aquí: ${urlPublica()}\n\nSi no fue usted, responda NO.`;
 }
 
@@ -329,13 +343,21 @@ async function cambiarUltimo(tel) {
   return u.tipo === "guia" ? crearHistoriaWsp(p, quitar) : crearGuiaWsp(p, quitar);
 }
 
+export const textoSaludo = (nombreCompleto) => {
+  const nombre = primerNombre(nombreCompleto);
+  return `¡Hola${nombre ? ", " + nombre : ""}! 👋 Mándeme un audio enseñando algo que sepa hacer, o contando una historia. Hable tranquilo, yo me encargo del resto. 💛`;
+};
+
 async function procesar(evento) {
   const d = evento.data || {};
   const tel = String(d.from || "");
   if (!tel || !(await primeraVez(d.messageId))) return;
   const decir = (t) => responder(tel, t);
-  const nombre = primerNombre(d.profileName);
-  const saludo = `¡Hola${nombre ? ", " + nombre : ""}! 👋 Mándeme un audio enseñando algo que sepa hacer, o contando una historia. Hable tranquilo, yo me encargo del resto. 💛`;
+  // Con cuenta verificada, su nombre de SABERES; si no, el de su perfil de WhatsApp
+  const saludo = async () => {
+    const cuenta = await cuentaDe(tel).catch(() => null);
+    return textoSaludo(cuenta?.nombre || d.profileName);
+  };
   // Cada audio y cada cambio gasta IA
   const puede = () => dentroDelLimite(`zavu:${tel}`, { max: 10, minutos: 60 });
   const descanso = "Ya me mandó muchos en esta hora. Descanse un ratito y seguimos después. 💛";
@@ -353,7 +375,11 @@ async function procesar(evento) {
         const anulada = await anularEntrada(tel);
         if (anulada) return decir(anulada);
       }
-      if (norm(escrito) === "cambiar") return decir(await puede() ? await cambiarUltimo(tel) : descanso);
+      if (norm(escrito) === "cambiar") {
+        const activa = await cuentaDe(tel);
+        if (!activa || !accesoActivo(activa)) return decir(sinCuentaActiva(activa));
+        return decir(await puede() ? await cambiarUltimo(tel) : descanso);
+      }
       if (esSi(escrito)) {
         const listo = await traspasar(tel);
         if (listo) return decir(listo);
@@ -365,12 +391,14 @@ async function procesar(evento) {
           [tel, escrito, textoCorto(d.profileName, 80)]);
       }
       // Si tiene cosas sin cuenta y no se le preguntó hoy, la pregunta va en vez del saludo
-      return decir((await ofertaTraspaso(tel)) || saludo);
-      return decir(saludo);
+      return decir((await ofertaTraspaso(tel)) || (await saludo()));
     }
-    if (d.messageType !== "audio" && d.messageType !== "video") return decir(saludo);
+    if (d.messageType !== "audio" && d.messageType !== "video") return decir(await saludo());
 
     const tipo = d.messageType;
+    // Sin cuenta activa no se escucha ni se transcribe (cada audio gasta IA)
+    const activa = await cuentaDe(tel);
+    if (!activa || !accesoActivo(activa)) return decir(sinCuentaActiva(activa));
     if (!(await puede())) return decir(descanso);
     await decir("🎧 ¡Recibido! Lo estoy escuchando… ⏳");
     const pendiente = await una("select titulo, autor from public.zavu_pendientes where telefono = $1", [tel]);

@@ -1,11 +1,14 @@
 // SABERES · Registro y entrada (sin IA)
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { tipoNombre } from "../../../supabase/functions/api/ia.js";
+import { DIAS_PRUEBA, GRATIS, GUIAS_PRUEBA, PRECIO_MENSUAL, accesoActivo, datosDeAcceso, enGratis, fechaDePrueba, leerPase, pagoActivo, sinAcceso } from "../acceso.js";
 import { filas, q, transaccion, una } from "../db.js";
 import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
   revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
+import { borrarMedia } from "../media.js";
+import { comunaOficial, nombrePropio, textoLimpio } from "../ortografia.js";
+import { datosDeTarjeta, quitarTarjeta, tarjetaDe } from "../tarjeta.js";
 import { avisarTraspaso, mandarCodigo, numeroEntradas, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
@@ -17,8 +20,19 @@ export async function aUsuario(u, extra = {}) {
   return {
     id: u.id, nombre: u.nombre, comuna: u.comuna, edad: u.edad, oficio: u.oficio, sueno: u.sueno,
     intereses: u.intereses, saberes: u.saberes, telefono: u.telefono, ensenados: u.ensenados,
-    leccion: !!leccion?.si, ...extra,
+    leccion: !!leccion?.si, telefonoVerificado: !!u.telefono_verificado, mostrarDatos: !!u.mostrar_datos,
+    consentimiento: !!u.consentimiento_en,
+    ...datosDeAcceso(u), ...extra,
   };
+}
+
+// «Este aparato lo usan otras personas»: la sesión se cierra sola tras 30 minutos sin uso
+const opcionesSesion = (req) => ({ compartida: req.body?.compartido === true });
+
+// Entra solo con el acceso pagado al día. Si no, 403 { sinPago } (la página explica cómo activarla)
+export async function entregarSesion(req, res, u, extra = {}) {
+  if (!accesoActivo(u)) throw sinAcceso(u);
+  res.json(await aUsuario(u, { token: await crearSesion(u.id, undefined, opcionesSesion(req)), ...extra }));
 }
 
 // Una palabra, minúsculas, sin tildes ni puntuación ("Es CLAVEL." → "clavel")
@@ -63,7 +77,7 @@ const claveNombre = (nombre) => `nombre:${norm(nombre).split(" ")[0]}`;
 const soloLetras = (t) => String(t ?? "").replace(/[^\p{L}\s.,'-]/gu, "").replace(/\s{2,}/g, " ").trim();
 
 function nombreLimpio(x) {
-  const nombre = tipoNombre(textoCorto(soloLetras(x), 80));
+  const nombre = nombrePropio(textoCorto(soloLetras(x), 80));
   if (!nombre || nombre.replace(/[^\p{L}]/gu, "").length < 2) {
     throw Object.assign(falla(400, "Me faltó su nombre. Dígalo con letras, por favor."), { campo: "nombre" });
   }
@@ -85,13 +99,15 @@ export async function registro(req, res) {
   }
   // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
   await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
-  const ensenar = textoCorto(soloLetras(r.ensenar), 120);
-  const aprender = textoCorto(soloLetras(r.aprender), 120);
+  const ensenar = textoLimpio(textoCorto(soloLetras(r.ensenar), 120));
+  const aprender = textoLimpio(textoCorto(soloLetras(r.aprender), 120));
+  // Su prueba gratis (salvo que desde esta conexión ya se crearon varias cuentas)
+  const prueba = await fechaDePrueba(ipDe(req));
   const u = await una(
-    `insert into public.usuarios (nombre, nombre_busqueda, comuna, oficio, sueno, intereses, saberes, clave_hash, telefono)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
-    [nombre, norm(nombre), tipoNombre(textoCorto(soloLetras(r.comuna), 60)), textoCorto(soloLetras(r.oficio), 120), textoCorto(soloLetras(r.sueno), 160),
-      aprender ? [aprender] : [], ensenar ? [ensenar] : [], await hashClave(clave), telefonoLimpio(r.telefono)]);
+    `insert into public.usuarios (nombre, nombre_busqueda, comuna, oficio, sueno, intereses, saberes, clave_hash, telefono, prueba_hasta)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
+    [nombre, norm(nombre), comunaOficial(textoCorto(soloLetras(r.comuna), 60)), textoLimpio(textoCorto(soloLetras(r.oficio), 120)), textoLimpio(textoCorto(soloLetras(r.sueno), 160)),
+      aprender ? [aprender] : [], ensenar ? [ensenar] : [], await hashClave(clave), telefonoLimpio(r.telefono), prueba]);
 
   // Lo que mandó por WhatsApp sin cuenta: se le pregunta por WhatsApp si lo pasa a esta cuenta
   ofrecerTraspaso(u).catch((e) => console.warn("[zavu] no se ofreció el traspaso:", e.message));
@@ -101,11 +117,13 @@ export async function registro(req, res) {
     `Así quedó su perfil: ${u.nombre}${u.comuna ? ", de " + u.comuna : ""}.`,
     u.oficio && `Se dedicó a ${aUsted(u.oficio.toLowerCase())}`,
     u.sueno ? `${u.oficio ? "y" : "Usted"} soñaba con ${aUsted(u.sueno.toLowerCase())}.` : (u.oficio ? "." : ""),
-    ensenar && `Puede enseñar ${aUsted(ensenar)}.`,
+    ensenar && `Puede enseñar ${aUsted(ensenar.charAt(0).toLowerCase() + ensenar.slice(1))}.`,
     "¿Está todo bien?",
   ].filter(Boolean).join(" ").replace(" .", ".");
 
-  res.json(await aUsuario(u, { token: await crearSesion(u.id), bienvenida }));
+  // Sin pago, la cuenta queda creada («pendiente») y la página explica cómo activarla
+  if (!accesoActivo(u)) throw Object.assign(sinAcceso(u), { datos: { ...sinAcceso(u).datos, cuentaCreada: true } });
+  await entregarSesion(req, res, u, { bienvenida });
 }
 
 export async function entrar(req, res) {
@@ -118,7 +136,7 @@ export async function entrar(req, res) {
     await anotarFallo(claveNombre(textoCorto(nombre, 80)));
     throw falla(404, NO_ENCONTRE);
   }
-  res.json(await aUsuario(u, { token: await crearSesion(u.id) }));
+  await entregarSesion(req, res, u);
 }
 
 // ---------- Entrar con WhatsApp: celular → código por WhatsApp → adentro ----------
@@ -173,7 +191,9 @@ const cuentaSinVerificar = async (c, telefono, nombre) => (await c.query(
 
 // La cuenta del número que ya se probó (con el código o con el mensaje), dentro de la transacción `c`.
 // Sin cuenta y sin nombre: { necesitaNombre: true }. Si no: { u, nueva, sueltas }
-async function cuentaDelNumero(c, telefono, nombreDicho) {
+// Al crear la cuenta se guardan también la comuna y lo que sabe enseñar (las mismas preguntas que sin WhatsApp)
+// darPrueba(): la fecha de su prueba gratis; se pide solo si de verdad se crea una cuenta
+async function cuentaDelNumero(c, telefono, nombreDicho, extra = {}, darPrueba = async () => null) {
   let u = (await c.query("select * from public.usuarios where telefono = $1 and telefono_verificado", [telefono])).rows[0];
   let nueva = false;
   if (!u) {
@@ -183,8 +203,10 @@ async function cuentaDelNumero(c, telefono, nombreDicho) {
     u = antigua
       ? (await c.query("update public.usuarios set telefono_verificado = true where id = $1 returning *", [antigua.id])).rows[0]
       : (await c.query(
-        `insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado) values ($1, $2, $3, true) returning *`,
-        [nombre, norm(nombre), telefono])).rows[0];
+        `insert into public.usuarios (nombre, nombre_busqueda, telefono, telefono_verificado, comuna, saberes, prueba_hasta)
+         values ($1, $2, $3, true, $4, $5, $6) returning *`,
+        [nombre, norm(nombre), telefono, comunaOficial(textoCorto(soloLetras(extra.comuna), 60)),
+          textoLimpio(textoCorto(soloLetras(extra.ensenar), 120)) ? [textoLimpio(textoCorto(soloLetras(extra.ensenar), 120))] : [], await darPrueba()])).rows[0];
     nueva = !antigua;
   }
   // El número es suyo: lo que mandó por WhatsApp sin cuenta pasa a esta cuenta
@@ -200,7 +222,7 @@ async function datosDeEntrada(telefono, { u, nueva, sueltas }, token) {
   if (sueltas.guias || sueltas.historias) extra.traspasadas = sueltas;
   if (nueva) {
     extra.nueva = true;
-    extra.bienvenida = `¡Listo, ${primerNombre(u.nombre)}! Ya tiene su cuenta en SABERES. Cuando quiera, en Mi perfil puede contar de dónde es y qué sabe hacer.`;
+    extra.bienvenida = `¡Listo, ${primerNombre(u.nombre)}! Ya tiene su cuenta en SABERES.${u.prueba_hasta ? ` Tiene ${DIAS_PRUEBA} días o ${GUIAS_PRUEBA} guías gratis para probar, lo que pase primero.` : ""}`;
   }
   return aUsuario(u, extra);
 }
@@ -220,7 +242,7 @@ export async function verificarCodigo(req, res) {
       await c.query("update public.codigos_whatsapp set intentos = intentos + 1 where telefono = $1", [telefono]);
       return { equivocado: true, quedan: CODIGO.intentos - fila.intentos - 1 };
     }
-    const cuenta = await cuentaDelNumero(c, telefono, req.body?.nombre);
+    const cuenta = await cuentaDelNumero(c, telefono, req.body?.nombre, req.body || {}, () => fechaDePrueba(ipDe(req)));
     if (cuenta.necesitaNombre) {
       // El código sigue sirviendo, para volver con el nombre
       await c.query(
@@ -238,7 +260,8 @@ export async function verificarCodigo(req, res) {
     throw codigoMalo("Ese código no es el que le mandé. Mírelo en su WhatsApp y escríbalo otra vez.");
   }
   if (r.necesitaNombre) return res.json({ necesitaNombre: true });
-  res.json(await datosDeEntrada(telefono, r, await crearSesion(r.u.id)));
+  if (!accesoActivo(r.u)) throw Object.assign(sinAcceso(r.u), { datos: { ...sinAcceso(r.u).datos, cuentaCreada: r.nueva } });
+  res.json(await datosDeEntrada(telefono, r, await crearSesion(r.u.id, undefined, opcionesSesion(req))));
 }
 
 // ---------- Entrar mandando un mensaje: la página abre WhatsApp con el mensaje listo, la persona toca Enviar ----------
@@ -286,20 +309,193 @@ export async function estadoEntrada(req, res) {
       "select * from public.entradas_whatsapp where id_hash = $1 and vence_en > now() for update", [hashToken(id)])).rows[0];
     if (!e || e.estado === "usada" || e.estado === "anulada") return { vencida: true };
     if (e.estado === "pendiente") return { pendiente: true };
-    const cuenta = await cuentaDelNumero(c, e.telefono, req.body?.nombre);
+    const cuenta = await cuentaDelNumero(c, e.telefono, req.body?.nombre, req.body || {}, () => fechaDePrueba(ipDe(req)));
     if (cuenta.necesitaNombre) {
       await c.query(
         "update public.entradas_whatsapp set vence_en = greatest(vence_en, now() + make_interval(mins => $2)) where id_hash = $1",
         [e.id_hash, MINUTOS_PARA_EL_NOMBRE]);
       return cuenta;
     }
+    // Sin pago no hay sesión: la entrada se cierra y la página explica cómo activar la cuenta
+    if (!accesoActivo(cuenta.u)) {
+      await c.query("update public.entradas_whatsapp set estado = 'usada' where id_hash = $1", [e.id_hash]);
+      return { sinPago: true, ...cuenta };
+    }
     // Se anota la sesión: si la persona responde NO por WhatsApp, se cierra
-    const token = await crearSesion(cuenta.u.id, c);
+    const token = await crearSesion(cuenta.u.id, c, opcionesSesion(req));
     await c.query("update public.entradas_whatsapp set estado = 'usada', sesion_hash = $2 where id_hash = $1", [e.id_hash, hashToken(token)]);
     return { ...cuenta, telefono: e.telefono, token };
   });
   if (r.vencida) throw entradaVencida();
   if (r.pendiente) return res.json({ estado: "pendiente" });
   if (r.necesitaNombre) return res.json({ necesitaNombre: true });
+  if (r.sinPago) throw Object.assign(sinAcceso(r.u), { datos: { ...sinAcceso(r.u).datos, cuentaCreada: r.nueva } });
   res.json(await datosDeEntrada(r.telefono, r, r.token));
+}
+
+// ---------- Código de una municipalidad, centro o club: la organización paga la cuenta ----------
+// El link saberesdetodos.cl/?codigo=LAREINA trae el código; la página pregunta de quién es para saludar.
+// Usarlo activa la cuenta hasta el fin del convenio y gasta un cupo (una sola vez por cuenta).
+const POR_IP_CODIGO_ORG = { max: 60, minutos: 10 };
+const codigoLimpio = (c) => String(c ?? "").toUpperCase().normalize("NFD").replace(/[^A-Z0-9]/g, "").slice(0, 20);
+const codigoOrgMalo = (mensaje) => Object.assign(falla(400, mensaje), { campo: "codigo" });
+
+/** null si el código no sirve hoy; si sirve, { organizacion, hasta } */
+const codigoVigente = (c) => una(
+  `select codigo, organizacion, acceso_hasta as hasta from public.codigos_acceso
+   where codigo = $1 and activo and acceso_hasta > now() and usados < cupos`, [codigoLimpio(c)]);
+
+export async function infoCodigo(req, res) {
+  await limitar(`codigo-org:${ipDe(req)}`, POR_IP_CODIGO_ORG);
+  const c = await codigoVigente(req.body?.codigo);
+  if (!c) throw falla(404, "Ese código no está vigente.");
+  res.json({ codigo: c.codigo, organizacion: c.organizacion, hasta: c.hasta });
+}
+
+export async function activarCodigo(req, res) {
+  await limitar(`codigo-org:${ipDe(req)}`, POR_IP_CODIGO_ORG);
+  // Con el pase (cuenta sin acceso) o con su sesión (por ejemplo, durante la prueba gratis)
+  const id = leerPase(req.body?.pase) || req.usuario?.id;
+  if (!id) throw Object.assign(falla(400, "Pasó mucho rato. Entre de nuevo y escriba el código otra vez."), { datos: { paseVencido: true } });
+  const codigo = codigoLimpio(req.body?.codigo);
+  if (!codigo) throw codigoOrgMalo("Me faltó el código. Está en la invitación de su municipalidad, centro o club.");
+  const r = await transaccion(async (c) => {
+    const org = (await c.query("select * from public.codigos_acceso where codigo = $1 for update", [codigo])).rows[0];
+    if (!org || !org.activo) return { error: "Ese código no existe. Revíselo en su invitación y escríbalo otra vez." };
+    if (new Date(org.acceso_hasta) <= new Date()) return { error: `El convenio de ${org.organizacion} con SABERES ya terminó. Pregúnteles si lo van a renovar.` };
+    const u = (await c.query("select * from public.usuarios where id = $1 for update", [id])).rows[0];
+    if (!u) return { error: "No encontré su cuenta. Entre de nuevo, por favor." };
+    if (u.estado_acceso === "bloqueado") return { u };
+    // Ya usó este mismo código antes (por ejemplo, el convenio se renovó): no gasta otro cupo
+    const yaLoUso = u.codigo_acceso === codigo;
+    if (!yaLoUso && org.usados >= org.cupos) return { error: `Los cupos de ${org.organizacion} ya se ocuparon. Pregúnteles si pueden sumar más.` };
+    if (!yaLoUso) await c.query("update public.codigos_acceso set usados = usados + 1 where codigo = $1", [codigo]);
+    const activa = (await c.query(
+      `update public.usuarios set estado_acceso = 'activo', codigo_acceso = $2,
+         acceso_hasta = greatest(coalesce(acceso_hasta, now()), $3)
+       where id = $1 returning *`, [id, codigo, org.acceso_hasta])).rows[0];
+    return { u: activa, organizacion: org.organizacion };
+  });
+  if (r.error) throw codigoOrgMalo(r.error);
+  await entregarSesion(req, res, r.u, {
+    bienvenida: `¡Listo, ${primerNombre(r.u.nombre)}! ${r.organizacion} paga su cuenta. Ya puede aprender y enseñar en SABERES.`,
+    organizacion: r.organizacion,
+  });
+}
+
+// ---------- POST /api/salir: cierra la sesión EN EL SERVIDOR (el token deja de servir al tiro) ----------
+// todas: true cierra también las sesiones de la cuenta en otros aparatos
+export async function salir(req, res) {
+  if (req.tokenHash) {
+    if (req.body?.todas === true && req.usuario) await q("delete from public.sesiones where usuario_id = $1", [req.usuario.id]);
+    else await q("delete from public.sesiones where token_hash = $1", [req.tokenHash]);
+  }
+  res.json({ ok: true });
+}
+
+// ---------- GET /api/cuenta: los datos de la cuenta, frescos (acceso, perfil) ----------
+export async function cuenta(req, res) {
+  res.json(await aUsuario(req.usuario));
+}
+
+// ---------- GET /api/mi-plan: su plan, hasta cuándo y sus pagos (pantalla «Mi plan») ----------
+// Sin sesión válida no se llega aquí; con la prueba terminada tampoco (403 → «active su cuenta»).
+export async function miPlan(req, res) {
+  const u = req.usuario;
+  const org = u.codigo_acceso
+    ? await una("select organizacion, acceso_hasta from public.codigos_acceso where codigo = $1", [u.codigo_acceso])
+    : null;
+  const pagos = await filas(
+    `select creado_en, monto, medio, periodo_desde, periodo_hasta from public.pagos
+     where usuario_id = $1 order by creado_en desc limit 24`, [u.id]);
+  const tarjeta = datosDeTarjeta(await tarjetaDe(u.id), u);
+  // Convenio mientras su organización pague; después (con tarjeta o pagando), plan Persona
+  const conConvenio = org && u.estado_acceso === "activo" && new Date(org.acceso_hasta) > new Date() && new Date(u.acceso_hasta) <= new Date(org.acceso_hasta);
+  res.json({
+    ...datosDeAcceso(u),
+    plan: conConvenio ? "convenio" : enGratis(u) ? "gratis" : u.estado_acceso === "activo" ? "persona" : "prueba",
+    pagoActivo: pagoActivo(),
+    tarjeta,
+    organizacion: org?.organizacion || null,
+    precio: PRECIO_MENSUAL,
+    pagos: pagos.map((p) => ({ fecha: p.creado_en, monto: p.monto, medio: p.medio, desde: p.periodo_desde, hasta: p.periodo_hasta })),
+  });
+}
+
+// ---------- GET /api/planes: lo que la portada debe decir de los planes (sin sesión) ----------
+export function planes(_req, res) {
+  res.json({ pagoActivo: pagoActivo(), precio: PRECIO_MENSUAL, gratis: GRATIS, prueba: { dias: DIAS_PRUEBA, guias: GUIAS_PRUEBA } });
+}
+
+// ---------- POST /api/perfil: la persona corrige sus datos desde «Mi perfil» ----------
+// El teléfono NO se cambia aquí: con él se entra (cambiarlo sería otra cuenta).
+const POR_USUARIO_PERFIL = { max: 60, minutos: 60 };
+export async function perfil(req, res) {
+  const u = req.usuario;
+  await limitar(`perfil:${u.id}`, POR_USUARIO_PERFIL);
+  const b = req.body || {};
+  const cambios = {};
+  if ("nombre" in b) {
+    const nombre = nombreLimpio(b.nombre);
+    cambios.nombre = nombre;
+    cambios.nombre_busqueda = norm(nombre);
+  }
+  if ("comuna" in b) cambios.comuna = comunaOficial(textoCorto(soloLetras(b.comuna), 60));
+  if ("oficio" in b) cambios.oficio = textoLimpio(textoCorto(soloLetras(b.oficio), 120));
+  if ("sueno" in b) cambios.sueno = textoLimpio(textoCorto(soloLetras(b.sueno), 160));
+  if ("saberes" in b) {
+    cambios.saberes = (Array.isArray(b.saberes) ? b.saberes : String(b.saberes ?? "").split(","))
+      .map((x) => textoLimpio(textoCorto(soloLetras(x), 60))).filter(Boolean).slice(0, 8);
+  }
+  if ("edad" in b) {
+    const edad = Number.parseInt(b.edad, 10);
+    cambios.edad = Number.isFinite(edad) && edad >= 18 && edad <= 120 ? edad : null;
+  }
+  // Mostrar edad y comuna junto a sus guías: solo si la persona lo permite
+  if ("mostrarDatos" in b) cambios.mostrar_datos = b.mostrarDatos === true;
+  const columnas = Object.keys(cambios);
+  if (!columnas.length) throw falla(400, "No me llegó ningún cambio.");
+  const nuevo = await una(
+    `update public.usuarios set ${columnas.map((c, i) => `${c} = $${i + 2}`).join(", ")} where id = $1 returning *`,
+    [u.id, ...columnas.map((c) => cambios[c])]);
+  // Su nombre también va en sus guías y lecciones
+  if (cambios.nombre) {
+    await q("update public.guias set autor = $2 where autor_id = $1", [u.id, cambios.nombre]);
+    await q("update public.lecciones set autor = $2 where autor_id = $1", [u.id, cambios.nombre]);
+  }
+  res.json(await aUsuario(nuevo));
+}
+
+// ---------- POST /api/cambiar-clave: palabra clave nueva (con sesión) ----------
+export async function cambiarClave(req, res) {
+  const u = req.usuario;
+  await limitar(`cambiar-clave:${u.id}`, { max: 10, minutos: 60 });
+  const clave = palabraClave(soloLetras(req.body?.clave));
+  if (!clave || clave.length < 3) throw Object.assign(falla(400, "La palabra clave debe tener al menos 3 letras."), { campo: "clave" });
+  const otra = await buscarCuenta(u.nombre, clave);
+  if (otra && otra.id !== u.id) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
+  await q("update public.usuarios set clave_hash = $2 where id = $1", [u.id, await hashClave(clave)]);
+  res.json({ ok: true });
+}
+
+// ---------- POST /api/borrar-cuenta: la persona borra su cuenta y sus datos (Ley 19.628) ----------
+// guias: "borrar" (por defecto) o "anonimas" (las publicadas quedan como «Una persona de SABERES»).
+// Las guías con las que alguien ya aprendió (tienen certificados) siempre quedan, pero anónimas.
+export async function borrarCuenta(req, res) {
+  const u = req.usuario;
+  if (req.body?.confirmo !== true) throw falla(400, "Para borrar su cuenta, primero confírmelo.");
+  const anonimas = req.body?.guias === "anonimas";
+  // Su tarjeta se borra también en Transbank: no se le vuelve a cobrar
+  await quitarTarjeta(u.id);
+  const medias = await transaccion(async (c) => {
+    const anonimizar = anonimas ? "estado = 'publicada' or aprendieron > 0" : "aprendieron > 0";
+    await c.query(`update public.guias set autor = 'Una persona de SABERES', autor_id = null, edad = null, comuna = '', telefono = ''
+      where autor_id = $1 and (${anonimizar})`, [u.id]);
+    const { rows } = await c.query("delete from public.guias where autor_id = $1 returning media", [u.id]);
+    await c.query("delete from public.usuarios where id = $1", [u.id]);
+    return rows.map((r) => r.media?.url).filter(Boolean);
+  });
+  medias.forEach((url) => borrarMedia(url).catch((e) => console.warn("[media] no se borró:", e.message)));
+  console.info(`[cuenta] ${u.id} borrada por la persona (${anonimas ? "guías anónimas" : "guías borradas"})`);
+  res.json({ ok: true });
 }

@@ -126,6 +126,15 @@ export async function avisarMeGusta({ telefono, autor, titulo, quien, total } = 
   return enviar(telefono, { texto: juntar(partes, CIERRE_ME_GUSTA), partes, plantilla: env("ZAVU_PLANTILLA_ME_GUSTA") });
 }
 
+// La guía que esperaba revisión ya se publicó (auditoría dic. 2026, #19). Solo a su propio número
+// (nunca al NUMERO_DEMO) y como texto libre: llega si la persona le escribió a SABERES en las últimas 24 h.
+export async function avisarAprobada({ telefono, autor, titulo, enlace } = {}) {
+  if (!telefono) return { ok: true, enviado: false, motivo: "sin teléfono", errores: [] };
+  const nombre = primerNombreDe(autor);
+  const texto = `¡Hola${nombre ? ", " + nombre : ""}! Su guía «${variable(titulo)}» ya está publicada en SABERES.${enlace ? " " + enlace : ""} Gracias por enseñar. 💛`;
+  return enviar(telefono, { texto, partes: { nombre, detalle: titulo }, plantilla: null });
+}
+
 async function enviar(telefono, mensaje) {
   const { texto } = mensaje;
   const to = telefono || env("NUMERO_DEMO") || "";

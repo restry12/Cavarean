@@ -1,11 +1,16 @@
 // SABERES · Panel del equipo (public/admin.html)
 // Solo con la llave ADMIN_CLAVE (Authorization: Admin <clave>). Sin ella configurada, el panel está apagado.
 //   GET  /api/admin          → resumen, guías y lecciones en revisión, alarmas sin atender y guías publicadas
-//   POST /api/admin-accion   → { accion, tipo, id }: aprobar, rechazar u ocultar una guía o lección; atender una alarma
+//   POST /api/admin-accion   → { accion, tipo, id }: aprobar, rechazar u ocultar una guía o lección; atender una alarma;
+//                              «muestra»: la guía que se ve completa sin cuenta
+//   POST /api/admin-cuentas  → buscar cuentas (pendientes de pago, por vencer, todas)
+//   POST /api/admin-pago     → registrar un pago (activa la cuenta y suma meses)
+//   POST /api/admin-cuenta   → suspender o reactivar una cuenta
 import { createHash, timingSafeEqual } from "node:crypto";
 import { filas, transaccion, una } from "../db.js";
 import { borrarMedia } from "../media.js";
 import { anotarFallo, falla, ipDe, revisarFallos } from "../util.js";
+import { avisarAprobada } from "../../../supabase/functions/api/avisos.js";
 
 const LARGO_MINIMO = 20;
 const MUCHOS_FALLOS = { max: 10, minutos: 15, mensaje: "Hubo muchos intentos con una llave equivocada. Espere 15 minutos." };
@@ -49,13 +54,21 @@ export async function panel(_req, res) {
       (select count(*)::int from public.alarmas where atendida_en is null) alarmas_pendientes,
       (select count(*)::int from public.alarmas where atendida_en is null and nivel = 'persona en riesgo') personas_en_riesgo,
       (select count(*)::int from public.guias where creado_en > now() - interval '7 days' and estado <> 'borrador') guias_semana,
-      (select coalesce(sum(aprendieron), 0)::int from public.guias) aprendizajes`),
+      (select coalesce(sum(aprendieron), 0)::int from public.guias) aprendizajes,
+      (select count(*)::int from public.usuarios where estado_acceso = 'pendiente') cuentas_pendientes,
+      (select count(*)::int from public.usuarios where estado_acceso = 'activo' and acceso_hasta > now()) cuentas_activas,
+      (select count(*)::int from public.usuarios where estado_acceso = 'activo' and acceso_hasta between now() and now() + interval '7 days') vencen_en_7_dias,
+      (select min(creado_en) from public.guias where estado = 'en revisión') revision_mas_antigua,
+      (select coalesce(sum(costo_usd), 0)::float from public.uso_ia where creado_en > date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago') ia_hoy_usd,
+      (select coalesce(sum(costo_usd), 0)::float from public.uso_ia where creado_en > now() - interval '7 days') ia_7d_usd,
+      (select count(*)::int from public.uso_ia where creado_en > now() - interval '7 days' and not ok) ia_7d_fallas,
+      (select count(*)::int from public.guias where creado_en > now() - interval '7 days') guias_creadas_7d`),
     filas(`select ${COLUMNAS_GUIA} from public.guias where estado = 'en revisión' order by creado_en limit 100`),
     filas(`select id, autor, edad, comuna, titulo, situacion, hice, aprendi, consejo, etiquetas, relato, revision, creado_en
       from public.lecciones where estado = 'en revisión' order by creado_en limit 100`),
     filas(`select id, nivel, categoria, motivo, donde, contenido, telefono, creado_en from public.alarmas
       where atendida_en is null order by nivel = 'persona en riesgo' desc, creado_en limit 200`),
-    filas(`select id, titulo, categoria, autor, origen, aprendieron, publicada_en, creado_en from public.guias
+    filas(`select id, titulo, categoria, autor, origen, aprendieron, publicada_en, creado_en, muestra from public.guias
       where estado = 'publicada' order by coalesce(publicada_en, creado_en) desc limit 100`),
   ]);
   res.json({ cifras, guias, lecciones, alarmas, publicadas });
@@ -63,7 +76,7 @@ export async function panel(_req, res) {
 
 // ---------- POST /api/admin-accion ----------
 const TABLA = { guia: "guias", leccion: "lecciones" };
-const ACCIONES = new Set(["aprobar", "rechazar", "ocultar", "atender"]);
+const ACCIONES = new Set(["aprobar", "rechazar", "ocultar", "atender", "muestra"]);
 
 export async function accion(req, res) {
   const { accion: que, tipo } = req.body || {};
@@ -80,16 +93,41 @@ export async function accion(req, res) {
   const tabla = TABLA[tipo];
   if (!tabla) throw falla(400, "El tipo debe ser «guia» o «leccion».");
 
+  // La guía de muestra: la única que se ve completa sin cuenta (solo una a la vez)
+  if (que === "muestra") {
+    if (tipo !== "guia") throw falla(400, "Solo una guía puede ser la muestra.");
+    const g = await transaccion(async (c) => {
+      const { rows: [x] } = await c.query("select id from public.guias where id = $1 and estado = 'publicada'", [id]);
+      if (!x) return null;
+      await c.query("update public.guias set muestra = false where muestra");
+      await c.query("update public.guias set muestra = true where id = $1", [id]);
+      return x;
+    });
+    if (!g) throw falla(404, "Esa guía no está publicada.");
+    console.info(`[admin] guía ${id} es ahora la muestra`);
+    return res.json({ ok: true });
+  }
+
   if (que === "aprobar") {
     const f = await una(`update public.${tabla} set estado = 'publicada', publicada_en = now()
       where id = $1 and estado = 'en revisión' returning id`, [id]);
     if (!f) throw falla(404, "No encontré eso en revisión (quizás alguien ya lo decidió).");
     console.info(`[admin] ${tipo} ${id} aprobada`);
+    // Se le avisa a quien la escribió (sin esperar: si WhatsApp falla, la aprobación ya quedó)
+    if (tipo === "guia") {
+      una(`select g.titulo, g.autor, u.telefono from public.guias g join public.usuarios u on u.id = g.autor_id
+           where g.id = $1 and u.telefono_verificado`, [id])
+        .then((x) => x && avisarAprobada({ telefono: x.telefono, autor: x.autor, titulo: x.titulo,
+          enlace: process.env.URL_PUBLICA ? `${process.env.URL_PUBLICA.replace(/\/+$/, "")}/?guia=${encodeURIComponent(id)}` : "" }))
+        .then((r) => r?.enviado === false || console.info(`[admin] aviso de guía aprobada: ${r?.ok ? "enviado" : "falló"}`))
+        .catch((e) => console.warn("[admin] no se pudo avisar la aprobación:", e.message));
+    }
     return res.json({ ok: true, estado: "publicada" });
   }
 
   if (que === "ocultar") {
-    const f = await una(`update public.${tabla} set estado = 'en revisión', publicada_en = null
+    // Una guía oculta deja de ser la muestra (si no, la página no tendría ninguna completa sin cuenta... ni sabría por qué)
+    const f = await una(`update public.${tabla} set estado = 'en revisión', publicada_en = null${tabla === "guias" ? ", muestra = false" : ""}
       where id = $1 and estado = 'publicada' returning id`, [id]);
     if (!f) throw falla(404, "No encontré eso publicado.");
     console.info(`[admin] ${tipo} ${id} ocultada (vuelve a revisión)`);
@@ -115,4 +153,82 @@ export async function accion(req, res) {
   if (borrada.media?.url) borrarMedia(borrada.media.url).catch((e) => console.warn("[media] no se borró:", e.message));
   console.info(`[admin] ${tipo} ${id} rechazada y borrada`);
   res.json({ ok: true, estado: "borrada" });
+}
+
+// =========================================================
+// Pagos y cuentas (primera etapa: el equipo registra el pago a mano)
+// =========================================================
+const aCuenta = (u) => ({
+  id: u.id, nombre: u.nombre, comuna: u.comuna, telefono: u.telefono, creadoEn: u.creado_en,
+  estado: u.estado_acceso, accesoHasta: u.acceso_hasta, ultimoPago: u.ultimo_pago || null,
+  pruebaHasta: u.prueba_hasta || null, pruebaGuias: u.prueba_guias || 0, codigo: u.codigo_acceso || null,
+});
+
+// ---------- POST /api/admin-cuentas { buscar: <nombre o teléfono>, filtro: pendientes|vencen|todas } ----------
+// (POST: el proxy del frontend no reenvía la parte «?…» de la URL)
+export async function cuentas(req, res) {
+  const buscar = String(req.body?.buscar ?? "").trim().slice(0, 80);
+  const filtro = String(req.body?.filtro ?? "todas");
+  const condiciones = [];
+  const valores = [];
+  if (buscar) {
+    valores.push(`%${buscar.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")}%`, `%${buscar.replace(/\D/g, "") || "-"}%`);
+    condiciones.push(`(u.nombre_busqueda like $1 or regexp_replace(u.telefono, '\\D', '', 'g') like $2)`);
+  }
+  if (filtro === "pendientes") condiciones.push("u.estado_acceso = 'pendiente'");
+  if (filtro === "vencen") condiciones.push("u.estado_acceso = 'activo' and u.acceso_hasta < now() + interval '7 days'");
+  const rows = await filas(
+    `select u.*, (select row_to_json(p) from (select monto, medio, creado_en, periodo_hasta from public.pagos
+        where usuario_id = u.id order by creado_en desc limit 1) p) as ultimo_pago
+     from public.usuarios u ${condiciones.length ? "where " + condiciones.join(" and ") : ""}
+     order by u.creado_en desc limit 100`, valores);
+  res.json(rows.map(aCuenta));
+}
+
+// ---------- POST /api/admin-pago { usuarioId, monto, medio, referencia, meses } ----------
+// Suma los meses desde hoy o desde que vence (si todavía no vence): pagar antes no hace perder días
+const MEDIOS = new Set(["transferencia", "efectivo", "centro", "otro"]);
+export async function registrarPago(req, res) {
+  const b = req.body || {};
+  const usuarioId = String(b.usuarioId ?? "").slice(0, 64);
+  const meses = Number.parseInt(b.meses, 10);
+  const monto = Number.parseInt(b.monto, 10);
+  if (!usuarioId) throw falla(400, "Falta la cuenta.");
+  if (!(meses >= 1 && meses <= 24)) throw falla(400, "Los meses deben ser entre 1 y 24.");
+  if (!(monto >= 0 && monto <= 10_000_000)) throw falla(400, "El monto no es válido.");
+  const medio = MEDIOS.has(b.medio) ? b.medio : "otro";
+  const referencia = String(b.referencia ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const r = await transaccion(async (c) => {
+    const { rows: [u] } = await c.query("select * from public.usuarios where id = $1 for update", [usuarioId]);
+    if (!u) return null;
+    const { rows: [p] } = await c.query(
+      `insert into public.pagos (usuario_id, monto, medio, referencia, periodo_desde, periodo_hasta)
+       values ($1, $2, $3, $4, greatest(now(), coalesce($5::timestamptz, now())),
+               greatest(now(), coalesce($5::timestamptz, now())) + make_interval(months => $6))
+       returning *`, [u.id, monto, medio, referencia, u.acceso_hasta, meses]);
+    const { rows: [nuevo] } = await c.query(
+      `update public.usuarios set estado_acceso = 'activo', acceso_hasta = $2 where id = $1 returning *`, [u.id, p.periodo_hasta]);
+    return { u: nuevo, p };
+  });
+  if (!r) throw falla(404, "No encontré esa cuenta.");
+  console.info(`[admin] pago registrado: ${usuarioId} hasta ${r.p.periodo_hasta.toISOString()}`);
+  res.json({ ok: true, cuenta: aCuenta(r.u) });
+}
+
+// ---------- POST /api/admin-cuenta { usuarioId, estado: "bloqueado" | "activo" } ----------
+// Suspender cierra todas sus sesiones al tiro. Reactivar no regala días: vale lo que ya pagó.
+export async function estadoCuenta(req, res) {
+  const usuarioId = String(req.body?.usuarioId ?? "").slice(0, 64);
+  const estado = req.body?.estado;
+  if (!["bloqueado", "activo"].includes(estado)) throw falla(400, "El estado debe ser «bloqueado» o «activo».");
+  const u = await transaccion(async (c) => {
+    const { rows: [x] } = await c.query(
+      `update public.usuarios set estado_acceso = case when $2 = 'activo' and acceso_hasta is null then 'pendiente' else $2 end
+       where id = $1 returning *`, [usuarioId, estado]);
+    if (x && estado === "bloqueado") await c.query("delete from public.sesiones where usuario_id = $1", [usuarioId]);
+    return x;
+  });
+  if (!u) throw falla(404, "No encontré esa cuenta.");
+  console.info(`[admin] cuenta ${usuarioId} → ${u.estado_acceso}`);
+  res.json({ ok: true, cuenta: aCuenta(u) });
 }

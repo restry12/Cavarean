@@ -5,6 +5,7 @@ import { presentarHistoria } from "../../../supabase/functions/api/ia.js";
 import { NO_ENTENDI, procesarArchivo, tipoDeMime } from "../cursos.js";
 import { filas, pool, q, transaccion, una } from "../db.js";
 import { borrarMedia } from "../media.js";
+import { apartarHistoriaGratis } from "../acceso.js";
 import { AVISO_RELATO, revisarRelato } from "../seguridad.js";
 import { falla, ipDe, limitar, mayus, textoCorto } from "../util.js";
 import { propietarioDe } from "./aprendizaje.js";
@@ -67,14 +68,22 @@ export async function subir(req, res) {
   if (!tipo) throw falla(400, "Ese archivo no es un audio. Pruebe con una grabación.");
   await limitar(`historias:${u.id}`, { max: 10, minutos: 60,
     mensaje: "Ya mandó muchas historias en esta hora. Descanse un ratito y vuelva a intentarlo." });
-
-  // De un video se publica solo la voz
-  const { texto, media, segundos, iaCaida, muyLargo } = await procesarArchivo({
-    datos: f.buffer, tipo, mime: f.mimetype, presupuestoMs: 36000, soloVoz: true, maxSegundos: MAX_MINUTOS * 60, maxTexto: MAX_TEXTO,
-  });
-  if (muyLargo) throw falla(400, `Su historia dura más de ${MAX_MINUTOS} minutos. ¿Qué le parece contarla en dos partes?`);
-  if (!texto) throw falla(iaCaida ? 503 : 400, iaCaida ? SIN_IA : NO_ENTENDI);
-  if (!media?.url) throw new Error("no se guardó el audio de la historia");
+  // Plan Gratis: una historia (o lección de vida) en total. Se aparta antes de gastar IA y se devuelve si falla.
+  const gratis = await apartarHistoriaGratis(u);
+  let texto, media, segundos;
+  try {
+    // De un video se publica solo la voz
+    const r = await procesarArchivo({
+      datos: f.buffer, tipo, mime: f.mimetype, presupuestoMs: 36000, soloVoz: true, maxSegundos: MAX_MINUTOS * 60, maxTexto: MAX_TEXTO,
+    });
+    ({ texto, media, segundos } = r);
+    if (r.muyLargo) throw falla(400, `Su historia dura más de ${MAX_MINUTOS} minutos. ¿Qué le parece contarla en dos partes?`);
+    if (!texto) throw falla(r.iaCaida ? 503 : 400, r.iaCaida ? SIN_IA : NO_ENTENDI);
+    if (!media?.url) throw new Error("no se guardó el audio de la historia");
+  } catch (e) {
+    await gratis.devolver().catch(() => {});
+    throw e;
+  }
 
   try {
     const presupuestoMs = Math.max(5000, Math.min(14000, queda()));
@@ -83,6 +92,7 @@ export async function subir(req, res) {
     res.json(aHistoria(h, u));
   } catch (e) {
     borrarAudio(media.url); // lo prohibido, o lo que no se alcanzó a guardar, no queda en internet
+    await gratis.devolver().catch(() => {});
     throw e;
   }
 }

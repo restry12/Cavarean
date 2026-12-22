@@ -2,6 +2,7 @@
 import { explicarPaso, responderPregunta } from "../../../supabase/functions/api/ia.js";
 import { filas, transaccion, una } from "../db.js";
 import { COLUMNAS_GUIA, aGuia, guardarGuia, guiasPublicadas } from "../guias.js";
+import { GRATIS, enGratis } from "../acceso.js";
 import { borrarMedia } from "../media.js";
 import { guiaSegura } from "../seguridad.js";
 import { dentroDelLimite, falla, ipDe, limitar, norm, textoCorto } from "../util.js";
@@ -9,12 +10,25 @@ import { dentroDelLimite, falla, ipDe, limitar, norm, textoCorto } from "../util
 // ---------- GET /api/guias ----------
 // Publicadas, y con sesión también las de esa persona que son borrador o esperan revisión.
 // Las "en revisión" de otros no salen nunca: nadie debe verlas hasta que el equipo las apruebe.
+// Acceso solo con pago: sin sesión se ve el catálogo (título, categoría, quién la enseña) y la guía de
+// muestra completa. Los pasos, materiales y grabaciones de las demás son para quien tiene cuenta.
+// Privacidad: la edad y la comuna de quien enseña se muestran solo si lo permitió (mostrar_datos).
+const SOLO_CATALOGO = ["id", "titulo", "categoria", "autor", "aprendieron", "estado", "origen", "claves", "resumen_voz", "muestra", "nueva", "icono"];
+export function guiaParaVer(fila, { conCuenta, propia = false }) {
+  const { mostrar_datos: mostrar, ...g } = aGuia(fila);
+  if (!propia && mostrar === false) { g.edad = null; g.comuna = ""; }
+  if (conCuenta || propia || g.muestra) return g;
+  const catalogo = Object.fromEntries(SOLO_CATALOGO.filter((k) => k in g).map((k) => [k, g[k]]));
+  return { ...catalogo, bloqueada: true, pasos: [], numPasos: (fila.pasos || []).length };
+}
+
 export async function listar(req, res) {
   const rows = await filas(
-    `select ${COLUMNAS_GUIA} from public.guias
+    `select ${COLUMNAS_GUIA}, muestra, (select u.mostrar_datos from public.usuarios u where u.id = guias.autor_id) as mostrar_datos
+     from public.guias
      where estado = 'publicada' or autor_id = $1
      order by creado_en desc limit 500`, [req.usuario?.id ?? null]);
-  res.json(rows.map(aGuia));
+  res.json(rows.map((g) => guiaParaVer(g, { conCuenta: !!req.usuario, propia: !!req.usuario && g.autor_id === req.usuario.id })));
 }
 
 // ---------- POST /api/buscar (sin IA) ----------
@@ -41,10 +55,17 @@ export async function ayuda(req, res) {
   const paso = textoCorto(req.body?.paso, 600);
   const duda = textoCorto(req.body?.duda, 500) || "No entendí";
   // La guía guardada en la base, nunca la que manda el navegador. Borradores, solo los propios.
-  const fila = await una(`select ${COLUMNAS_GUIA} from public.guias where id = $1`, [String(req.body?.guia?.id ?? "")]);
-  const guia = fila && (fila.estado === "publicada" || fila.autor_id === req.usuario?.id) ? aGuia(fila) : null;
+  const fila = await una(`select ${COLUMNAS_GUIA}, muestra from public.guias where id = $1`, [String(req.body?.guia?.id ?? "")]);
+  const puedeVer = fila && (fila.estado === "publicada" || fila.autor_id === req.usuario?.id) && (req.usuario || fila.muestra);
+  if (fila && !puedeVer && !req.usuario) throw falla(401, "Para preguntar sobre esta guía, primero entre a su cuenta.");
+  const guia = puedeVer ? aGuia(fila) : null;
   // La IA cuesta: pasado el límite se responde igual, pero sin IA
-  const conIA = guia && await dentroDelLimite(`ayuda:${ipDe(req)}`, { max: 60, minutos: 60 });
+  // Por persona (con sesión) y por IP con un tope amplio: en un centro todos comparten el WiFi
+  const conIA = guia
+    && (!req.usuario || await dentroDelLimite(`ayuda:u:${req.usuario.id}`, { max: 40, minutos: 60 }))
+    // Plan Gratis: 10 preguntas con IA al día; después responde la ayuda escrita de la guía
+    && (!enGratis(req.usuario) || await dentroDelLimite(`ayuda:dia:${req.usuario.id}`, { max: GRATIS.preguntasDia, minutos: 24 * 60 }))
+    && await dentroDelLimite(`ayuda:${ipDe(req)}`, { max: req.usuario ? 300 : 30, minutos: 60 });
 
   if (!paso) return res.json(await pregunta(guia, duda, conIA));
 
@@ -57,7 +78,8 @@ export async function ayuda(req, res) {
     console.warn("[ayuda] sin IA:", e.message);
     const texto = ayudaBase ? `Se lo explico de otra forma. ${ayudaBase}`
       : paso.startsWith("Materiales") ? "No se preocupe si le falta algo. Puede reemplazarlo por algo parecido que tenga en casa."
-      : `No se preocupe, vamos de a poco. Lo importante de este paso es esto: ${paso} Hágalo con calma; no hay apuro.`;
+      // Honesto: sin IA no hay otra explicación; repetir el paso disfrazado de explicación confunde
+      : "Ahora no puedo explicárselo de otra forma. Si quiere, toque «Más lento» y se lo leo con calma, o pregúntele a alguien de confianza.";
     return res.json({ texto });
   }
 }
@@ -99,8 +121,19 @@ export async function ensenar(req, res) {
 }
 
 // ---------- POST /api/publicar (sesión obligatoria) ----------
+// La primera vez se pide el consentimiento (Ley 19.628): la guía se muestra con su nombre y su voz;
+// edad y comuna solo si lo permite. body.consentimiento = { mostrarDatos: true|false }
 export async function publicar(req, res) {
   const u = req.usuario;
+  const consentimiento = req.body?.consentimiento;
+  if (consentimiento && typeof consentimiento === "object") {
+    await una("update public.usuarios set consentimiento_en = now(), mostrar_datos = $2 where id = $1",
+      [u.id, consentimiento.mostrarDatos === true]);
+  } else if (!u.consentimiento_en) {
+    const mia = await una("select 1 from public.guias where id = $1 and autor_id = $2 and estado = 'borrador'", [String(req.body?.id ?? ""), u.id]);
+    if (!mia) throw falla(404, "No encontré esa guía.");
+    return res.status(409).json({ error: "Antes de publicar necesito su permiso para mostrar su guía.", pedirConsentimiento: true });
+  }
   const r = await transaccion(async (c) => {
     const { rows: [g] } = await c.query(
       `update public.guias set estado = case when riesgo = 'alto' or revision is not null then 'en revisión' else 'publicada' end,

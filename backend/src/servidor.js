@@ -13,12 +13,44 @@ import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as guias from "./rutas/guias.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
+import * as tarjeta from "./rutas/tarjeta.js";
+import { cobrosDelMes } from "./tarjeta.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
-import { entrar, estadoEntrada, pedirCodigo, pedirEntrada, registro, verificarCodigo } from "./rutas/usuarios.js";
+import {
+  activarCodigo, borrarCuenta, cambiarClave, cuenta, miPlan, planes, entrar, estadoEntrada, infoCodigo, pedirCodigo, pedirEntrada, perfil, registro, salir, verificarCodigo,
+} from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
-import { conSesion, sesionOpcional } from "./sesion.js";
+import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
 import { ErrorAmable } from "./util.js";
 import { montarZavu } from "./zavu.js";
+import { alUsarIA, siHayPresupuesto } from "../../supabase/functions/api/ia.js";
+import { modoGratis } from "./acceso.js";
+
+// Cada llamada a la IA queda anotada (panel del equipo: cuánto cuesta por día y por guía)
+alUsarIA((u) => {
+  pool.query(
+    "insert into public.uso_ia (modelo, ms, tokens_entrada, tokens_salida, costo_usd, ok) values ($1, $2, $3, $4, $5, $6)",
+    [String(u.modelo || "?").slice(0, 120), u.ms ?? null, u.entrada ?? null, u.salida ?? null, Number.isFinite(u.costo) ? u.costo : null, u.ok !== false],
+  ).catch((e) => console.warn("[IA] no pude anotar el uso:", e.message));
+  if (Number.isFinite(u.costo)) gastadoHoy += u.costo;
+});
+
+// Tope de gasto en IA por día (hora de Chile), en dólares: IA_TOPE_DIA_USD. Sin ella: USD 3 en el
+// plan Gratis y sin tope cuando se cobra. Pasado el tope, todo sigue con los respaldos sin IA hasta mañana.
+const tope = () => Number(process.env.IA_TOPE_DIA_USD) || (modoGratis() ? 3 : 0);
+let gastadoHoy = 0, avisado = false;
+const revisarGasto = () => pool.query(
+  `select coalesce(sum(costo_usd), 0)::float as n from public.uso_ia
+   where creado_en >= date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago'`)
+  .then(({ rows }) => {
+    gastadoHoy = rows[0].n;
+    if (tope() && gastadoHoy >= tope() && !avisado) console.error(`[IA] se alcanzó el tope del día (USD ${tope()}): sigue sin IA hasta mañana`);
+    avisado = tope() > 0 && gastadoHoy >= tope();
+  })
+  .catch((e) => console.warn("[IA] no pude revisar el gasto del día:", e.message));
+revisarGasto();
+setInterval(revisarGasto, 60 * 1000).unref();
+siHayPresupuesto(() => !tope() || gastadoHoy < tope());
 
 const PORT = Number(process.env.PORT) || 8787;
 const app = express();
@@ -54,30 +86,51 @@ api.post("/pedir-codigo", r(pedirCodigo));
 api.post("/verificar-codigo", r(verificarCodigo));
 api.post("/pedir-entrada", r(pedirEntrada));
 api.post("/estado-entrada", r(estadoEntrada));
+// Código de una municipalidad, centro o club: ver de quién es y activar la cuenta con él
+api.post("/ver-codigo", r(infoCodigo));
+api.post("/activar-codigo", cualquierSesion, r(activarCodigo));
+// Cuenta: salir (aunque el pago haya vencido), datos frescos, perfil, palabra clave y borrar la cuenta
+api.post("/salir", cualquierSesion, r(salir));
+api.get("/cuenta", conSesion, r(cuenta));
+api.get("/mi-plan", conSesion, r(miPlan));
+api.get("/planes", r(planes));
+// Pago con tarjeta (Webpay Oneclick): inscribir la tarjeta, la vuelta desde Transbank, el resultado y dejar el cobro
+api.post("/tarjeta-inscribir", cualquierSesion, r(tarjeta.empezar));
+api.all("/tarjeta-vuelta", express.urlencoded({ extended: false, limit: "10kb" }), r(tarjeta.vuelta));
+api.post("/tarjeta-listo", cualquierSesion, r(tarjeta.listo));
+api.post("/tarjeta-quitar", conSesion, r(tarjeta.quitar));
+api.post("/perfil", conSesion, r(perfil));
+api.post("/cambiar-clave", conSesion, r(cambiarClave));
+api.post("/borrar-cuenta", conSesion, r(borrarCuenta));
+// Acceso solo con pago: sin sesión se ve el catálogo (títulos) y la guía de muestra completa; lo demás pide cuenta
 api.get("/guias", sesionOpcional, r(guias.listar));
-api.post("/buscar", r(guias.buscar));
+api.post("/buscar", conSesion, r(guias.buscar));
 api.post("/ayuda", sesionOpcional, r(guias.ayuda));
 api.post("/ensenar", conSesion, r(guias.ensenar));
 api.post("/publicar", conSesion, r(guias.publicar));
 api.post("/descartar", conSesion, r(guias.descartar));
-api.post("/completar", sesionOpcional, r(aprendizaje.completar));
-api.post("/agradecer", sesionOpcional, r(aprendizaje.agradecer));
-api.post("/certificados", sesionOpcional, r(aprendizaje.certificados));
-api.post("/aprendi", sesionOpcional, r(aprendizaje.aprendi));
+api.post("/completar", conSesion, r(aprendizaje.completar));
+api.post("/agradecer", conSesion, r(aprendizaje.agradecer));
+api.post("/certificados", conSesion, r(aprendizaje.certificados));
+api.post("/aprendi", conSesion, r(aprendizaje.aprendi));
 api.get("/gracias", conSesion, r(aprendizaje.gracias));
-api.get("/lecciones", r(lecciones.listar));
+api.get("/lecciones", conSesion, r(lecciones.listar));
 api.post("/lecciones", conSesion, r(lecciones.crear));
 api.post("/publicar-leccion", conSesion, r(lecciones.publicar));
 api.post("/subir-curso", conSesion, r(recibirArchivo), r(subirCurso));
-api.get("/historias", sesionOpcional, r(historias.listar));
+api.get("/historias", conSesion, r(historias.listar));
 api.post("/subir-historia", conSesion, r(recibirArchivo), r(historias.subir));
 api.post("/publicar-historia", conSesion, r(historias.publicar));
 api.post("/borrar-historia", conSesion, r(historias.borrar));
-api.post("/me-gusta", sesionOpcional, r(historias.meGusta));
-api.post("/voz", r(voz));
+api.post("/me-gusta", conSesion, r(historias.meGusta));
+// Frases ya guardadas: para todos. Generar una frase nueva (cuesta): solo con sesión
+api.post("/voz", sesionOpcional, r(voz));
 // Panel del equipo (public/admin.html): solo con ADMIN_CLAVE
 api.get("/admin", admin.soloEquipo, r(admin.panel));
 api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
+api.post("/admin-cuentas", admin.soloEquipo, r(admin.cuentas));
+api.post("/admin-pago", admin.soloEquipo, r(admin.registrarPago));
+api.post("/admin-cuenta", admin.soloEquipo, r(admin.estadoCuenta));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
@@ -97,6 +150,11 @@ const limpiar = () => Promise.all([pool.query("select public.limpiar_saberes()")
   .catch((e) => console.warn("[limpieza]", e.message));
 setInterval(limpiar, 60 * 60 * 1000).unref();
 limpiar();
+
+// Cobro mensual con tarjeta: cada 30 minutos, a quien le vence el acceso en menos de un día
+const cobrarMes = () => cobrosDelMes().catch((e) => console.warn("[tarjeta] cobros del mes:", e.message));
+setInterval(cobrarMes, 30 * 60 * 1000).unref();
+setTimeout(cobrarMes, 60 * 1000).unref();
 
 app.listen(PORT, (error) => {
   if (error) {

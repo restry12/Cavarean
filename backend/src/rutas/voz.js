@@ -67,8 +67,19 @@ export async function voz(req, res) {
     origen = "guardado";
     recordar(clave, audio);
   } else {
-    // Solo lo nuevo cuesta: el límite cuenta las frases generadas, no las ya guardadas
-    if (!enCurso.has(clave)) await limitar(`voz:${ipDe(req)}`, { max: 400, minutos: 60, mensaje: "La voz descansa un ratito." });
+    // Solo lo nuevo cuesta: generar una frase nueva pide sesión con acceso (la página usa la voz del navegador)
+    if (!enCurso.has(clave)) {
+      if (!req.usuario) throw falla(401, "La voz de SABERES es para personas con cuenta.");
+      await limitar(`voz:u:${req.usuario.id}`, { max: 300, minutos: 60, mensaje: "La voz descansa un ratito." });
+      await limitar(`voz:${ipDe(req)}`, { max: 400, minutos: 60, mensaje: "La voz descansa un ratito." });
+      // Tope de gasto para todo SABERES (VOZ_MAX_HORA): si se pasa, alarma y voz del navegador
+      try {
+        await limitar("voz:todas", { max: Number(process.env.VOZ_MAX_HORA) || 1500, minutos: 60, mensaje: "La voz descansa un ratito." });
+      } catch (e) {
+        console.error("[voz] se alcanzó el tope de frases nuevas por hora (VOZ_MAX_HORA)");
+        throw e;
+      }
+    }
     try {
       audio = cache.get(clave) || await generar(clave, texto);
     } catch (e) {

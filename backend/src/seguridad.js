@@ -1,6 +1,7 @@
 // SABERES · Conecta los agentes (supabase/functions/api/agentes.js) con la base:
 // guarda las alarmas, recuerda a quien intentó colar algo y arma la respuesta para la persona.
 import { MENSAJE_POLITICA, MENSAJE_RIESGO_PERSONA, crearGuia, detectar, limpiarEntrada } from "../../supabase/functions/api/agentes.js";
+import { apartarGuiaDePrueba } from "./acceso.js";
 import { q, una } from "./db.js";
 import { ErrorAmable, falla, notaSegura, textoCorto } from "./util.js";
 
@@ -48,7 +49,17 @@ async function revisarHistorial(quien) {
 export async function guiaSegura({ usuarioId, telefonoOrigen = "", ...datos }) {
   const quien = { usuarioId, telefono: telefonoOrigen };
   const observada = await revisarHistorial(quien);
-  const r = await crearGuia({ ...datos, observada });
+  // En la prueba gratis se aparta una de sus guías antes de gastar IA (sin guías → 403 «active su cuenta»)
+  const prueba = await apartarGuiaDePrueba(usuarioId);
+  let r;
+  try {
+    r = await crearGuia({ ...datos, observada });
+  } catch (e) {
+    await prueba.devolver().catch((x) => console.warn("[prueba] no se devolvió la guía:", x.message));
+    throw e;
+  }
+  // Lo prohibido no queda como guía: no gasta una de las gratis
+  await (r.prohibida ? prueba.devolver() : prueba.listo()).catch((x) => console.warn("[prueba]", x.message));
   const d = r.deteccion;
   if (d.alarma) await guardarAlarma(d, { ...quien, donde: "guia", contenido: [datos.titulo, datos.texto].filter(Boolean).join("\n\n") });
   if (r.prohibida) throw new FueraDePolitica(d.personaEnRiesgo ? MENSAJE_RIESGO_PERSONA : undefined);

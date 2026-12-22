@@ -113,8 +113,31 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/borrar-historia` | **obligatoria** | no |
 | `POST /api/me-gusta` | opcional | no (WhatsApp) |
 | `POST /api/voz` | — | opcional |
+| `POST /api/salir` | **obligatoria** | no |
+| `GET /api/cuenta` | **obligatoria** | no |
+| `POST /api/perfil` | **obligatoria** | no |
+| `POST /api/cambiar-clave` | **obligatoria** | no |
+| `POST /api/borrar-cuenta` | **obligatoria** | no |
 | `GET /api/admin` | **llave del equipo** | no |
 | `POST /api/admin-accion` | **llave del equipo** | no |
+| `POST /api/admin-cuentas` | **llave del equipo** | no |
+| `POST /api/admin-pago` | **llave del equipo** | no |
+| `POST /api/admin-cuenta` | **llave del equipo** | no |
+
+### Acceso solo con pago
+
+Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso = 'activo'` y `acceso_hasta` en el futuro). Con `ACCESO_LIBRE=1` (variable del backend) todo queda abierto, como antes.
+- Crear la cuenta (registro, código o mensaje de WhatsApp) la deja `pendiente`: `403 { error, sinPago: true, cuentaCreada: true, estado: "pendiente" }`, **sin** token.
+- Entrar sin pago vigente: `403 { error, sinPago: true, estado: "pendiente" | "vencido" | "bloqueado" }`. Con una palabra clave equivocada sigue siendo `404` (no revela que la cuenta existe).
+- Toda ruta con sesión revisa el acceso en cada llamada: si venció, `403 sinPago` y la página muestra la pantalla «Su cuenta todavía no está activa».
+- Sin cuenta: la portada, los títulos del catálogo (`bloqueada: true`, `numPasos`) y **una** guía de muestra completa (`muestra = true`, la elige el equipo en el panel).
+- Sesiones: 30 días que se renuevan con el uso. En un aparato compartido (`compartido: true` al entrar) la sesión se cierra tras 30 minutos sin uso. `POST /api/salir` borra la sesión en la base.
+
+### Cuenta de la persona
+- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`).
+- `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
+- `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 3 letras.
+- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre.
 
 ### `POST /api/registro`
 ```json
@@ -243,6 +266,7 @@ Dos usos:
 { "id": "g-…" }
 ```
 → `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo la autora y solo si está en borrador. Suma 1 a `ensenados` de la autora.
+- **Permiso (Ley 19.628):** la primera vez hay que mandar `"consentimiento": { "mostrarDatos": true | false }`. Sin él, y si la persona nunca lo dio → `409 { error, pedirConsentimiento: true }`. Se guarda en `usuarios.consentimiento_en` y `mostrar_datos` (edad y comuna junto a sus guías, solo si es `true`).
 
 ### `POST /api/descartar` (sesión obligatoria)
 ```json
@@ -363,6 +387,22 @@ Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `
   - Me gusta (UTILITY, es): `¡Hola, {{1}}! {{2}} ¡Gracias por contarla en SABERES! 💛`
 - El código para entrar (`/pedir-codigo`) va siempre con una plantilla de **autenticación** (`ZAVU_PLANTILLA_CODIGO`), código `mandarCodigo()` en `backend/src/zavu.js`. Cómo crearla: [`WHATSAPP.md`](WHATSAPP.md).
 
+## Plan Gratis (mientras `PAGO_TARJETA` no sea `1`)
+
+Toda cuenta que no esté suspendida entra, sin fecha de término (`acceso.js`: `modoGratis`, `enGratis`). `datosDeAcceso` devuelve `estadoAcceso: "gratis"` y `gratis: { guias, historias, guiasQuedan, historiasQuedan }`. Lo que gasta IA tiene límite: **2 guías** (`prueba_guias`), **1 historia o lección de vida** (`gratis_historias`) y **10 preguntas a la IA por día** (después responde la ayuda escrita). Pasado el límite: `403 { error, limiteGratis: true }` (no cierra la sesión). Las cuentas con convenio o pago no tienen límites. `GET /api/planes` (sin sesión) → `{ pagoActivo, precio, gratis, prueba }`: la portada ajusta sus textos. El pago con tarjeta responde `503` hasta que `PAGO_TARJETA=1`. **Tope diario de IA:** `IA_TOPE_DIA_USD` (por defecto 3 en el plan Gratis); pasado el tope, toda llamada a la IA falla y se usan los respaldos sin IA hasta el día siguiente (hora de Chile).
+
+## Pago con tarjeta: Webpay Oneclick (Transbank)
+
+La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES guarda solo el `tbk_user`, el tipo y los 4 últimos números. Código: `backend/src/tarjeta.js` y `backend/src/rutas/tarjeta.js`.
+
+- `POST /api/tarjeta-inscribir` `{ pase? }` (con sesión o con el pase de una cuenta sin pago) → `{ url, token }`. La página manda un formulario POST a `url` con `TBK_TOKEN=token` (por eso la CSP permite `form-action` a `webpay3g.transbank.cl` y `webpay3gint.transbank.cl`).
+- `GET|POST /api/tarjeta-vuelta?TBK_TOKEN=…`: Transbank devuelve aquí a la persona (`URL_PUBLICA/api/tarjeta-vuelta`). Se termina la inscripción (Transbank da 60 s), se cobra el primer mes si no tenía el mes pagado, y se responde `303` a `/?pago=ok|tarjeta|cancelado|rechazado|error`. Si el primer cobro no pasa, la tarjeta no queda inscrita. El proxy (`lib/reenviar.js`) reenvía la consulta y la redirección solo para esta ruta.
+- `POST /api/tarjeta-listo` `{ pase? }` → la cuenta al día (con sesión nueva si entró con el pase) o `{ activo: false, … }` con lo que necesita la pantalla «Active su cuenta».
+- `POST /api/tarjeta-quitar` (con sesión): deja el cobro automático; la tarjeta se borra también en Transbank. Borrar la cuenta hace lo mismo.
+- **Cobro de cada mes:** el backend revisa cada 30 minutos a quien tiene tarjeta y le vence el acceso en menos de un día, y cobra `MONTO_MENSUAL` (9.990). El mes nuevo cuenta desde el vencimiento. Si el banco rechaza, reintenta una vez al día, hasta 3 veces; Mi plan avisa «Revise su tarjeta». Cada cobro queda en `public.cobros` antes de pedirlo: si Transbank no responde, se le pregunta después cómo terminó (nunca se cobra sin dar el mes, ni se da el mes dos veces).
+- **Variables:** `TBK_COMERCIO`, `TBK_COMERCIO_TIENDA`, `TBK_CLAVE`, `TBK_AMBIENTE=produccion`, `TBK_CORREO` (ver `backend/.env.example`). Sin ellas, fuera de producción se usa el ambiente de integración; en producción el pago queda apagado (`503`).
+- **Probar:** `DATABASE_URL=… node --test test/tarjeta.test.js` (Transbank simulado). A mano, en integración: VISA `4051 8856 0044 6623`, CVV `123`, cualquier fecha; si pide RUT y clave: `11.111.111-1` / `123`. Mastercard `5186 0595 5959 0568` es rechazada.
+
 ## Moderación: panel del equipo (`/admin.html`)
 
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
@@ -374,7 +414,13 @@ Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equi
   - `rechazar`: borra la guía o lección en revisión (y su audio o video). Una guía con la que ya aprendió alguien no se borra (`409`): queda oculta.
   - `ocultar`: una guía o lección publicada vuelve a `en revisión` (deja de verse en la página).
   - `atender` (sin `tipo`): marca la alarma `id` como atendida.
+  - `muestra` (`tipo`: `guia`): esa guía publicada pasa a ser la única que se ve completa sin cuenta.
   - Si ya alguien lo decidió → `404`.
+  - Al aprobar una guía se le avisa por WhatsApp a quien la escribió (solo a su número verificado).
+- `cifras` también trae: `cuentas_pendientes`, `cuentas_activas`, `vencen_en_7_dias`, `revision_mas_antigua` (el panel alerta pasadas 48 h) y el costo de la IA (`ia_hoy_usd`, `ia_7d_usd`, `ia_7d_fallas`, `guias_creadas_7d`; cada llamada queda en la tabla `uso_ia`).
+- `POST /api/admin-cuentas` `{ buscar?, filtro: "pendientes" | "vencen" | "todas" }` → cuentas (nombre, comuna, estado, acceso hasta, último pago).
+- `POST /api/admin-pago` `{ usuarioId, monto, medio, referencia?, meses: 1–24 }` → `{ ok, cuenta }`. Activa la cuenta y suma los meses desde hoy o desde que vence, lo que sea más tarde.
+- `POST /api/admin-cuenta` `{ usuarioId, estado: "bloqueado" | "activo" }`: suspender (cierra sus sesiones) o reactivar.
 
 ## Implementación
 

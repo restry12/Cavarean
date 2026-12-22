@@ -12,7 +12,8 @@
     "start": "node src/servidor.js",
     "dev": "node --watch src/servidor.js",
     "migrar": "node scripts/migrar.js",
-    "probar": "node --test test/*.test.js"
+    "probar": "node --test test/*.test.js",
+    "arreglar-textos": "node scripts/arreglar-textos.js"
   },
   "dependencies": {
     "dotenv": "^18.0.5",

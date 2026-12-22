@@ -85,6 +85,9 @@ async function levantar(extra = {}) {
     cwd: mkdtempSync(path.join(tmpdir(), "saberes-prueba-")),
     env: {
       PATH: process.env.PATH, DATABASE_URL: BD, PORT: String(puerto), NODE_ENV: "test",
+      // Estas pruebas son del código por WhatsApp, no del pago: el cobro se prueba en acceso.test.js
+      // (y aquí abajo, «con el cobro activado»)
+      ACCESO_LIBRE: "1",
       ZAVUDEV_API_KEY: "", ZAVU_PLANTILLA_CODIGO: "", SABERES_PROXY_KEY: "", OPENROUTER_API_KEY: "", ...extra,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -290,4 +293,29 @@ test("con el backend en producción sin plantilla: 503 con sinWhatsapp, para ofr
   assert.equal(r.status, 503);
   assert.equal(r.datos.sinWhatsapp, true);
   assert.match(r.datos.error, /palabra clave/);
+});
+
+// Con el cobro activado, un número nuevo entra con su prueba gratis (sin prueba, la cuenta espera el pago: acceso.test.js)
+test("con el cobro activado: un número nuevo verifica su código y entra con su prueba gratis", { skip }, async (t) => {
+  const s = await levantar({ ACCESO_LIBRE: "", PAGO_TARJETA: "1" });
+  t.after(() => s.cerrar());
+  const { escrito, tel } = nuevoCelular();
+  assert.equal((await s.api("pedir-codigo", { telefono: escrito })).status, 200);
+  let r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel) });
+  if (r.datos.necesitaNombre) r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel), nombre: "Pedro Prueba" });
+  assert.equal(r.status, 200);
+  assert.equal(r.datos.estadoAcceso, "prueba");
+  assert.ok(r.datos.token);
+});
+
+test("plan Gratis (sin PAGO_TARJETA): un número nuevo entra en el plan Gratis", { skip }, async (t) => {
+  const s = await levantar({ ACCESO_LIBRE: "" });
+  t.after(() => s.cerrar());
+  const { escrito, tel } = nuevoCelular();
+  assert.equal((await s.api("pedir-codigo", { telefono: escrito })).status, 200);
+  let r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel) });
+  if (r.datos.necesitaNombre) r = await s.api("verificar-codigo", { telefono: escrito, codigo: s.codigo(tel), nombre: "Pedro Gratis" });
+  assert.equal(r.status, 200);
+  assert.equal(r.datos.estadoAcceso, "gratis");
+  assert.equal(r.datos.gratis.guiasQuedan, 2);
 });
