@@ -2284,6 +2284,7 @@ function esperarMensaje(g, entrada, aviso, error, yaEnviado = false) {
     enlace.onclick = (e) => {
       if (modoMock) e.preventDefault();
       if (reloj) return;
+      guardarEntrada(entrada, crearCuenta);   // desde aquí se espera: antes de tocarlo no hay nada que retomar
       empezarAEsperar();
     };
     if (yaEnviado) { empezarAEsperar(); mirar(); }
@@ -2378,7 +2379,6 @@ async function flujoWhatsapp(g, a = {}) {
         }
         if (d.error) { error = d.error; paso = 'numero'; continue; }
         entrada = d;
-        guardarEntrada(entrada, crearCuenta);
       }
       // Solo la primera vez después de una recarga: si no, un error repetido preguntaría sin parar
       const r = await esperarMensaje(g, entrada, a.aviso, error, reanudar && entrada === guardada?.entrada);
