@@ -112,6 +112,10 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/publicar-historia` | **obligatoria** | solo si cambia el título |
 | `POST /api/borrar-historia` | **obligatoria** | no |
 | `POST /api/me-gusta` | opcional | no (WhatsApp) |
+| `POST /api/preguntas-guia` | opcional | no |
+| `POST /api/preguntar` | **obligatoria** | **sí** |
+| `GET /api/mis-preguntas` | **obligatoria** | no |
+| `POST /api/responder` | **obligatoria** | **sí** |
 | `POST /api/voz` | — | opcional |
 | `POST /api/salir` | **obligatoria** | no |
 | `GET /api/cuenta` | **obligatoria** | no |
@@ -137,7 +141,7 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`).
 - `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
 - `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 3 letras.
-- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre.
+- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre. Sus preguntas a otros autores: las contestadas quedan sin su nombre; las demás se borran.
 
 ### `POST /api/registro`
 ```json
@@ -344,6 +348,47 @@ No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. 
 - **`POST /api/me-gusta`** `{ "historiaId", "propietarioClave", "gusta": true | false }` → `{ ok, meGusta, leGusta }`. Uno por persona (misma `propietarioClave` que los certificados) y se puede quitar. Nadie se da me gusta a sí mismo. Sin cuenta: máximo 5 por IP e historia cada hora. Avisa por WhatsApp a la autora en los mismos hitos que las guías (1, 10, 50, 100…), una sola vez por hito.
 - Los borradores de más de 24 h se borran con su audio.
 
+### Preguntarle al autor
+La ayuda con IA (`/api/ayuda`) contesta al tiro. Esto es otra cosa: **contesta la persona que hizo la guía**, cuando pueda, y su respuesta queda en la guía para todos.
+
+Tabla `preguntas`. Cada pregunta está en **un solo estado**:
+
+| `estado` | `oculta_por` | Quién la ve | Pasa a |
+|---|---|---|---|
+| `esperando` | — | el autor de la guía y quien preguntó | `respondida` · `oculta` |
+| `respondida` | — | todos los que pueden abrir la guía | `oculta` (la oculta el equipo) |
+| `oculta` | `revision` | el equipo (la pregunta o la respuesta es dudosa, o falló la IA) | `esperando` o `respondida` si la aprueban · `equipo` si la rechazan |
+| `oculta` | `autor` | nadie: el autor prefirió no contestar | final |
+| `oculta` | `equipo` | nadie: el equipo la rechazó | final |
+
+La base no deja guardar combinaciones imposibles (una `respondida` sin respuesta, una `oculta` sin motivo). No se guarda quién es el autor: es siempre el de la guía (`guias.autor_id`).
+
+```json
+{ "id": "q-1a2b3c", "guiaId": "g-…", "guia": "Pan amasado", "de": "Tomás", "pregunta": "¿Sirve la harina integral?",
+  "respuesta": "Sirve, pero échele un poquito más de agua.", "autor": "Rosa Pérez",
+  "creadaEn": "2026-12-22T15:00:00Z", "respondidaEn": "2026-12-22T18:00:00Z" }
+```
+`de` es **solo el primer nombre**. Nunca sale el id, el teléfono, la edad ni la comuna de quien preguntó.
+
+- **`POST /api/preguntas-guia`** `{ "guiaId", "vista"?: true }` (sesión opcional, igual que `/api/ayuda`: sin cuenta solo la guía de muestra) → `{ "puedePreguntar": true, "preguntas": Pregunta[], "mia": { "pregunta", "estado", "ocultaPor", "conRespuesta" } | null }`.
+  - `preguntas`: las `respondida`, más nuevas primero (máx. 50).
+  - `puedePreguntar`: `false` en las guías del Equipo SABERES, en las de alguien sin cuenta para entrar (o suspendida) y en las propias.
+  - `mia`: la última pregunta de esta persona en esta guía, si todavía no está publicada.
+  - `vista: true`: quien preguntó ya vio las respuestas (dejan de salir en Mi inicio).
+- **`POST /api/preguntar`** (sesión obligatoria, IA) `{ "guiaId", "texto" }` → `{ "ok": true, "estado": "esperando" | "oculta", "ocultaPor": null | "revision", "aviso"? }`. Hasta 300 letras.
+  - Una pregunta sin contestar por persona y guía (`409`) y **5 al día** por persona (`429`).
+- **`GET /api/mis-preguntas`** (sesión obligatoria) → `{ "porResponder": Pregunta[], "respuestasNuevas": Pregunta[] }`. `porResponder`: las que esperan a esta persona, la más antigua primero. `respuestasNuevas`: le contestaron y todavía no las ve.
+- **`POST /api/responder`** (sesión obligatoria, IA) `{ "id", "texto" }` → `{ "ok": true, "estado", "ocultaPor", "aviso"? }`, o `{ "id", "noContesta": true }` → queda `oculta` por `autor`. Hasta 800 letras. Solo el autor de la guía: para cualquier otra persona es `404`.
+
+**Seguridad** (`revisarEntrePersonas` en `backend/src/seguridad.js`, igual para la pregunta y la respuesta):
+1. **Filtro fijo, sin IA** (`senales(texto, { entrePersonas: true })` en `agentes.js`): teléfonos (también dictados: «nueve ochenta y siete…»), links, correos («arroba»), direcciones, plata, bancos y claves → `422 { error }`, con la explicación para quien escribió. No se guarda y nunca llega a la otra persona. Si pedía plata o claves queda además una alarma para el equipo.
+2. **Los dos detectores de IA.** Prohibido → `422 { error, politica: true }` y alarma. Dudoso → `oculta` por `revision` hasta que lo mire una persona del equipo.
+3. **Sin IA** el filtro fijo sigue igual, y todo lo demás queda `oculta` por `revision`: nada se muestra sin revisar.
+
+**Al borrar:** si se borra la guía, se van sus preguntas. Si quien preguntó borra su cuenta, lo ya contestado queda en la guía sin su nombre («Una persona de SABERES») y lo demás se borra. Si borra su cuenta el autor, lo contestado sigue la suerte de la guía (se borra con ella, o queda sin su nombre) y lo pendiente se borra.
+
+**Próximo paso, sin hacer:** avisar por WhatsApp («Tomás le hizo una pregunta sobre su pan amasado»). Necesita plantillas nuevas aprobadas por Meta (ver [`WHATSAPP.md`](WHATSAPP.md)). Hoy las preguntas se ven solo en la página.
+
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
 `multipart/form-data` con `archivo` (audio/* o video/*), y opcionales `titulo`, `autor`, `comuna` (la cuenta sale del token).
@@ -408,13 +453,14 @@ La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES g
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
 
 - Cabecera: `Authorization: Admin <ADMIN_CLAVE>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
-- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
+- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas, preguntas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
 - `POST /api/admin-accion` `{ accion, tipo, id }`:
   - `aprobar` (`tipo`: `guia` | `leccion`): `en revisión` → `publicada`.
   - `rechazar`: borra la guía o lección en revisión (y su audio o video). Una guía con la que ya aprendió alguien no se borra (`409`): queda oculta.
   - `ocultar`: una guía o lección publicada vuelve a `en revisión` (deja de verse en la página).
   - `atender` (sin `tipo`): marca la alarma `id` como atendida.
   - `muestra` (`tipo`: `guia`): esa guía publicada pasa a ser la única que se ve completa sin cuenta.
+  - `tipo: "pregunta"` (preguntas al autor): `aprobar` y `rechazar` las que esperan revisión, `ocultar` una visible (vuelve a revisión). `GET /api/admin` las trae en `preguntas`, primero las que esperan.
   - Si ya alguien lo decidió → `404`.
   - Al aprobar una guía se le avisa por WhatsApp a quien la escribió (solo a su número verificado).
 - `cifras` también trae: `cuentas_pendientes`, `cuentas_activas`, `vencen_en_7_dias`, `revision_mas_antigua` (el panel alerta pasadas 48 h) y el costo de la IA (`ia_hoy_usd`, `ia_7d_usd`, `ia_7d_fallas`, `guias_creadas_7d`; cada llamada queda en la tabla `uso_ia`).
