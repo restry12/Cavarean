@@ -3115,6 +3115,7 @@ function pintarAjustes() {
     const guias = document.querySelector('input[name="pc-guias"]:checked')?.value || 'borrar';
     const r = await pensar(post('/api/borrar-cuenta', { confirmo: true, guias }));
     if (!r || r.error) return dice(r?.error || 'No pude borrar su cuenta. Intente de nuevo.');
+    try { localStorage.removeItem(claveLibro()); } catch (e) { /* sin almacenamiento */ }   // el título y la dedicatoria de «Mi libro» viven en este aparato
     cerrarSesion();
     abrir('bienvenida');
     hablar('Su cuenta fue borrada. Gracias por haber sido parte de SABERES.').catch(() => {});

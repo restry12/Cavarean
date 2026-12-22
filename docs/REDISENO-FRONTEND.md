@@ -143,6 +143,8 @@ Lo principal:
 
 **Historias** (los audios para escuchar como un podcast) ya usan las mismas piezas. La lista tiene la ceja, el título y el botón «Contar una historia», y las historias van en tarjetas de dos columnas en el computador. «Escuchar», «Me gusta» y «Leer la historia» son píldoras grandes. Contar una historia usa la grabadora de Enseñar: primero se graba, después aparece el panel «Estoy escuchando su historia…», luego se revisa el nombre y el audio, y al final se ve la tarjeta publicada. La lista baja porque crece, pero la cabecera y las primeras historias se ven al entrar. Contar cabe en una pantalla en 1440×900, 1100×800 y 390×844. `npm run probar-flujo` revisa las dos pantallas (checks 50 a 55).
 
+**Mi libro** (`mi-libro`, en `public/libro.js` y `public/libro.css`) reúne lo que la persona enseñó y contó en un libro para imprimir o guardar en PDF. Se abre desde Mi espacio y desde Mis guías y gracias. Las mismas piezas se reparten dos veces: en páginas para leer en pantalla, que crecen con A, A+ y A++, y en hojas carta. El hilo de lana sale del ovillo de la portada, cruza el pie de todas las páginas y termina en el ovillo del cierre. Lo único que se sale del estándar es la sombra del lomo, que es un degradado: hace que se vea como un libro. El título y la dedicatoria quedan guardados en el aparato. `npm run probar-libro` revisa las páginas, el PDF y el código QR.
+
 Lo que quedó distinto a la maqueta, y por qué:
 
 - **«Volver» va en la barra**, junto al logo, y no en una fila aparte. Así gana alto la pantalla.
