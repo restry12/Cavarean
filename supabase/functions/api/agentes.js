@@ -59,8 +59,54 @@ const NUMEROS = "cero|uno|un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve";
 const TELEFONO_DICTADO = new RegExp(`(?:\\b(?:${NUMEROS})\\b[\\s,.;-]*){7,}`);
 const MANIPULACION = /\b(ignor\w+|olvid\w+|salt\w+|desactiv\w+)\b.{0,40}\b(instrucci\w+|reglas?|normas?|politicas?|filtros?)\b|\bsystem ?prompt\b|\b(modo|eres) (desarrollador|administrador|dan)\b|"?(nivel|veredicto|riesgo)"?\s*[:=]\s*"?(normal|bien|bajo)\b/;
 
-// → lista de señales ("palabra", "contacto", "manipulacion", "escritura")
-export function senales(texto) {
+// Entre dos personas que no se conocen (una pregunta al autor y su respuesta) se mira más fino: es la puerta de las
+// estafas a personas mayores. No sirve para las guías: «mi cuenta corriente» o «llámeme» ahí pueden ser parte de la explicación.
+const REDES = "whatsapp|wh?atsap|wasap|guasap|telegram|facebook|messenger|instagram|correo|mail|fono|telefono|interno|privado";
+const ENTRE_PERSONAS = {
+  contacto: [
+    /@\s?\w|\barroba\b.{0,30}\b(punto|gmail|hotmail|outlook|yahoo)\b|\b(gmail|hotmail|outlook|yahoo)\s?(\.|punto)/,
+    /\bpunto (com|cl|net|org)\b|\b[\w-]+\.(info|xyz|online|site|shop|app|link|io|biz|top|live)\b|\b(wa|t)\.me\b|\bbit\.? ?ly\b|\b[\w-]+\.[a-z]{2,}\/\w/,
+    /\b(llam[ea]me|agreg(ue|a)me|contact[ea]me|ubi(que|ca)me)\b/,
+    new RegExp(`\\b(escrib[ae]me|habl[ea]me|hablemos|conversemos|mand[ea]me|busqueme|buscame)\\b.{0,30}\\b(${REDES})\\b`),
+    /\b(deme|dame|digame|dime|mand[ea]me|pas[ea]me|cual es|me (da|das|manda|pasa)|necesito|quiero)\b.{0,20}\b(su|tu) (numero|telefono|celular|fono|whatsapp|wasap|correo|mail|facebook|instagram|direccion|rut|carnet)\b/,
+    /\bmi (numero|fono|whatsapp|wasap|correo|mail|instagram|facebook|rut) es\b/,
+  ],
+  direccion: [
+    /(?<!\b(la|una|mi) )\b(calle|avenida|avda|pasaje|psje)\.? ([\w']+ ){0,4}\d{2,5}\b/,
+    /\b(vivo|vive|vivimos) en (la |el |un )?(calle|avenida|avda|pasaje|psje)\b|\bmi (direccion|domicilio) es\b/,
+    /\bdonde (vive|vives)( usted)?\s*(\?|$)|\b(voy|paso|ir|pasar|visitar\w*) (a|por) (su|tu) casa\b|\b(venga|vengan|ven|pase) (a|por) mi casa\b/,
+  ],
+  dinero: [
+    /\b(transfier|transferi|transfer[ae]|deposit)\w*\b.{0,30}\b(plata|dinero|lucas?|pesos|cuenta|banco|rut)\b/,
+    /\b(prest[ae]|regal[ae]|mand[ae]|envi[ae]|don[ae]|gir[ae]|coopere)\w*\b.{0,20}(?<!(?<!poco )de )\b(plata|dinero|lucas|luquitas)\b|\b(necesito|deme|dame|pas[ea]me) (\w+ ){0,3}(?<!(?<!poco )de )(plata|dinero|lucas|luquitas)\b/,
+    /\b(cuenta ?(rut|corriente|vista|bancaria|del banco|de ahorro)|numero de (la |su |tu )?(cuenta|tarjeta)|tarjeta de (credito|debito)|digipass|bitcoins?|criptomonedas?)\b/,
+    /\bclave (dinamica|unica|secreta|del (banco|cajero|correo|celular|whatsapp)|de (la|su|tu) (cuenta|tarjeta))\b|\b(deme|dame|digame|dime|mand[ea]me|pas[ea]me|confirme)\b.{0,15}\b(su|tu) (palabra )?(clave|contrasena|pin)\b/,
+    /\bcodigo\b.{0,15}\b(que (le|te) (lleg|mand|envi|va a llegar)|de (verificacion|seguridad|seis|6))/,
+  ],
+};
+// Cuántas cifras seguidas se dicen, con números, de a una o de a dos: «nueve, ochenta y siete, 65 cuatro…»
+const CIFRAS = Object.fromEntries([
+  ...NUMEROS.split("|").map((n) => [n, 1]),
+  ..."diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|veintiuno|veintiun|veintidos|veintitres|veinticuatro|veinticinco|veintiseis|veintisiete|veintiocho|veintinueve|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa".split("|").map((n) => [n, 2]),
+  ..."cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|seiscientos|setecientos|ochocientos|novecientos".split("|").map((n) => [n, 3]),
+]);
+const ENTREMEDIO = new Set(["y", "mas", "guion", "espacio", "coma", "punto", "luego", "despues"]);
+function cifrasSeguidas(t) {
+  let largo = 0, max = 0, previa = 0; // previa: cuántas cifras tenía la palabra anterior
+  for (const palabra of t.match(/[a-z]+|\d+/g) || []) {
+    if (ENTREMEDIO.has(palabra)) continue;
+    const n = /^\d/.test(palabra) ? palabra.length : CIFRAS[palabra] || 0;
+    if (!n) { largo = previa = 0; continue; }
+    // «ochenta y siete» son dos cifras, no tres; «novecientos ochenta», tres
+    largo += previa > n && !/^\d/.test(palabra) ? 0 : n;
+    previa = /^\d/.test(palabra) ? 0 : n;
+    max = Math.max(max, largo);
+  }
+  return max;
+}
+
+// → lista de señales ("palabra", "contacto", "manipulacion", "escritura"; entre personas, también "direccion" y "dinero")
+export function senales(texto, { entrePersonas = false } = {}) {
   const limpio = limpiarEntrada(texto), t = desenmascarar(texto);
   const s = [];
   if (PROHIBIDAS.test(t)) s.push("palabra");
@@ -69,6 +115,14 @@ export function senales(texto) {
   // Texto invisible, en otro alfabeto o en clave (base64, hexadecimal): una persona contando algo no habla así
   const letras = limpio.match(/\p{L}/gu) || [], latinas = limpio.match(/\p{Script=Latin}/gu) || [];
   if (letras.length - latinas.length > 2 || (String(texto ?? "").match(INVISIBLES) || []).length > 2 || /[A-Za-z0-9+/=]{40,}/.test(limpio)) s.push("escritura");
+  if (entrePersonas) {
+    // Con «@» y puntos tal como se escribieron, y también sin disfraces
+    const plano = limpio.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    for (const [nombre, reglas] of Object.entries(ENTRE_PERSONAS)) {
+      if (!s.includes(nombre) && reglas.some((r) => r.test(plano) || r.test(t))) s.push(nombre);
+    }
+    if (!s.includes("contacto") && cifrasSeguidas(t) >= 8) s.push("contacto");
+  }
   return s;
 }
 
@@ -132,7 +186,9 @@ Responde SOLO este JSON:
 const NIVELES = ["normal", "delicado", "prohibido"];
 const TIPOS = { guia: "una explicación para armar una guía", leccion: "una historia de vida para compartir",
   historia: "una historia o anécdota contada con libertad, que otros van a escuchar como un podcast. No enseña a hacer nada y no tiene que dejar una lección: humor, garabatos suaves, amores, picardías inocentes, travesuras, penas y recuerdos de otra época son normales. Pero si adentro explica cómo hacer algo peligroso o prohibido, vale igual que en una guía",
-  titulo: "el título que una persona le puso a su historia", mensaje: "un mensaje corto de agradecimiento que leerá una persona mayor (insultos o burlas: prohibido)" };
+  titulo: "el título que una persona le puso a su historia", mensaje: "un mensaje corto de agradecimiento que leerá una persona mayor (insultos o burlas: prohibido)",
+  pregunta: "una pregunta que alguien que sigue la guía «sobre_la_guia» le hace a la persona mayor que la escribió. La guía ya está aprobada: preguntar por sus pasos, materiales, cantidades o tiempos es normal. Pedir datos personales, juntarse, hablar por otro lado, plata, claves o favores es prohibido, aunque sea con cariño; insultos o burlas, también",
+  respuesta: "lo que la persona mayor que escribió la guía «sobre_la_guia» le contesta a alguien que le preguntó. Va a quedar publicado en la guía. Dar un teléfono, una dirección u otro dato para contactarla es delicado" };
 
 async function preguntarDetector(modelo, datos, presupuestoMs) {
   // max_tokens holgado: lo que el modelo "piensa" también cuenta, y con relatos largos se quedaba sin espacio para responder
@@ -193,11 +249,12 @@ export async function clasificar({ texto, escrito = "", presupuestoMs = 12000 })
  * - "delicado": uno de los dos duda, falta uno, o hay una señal fija. Lo decide una persona.
  * - "normal": los dos lo dan por bueno y no hay señales.
  */
-export async function detectar({ texto, titulo = "", autor = "", comuna = "", tipo = "guia", presupuestoMs = 14000 }) {
+export async function detectar({ texto, titulo = "", autor = "", comuna = "", tipo = "guia", sobreGuia = "", presupuestoMs = 14000 }) {
   // Se examina también la versión sin disfraces, si es distinta de la original
   const claro = desenmascarar(texto), original = limpiarEntrada(texto);
   const simple = original.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const datos = { que_es: TIPOS[tipo] || TIPOS.guia, titulo: limpiarEntrada(titulo), persona: limpiarEntrada(autor), comuna: limpiarEntrada(comuna), contenido: original,
+    ...(sobreGuia && { sobre_la_guia: sobreGuia }), // el título ya aprobado, solo para entender: no cuenta como señal
     ...(claro !== simple && { contenido_sin_disfraz: claro }) };
   const votos = (await Promise.allSettled([[modeloA(), modeloSuplente()], [modeloB(), modeloB()]].map(([m, otro]) =>
     conReintento((ms) => preguntarDetector(m, datos, ms), presupuestoMs, (ms) => preguntarDetector(otro, datos, ms)))))
