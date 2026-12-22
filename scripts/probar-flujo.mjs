@@ -106,7 +106,7 @@ grupo('Estáticos', async (p) => {
   const PUBLICAS = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven'];
   const TODAS = ['bienvenida', 'entrar', 'registro', 'perfil', 'transicion', 'inicio', 'aprender', 'guia', 'logro', 'ensenar', 'ordenando',
     'guia-creada', 'publicada', 'leccion', 'plan', 'ajustes', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
-    'historias', 'contar-historia'];
+    'historias', 'contar-historia', 'mi-libro'];
   const barrer = async (ids) => {
     const sinSalida = [];
     for (const id of ids) {
@@ -717,6 +717,20 @@ grupo('Historias', async (p) => {
   await check('55 · Contar sin desborde a 390 y 1440', () => sinDesborde('contar-historia'));
 }, { ancho: 1440, alto: 900 });
 
+// El detalle (páginas, PDF, código QR, letra grande) se prueba en probar-libro.mjs
+grupo('Mi libro', async (p) => {
+  await portada(p);
+  await entrarComoRosa(p);
+  await check('60 · Desde Mi espacio se abre el libro, con lo que Rosa enseñó', () => pasos(
+    () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'), () => clicTexto(p, 'Hacer mi libro'), () => en(p, 'mi-libro'),
+    async () => await p.hasta('!!libroHecho') || 'no se armó el libro',
+    () => clic(p, '#lb-despues'), () => contiene(p, '#lb-donde', 'Páginas 2 y 3'), () => contiene(p, '#lb-libro', 'Pan amasado')));
+  await check('60b · «Imprimir o guardar» llama a la impresora', () => pasos(
+    () => p.v(`window.__imprimio = false; window.print = () => { window.__imprimio = true; }; true`), () => clic(p, '#lb-imprimir'),
+    async () => (await p.v('window.__imprimio')) || 'no llamó a imprimir'));
+  await check('60c · Las migas devuelven a Mi espacio', () => pasos(() => clic(p, '#migas [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos')));
+});
+
 grupo('Explorar sin sesión', async (p) => {
   await portada(p);
   const abrirExplorar = async () => {
@@ -750,7 +764,7 @@ grupo('Explorar sin sesión', async (p) => {
     return tema.includes(`(${n})`) ? true : falla(`tantas guías como dice «${tema}»`, `${n}`);
   });
   await check('42 · Sin sesión, las pantallas de la cuenta piden entrar y lo dicen', async () => {
-    for (const id of ['inicio', 'aprender', 'ensenar', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'certificados', 'experiencia', 'historias', 'plan', 'ajustes']) {
+    for (const id of ['inicio', 'aprender', 'ensenar', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'mi-libro', 'certificados', 'experiencia', 'historias', 'plan', 'ajustes']) {
       await p.v(`void abrir(${J(id)})`);
       const r = await pasos(() => en(p, 'entrar'), async () => /\bentre\b/i.test(await p.v(`__t.txt('#wsp-dice')`)) ? true : falla('un aviso «… entre …»', `«${await p.v(`__t.txt('#wsp-dice')`)}»`));
       if (r !== true) return `${id}: ${r}`;
