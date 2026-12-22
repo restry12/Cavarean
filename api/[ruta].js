@@ -32,7 +32,13 @@ export default async function handler(req, res) {
     autorizacion: req.headers.authorization,
     ip,
     cuerpo,
+    consulta: (req.url || "").includes("?") ? new URL(req.url, "http://x").search.replace(/(^\?|&)ruta=[^&]*/, "$1").replace(/^\?&/, "?") : "",
   });
+  if (r.ubicacion) {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Location", r.ubicacion);
+    return res.status(r.status).end();
+  }
   res.setHeader("Content-Type", r.tipo);
   res.setHeader("Cache-Control", "no-store");
   res.status(r.status).send(r.cuerpo);

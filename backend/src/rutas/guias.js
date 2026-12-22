@@ -2,6 +2,7 @@
 import { explicarPaso, responderPregunta } from "../../../supabase/functions/api/ia.js";
 import { filas, transaccion, una } from "../db.js";
 import { COLUMNAS_GUIA, aGuia, guardarGuia, guiasPublicadas } from "../guias.js";
+import { GRATIS, enGratis } from "../acceso.js";
 import { borrarMedia } from "../media.js";
 import { guiaSegura } from "../seguridad.js";
 import { dentroDelLimite, falla, ipDe, limitar, norm, textoCorto } from "../util.js";
@@ -62,6 +63,8 @@ export async function ayuda(req, res) {
   // Por persona (con sesión) y por IP con un tope amplio: en un centro todos comparten el WiFi
   const conIA = guia
     && (!req.usuario || await dentroDelLimite(`ayuda:u:${req.usuario.id}`, { max: 40, minutos: 60 }))
+    // Plan Gratis: 10 preguntas con IA al día; después responde la ayuda escrita de la guía
+    && (!enGratis(req.usuario) || await dentroDelLimite(`ayuda:dia:${req.usuario.id}`, { max: GRATIS.preguntasDia, minutos: 24 * 60 }))
     && await dentroDelLimite(`ayuda:${ipDe(req)}`, { max: req.usuario ? 300 : 30, minutos: 60 });
 
   if (!paso) return res.json(await pregunta(guia, duda, conIA));

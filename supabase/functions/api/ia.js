@@ -33,6 +33,10 @@ export const hayIA = () => proveedores().length > 0;
 let anotarUso = null;
 export const alUsarIA = (fn) => { anotarUso = typeof fn === "function" ? fn : null; };
 const anotar = (u) => { try { anotarUso?.(u); } catch { /* anotar nunca rompe una respuesta */ } };
+// …y decir si todavía hay presupuesto del día: sin él, cada llamada falla y se usa el respaldo sin IA
+let hayPresupuesto = null;
+export const siHayPresupuesto = (fn) => { hayPresupuesto = typeof fn === "function" ? fn : null; };
+const revisarPresupuesto = () => { if (hayPresupuesto && !hayPresupuesto()) throw new Error("se alcanzó el tope de gasto en IA de hoy"); };
 
 // Una llamada a OpenRouter. Devuelve el texto de la respuesta o lanza error.
 async function llamar(p, cuerpo, signal) {
@@ -64,6 +68,7 @@ async function llamar(p, cuerpo, signal) {
 const SEGUNDA_MS = 7000;
 
 async function pedirIA(cuerpo, { presupuestoMs = PRESUPUESTO_MS, modelos = null } = {}) {
+  revisarPresupuesto();
   const todos = proveedores();
   if (!todos.length) throw new Error("Sin proveedor de IA disponible");
   const fin = new AbortController();
@@ -461,6 +466,7 @@ async function escucharConScribe(audioBase64, key, presupuestoMs, max) {
 
 // audioBase64: el audio (idealmente mp3 mono 16 kHz). max: letras que se conservan; lo que pase de ahí se pierde. Devuelve el texto dicho, o "" si no se entendió nada.
 export async function transcribirAudio(audioBase64, { formato = "mp3", presupuestoMs = 60000, max = 6000 } = {}) {
+  revisarPresupuesto();
   const inicio = Date.now();
   const key = env("ELEVENLABS_API_KEY");
   if (key) {
@@ -562,6 +568,7 @@ async function vozElevenLabs(t, key, presupuestoMs) {
 export async function sintetizarVoz(textoVoz, { presupuestoMs = 8000 } = {}) {
   const t = String(textoVoz ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_CARACTERES_VOZ);
   if (!t) throw new Error("Texto vacío");
+  revisarPresupuesto();
   const llaveEleven = env("ELEVENLABS_API_KEY");
   if (llaveEleven) return vozElevenLabs(t, llaveEleven, presupuestoMs);
   const key = env("OPENROUTER_API_KEY");

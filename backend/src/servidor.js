@@ -13,15 +13,18 @@ import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as guias from "./rutas/guias.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
+import * as tarjeta from "./rutas/tarjeta.js";
+import { cobrosDelMes } from "./tarjeta.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
 import {
-  activarCodigo, borrarCuenta, cambiarClave, cuenta, miPlan, entrar, estadoEntrada, infoCodigo, pedirCodigo, pedirEntrada, perfil, registro, salir, verificarCodigo,
+  activarCodigo, borrarCuenta, cambiarClave, cuenta, miPlan, planes, entrar, estadoEntrada, infoCodigo, pedirCodigo, pedirEntrada, perfil, registro, salir, verificarCodigo,
 } from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
 import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
 import { ErrorAmable } from "./util.js";
 import { montarZavu } from "./zavu.js";
-import { alUsarIA } from "../../supabase/functions/api/ia.js";
+import { alUsarIA, siHayPresupuesto } from "../../supabase/functions/api/ia.js";
+import { modoGratis } from "./acceso.js";
 
 // Cada llamada a la IA queda anotada (panel del equipo: cuánto cuesta por día y por guía)
 alUsarIA((u) => {
@@ -29,7 +32,25 @@ alUsarIA((u) => {
     "insert into public.uso_ia (modelo, ms, tokens_entrada, tokens_salida, costo_usd, ok) values ($1, $2, $3, $4, $5, $6)",
     [String(u.modelo || "?").slice(0, 120), u.ms ?? null, u.entrada ?? null, u.salida ?? null, Number.isFinite(u.costo) ? u.costo : null, u.ok !== false],
   ).catch((e) => console.warn("[IA] no pude anotar el uso:", e.message));
+  if (Number.isFinite(u.costo)) gastadoHoy += u.costo;
 });
+
+// Tope de gasto en IA por día (hora de Chile), en dólares: IA_TOPE_DIA_USD. Sin ella: USD 3 en el
+// plan Gratis y sin tope cuando se cobra. Pasado el tope, todo sigue con los respaldos sin IA hasta mañana.
+const tope = () => Number(process.env.IA_TOPE_DIA_USD) || (modoGratis() ? 3 : 0);
+let gastadoHoy = 0, avisado = false;
+const revisarGasto = () => pool.query(
+  `select coalesce(sum(costo_usd), 0)::float as n from public.uso_ia
+   where creado_en >= date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago'`)
+  .then(({ rows }) => {
+    gastadoHoy = rows[0].n;
+    if (tope() && gastadoHoy >= tope() && !avisado) console.error(`[IA] se alcanzó el tope del día (USD ${tope()}): sigue sin IA hasta mañana`);
+    avisado = tope() > 0 && gastadoHoy >= tope();
+  })
+  .catch((e) => console.warn("[IA] no pude revisar el gasto del día:", e.message));
+revisarGasto();
+setInterval(revisarGasto, 60 * 1000).unref();
+siHayPresupuesto(() => !tope() || gastadoHoy < tope());
 
 const PORT = Number(process.env.PORT) || 8787;
 const app = express();
@@ -72,6 +93,12 @@ api.post("/activar-codigo", cualquierSesion, r(activarCodigo));
 api.post("/salir", cualquierSesion, r(salir));
 api.get("/cuenta", conSesion, r(cuenta));
 api.get("/mi-plan", conSesion, r(miPlan));
+api.get("/planes", r(planes));
+// Pago con tarjeta (Webpay Oneclick): inscribir la tarjeta, la vuelta desde Transbank, el resultado y dejar el cobro
+api.post("/tarjeta-inscribir", cualquierSesion, r(tarjeta.empezar));
+api.all("/tarjeta-vuelta", express.urlencoded({ extended: false, limit: "10kb" }), r(tarjeta.vuelta));
+api.post("/tarjeta-listo", cualquierSesion, r(tarjeta.listo));
+api.post("/tarjeta-quitar", conSesion, r(tarjeta.quitar));
 api.post("/perfil", conSesion, r(perfil));
 api.post("/cambiar-clave", conSesion, r(cambiarClave));
 api.post("/borrar-cuenta", conSesion, r(borrarCuenta));
@@ -123,6 +150,11 @@ const limpiar = () => Promise.all([pool.query("select public.limpiar_saberes()")
   .catch((e) => console.warn("[limpieza]", e.message));
 setInterval(limpiar, 60 * 60 * 1000).unref();
 limpiar();
+
+// Cobro mensual con tarjeta: cada 30 minutos, a quien le vence el acceso en menos de un día
+const cobrarMes = () => cobrosDelMes().catch((e) => console.warn("[tarjeta] cobros del mes:", e.message));
+setInterval(cobrarMes, 30 * 60 * 1000).unref();
+setTimeout(cobrarMes, 60 * 1000).unref();
 
 app.listen(PORT, (error) => {
   if (error) {

@@ -387,6 +387,22 @@ Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `
   - Me gusta (UTILITY, es): `¡Hola, {{1}}! {{2}} ¡Gracias por contarla en SABERES! 💛`
 - El código para entrar (`/pedir-codigo`) va siempre con una plantilla de **autenticación** (`ZAVU_PLANTILLA_CODIGO`), código `mandarCodigo()` en `backend/src/zavu.js`. Cómo crearla: [`WHATSAPP.md`](WHATSAPP.md).
 
+## Plan Gratis (mientras `PAGO_TARJETA` no sea `1`)
+
+Toda cuenta que no esté suspendida entra, sin fecha de término (`acceso.js`: `modoGratis`, `enGratis`). `datosDeAcceso` devuelve `estadoAcceso: "gratis"` y `gratis: { guias, historias, guiasQuedan, historiasQuedan }`. Lo que gasta IA tiene límite: **2 guías** (`prueba_guias`), **1 historia o lección de vida** (`gratis_historias`) y **10 preguntas a la IA por día** (después responde la ayuda escrita). Pasado el límite: `403 { error, limiteGratis: true }` (no cierra la sesión). Las cuentas con convenio o pago no tienen límites. `GET /api/planes` (sin sesión) → `{ pagoActivo, precio, gratis, prueba }`: la portada ajusta sus textos. El pago con tarjeta responde `503` hasta que `PAGO_TARJETA=1`. **Tope diario de IA:** `IA_TOPE_DIA_USD` (por defecto 3 en el plan Gratis); pasado el tope, toda llamada a la IA falla y se usan los respaldos sin IA hasta el día siguiente (hora de Chile).
+
+## Pago con tarjeta: Webpay Oneclick (Transbank)
+
+La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES guarda solo el `tbk_user`, el tipo y los 4 últimos números. Código: `backend/src/tarjeta.js` y `backend/src/rutas/tarjeta.js`.
+
+- `POST /api/tarjeta-inscribir` `{ pase? }` (con sesión o con el pase de una cuenta sin pago) → `{ url, token }`. La página manda un formulario POST a `url` con `TBK_TOKEN=token` (por eso la CSP permite `form-action` a `webpay3g.transbank.cl` y `webpay3gint.transbank.cl`).
+- `GET|POST /api/tarjeta-vuelta?TBK_TOKEN=…`: Transbank devuelve aquí a la persona (`URL_PUBLICA/api/tarjeta-vuelta`). Se termina la inscripción (Transbank da 60 s), se cobra el primer mes si no tenía el mes pagado, y se responde `303` a `/?pago=ok|tarjeta|cancelado|rechazado|error`. Si el primer cobro no pasa, la tarjeta no queda inscrita. El proxy (`lib/reenviar.js`) reenvía la consulta y la redirección solo para esta ruta.
+- `POST /api/tarjeta-listo` `{ pase? }` → la cuenta al día (con sesión nueva si entró con el pase) o `{ activo: false, … }` con lo que necesita la pantalla «Active su cuenta».
+- `POST /api/tarjeta-quitar` (con sesión): deja el cobro automático; la tarjeta se borra también en Transbank. Borrar la cuenta hace lo mismo.
+- **Cobro de cada mes:** el backend revisa cada 30 minutos a quien tiene tarjeta y le vence el acceso en menos de un día, y cobra `MONTO_MENSUAL` (9.990). El mes nuevo cuenta desde el vencimiento. Si el banco rechaza, reintenta una vez al día, hasta 3 veces; Mi plan avisa «Revise su tarjeta». Cada cobro queda en `public.cobros` antes de pedirlo: si Transbank no responde, se le pregunta después cómo terminó (nunca se cobra sin dar el mes, ni se da el mes dos veces).
+- **Variables:** `TBK_COMERCIO`, `TBK_COMERCIO_TIENDA`, `TBK_CLAVE`, `TBK_AMBIENTE=produccion`, `TBK_CORREO` (ver `backend/.env.example`). Sin ellas, fuera de producción se usa el ambiente de integración; en producción el pago queda apagado (`503`).
+- **Probar:** `DATABASE_URL=… node --test test/tarjeta.test.js` (Transbank simulado). A mano, en integración: VISA `4051 8856 0044 6623`, CVV `123`, cualquier fecha; si pide RUT y clave: `11.111.111-1` / `123`. Mastercard `5186 0595 5959 0568` es rechazada.
+
 ## Moderación: panel del equipo (`/admin.html`)
 
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).

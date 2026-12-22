@@ -9,16 +9,18 @@
 // con un número (solo dígitos, con 56), muestra el número y el enlace https://wa.me/<número>.
 const WHATSAPP_NUMERO = null;
 
-// Acceso solo con pago (auditoría dic. 2026). Cómo se paga, en pasos cortos: lo completa el equipo
-// (datos de transferencia, valor). El equipo registra cada pago en el panel (admin.html → Cuentas).
+// Acceso solo con pago (auditoría dic. 2026). Se paga con tarjeta en Webpay (Transbank, Oneclick):
+// la persona inscribe su tarjeta una vez y se cobra sola cada mes (backend/src/tarjeta.js).
 // Planes: persona ($9.990 al mes, con prueba gratis) o convenio con su municipalidad, centro o club (código).
 // Los mismos valores que backend/src/acceso.js
 const PRECIO_MENSUAL = '$9.990';
 const DIAS_PRUEBA = 3, GUIAS_PRUEBA = 2;
+// Plan Gratis (mientras el pago con tarjeta no esté activo: PAGO_TARJETA en el backend). /api/planes lo confirma.
+let PLANES = { pagoActivo: false, gratis: { guias: 2, historias: 1, preguntasDia: 10 } };
 const COMO_PAGAR = [
-  `Pague ${PRECIO_MENSUAL} por transferencia.`,
-  'Avísenos con su nombre completo, para saber que fue usted.',
-  'Le activamos la cuenta y puede entrar al tiro.'
+  'Toque «Pagar con tarjeta». Se abre Webpay, la página segura de Transbank.',
+  'Escriba ahí los datos de su tarjeta de crédito, débito o prepago. SABERES no los ve ni los guarda.',
+  'Vuelve aquí con su cuenta activa. Cada mes se cobra solo, y lo puede dejar cuando quiera en Mi plan.'
 ];
 // Correo para avisar el pago (null: no se muestra). Con WHATSAPP_NUMERO, también se ofrece escribir por WhatsApp.
 const CONTACTO_PAGO = null;
@@ -1328,7 +1330,7 @@ const ENTRADAS = {
   registro: (g) => flujoRegistro(g),
   perfil: (g) => flujoPerfil(g),
   transicion: (g) => flujoTransicion(g),
-  plan: (g) => flujoPlan(g),
+  plan: (g, a) => flujoPlan(g, a),
   ajustes: (g) => flujoAjustes(g),
   inicio: (g) => flujoInicio(g),
   aprender: (g, a) => flujoAprender(g, a),
@@ -1461,11 +1463,21 @@ function textoPrueba(p) {
     ? `Prueba gratis: le quedan ${tiempo} y ${guias}, lo que pase primero. Después, ${p.precio || PRECIO_MENSUAL} al mes.`
     : `Ya usó sus guías gratis: le queda ${tiempo} para publicarlas. Después, ${p.precio || PRECIO_MENSUAL} al mes.`;
 }
+// Plan Gratis: lo que le queda de lo que gasta IA (aprender no tiene límite)
+const cuantas = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
+function textoGratis(gr) {
+  if (!gr) return '';
+  const g = gr.guiasQuedan, h = gr.historiasQuedan;
+  if (!g && !h) return 'Plan Gratis: ya usó sus guías e historia gratis. Puede seguir aprendiendo todo lo que quiera.';
+  const partes = [g && cuantas(g, 'guía', 'guías'), h && cuantas(h, 'historia', 'historias')].filter(Boolean).join(' y ');
+  return `Plan Gratis: puede enseñar ${partes} más. Aprender no tiene límite.`;
+}
 function pintarPrueba() {
-  const p = usuario?.estadoAcceso === 'prueba' ? usuario.prueba : null;
+  const texto = usuario?.estadoAcceso === 'prueba' && usuario.prueba ? textoPrueba(usuario.prueba)
+    : usuario?.estadoAcceso === 'gratis' ? textoGratis(usuario.gratis) : '';
   const caja = $('#inicio-prueba');
-  if (caja) caja.hidden = !p;
-  if (p) { $('#inicio-prueba-t').textContent = textoPrueba(p); caja.setAttribute('aria-label', `${textoPrueba(p)} Ver mi plan`); }
+  if (caja) caja.hidden = !texto;
+  if (texto) { $('#inicio-prueba-t').textContent = texto; caja.setAttribute('aria-label', `${texto} Ver mi plan`); }
 }
 
 // «Tengo un código» (portada y planes): se revisa y queda guardado. Con sesión se usa al tiro;
@@ -1516,6 +1528,30 @@ function actualizarUsuario(cambios) {
 function empezarRegistro({ seguir = false } = {}) {
   if (!seguir) estadoRegistro = { paso: 0, respuestas: {} };
   abrir('registro');
+}
+
+// Lo que la portada y el aviso de «Quiero empezar» dicen de los planes, según si ya se cobra con tarjeta
+async function traerPlanes() {
+  if (modoMock) return;
+  const d = await get('/api/planes').catch(() => null);
+  if (d && !d.error) PLANES = d;
+  if (PLANES.pagoActivo) return;
+  const gr = PLANES.gratis;
+  const que = `enseñe ${cuantas(gr.guias, 'guía', 'guías')} y cuente ${cuantas(gr.historias, 'historia', 'historias')}`;
+  $('#planes-t').textContent = 'Por ahora, gratis.';
+  const persona = document.querySelector('[aria-labelledby="plan-persona-t"]');
+  if (persona) {
+    persona.querySelector('.lp-plan-precio').innerHTML = '<b>Gratis</b> por ahora';
+    persona.querySelector('.lp-plan-nota').textContent = `Aprenda todo lo que quiera, ${que}. Muy pronto: ${PLANES.precio || PRECIO_MENSUAL} al mes, con tarjeta.`;
+    const conTarjeta = [...persona.querySelectorAll('.lp-plan-lista li')].find(li => /tarjeta/.test(li.textContent));
+    if (conTarjeta) conTarjeta.remove();
+    const primera = persona.querySelector('.lp-plan-lista li');
+    if (primera && /enseñe todo/.test(primera.textContent)) primera.textContent = 'Aprenda todas las guías que quiera';
+  }
+  const costo = $('#lp-costo');
+  if (costo) costo.textContent = `Por ahora, SABERES es gratis: aprenda todas las guías que quiera, ${que}. Muy pronto vendrá el plan Persona, de ${PLANES.precio || PRECIO_MENSUAL} al mes con tarjeta. Si su municipalidad, centro o club tiene convenio con SABERES, le dan un código y lo usa sin límites.`;
+  AVISO_EMPEZAR.texto = 'Use SABERES gratis:';
+  AVISO_EMPEZAR.lista = ['Cree su cuenta, con WhatsApp o sin él: toma un minuto.', `Aprenda todas las guías que quiera, ${que}.`, 'Con el código de su municipalidad, centro o club, no tiene límites.'];
 }
 
 // Una sola puerta: crear cuenta y entrar son lo mismo (con WhatsApp). Con sesión, lleva a Mi inicio
@@ -1621,7 +1657,7 @@ async function flujoSinAcceso(g, a = {}) {
   // Al lado, dónde va: la cuenta ya está creada y falta activarla
   const lista = [{ corto: 'Crear su cuenta' }, { corto: a.estado === 'vencido' ? 'Renovar su acceso' : 'Activarla' }];
   pintarListaCuenta($('#sa-lista'), lista, 1, [a.estado === 'vencido' ? 'Su acceso venció' : a.estado === 'prueba' ? 'Prueba gratis terminada' : (a.nombre || 'Lista')]);
-  $('#sa-ceja').textContent = { vencido: 'Su acceso venció', bloqueado: 'Cuenta suspendida', prueba: 'Terminó su prueba gratis', activar: 'Prueba gratis' }[a.estado] || 'Último paso';
+  $('#sa-ceja').textContent = a.cambiar ? 'Mi plan' : { vencido: 'Su acceso venció', bloqueado: 'Cuenta suspendida', prueba: 'Terminó su prueba gratis', activar: 'Prueba gratis' }[a.estado] || 'Último paso';
   // Por qué está aquí, en corto (antes de la pregunta por el código)
   const motivo = a.estado === 'prueba' ? (a.motivoPrueba === 'guias' ? `Ya usó sus ${GUIAS_PRUEBA} guías gratis. ` : `Pasaron sus ${DIAS_PRUEBA} días gratis. `) : '';
   const contacto = [WHATSAPP_NUMERO && 'por WhatsApp', CONTACTO_PAGO && `al correo ${CONTACTO_PAGO}`].filter(Boolean);
@@ -1643,17 +1679,19 @@ async function flujoSinAcceso(g, a = {}) {
     return hablar(`${$('#sa-titulo').textContent}. ${$('#sa-dice').textContent}`).catch(() => {});
   };
   const verPago = () => {
-    $('#sa-titulo').textContent = a.estado === 'vencido' ? 'Renueve su mensualidad' : 'Pague su mensualidad';
-    $('#sa-dice').textContent = `${motivo}Son ${PRECIO_MENSUAL} al mes. Así se hace:`;
+    // Cambiar la tarjeta (desde Mi plan, con el mes ya pagado): no se cobra ahora
+    $('#sa-titulo').textContent = a.cambiar ? a.cambiar.titulo : a.estado === 'vencido' ? 'Renueve con su tarjeta' : 'Pague con su tarjeta';
+    $('#sa-dice').textContent = a.cambiar ? a.cambiar.nota : `${motivo}Son ${PRECIO_MENSUAL} al mes. Así se hace:`;
     prepararCodigo(g, a, false);
-    const pasos = COMO_PAGAR.concat(contacto.length ? [`Para avisarnos, escríbanos ${contacto.join(' o ')}.`] : []);
+    const pasos = a.cambiar ? COMO_PAGAR.slice(0, 2) : COMO_PAGAR;
     $('#sa-pasos').replaceChildren(...pasos.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
     $('#sa-pasos').hidden = false;
-    const w = escribir();
-    // Con sesión no hace falta «Ya pagué»: apenas el equipo registra el pago, la cuenta sigue sola
-    ponerControles(...[w, !enSesion && boton('Ya pagué: entrar de nuevo', w ? 'btn-s' : 'btn-p', () => abrir('entrar'), 'check'),
-      conCodigo && boton('Tengo un código', 'btn-s', verCodigo, 'back'), portada()].filter(Boolean));
-    return hablar(`${$('#sa-titulo').textContent}. ${pasos.join(' ')}`).catch(() => {});
+    const error = $('#sa-error');
+    error.textContent = a.errorPago || '';
+    error.hidden = !a.errorPago;
+    ponerControles(...[boton(a.cambiar ? 'Inscribir mi tarjeta' : `Pagar con tarjeta · ${PRECIO_MENSUAL}`, 'btn-p', () => pagarConTarjeta(g, a), 'tarjeta'),
+      conCodigo && !a.cambiar && boton('Tengo un código', 'btn-s', verCodigo, 'back'), portada()].filter(Boolean));
+    return hablar(`${a.errorPago ? a.errorPago + ' ' : ''}${$('#sa-titulo').textContent}. ${$('#sa-dice').textContent} ${pasos.join(' ')}`).catch(() => {});
   };
 
   if (a.estado === 'bloqueado') {
@@ -1699,6 +1737,59 @@ function prepararCodigo(g, a, mostrar) {
   };
 }
 
+/* =========================================================
+   Pago con tarjeta (Webpay Oneclick): la persona escribe su tarjeta en la página de Transbank
+   y vuelve a /?pago=ok|tarjeta|cancelado|rechazado|error. El resultado real lo da /api/tarjeta-listo.
+   ========================================================= */
+const TEXTO_PAGO = {
+  ok: 'Listo, su pago quedó hecho y su cuenta está activa. Desde ahora se cobra solo cada mes.',
+  tarjeta: 'Listo, su tarjeta quedó inscrita. Se usa desde el próximo cobro.',
+  cancelado: 'No se hizo el pago: lo anuló en la página de Transbank, o pasó mucho rato. No se le cobró nada.',
+  rechazado: 'El banco no aceptó la tarjeta y no se le cobró nada. Pruebe con otra tarjeta.',
+  error: 'No pude terminar el pago y no se le cobró nada. Pruebe de nuevo en un rato.'
+};
+
+async function pagarConTarjeta(g, a) {
+  const error = $('#sa-error');
+  const fallo = (texto) => { error.textContent = texto; error.hidden = false; hablar(texto).catch(() => {}); };
+  const d = await pensar(post('/api/tarjeta-inscribir', { pase: a.pase }));
+  if (g !== generacion) return;
+  if (!d || d.error || !d.url || !d.token) return fallo(d?.error || 'No pude abrir la página de pago. Pruebe de nuevo.');
+  // Solo se manda a la persona a una página de Transbank (https)
+  let destino;
+  try { destino = new URL(d.url); } catch (e) { destino = null; }
+  if (!destino || destino.protocol !== 'https:' || !/(^|\.)transbank\.cl$/.test(destino.hostname)) return fallo('No pude abrir la página de pago. Pruebe de nuevo.');
+  // Al volver, con el pase se sabe de qué cuenta se trata (si no tenía sesión)
+  try { sessionStorage.setItem('saberes-pago', JSON.stringify({ pase: a.pase || null })); } catch (e) { /* modo privado */ }
+  const form = document.createElement('form');
+  form.method = 'post';
+  form.action = destino.href;
+  form.hidden = true;
+  const campo = document.createElement('input');
+  campo.type = 'hidden';
+  campo.name = 'TBK_TOKEN';
+  campo.value = d.token;
+  form.append(campo);
+  document.body.append(form);
+  setEstado('Abriendo Webpay…');
+  form.submit();
+}
+
+async function volverDelPago(resultado) {
+  let guardado = {};
+  try { guardado = JSON.parse(sessionStorage.getItem('saberes-pago') || '{}') || {}; sessionStorage.removeItem('saberes-pago'); } catch (e) { /* nada guardado */ }
+  const texto = TEXTO_PAGO[resultado] || TEXTO_PAGO.error;
+  const bien = resultado === 'ok' || resultado === 'tarjeta';
+  const d = await pensar(post('/api/tarjeta-listo', { pase: guardado.pase || undefined }));
+  if (d?.token) { iniciarSesion(d); return abrir('plan', { aviso: texto, bien }); }
+  if (d && !d.error && d.activo !== false && usuario) { actualizarUsuario(d); return abrir('plan', { aviso: texto, bien }); }
+  if (d && d.activo === false) {
+    if (usuario) cerrarSesion();
+    return abrir('sin-acceso', { ...d, soloPago: true, errorPago: bien ? '' : texto });
+  }
+  // Sin sesión ni pase vigente: que entre de nuevo (si pagó, su cuenta ya está activa)
+  return abrir('entrar', { aviso: bien ? 'Su pago quedó hecho. Entre de nuevo para usar su cuenta.' : texto });
+}
 
 function pantallaInicio() {
   if (usuario) return 'inicio';
@@ -2774,8 +2865,9 @@ function datosDePerfil(r) {
    ========================================================= */
 const fechaLarga = (f) => new Date(f).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
 const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-CL');
-const MEDIOS_PAGO = { transferencia: 'Transferencia', efectivo: 'Efectivo', centro: 'Pagado por su centro', otro: 'Pago' };
-const irAPagar = () => abrir('sin-acceso', { estado: 'activar', nombre: primerNombre(usuario.nombre), soloPago: true });
+const MEDIOS_PAGO = { tarjeta: 'Tarjeta', transferencia: 'Transferencia', efectivo: 'Efectivo', centro: 'Pagado por su centro', otro: 'Pago' };
+const irAPagar = (extra = {}) => abrir('sin-acceso', { estado: 'activar', nombre: primerNombre(usuario.nombre), soloPago: true, ...extra });
+const nombreTarjeta = (t) => `${t.tipo ? t.tipo.charAt(0) + t.tipo.slice(1).toLowerCase() : 'Tarjeta'} terminada en ${t.ultimos4}`;
 
 // Una medida del plan: «Días que quedan 2 de 3», con su barrita
 function medidaPlan(t, valor, de, nota) {
@@ -2786,9 +2878,14 @@ function medidaPlan(t, valor, de, nota) {
     ${nota ? `<p class="plan-medida-n">${esc(nota)}</p>` : ''}</div>`;
 }
 
-async function flujoPlan(g) {
+async function flujoPlan(g, a = {}) {
   if (!requiereUsuario()) return;
   $('#plan-estado').textContent = '';
+  // Vuelve del pago (o dejó el cobro automático): el resultado arriba, en verde o en rojo
+  const aviso = $('#plan-aviso');
+  aviso.hidden = !a.aviso;
+  aviso.textContent = a.aviso || '';
+  aviso.classList.toggle('plan-aviso--mal', !!a.aviso && a.bien === false);
   const d = await pensar(get('/api/mi-plan'));
   vigente(g);
   if (!d || d.error) {
@@ -2808,10 +2905,27 @@ async function flujoPlan(g) {
     estado = `${d.organizacion} paga su cuenta. Usted no paga nada.`;
     medidas = medidaPlan('Usted paga', '$0') + medidaPlan('Vigente hasta', hasta) + medidaPlan('Lo paga', d.organizacion);
   } else if (d.plan === 'persona') {
-    etiqueta = diasQuedan <= 7 ? `Vence en ${diasQuedan} ${diasQuedan === 1 ? 'día' : 'días'}` : 'Activo';
+    const t = d.tarjeta;
     nombre = 'Persona';
-    estado = `Pagado hasta el ${hasta}. Para seguir después, renueve un mes más.`;
-    medidas = medidaPlan('Días que quedan', diasQuedan, 30) + medidaPlan('Precio', `${precio} al mes`) + medidaPlan('Cobro automático', 'No', null, 'Usted decide cada mes');
+    if (t && t.sinCobrar) {
+      etiqueta = 'Revise su tarjeta';
+      estado = `No pudimos cobrar en su ${nombreTarjeta(t)}. Cambie la tarjeta para no perder el acceso el ${hasta}.`;
+    } else if (t) {
+      etiqueta = 'Activo';
+      estado = `Se cobra solo cada mes en su ${nombreTarjeta(t)}. Próximo cobro: ${fechaLarga(t.proximoCobro || d.accesoHasta)}.`;
+    } else {
+      etiqueta = diasQuedan <= 7 ? `Vence en ${diasQuedan} ${diasQuedan === 1 ? 'día' : 'días'}` : 'Activo';
+      estado = `Pagado hasta el ${hasta}. Para seguir después, pague con su tarjeta.`;
+    }
+    medidas = medidaPlan('Días que quedan', diasQuedan, Math.max(30, diasQuedan)) + medidaPlan('Precio', `${precio} al mes`)
+      + (t ? medidaPlan('Cobro automático', 'Sí', null, nombreTarjeta(t)) : medidaPlan('Cobro automático', 'No', null, 'No tiene tarjeta inscrita'));
+  } else if (d.plan === 'gratis') {
+    const gr = d.gratis || PLANES.gratis;
+    etiqueta = 'Activo';
+    nombre = 'Gratis';
+    estado = `${textoGratis({ guiasQuedan: gr.guiasQuedan, historiasQuedan: gr.historiasQuedan }).replace(/^Plan Gratis: (.)/, (_, c) => c.toUpperCase())} Muy pronto: el plan Persona, con tarjeta.`;
+    medidas = medidaPlan('Guías que puede enseñar', gr.guiasQuedan, gr.guias) + medidaPlan('Historias que puede contar', gr.historiasQuedan, gr.historias)
+      + medidaPlan('Aprender', 'Sin límite');
   } else {
     const p = d.prueba || {};
     etiqueta = 'Prueba gratis';
@@ -2834,14 +2948,25 @@ async function flujoPlan(g) {
     caja.replaceChildren(...(actual ? [el('<p class="plan-op-actual"><i data-icono="check" data-s="20"></i>Su plan actual</p>')] : []), ...botones);
     pintarDibujos(art);
   };
-  if (d.plan === 'persona') {
-    pie('#plan-op-persona', true, boton('Renovar un mes', 'btn-p btn-md', irAPagar, 'repeat'));
+  const dejar = () => dejarCobro(g, hasta);
+  if (d.plan === 'persona' && d.tarjeta) {
+    pie('#plan-op-persona', true, boton('Cambiar tarjeta', d.tarjeta.sinCobrar ? 'btn-p btn-md' : 'btn-s btn-md', () => irAPagar({ cambiar: { titulo: 'Cambie su tarjeta', nota: 'Inscriba la tarjeta nueva. No se le cobra ahora: se usa desde el próximo cobro.' } }), 'tarjeta'),
+      boton('Dejar el cobro automático', 'btn-s btn-md btn-rojo-texto', dejar, 'x'));
+    pie('#plan-op-convenio', false, boton('Usar un código', 'btn-s btn-md', tengoCodigo, 'check'));
+  } else if (d.plan === 'persona') {
+    pie('#plan-op-persona', true, boton('Inscribir mi tarjeta', 'btn-p btn-md', () => irAPagar({ cambiar: { titulo: 'Inscriba su tarjeta', nota: `No se le cobra ahora: el primer cobro es el ${hasta}, cuando vence su mes pagado.` } }), 'tarjeta'));
     pie('#plan-op-convenio', false, boton('Usar un código', 'btn-s btn-md', tengoCodigo, 'check'));
   } else if (d.plan === 'convenio') {
-    pie('#plan-op-persona', false, boton('Cambiarme a Persona', 'btn-s btn-md', irAPagar, 'tarjeta'));
+    pie('#plan-op-persona', false, d.tarjeta
+      ? boton('Dejar el cobro automático', 'btn-s btn-md btn-rojo-texto', dejar, 'x')
+      : boton('Cambiarme a Persona', 'btn-s btn-md', () => irAPagar({ cambiar: { titulo: 'Inscriba su tarjeta', nota: `No se le cobra ahora: el primer cobro es el ${hasta}, cuando termina el convenio.` } }), 'tarjeta'));
     pie('#plan-op-convenio', true, boton('Usar otro código', 'btn-s btn-md', tengoCodigo, 'check'));
+  } else if (d.plan === 'gratis') {
+    // Sin pago activo todavía: el plan Persona se muestra, sin botón de pagar
+    pie('#plan-op-persona', false, el('<p class="plan-op-pronto">Muy pronto</p>'));
+    pie('#plan-op-convenio', false, boton('Tengo un código', 'btn-s btn-md', tengoCodigo, 'check'));
   } else {
-    pie('#plan-op-persona', false, boton(`Elegir Persona · ${precio}`, 'btn-p btn-md', irAPagar, 'tarjeta'));
+    pie('#plan-op-persona', false, boton(`Elegir Persona · ${precio}`, 'btn-p btn-md', () => irAPagar(), 'tarjeta'));
     pie('#plan-op-convenio', false, boton('Tengo un código', 'btn-s btn-md', tengoCodigo, 'check'));
   }
 
@@ -2849,9 +2974,21 @@ async function flujoPlan(g) {
   const lista = $('#plan-pagos');
   lista.replaceChildren(...(d.pagos || []).map(p => el(`<li><span class="plan-pago-ico">${icono('check', 20, 2.6)}</span>
     <span><b>${esc(pesos(p.monto))}</b> · ${esc(MEDIOS_PAGO[p.medio] || 'Pago')}<br><span class="chico">Pagado el ${esc(fechaLarga(p.fecha))} · cubre hasta el ${esc(fechaLarga(p.hasta))}</span></span></li>`)));
-  if (!lista.children.length) lista.append(el(`<li class="plan-sin">${d.plan === 'convenio' ? 'Su organización paga su cuenta: usted no tiene pagos.' : 'Todavía no tiene pagos. Cuando pague, aparecen aquí.'}</li>`));
-  await hablar(`${$('#plan-nombre').textContent}. ${estado}`);
+  if (!lista.children.length) lista.append(el(`<li class="plan-sin">${d.plan === 'convenio' ? 'Su organización paga su cuenta: usted no tiene pagos.' : d.plan === 'gratis' ? 'Su cuenta es gratis: no tiene pagos.' : 'Todavía no tiene pagos. Cuando pague, aparecen aquí.'}</li>`));
+  await hablar(`${a.aviso ? a.aviso + ' ' : ''}${$('#plan-nombre').textContent}. ${estado}`);
   vigente(g);
+}
+
+// Dejar el cobro automático: la tarjeta se borra (también en Transbank); sigue hasta el fin del mes pagado
+async function dejarCobro(g, hasta) {
+  const si = await preguntarAntes('¿Dejar el cobro automático?',
+    `Su tarjeta se borra y no se le cobra más. ${hasta ? `Puede seguir usando SABERES hasta el ${hasta}.` : ''}`, 'Sí, dejarlo');
+  if (!si || g !== generacion) return;
+  const d = await pensar(post('/api/tarjeta-quitar', {}));
+  if (g !== generacion) return;
+  abrir('plan', d?.ok
+    ? { aviso: `Listo. Ya no se le cobrará más.${hasta ? ` Sigue usando SABERES hasta el ${hasta}.` : ''}`, bien: true }
+    : { aviso: d?.error || 'No pude quitar la tarjeta. Pruebe de nuevo.', bien: false });
 }
 
 /* =========================================================
@@ -2864,7 +3001,7 @@ async function flujoAjustes(g) {
   $('#aj-avatar').innerHTML = avatar(usuario, 64);
   $('#aj-nombre').textContent = usuario.nombre || '';
   const est = usuario.estadoAcceso;
-  $('#aj-plan').textContent = est === 'prueba' ? 'Prueba gratis' : est === 'activo' ? 'Cuenta activa' : 'Cuenta sin activar';
+  $('#aj-plan').textContent = est === 'prueba' ? 'Prueba gratis' : est === 'gratis' ? 'Plan Gratis' : est === 'activo' ? 'Cuenta activa' : 'Cuenta sin activar';
   $('#aj-whatsapp').textContent = usuario.telefono && usuario.telefonoVerificado
     ? `Le mandamos un código a su WhatsApp ${telefonoVisible(usuario.telefono)}.`
     : usuario.telefono ? `Su número ${telefonoVisible(usuario.telefono)} todavía no está confirmado: entre una vez con WhatsApp y queda listo.`
@@ -3065,11 +3202,13 @@ async function flujoTransicion(g) {
   $('#bt-ilus').innerHTML = ilustracion('pizarra', temaPizarra());
   // Recién creada: se le cuenta su prueba gratis y lo que viene después
   const p = usuario.estadoAcceso === 'prueba' && usuario.prueba;
-  $('#bt-prueba').hidden = !p;
+  const gr = usuario.estadoAcceso === 'gratis' && usuario.gratis;
+  $('#bt-prueba').hidden = !p && !gr;
   if (p) $('#bt-prueba').textContent = `Tiene ${p.dias} días o ${p.guias} guías gratis para probar, lo que pase primero. Después, ${p.precio} al mes, o gratis con el código de su municipalidad, centro o club.`;
+  else if (gr) $('#bt-prueba').textContent = `Su cuenta es gratis: aprenda todas las guías que quiera, y enseñe ${cuantas(gr.guias, 'guía', 'guías')} y ${cuantas(gr.historias, 'historia', 'historias')}.`;
   // La cuenta ya existe: el registro queda cerrado
   estadoRegistro = { paso: 0, respuestas: {} };
-  await hablar(`${titulo} Aquí puede enseñar desde hoy.${p ? ' ' + $('#bt-prueba').textContent : ''}`);
+  await hablar(`${titulo} Aquí puede enseñar desde hoy.${p || gr ? ' ' + $('#bt-prueba').textContent : ''}`);
   // Solo el botón (y la voz): escribir aquí no aporta
   await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-w', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }], { sinCampo: true });
   irAPantalla('inicio');
@@ -4716,6 +4855,7 @@ function init() {
   document.addEventListener('keydown', teclado);
 
   pintarWhatsApp();
+  traerPlanes();
 
   // La sesión se lee una sola vez, aquí (el recorrido siempre parte sin sesión)
   const enRecorrido = PARAMS.get('recorrido') === '1';
@@ -4729,6 +4869,14 @@ function init() {
   pantallaActual = { id: 'bienvenida', args: {} };
   anotarNavegador('bienvenida', {}, false);
   irA('bienvenida');
+  // /?pago=…: vuelve de la página de pago de Transbank
+  const pago = PARAMS.get('pago');
+  if (pago) {
+    const url = new URL(location.href);
+    url.searchParams.delete('pago');
+    history.replaceState(history.state, '', url.toString());
+    return volverDelPago(pago);
+  }
   // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
   const idHistoria = PARAMS.get('historia');   // /?historia=<id> abre esa historia
   if (idHistoria) return abrir('historias', { id: idHistoria });

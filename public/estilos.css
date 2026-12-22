@@ -2012,3 +2012,13 @@ label.aj-fila { cursor: pointer; }
 .sb button.prueba-aviso--boton { margin-top: 12px; padding: 14px 18px; border-radius: 18px; background: #FFF4E0; border: 2px solid #F1D9A8; font-weight: 600; font-size: max(18px, .85em); line-height: 1.45; max-width: 760px; }
 .sb button.prueba-aviso--boton:hover { border-color: #E0B865; background: #FFEFD2; }
 .sb .plan-dudas .enlace { display: inline; min-height: 0; padding: 0; font-size: inherit; }
+
+/* Mi plan: el resultado del pago con tarjeta, arriba */
+.sb .plan-aviso { margin: 0 0 20px; padding: 16px 20px; border-radius: 16px; background: #EAF3E4; border: 1px solid #BFD8B0; color: #2F4A22; font-weight: 600; line-height: 1.45; }
+.sb .plan-aviso--mal { background: #FBEAE8; border-color: #EBC1BC; color: #8C1F18; }
+.sb .plan-aviso[hidden] { display: none; }
+/* «Dejar el cobro automático»: secundario, en rojo (deshace algo) */
+.sb .btn-rojo-texto { color: #B3261E; }
+.sb .btn-rojo-texto:hover { box-shadow: inset 0 0 0 2px #B3261E; }
+.sb .plan-op-pie { flex-wrap: wrap; }
+.sb .plan-op-pronto { margin: 0; padding: 10px 16px; border-radius: 999px; background: var(--crema-2); font-weight: 600; color: var(--tinta-2); }

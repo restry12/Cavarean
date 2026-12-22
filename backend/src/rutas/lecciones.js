@@ -1,6 +1,7 @@
 // SABERES · Lecciones de vida: un momento difícil y qué aprendió, en 4 partes
 import { ETIQUETAS_LECCION, ordenarLeccion } from "../../../supabase/functions/api/ia.js";
 import { filas, una } from "../db.js";
+import { apartarHistoriaGratis } from "../acceso.js";
 import { revisarRelato } from "../seguridad.js";
 import { falla, limitar, mayus, norm } from "../util.js";
 
@@ -36,7 +37,17 @@ export async function crear(req, res) {
   if (relato.split(/\s+/).filter(Boolean).length < 4) throw falla(400, "La historia es muy corta.");
   await limitar(`lecciones:${u.id}`, { max: 10, minutos: 60,
     mensaje: "Ya ordenó muchas historias en esta hora. Descanse un ratito y vuelva a intentarlo." });
+  // Plan Gratis: una historia o lección de vida en total
+  const gratis = await apartarHistoriaGratis(u);
+  try {
+    res.json(await crearLeccion(u, relato));
+  } catch (e) {
+    await gratis.devolver().catch(() => {});
+    throw e;
+  }
+}
 
+async function crearLeccion(u, relato) {
   // El detector y quien ordena la historia, a la vez
   const ordenando = ordenarLeccion(relato.replace(/[<>]/g, " "), u.nombre).catch((e) => {
     console.warn("[lección] sin IA:", e.message);
@@ -49,7 +60,7 @@ export async function crear(req, res) {
     `insert into public.lecciones (autor_id, autor, edad, comuna, titulo, situacion, hice, aprendi, consejo, etiquetas, relato, revision)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning *`,
     [u.id, u.nombre, u.edad, u.comuna, l.titulo, l.situacion, l.hice, l.aprendi, l.consejo, etiquetas, relato, revision ? JSON.stringify(revision) : null]);
-  res.json(aLeccion(fila));
+  return aLeccion(fila);
 }
 
 // ---------- POST /api/publicar-leccion (sesión obligatoria) ----------

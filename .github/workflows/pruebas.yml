@@ -58,7 +58,7 @@ jobs:
           kill $!
       - name: Acceso solo con pago
         run: |
-          env $IA PORT=8787 node src/servidor.js > backend-pago.log 2>&1 &
+          env PAGO_TARJETA=1 $IA PORT=8787 node src/servidor.js > backend-pago.log 2>&1 &
           npx --yes wait-on -t 30000 http://localhost:8787/salud
           node --test test/acceso.test.js
           kill $!

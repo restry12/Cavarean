@@ -255,6 +255,7 @@
               <li>Aprenda y enseñe todo lo que quiera</li>
               <li>SABERES le lee todo en voz alta</li>
               <li>Certificados con su nombre</li>
+              <li>Se paga con tarjeta y lo deja cuando quiera</li>
             </ul>
             <p class="lp-plan-nota">Empiece gratis: 3 días o 2 guías, lo que pase primero.</p>
             <button type="button" class="btn btn-p" data-accion="registro"><span class="solo-sin-sesion">Probar gratis</span><span class="solo-con-sesion">Ir a mi inicio</span></button>
@@ -280,7 +281,7 @@
           <h2 id="preg-t" class="lp-titulo">Preguntas</h2>
           <details class="lp-pregunta">
             <summary><span>¿Tiene algún costo?</span><span class="lp-mas" aria-hidden="true"></span></summary>
-            <p>Al crear su cuenta la prueba gratis: 3 días o 2 guías, lo que pase primero. Después son $9.990 al mes. Si su municipalidad, centro o club tiene convenio con SABERES, le dan un código y para usted es gratis.</p>
+            <p id="lp-costo">Al crear su cuenta la prueba gratis: 3 días o 2 guías, lo que pase primero. Después son $9.990 al mes, con tarjeta de crédito, débito o prepago, y se cobra solo cada mes. Si su municipalidad, centro o club tiene convenio con SABERES, le dan un código y para usted es gratis.</p>
           </details>
           <details class="lp-pregunta">
             <summary><span>¿Necesito saber de computación?</span><span class="lp-mas" aria-hidden="true"></span></summary>
@@ -471,6 +472,7 @@
         <header class="cuenta-cabeza">
           <h1 class="t1" id="plan-t" tabindex="-1">Mi plan</h1>
         </header>
+        <p class="plan-aviso" id="plan-aviso" role="status" hidden></p>
 
         <section class="plan-hero" id="plan-hero" data-tipo="prueba" aria-labelledby="plan-nombre">
           <div class="plan-hero-txt">
@@ -490,7 +492,7 @@
             <ul class="plan-op-lista">
               <li><i data-icono="check" data-s="20"></i>Aprenda y enseñe todo lo que quiera</li>
               <li><i data-icono="check" data-s="20"></i>Sus certificados con su nombre</li>
-              <li><i data-icono="check" data-s="20"></i>Sin cobros automáticos: paga mes a mes</li>
+              <li><i data-icono="check" data-s="20"></i>Con tarjeta: se cobra solo cada mes y lo deja cuando quiera</li>
             </ul>
             <div class="plan-op-pie"></div>
           </article>
@@ -515,9 +517,10 @@
           <section class="panel" aria-labelledby="plan-dudas-t">
             <h2 class="t3 panel-t" id="plan-dudas-t"><i data-icono="help" data-s="24"></i>Dudas frecuentes</h2>
             <div class="plan-dudas">
-              <details><summary>¿Me cobran solo, todos los meses?</summary><p>No. Nunca le cobramos sin que usted pague. Cada mes usted decide si renueva.</p></details>
-              <details><summary>¿Qué pasa si no renuevo?</summary><p id="plan-duda-pausa">Su cuenta se pausa. Sus guías, sus historias y sus certificados quedan guardados, y vuelve a usarlos apenas renueve.</p></details>
-              <details><summary>¿Cómo dejo el plan?</summary><p>Basta con no renovar. Si además quiere borrar sus datos, hágalo en <button type="button" class="enlace" data-perfil="ajustes">Configuración</button>.</p></details>
+              <details><summary>¿Me cobran solo, todos los meses?</summary><p>Sí. Cada mes se cobran $9.990 en la tarjeta que inscribió, el día en que vence su mes. Aquí mismo ve cuándo es el próximo cobro.</p></details>
+              <details><summary>¿Es seguro pagar con tarjeta?</summary><p>Sí. Los datos de su tarjeta se escriben en Webpay, la página de Transbank. SABERES no los ve ni los guarda: solo sabe los últimos 4 números.</p></details>
+              <details><summary>¿Qué pasa si dejo de pagar?</summary><p id="plan-duda-pausa">Su cuenta se pausa. Sus guías, sus historias y sus certificados quedan guardados, y vuelve a usarlos apenas pague de nuevo.</p></details>
+              <details><summary>¿Cómo dejo el plan?</summary><p>Aquí arriba, con «Dejar el cobro automático». No se le cobra más y sigue usando SABERES hasta el final del mes que ya pagó. Si además quiere borrar sus datos, hágalo en <button type="button" class="enlace" data-perfil="ajustes">Configuración</button>.</p></details>
               <details><summary>¿Cómo consigo un código?</summary><p>Pregunte en su municipalidad, centro de adulto mayor o club. Si tienen convenio con SABERES, le dan un código para usar gratis.</p></details>
             </div>
           </section>
@@ -1020,7 +1023,6 @@
           <div>
             <h1 class="t1" tabindex="-1">Mi espacio</h1>
           </div>
-          <p class="lead">Su sueño, lo que aprendió, lo que enseñó y sus certificados.</p>
         </header>
         <!-- Mi sueño: su camino como persona que enseña, dentro de Mi espacio -->
         <section class="panel camino" id="mc-camino" aria-labelledby="camino" tabindex="-1">

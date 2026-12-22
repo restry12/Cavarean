@@ -9,9 +9,22 @@ import { dentroDelLimite, falla } from "./util.js";
 
 export const accesoLibre = () => process.env.ACCESO_LIBRE === "1";
 
+// ---------- Plan Gratis: mientras no se cobre con tarjeta (PAGO_TARJETA≠1) ----------
+// Toda cuenta entra, sin fecha de término. Aprender no tiene límite; lo que gasta IA sí:
+// 2 guías, 1 historia o lección de vida y 10 preguntas al día. Con PAGO_TARJETA=1 vuelven la prueba y el pago.
+export const pagoActivo = () => process.env.PAGO_TARJETA === "1";
+export const modoGratis = () => !pagoActivo() && !accesoLibre();
+export const GRATIS = { guias: 2, historias: 1, preguntasDia: 10 };
+/** ¿Esta cuenta usa el plan Gratis? (no paga ni tiene convenio) */
+export const enGratis = (u, ahora = new Date()) => modoGratis() && !!u && u.estado_acceso !== "bloqueado" && !accesoPagado(u, ahora);
+const limiteGratis = (mensaje) => Object.assign(falla(403, mensaje), { datos: { limiteGratis: true } });
+const SIGUE = "Puede seguir aprendiendo todas las guías que quiera. Muy pronto podrá hacer más con el plan Persona, o ahora mismo con el código de su municipalidad, centro o club.";
+
 // ---------- Planes ----------
 // Persona: $9.990 al mes. Municipalidad, centro o club: gratis para la persona, con el código de su organización.
 export const PRECIO_MENSUAL = "$9.990";
+// El mismo valor, en pesos, para cobrarlo con tarjeta (tarjeta.js)
+export const MONTO_MENSUAL = 9990;
 // Prueba gratis de cada cuenta nueva: 3 días o 2 guías, lo que pase primero
 export const DIAS_PRUEBA = 3;
 export const GUIAS_PRUEBA = 2;
@@ -31,7 +44,7 @@ export function enPrueba(u, ahora = new Date()) {
 /** ¿Esta cuenta puede usar SABERES ahora? */
 export function accesoActivo(u, ahora = new Date()) {
   if (!u) return false;
-  if (accesoLibre()) return u.estado_acceso !== "bloqueado";
+  if (accesoLibre() || modoGratis()) return u.estado_acceso !== "bloqueado";
   return accesoPagado(u, ahora) || enPrueba(u, ahora);
 }
 
@@ -59,6 +72,15 @@ export async function apartarGuiaDePrueba(usuarioId) {
   if (!usuarioId || accesoLibre()) return nada;
   const u = await una("select * from public.usuarios where id = $1", [usuarioId]);
   if (!u || accesoPagado(u)) return nada;
+  if (enGratis(u)) {
+    const g = await una(
+      "update public.usuarios set prueba_guias = prueba_guias + 1 where id = $1 and prueba_guias < $2 returning prueba_guias", [usuarioId, GRATIS.guias]);
+    if (!g) throw limiteGratis(`Ya enseñó sus ${GRATIS.guias} guías gratis. ${SIGUE}`);
+    return {
+      devolver: () => una("update public.usuarios set prueba_guias = greatest(0, prueba_guias - 1) where id = $1 returning id", [usuarioId]),
+      listo: async () => {},
+    };
+  }
   const r = await una(
     `update public.usuarios set prueba_guias = prueba_guias + 1
      where id = $1 and estado_acceso = 'pendiente' and prueba_hasta > now() and prueba_guias < $2
@@ -72,6 +94,16 @@ export async function apartarGuiaDePrueba(usuarioId) {
         [usuarioId, HORAS_PARA_PUBLICAR])
       : Promise.resolve(),
   };
+}
+
+// Historias y lecciones de vida en el plan Gratis: una en total. Se aparta antes de gastar IA.
+export async function apartarHistoriaGratis(u) {
+  const nada = { devolver: async () => {} };
+  if (!enGratis(u)) return nada;
+  const r = await una(
+    "update public.usuarios set gratis_historias = gratis_historias + 1 where id = $1 and gratis_historias < $2 returning id", [u.id, GRATIS.historias]);
+  if (!r) throw limiteGratis(`Ya contó su historia gratis. ${SIGUE}`);
+  return { devolver: () => una("update public.usuarios set gratis_historias = greatest(0, gratis_historias - 1) where id = $1 returning id", [u.id]) };
 }
 
 const fecha = (d) => new Date(d).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Santiago" });
@@ -138,7 +170,15 @@ export function sinAcceso(u, extra = {}) {
 const estadoSinAcceso = (u) => u?.estado_acceso === "bloqueado" ? "bloqueado" : u?.acceso_hasta ? "vencido" : u?.prueba_hasta ? "prueba" : "pendiente";
 
 /** Lo que la página puede saber del acceso de la cuenta (para avisar antes de que venza) */
-export const datosDeAcceso = (u) => ({
+export const datosDeAcceso = (u) => enGratis(u) ? {
+  estadoAcceso: "gratis",
+  accesoHasta: null,
+  gratis: {
+    guias: GRATIS.guias, historias: GRATIS.historias,
+    guiasQuedan: Math.max(0, GRATIS.guias - (u.prueba_guias || 0)),
+    historiasQuedan: Math.max(0, GRATIS.historias - (u.gratis_historias || 0)),
+  },
+} : ({
   estadoAcceso: accesoLibre() && accesoActivo(u) ? "activo" : accesoPagado(u) ? "activo" : enPrueba(u) ? "prueba" : estadoSinAcceso(u),
   accesoHasta: u?.acceso_hasta || null,
   ...(enPrueba(u) && !accesoLibre() && {

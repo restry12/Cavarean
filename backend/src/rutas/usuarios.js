@@ -1,6 +1,6 @@
 // SABERES · Registro y entrada (sin IA)
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { DIAS_PRUEBA, GUIAS_PRUEBA, PRECIO_MENSUAL, accesoActivo, datosDeAcceso, fechaDePrueba, leerPase, sinAcceso } from "../acceso.js";
+import { DIAS_PRUEBA, GRATIS, GUIAS_PRUEBA, PRECIO_MENSUAL, accesoActivo, datosDeAcceso, enGratis, fechaDePrueba, leerPase, pagoActivo, sinAcceso } from "../acceso.js";
 import { filas, q, transaccion, una } from "../db.js";
 import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
@@ -8,6 +8,7 @@ import {
 } from "../util.js";
 import { borrarMedia } from "../media.js";
 import { comunaOficial, nombrePropio, textoLimpio } from "../ortografia.js";
+import { datosDeTarjeta, quitarTarjeta, tarjetaDe } from "../tarjeta.js";
 import { avisarTraspaso, mandarCodigo, numeroEntradas, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
@@ -29,7 +30,7 @@ export async function aUsuario(u, extra = {}) {
 const opcionesSesion = (req) => ({ compartida: req.body?.compartido === true });
 
 // Entra solo con el acceso pagado al día. Si no, 403 { sinPago } (la página explica cómo activarla)
-async function entregarSesion(req, res, u, extra = {}) {
+export async function entregarSesion(req, res, u, extra = {}) {
   if (!accesoActivo(u)) throw sinAcceso(u);
   res.json(await aUsuario(u, { token: await crearSesion(u.id, undefined, opcionesSesion(req)), ...extra }));
 }
@@ -407,13 +408,23 @@ export async function miPlan(req, res) {
   const pagos = await filas(
     `select creado_en, monto, medio, periodo_desde, periodo_hasta from public.pagos
      where usuario_id = $1 order by creado_en desc limit 24`, [u.id]);
+  const tarjeta = datosDeTarjeta(await tarjetaDe(u.id), u);
+  // Convenio mientras su organización pague; después (con tarjeta o pagando), plan Persona
+  const conConvenio = org && u.estado_acceso === "activo" && new Date(org.acceso_hasta) > new Date() && new Date(u.acceso_hasta) <= new Date(org.acceso_hasta);
   res.json({
     ...datosDeAcceso(u),
-    plan: org && u.estado_acceso === "activo" ? "convenio" : u.estado_acceso === "activo" ? "persona" : "prueba",
+    plan: conConvenio ? "convenio" : enGratis(u) ? "gratis" : u.estado_acceso === "activo" ? "persona" : "prueba",
+    pagoActivo: pagoActivo(),
+    tarjeta,
     organizacion: org?.organizacion || null,
     precio: PRECIO_MENSUAL,
     pagos: pagos.map((p) => ({ fecha: p.creado_en, monto: p.monto, medio: p.medio, desde: p.periodo_desde, hasta: p.periodo_hasta })),
   });
+}
+
+// ---------- GET /api/planes: lo que la portada debe decir de los planes (sin sesión) ----------
+export function planes(_req, res) {
+  res.json({ pagoActivo: pagoActivo(), precio: PRECIO_MENSUAL, gratis: GRATIS, prueba: { dias: DIAS_PRUEBA, guias: GUIAS_PRUEBA } });
 }
 
 // ---------- POST /api/perfil: la persona corrige sus datos desde «Mi perfil» ----------
@@ -474,6 +485,8 @@ export async function borrarCuenta(req, res) {
   const u = req.usuario;
   if (req.body?.confirmo !== true) throw falla(400, "Para borrar su cuenta, primero confírmelo.");
   const anonimas = req.body?.guias === "anonimas";
+  // Su tarjeta se borra también en Transbank: no se le vuelve a cobrar
+  await quitarTarjeta(u.id);
   const medias = await transaccion(async (c) => {
     const anonimizar = anonimas ? "estado = 'publicada' or aprendieron > 0" : "aprendieron > 0";
     await c.query(`update public.guias set autor = 'Una persona de SABERES', autor_id = null, edad = null, comuna = '', telefono = ''
