@@ -86,7 +86,7 @@ export async function listar(req, res) {
     // Escucharla completa: ~150 palabras por minuto en voz alta
     const palabras = [l.titulo, l.situacion, l.hice, l.aprendi, l.consejo].join(" ").split(/\s+/).length;
     return {
-      id: l.id, autor: l.autor, ...datosVisibles(l, req.usuario), titulo: l.titulo,
+      id: l.id, autor: l.autor, autorId: l.autor_id, ...datosVisibles(l, req.usuario), titulo: l.titulo,
       etiqueta: l.etiquetas?.[0] || "Cambié de rumbo", resumen: l.situacion, consejo: l.consejo,
       hice: l.hice, aprendi: l.aprendi,
       minutos: `${Math.max(1, Math.round(palabras / 150))} min`, nueva: !!l.nueva,

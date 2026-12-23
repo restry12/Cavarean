@@ -529,6 +529,9 @@ export async function borrarCuenta(req, res) {
     // Los certificados de otras personas dicen quién les enseñó
     await c.query(`update public.certificados set autor = $3 where guia_id in (select id from public.guias where ${suyas})`, [u.id, tel, ANONIMO]);
     const anonimizar = anonimas ? "estado = 'publicada' or aprendieron > 0" : "aprendieron > 0";
+    // Preguntas al autor (las suyas y las de sus guías): solo queda lo ya contestado, sin su nombre
+    await c.query(`delete from public.preguntas where estado <> 'respondida'
+      and (de_id = $1 or guia_id in (select id from public.guias where ${suyas}))`, [u.id, tel]);
     await c.query(`update public.guias set autor = $3, autor_id = null, edad = null, comuna = '', telefono = '', media = null,
         relato = null, transcripcion = null, resumen_voz = '', revision = case when estado = 'publicada' then null else revision end
       where ${suyas} and (${anonimizar})`, [u.id, tel, ANONIMO]);

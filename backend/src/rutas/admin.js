@@ -1,17 +1,20 @@
 // SABERES · Panel del equipo (public/admin.html)
 // Solo con una llave del equipo (Authorization: Admin <clave>): ADMIN_CLAVES o ADMIN_CLAVE. Sin ellas, el panel está apagado.
 // Todo lo que se hace aquí queda en la tabla «auditoria».
-//   GET  /api/admin          → resumen, guías y lecciones en revisión, alarmas sin atender y guías publicadas
-//   POST /api/admin-accion   → { accion, tipo, id }: aprobar, rechazar u ocultar una guía o lección; atender una alarma;
+//   GET  /api/admin          → resumen, guías y lecciones en revisión, alarmas sin atender, guías publicadas, preguntas al autor y errores abiertos
+//   POST /api/admin-accion   → { accion, tipo, id }: aprobar, rechazar u ocultar una guía, lección o pregunta al autor; atender una alarma;
+//                              «resolver»: un error (si vuelve a pasar, se abre solo);
 //                              «muestra»: la guía que se ve completa sin cuenta
 //   POST /api/admin-cuentas  → buscar cuentas (pendientes de pago, por vencer, todas)
 //   POST /api/admin-pago     → registrar un pago (activa la cuenta y suma meses)
 //   POST /api/admin-cuenta   → suspender o reactivar una cuenta
 import { createHash, timingSafeEqual } from "node:crypto";
 import { filas, transaccion, una } from "../db.js";
+import { SUELTOS_AL_FINAL } from "../errores.js";
 import { borrarArchivo } from "../borrado.js";
 import { anotar } from "../auditoria.js";
 import { anotarFallo, enlaceHogar, falla, ipDe, revisarFallos } from "../util.js";
+import { decidir, paraElPanel } from "./preguntar.js";
 import { avisarAprobada } from "../../../supabase/functions/api/avisos.js";
 
 const LARGO_MINIMO = 20;
@@ -74,7 +77,7 @@ const COLUMNAS_GUIA = `id, titulo, categoria, autor, autor_id, edad, comuna, mat
 // ---------- GET /api/admin ----------
 export async function panel(req, res) {
   await anotarQueMiro(req.quien, "ver el panel");
-  const [cifras, guias, lecciones, alarmas, publicadas] = await Promise.all([
+  const [cifras, guias, lecciones, alarmas, publicadas, preguntas, errores] = await Promise.all([
     una(`select
       (select count(*)::int from public.usuarios) usuarios,
       (select count(*)::int from public.guias where estado = 'publicada') guias_publicadas,
@@ -99,13 +102,16 @@ export async function panel(req, res) {
       where atendida_en is null order by nivel = 'persona en riesgo' desc, creado_en limit 200`),
     filas(`select id, titulo, categoria, autor, origen, aprendieron, publicada_en, creado_en, muestra from public.guias
       where estado = 'publicada' order by coalesce(publicada_en, creado_en) desc limit 100`),
+    paraElPanel(),
+    filas(`select id, origen, mensaje, donde, pantalla, version, navegador, veces, primera_vez, ultima_vez, reabierto_en
+      from public.errores where resuelto_en is null order by ${SUELTOS_AL_FINAL}, ultima_vez desc limit 200`),
   ]);
-  res.json({ cifras, guias, lecciones, alarmas, publicadas });
+  res.json({ cifras, guias, lecciones, alarmas, publicadas, preguntas, errores });
 }
 
 // ---------- POST /api/admin-accion ----------
 const TABLA = { guia: "guias", leccion: "lecciones" };
-const ACCIONES = new Set(["aprobar", "rechazar", "ocultar", "atender", "muestra"]);
+const ACCIONES = new Set(["aprobar", "rechazar", "ocultar", "atender", "resolver", "muestra"]);
 
 export async function accion(req, res) {
   const { accion: que, tipo } = req.body || {};
@@ -119,8 +125,23 @@ export async function accion(req, res) {
     return res.json({ ok: true });
   }
 
+  if (tipo === "pregunta") {
+    const estado = await decidir(que, id);
+    await anotar(req.quien, que, id, tipo);
+    console.info(`[admin] pregunta ${id}: ${que}`);
+    return res.json({ ok: true, estado });
+  }
+
+  if (que === "resolver") {
+    const x = await una("update public.errores set resuelto_en = now() where id = $1 and resuelto_en is null returning id", [id]);
+    if (!x) throw falla(404, "Ese error no existe o ya estaba resuelto.");
+    await anotar(req.quien, "resolver error", id);
+    console.info(`[admin] error ${id} resuelto`);
+    return res.json({ ok: true });
+  }
+
   const tabla = TABLA[tipo];
-  if (!tabla) throw falla(400, "El tipo debe ser «guia» o «leccion».");
+  if (!tabla) throw falla(400, "El tipo debe ser «guia», «leccion» o «pregunta».");
 
   // La guía de muestra: la única que se ve completa sin cuenta (solo una a la vez)
   if (que === "muestra") {

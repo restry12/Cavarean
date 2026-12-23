@@ -25,6 +25,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 4C12.4 4 4 11.6 4 21.5c0 5.3 2.5 10 6.6 13.2L9 43l9.2-4.9c1.8.4 3.8.7 5.8.7 11.6 0 20-7.6 20-17.3S35.6 4 24 4z' fill='%23C4552D'/%3E%3Cpath d='M24 32V21' stroke='%23FFF8EE' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24 22c0-4.5-3-7.5-8-7.5 0 4.5 3 7.5 8 7.5zM24 25c0-4 2.6-7 7.5-7 0 4-2.6 7-7.5 7z' fill='%23FFF8EE'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/fuentes/app.css">
   <link rel="stylesheet" href="estilos.css">
+  <link rel="stylesheet" href="libro.css">
   <!-- La intro sale en cada visita (al abrir SABERES en una pestaña); al recargar o navegar en la misma pestaña no se repite. Nunca con movimiento reducido -->
   <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('saberes-intro'))document.documentElement.dataset.intro='vista';else{document.documentElement.classList.add('con-intro');sessionStorage.setItem('saberes-intro','1')}}catch(e){}</script>
 </head>
@@ -71,7 +72,7 @@
       <button type="button" data-ir="aprender" data-seccion="aprender"><span class="nav-ico" aria-hidden="true"><i data-icono="book" data-s="24"></i></span><span>Aprender</span></button>
       <button type="button" data-ir="ensenar" data-seccion="ensenar"><span class="nav-ico" aria-hidden="true"><i data-icono="board" data-s="24"></i></span><span>Enseñar</span></button>
       <button type="button" data-ir="historias" data-seccion="historias"><span class="nav-ico" aria-hidden="true"><i data-icono="audifonos" data-s="24"></i></span><span>Historias</span></button>
-      <button type="button" data-ir="mis-cursos" data-seccion="mis-cursos"><span class="nav-ico" aria-hidden="true"><i data-icono="award" data-s="24"></i></span><span>Mi <br class="solo-m">espacio</span></button>
+      <button type="button" data-ir="mis-cursos" data-seccion="mis-cursos"><span class="nav-ico" aria-hidden="true"><i data-icono="award" data-s="24"></i></span><span>Mi espacio</span></button>
     </nav>
     <nav class="nav-vidrio solo-landing nav-landing" aria-label="Principal">
       <a href="#como">Cómo funciona</a>
@@ -689,6 +690,8 @@
             <button type="button" class="pildora" data-ir="perfil"><i data-icono="user" data-s="22"></i>Mi perfil</button>
           </div>
         </header>
+        <!-- Le preguntaron por una guía suya, o le contestaron (preguntar.js) -->
+        <div class="preg-avisos" id="inicio-preguntas" hidden></div>
         <!-- Lo principal: dos tarjetas grandes, toda la tarjeta es el botón -->
         <nav class="inicio-grandes" aria-label="¿Qué quiere hacer hoy?">
           <button type="button" class="grande g-aprender" data-ir="aprender">
@@ -744,7 +747,7 @@
     <section id="guia" class="pantalla" hidden>
       <div class="caja guia">
         <header class="guia-cabeza">
-          <div><p class="ceja">Aprendiendo</p><h1 class="t2" id="g-titulo" tabindex="-1"></h1><p class="chico" id="g-autor"></p><button type="button" class="btn btn-s btn-sm g-todos" id="g-todos"><i data-icono="grid" data-s="20"></i>Ver todos los pasos</button></div>
+          <div><p class="ceja">Aprendiendo</p><h1 class="t2" id="g-titulo" tabindex="-1"></h1><p class="chico" id="g-autor"></p><button type="button" class="btn btn-s btn-sm g-todos" id="g-todos"><i data-icono="grid" data-s="20"></i>Ver todos los pasos</button><button type="button" class="btn btn-s btn-sm g-todos" id="g-preguntar" hidden><i data-icono="chat" data-s="20"></i><span></span></button></div>
           <div class="guia-avance"><p id="g-num"></p><div class="segmentos" id="g-puntos" role="img"></div></div>
         </header>
         <div class="guia-cuerpo">
@@ -913,7 +916,9 @@
             <h1 class="t1" tabindex="-1">Mis guías y gracias</h1>
           </div>
           <p class="pill-oro"><i data-icono="award" data-s="28"></i><span id="contador-texto"><span id="contador-numero">0</span> personas aprendieron con usted</span></p>
+          <button type="button" class="btn btn-s btn-md" data-ir="mi-libro"><i data-icono="book" data-s="26"></i>Hacer mi libro</button>
         </header>
+        <div class="preg-avisos" id="mg-preguntas" hidden></div>
         <div class="mc-grid mg-grid">
           <section class="panel mc-col" aria-labelledby="misg">
             <h2 class="t3" id="misg">Mis guías</h2>
@@ -978,6 +983,66 @@
       </div>
     </section>
 
+    <!-- ═════════ PREGUNTARLE AL AUTOR (preguntar.js) ═════════ -->
+    <section id="preguntar-autor" class="pantalla" hidden>
+      <div class="caja dos" id="pa-pedir">
+        <div class="col-pregunta">
+          <div class="pregunta-texto" data-dicho>
+            <p class="ceja" id="pa-guia"></p>
+            <h1 class="t1" id="pa-titulo" tabindex="-1"></h1>
+            <p class="lead" id="pa-lead"></p>
+          </div>
+          <div data-zona-voz data-multilinea data-ejemplo="Escriba aquí su pregunta sobre la guía"></div>
+        </div>
+        <aside class="panel preg-lado">
+          <div class="j2-quien" id="pa-quien"></div>
+          <ul class="preg-reglas">
+            <li id="pa-nombre"></li>
+            <li>La pregunta y la respuesta quedan en la guía, para que le sirvan a otras personas.</li>
+            <li>No mande teléfonos, direcciones ni datos del banco.</li>
+          </ul>
+          <p>¿Necesita la respuesta ahora?</p>
+          <button type="button" class="btn btn-s btn-md" id="pa-ahora"><i data-icono="help" data-s="24"></i><span>Preguntarle a SABERES</span></button>
+        </aside>
+      </div>
+      <div class="caja preg-listo" id="pa-listo" hidden>
+        <h1 class="t1" id="pa-listo-t" tabindex="-1"></h1>
+        <p class="lead" id="pa-listo-x" role="status"></p>
+        <div class="controles" data-controles></div>
+      </div>
+    </section>
+
+    <section id="contestar" class="pantalla" hidden>
+      <div class="caja dos" id="ct-pedir">
+        <div class="col-pregunta">
+          <div class="pregunta-texto" data-dicho>
+            <p class="ceja" id="ct-guia"></p>
+            <h1 class="t1" id="ct-titulo" tabindex="-1"></h1>
+            <blockquote class="preg-cita" id="ct-pregunta"></blockquote>
+          </div>
+          <div class="preg-acciones">
+            <button type="button" class="pildora" id="ct-escuchar"><i data-icono="speaker" data-s="22"></i>Escuchar la pregunta</button>
+            <button type="button" class="pildora" id="ct-no">Prefiero no contestar</button>
+          </div>
+          <div data-zona-voz data-multilinea data-ejemplo="Escriba aquí su respuesta"></div>
+        </div>
+        <aside class="panel preg-lado">
+          <h2 class="t3">Antes de contestar</h2>
+          <ul class="preg-reglas">
+            <li>Su respuesta queda en la guía, con su nombre.</li>
+            <li>No tiene que contestar todo. Si no quiere, toque «Prefiero no contestar».</li>
+            <li>Nunca dé su teléfono, su dirección ni datos del banco. SABERES tampoco se los va a pedir aquí.</li>
+          </ul>
+          <p class="preg-mas" id="ct-quedan"></p>
+        </aside>
+      </div>
+      <div class="caja preg-listo" id="ct-listo" hidden>
+        <h1 class="t1" id="ct-listo-t" tabindex="-1"></h1>
+        <p class="lead" id="ct-listo-x" role="status"></p>
+        <div class="controles" data-controles></div>
+      </div>
+    </section>
+
     <!-- ═════════ J3 · DAR LAS GRACIAS ═════════ -->
     <section id="gracias-joven" class="pantalla joven" hidden>
       <div class="cielo" aria-hidden="true"></div>
@@ -1033,6 +1098,7 @@
           <div>
             <h1 class="t1" tabindex="-1">Mi espacio</h1>
           </div>
+          <button type="button" class="btn btn-s btn-md" data-ir="mi-libro"><i data-icono="book" data-s="26"></i>Hacer mi libro</button>
         </header>
         <!-- Mi sueño: su camino como persona que enseña, dentro de Mi espacio -->
         <section class="panel camino" id="mc-camino" aria-labelledby="camino" tabindex="-1">
@@ -1217,6 +1283,45 @@
       </div>
     </section>
 
+    <!-- ═════════ MI LIBRO · lo que enseñó y contó, para imprimir (libro.js) ═════════ -->
+    <section id="mi-libro" class="pantalla" hidden>
+      <div class="caja lb-caja">
+        <header class="lb-cabeza">
+          <h1 class="t1" tabindex="-1">Mi libro</h1>
+          <p class="lead" id="lb-dice" data-dicho></p>
+        </header>
+        <div class="lb-mirar" id="lb-mirar" hidden>
+          <div class="lb-escena" id="lb-escena"><div class="lb-libro" id="lb-libro"></div></div>
+          <div class="lb-pasar">
+            <button type="button" class="btn btn-s btn-md" id="lb-antes"><i data-icono="back" data-s="26"></i><span>Anterior</span></button>
+            <p class="lb-donde" id="lb-donde" role="status"></p>
+            <button type="button" class="btn btn-s btn-md" id="lb-despues"><span>Abrir el libro</span><i data-icono="next" data-s="26"></i></button>
+          </div>
+        </div>
+        <div class="lb-arreglos" id="lb-arreglos" hidden>
+          <div class="lb-campo">
+            <label for="lb-titulo">Título del libro</label>
+            <input id="lb-titulo" class="campo" type="text" maxlength="70" autocomplete="off">
+          </div>
+          <div class="lb-campo voz" id="lb-dedicar" data-estado="reposo">
+            <label for="lb-dedicatoria">Dedicatoria, si quiere</label>
+            <textarea id="lb-dedicatoria" class="campo" rows="3" maxlength="400" placeholder="Por ejemplo: Para mis nietos, con cariño."></textarea>
+            <div class="lb-dictar">
+              <button type="button" class="voz-mic mic idle" id="lb-mic"></button>
+              <p class="lb-dictar-dice" data-mic-etiqueta aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="lb-imprimir">
+            <button type="button" class="btn btn-p" id="lb-imprimir"><i data-icono="imprimir" data-s="28"></i><span>Imprimir o guardar</span></button>
+            <p><span id="lb-hojas"></span> <span id="lb-como"></span></p>
+          </div>
+        </div>
+        <div class="controles" id="lb-vacio"></div>
+      </div>
+      <!-- Las hojas carta que salen por la impresora: en pantalla no se ven -->
+      <div class="lb-papel" id="lb-papel" aria-hidden="true"></div>
+    </section>
+
   </main>
 
   <!-- Sin conexión con el servidor (lo muestra app.js; se esconde solo cuando vuelve) -->
@@ -1292,6 +1397,7 @@
   </div>
 </div>
 
+<script src="vigia.js"></script>
 <script src="dibujos.js"></script>
 <script src="comunas.js"></script>
 <script src="mock.js"></script>
@@ -1301,7 +1407,9 @@
 <script src="mosaico.js"></script>
 <script src="medicion.js"></script>
 <script src="historias.js"></script>
+<script src="libro.js"></script>
 <script src="preguntas.js"></script>
+<script src="preguntar.js"></script>
 <script src="app.js"></script>
 <script src="replay.js"></script>
 </body>

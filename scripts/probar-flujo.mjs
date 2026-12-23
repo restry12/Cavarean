@@ -90,6 +90,10 @@ async function irAInicio(p) {
 /* =========================================================
    Grupos de checks
    ========================================================= */
+const PUBLICAS = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven'];
+const TODAS = ['bienvenida', 'entrar', 'registro', 'perfil', 'transicion', 'inicio', 'aprender', 'guia', 'logro', 'ensenar', 'ordenando',
+  'guia-creada', 'publicada', 'leccion', 'plan', 'ajustes', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
+  'historias', 'contar-historia', 'preguntar-autor', 'contestar', 'mi-libro'];
 const GRUPOS = [];
 const grupo = (nombre, fn, opciones) => GRUPOS.push({ nombre, fn, opciones });
 
@@ -110,10 +114,6 @@ grupo('Estáticos', async (p) => {
   await check('26 · El aviso de conexión existe en la página', async () =>
     (await p.v(`!!document.getElementById('aviso-conexion')`)) ? true : falla('#aviso-conexion en el HTML', 'no está'));
 
-  const PUBLICAS = ['bienvenida', 'entrar', 'entrar-clave', 'registro', 'jovenes', 'guia-joven'];
-  const TODAS = ['bienvenida', 'entrar', 'registro', 'perfil', 'transicion', 'inicio', 'aprender', 'guia', 'logro', 'ensenar', 'ordenando',
-    'guia-creada', 'publicada', 'leccion', 'plan', 'ajustes', 'mis-guias', 'mis-cursos', 'certificados', 'jovenes', 'guia-joven', 'gracias-joven', 'experiencia',
-    'historias', 'contar-historia'];
   const barrer = async (ids) => {
     const sinSalida = [];
     for (const id of ids) {
@@ -134,6 +134,41 @@ grupo('Estáticos', async (p) => {
     return malas.length ? falla('Volver, una barra o botones', 'sin salida en: ' + malas.join(', ')) : true;
   });
 });
+
+// Dos celulares, con las tres letras: qué cuenta como «no se lee» está en __t.ilegible (chrome.mjs)
+const seLee = async (p, ids) => {
+  const problemas = new Map();   // problema → dónde pasa
+  // Sin transiciones: la letra nueva bajaría de caja en caja, un cuadro por cada una, y se mediría a medio camino
+  await p.v(`(() => { const s = new CSSStyleSheet(); s.replaceSync('*, *::before, *::after { transition: none !important; animation: none !important; }'); document.adoptedStyleSheets = [s]; })()`);
+  for (const id of ids) {
+    await p.v(`ponerTamano(0); irDemo(${J(id)})`);
+    if (!await p.hasta(`__t.P() === ${J(id)}`, 1500)) problemas.set(`no abrió ${id}`, [`quedó en ${await p.P()}`]);
+    await p.v('__t.quieta()');
+    for (const [ancho, alto] of [[360, 740], [390, 844]]) {
+      await p.send('Emulation.clearDeviceMetricsOverride');   // si algo se salió, el celular alejó la página: se parte de nuevo
+      await p.send('Emulation.setDeviceMetricsOverride', { width: ancho, height: alto, deviceScaleFactor: 1, mobile: true });
+      for (const letra of [0, 1, 2]) {
+        for (const malo of await p.v(`(async () => { ponerTamano(${letra}); await __t.quieta(1); return __t.ilegible(); })()`)) {
+          problemas.set(malo, [...problemas.get(malo) || [], `${id} ${ancho} ${['A', 'A+', 'A++'][letra]}`]);
+        }
+      }
+    }
+  }
+  const lineas = [...problemas].map(([malo, donde]) => `${malo} (${donde.slice(0, 3).join(', ')}${donde.length > 3 ? ` y ${donde.length - 3} más` : ''})`);
+  return lineas.length ? `no se lee:\n             ${lineas.slice(0, 25).join('\n             ')}${lineas.length > 25 ? `\n             … y ${lineas.length - 25} problemas más` : ''}` : true;
+};
+const CELULAR = { ancho: 390, alto: 844 };
+
+grupo('Celular con sesión', async (p) => {
+  await portada(p);
+  await entrarComoRosa(p);
+  await check('6d · En el celular, con sesión, nada queda encimado, cortado ni tapado', () => seLee(p, TODAS.filter(id => !['entrar', 'registro'].includes(id))));
+}, CELULAR);
+
+grupo('Celular sin sesión', async (p) => {
+  await portada(p);
+  await check('6c · En el celular, sin sesión, nada queda encimado, cortado ni tapado', () => seLee(p, PUBLICAS));
+}, CELULAR);
 
 grupo('Portada sin sesión', async (p) => {
   await portada(p);
@@ -758,6 +793,20 @@ grupo('Historias', async (p) => {
   await check('55 · Contar sin desborde a 390 y 1440', () => sinDesborde('contar-historia'));
 }, { ancho: 1440, alto: 900 });
 
+// El detalle (páginas, PDF, código QR, letra grande) se prueba en probar-libro.mjs
+grupo('Mi libro', async (p) => {
+  await portada(p);
+  await entrarComoRosa(p);
+  await check('60 · Desde Mi espacio se abre el libro, con lo que Rosa enseñó', () => pasos(
+    () => clic(p, '.nav-app [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos'), () => clicTexto(p, 'Hacer mi libro'), () => en(p, 'mi-libro'),
+    async () => await p.hasta('!!libroHecho') || 'no se armó el libro',
+    () => clic(p, '#lb-despues'), () => contiene(p, '#lb-donde', 'Páginas 2 y 3'), () => contiene(p, '#lb-libro', 'Pan amasado')));
+  await check('60b · «Imprimir o guardar» llama a la impresora', () => pasos(
+    () => p.v(`window.__imprimio = false; window.print = () => { window.__imprimio = true; }; true`), () => clic(p, '#lb-imprimir'),
+    async () => (await p.v('window.__imprimio')) || 'no llamó a imprimir'));
+  await check('60c · Las migas devuelven a Mi espacio', () => pasos(() => clic(p, '#migas [data-ir="mis-cursos"]'), () => en(p, 'mis-cursos')));
+});
+
 grupo('Explorar sin sesión', async (p) => {
   await portada(p);
   const abrirExplorar = async () => {
@@ -791,7 +840,7 @@ grupo('Explorar sin sesión', async (p) => {
     return tema.includes(`(${n})`) ? true : falla(`tantas guías como dice «${tema}»`, `${n}`);
   });
   await check('42 · Sin sesión, las pantallas de la cuenta piden entrar y lo dicen', async () => {
-    for (const id of ['inicio', 'aprender', 'ensenar', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'certificados', 'experiencia', 'historias', 'plan', 'ajustes']) {
+    for (const id of ['inicio', 'aprender', 'ensenar', 'mi-historia', 'leccion', 'mis-guias', 'mis-cursos', 'mi-libro', 'certificados', 'experiencia', 'historias', 'plan', 'ajustes']) {
       await p.v(`void abrir(${J(id)})`);
       const r = await pasos(() => en(p, 'entrar'), async () => /\bentre\b/i.test(await p.v(`__t.txt('#wsp-dice')`)) ? true : falla('un aviso «… entre …»', `«${await p.v(`__t.txt('#wsp-dice')`)}»`));
       if (r !== true) return `${id}: ${r}`;
@@ -841,6 +890,83 @@ grupo('Explorar sin sesión', async (p) => {
     if (await cuantas() !== antes - 1) return falla(`${antes - 1} guías`, `${await cuantas()}`);
     const r = await clicTexto(p, 'Deshacer');
     return r !== true ? r : await cuantas() === antes ? true : falla(`${antes} guías otra vez`, `${await cuantas()}`);
+  });
+});
+
+// Una persona pregunta, la autora contesta y la respuesta queda en la guía. Todo en la misma página: el modo simulado no guarda al recargar.
+grupo('Preguntarle al autor', async (p) => {
+  const abrirGuia = (id = 'g-pan-amasado', pantalla = 'guia-joven') =>
+    p.v(`(async () => { const guia = (await traerGuias()).find(x => x.id === ${J(id)}); void abrir(${J(pantalla)}, { guia }); })()`);
+  const mandar = async (pantalla, texto) => {
+    if (!await p.hasta(`__t.P() === ${J(pantalla)} && !!__t.q('#${pantalla} [data-escribir]')?.onsubmit`)) return `no se puede escribir en «${pantalla}»`;
+    await p.v(`__t.escribir('#${pantalla} [data-campo]', ${J(texto)}); __t.enviar('#${pantalla} [data-escribir]')`);
+    return true;
+  };
+  const cerrarSesion = () => pasos(() => menuPerfil(p, 'salir'), () => clicTexto(p, 'Sí, cerrar sesión'), () => en(p, 'bienvenida'));
+
+  await portada(p);
+  await check('P1 · Sin sesión, «Preguntarle a Rosa» pide entrar', async () => {
+    await abrirGuia();
+    return pasos(() => en(p, 'guia-joven'), () => contiene(p, '#preg-respondidas', 'Javiera preguntó'), () => clicTexto(p, 'Preguntarle a Rosa'), () => en(p, 'entrar'));
+  });
+  await portada(p);
+  await p.v(`void abrir('entrar', { crear: true })`);
+  await crearCuentaDeJuana(p);
+  await en(p, 'inicio');
+  await check('P2 · Una guía del Equipo SABERES no ofrece preguntarle a nadie', async () => {
+    const id = await p.v(`traerGuias().then(gs => gs.find(x => /^equipo/i.test(x.autor))?.id || null)`);
+    if (!id) return 'no hay una guía del equipo en el modo simulado';
+    await abrirGuia(id);
+    await en(p, 'guia-joven');
+    await sleep(400);
+    return (await p.v(`!!document.querySelector('#j2-autor .preg-pedir')`)) ? 'ofrece preguntar' : true;
+  });
+  await check('P2b · Si el backend todavía no sabe de preguntas, el paso a paso no ofrece preguntar', async () => {
+    await p.v(`window.__api = MOCK.api; MOCK.api = (m, url, ...x) => url === '/api/mis-preguntas' ? Promise.resolve({ error: 'Ruta no encontrada.' }) : __api(m, url, ...x); true`);
+    await abrirGuia('g-pan-amasado', 'guia');
+    await en(p, 'guia');
+    await sleep(400);
+    const sobra = await p.v(`!document.querySelector('#g-preguntar').hidden`);
+    await p.v(`MOCK.api = __api; void abrir('inicio'); true`);
+    await en(p, 'inicio');
+    return sobra ? 'ofrece preguntar' : true;
+  });
+  await check('P3 · Desde el paso a paso se le pregunta a la autora; un teléfono no pasa y se explica por qué', async () => {
+    await abrirGuia('g-pan-amasado', 'guia');
+    return pasos(() => en(p, 'guia'), () => clicTexto(p, 'Preguntarle a Rosa'), () => en(p, 'preguntar-autor'),
+      () => contiene(p, '#pa-lead', 'no una máquina'),
+      () => mandar('preguntar-autor', 'Llámeme al 9 8765 4321 y me explica'),
+      () => contiene(p, '#preguntar-autor .col-pregunta', 'Por su seguridad'));
+  });
+  await check('P4 · Quitando el dato, la pregunta llega y la guía dice que está esperando', async () => {
+    await p.v(`__t.escribir('#preguntar-autor [data-campo]', '¿Se puede congelar la masa?')`);
+    return pasos(() => clicTexto(p, 'Mandarla de nuevo'), () => contiene(p, '#pa-listo-t', 'le llegó a Rosa'),
+      () => clicTexto(p, 'Volver a la guía'), () => en(p, 'guia-joven'), () => contiene(p, '.preg-mia', '¿Se puede congelar la masa?'),
+      async () => (await p.v(`__t.txt('.preg-pedir').includes('Ya le llegó a Rosa')`)) ? true : 'no dice que está esperando');
+  });
+  await check('P5 · La autora ve en Mi inicio la pregunta más antigua y abre Contestar', async () => {
+    const r = await cerrarSesion();
+    if (r !== true) return r;
+    await entrarComoRosa(p);
+    return pasos(() => contiene(p, '#inicio-preguntas', 'Tomás le pregunta por «Pan amasado»'), () => contiene(p, '#inicio-preguntas', 'Hay 2 preguntas'),
+      () => clicTexto(p, 'Contestar la pregunta'), () => en(p, 'contestar'), () => contiene(p, '#ct-pregunta', 'harina integral'));
+  });
+  await check('P6 · «Prefiero no contestar» no publica nada y ofrece la siguiente', () => pasos(
+    () => clicTexto(p, 'Prefiero no contestar'), () => contiene(p, '#ct-listo-t', 'no tiene que contestar todo'),
+    () => clicTexto(p, 'Ver la siguiente pregunta'), () => contiene(p, '#ct-pregunta', 'congelar la masa')));
+  await check('P7 · Tampoco pasa un teléfono en la respuesta; sin él, queda contestada', () => pasos(
+    () => mandar('contestar', 'Escríbame al +56 9 8765 4321'), () => contiene(p, '#contestar .col-pregunta', 'Por su seguridad'),
+    async () => { await p.v(`__t.escribir('#contestar [data-campo]', 'Sí, hasta un mes. Sáquela la noche antes.')`); return true; },
+    () => clicTexto(p, 'Mandarla de nuevo'), () => contiene(p, '#ct-listo-t', 'Juana ya puede ver su respuesta'),
+    () => clicTexto(p, 'inicio'), () => en(p, 'inicio'),
+    async () => (await p.hasta(`document.querySelector('#inicio-preguntas').hidden`)) ? true : 'el aviso sigue en Mi inicio'));
+  await check('P8 · La respuesta queda en la guía para cualquiera, y la que no se contestó no aparece', async () => {
+    const r = await cerrarSesion();
+    if (r !== true) return r;
+    await abrirGuia();
+    return pasos(() => en(p, 'guia-joven'), () => contiene(p, '#preg-respondidas', 'Juana preguntó: ¿Se puede congelar la masa?'),
+      () => contiene(p, '#preg-respondidas', 'Rosa Muñoz: Sí, hasta un mes.'),
+      async () => (await p.v(`__t.txt('#preg-respondidas').includes('harina integral')`)) ? 'publicó la que no se contestó' : true);
   });
 });
 

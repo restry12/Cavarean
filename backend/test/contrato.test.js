@@ -253,6 +253,7 @@ test("lecciones: borrador → publicar → listado; leccion = true", async () =>
   const pub = (await api("GET", "lecciones", { token: otra.token })).datos[0];
   assert.equal(pub.id, l.id);
   assert.equal(pub.resumen, l.situacion);
+  assert.equal(pub.autorId, rosa.id); // «Mi libro» separa así las lecciones propias de las de un tocayo
   assert.equal(pub.nueva, true);
   assert.match(pub.minutos, /^\d+ min$/);
   const yo = await api("POST", "entrar", { body: { nombre: `Rosa Perez de la ${sufijo}`, clave: `clavel${sufijo}` } });

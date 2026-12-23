@@ -226,6 +226,7 @@ async function flujoHistorias(g, { id } = {}) {
   pintarJovenUsuario();
   $('#hist-contar').onclick = () => (usuario ? abrir('contar-historia') : avisarAntes('registro'));
   const lista = $('#hist-lista'), mias = $('#hist-mias'), buscador = $('#hist-buscador');
+  buscador.value = '';   // antes de cargar: lo que escriba mientras espera no se le borra
   const r = await pensar(get('/api/historias'));
   vigente(g);
   if (!Array.isArray(r)) {
@@ -268,7 +269,6 @@ async function flujoHistorias(g, { id } = {}) {
       lista.append(caja);
     } else if (!otras.length) lista.append(el(`<div class="vacio hist-vacio"><p>${propias.length ? 'Todavía no hay historias de otras personas.' : 'Todavía no hay historias. ¿Se anima a contar la primera?'}</p></div>`));
   };
-  buscador.value = '';
   buscador.oninput = pintar;
   buscador.onchange = () => { if (normal(buscador.value) && !lista.querySelector('.hist-card')) window.MEDICION?.evento('busqueda_sin_resultado'); };
   $('#hist-buscar').onsubmit = (e) => { e.preventDefault(); pintar(); anunciar($('#hist-cuenta').textContent); };
@@ -352,6 +352,7 @@ function grabarHistoria(g) {
       correr();
     } catch (e) {
       console.warn('[SABERES] grabar historia:', e.name);
+      window.VIGIA?.mic(e.name);
       rec = null;
       apagar();
       pintar();
