@@ -180,6 +180,9 @@ const grupos = [{ nombre: 'Recorrido', opciones: { banderas: ['--use-fake-device
       const m = await loQueDijo('[aviso] simulado: ');
       return [ROSA.nombre.split(' ')[0], TOMAS.nombre, GUIA, GRACIAS].every(x => m.includes(x)) ? true : falla('el aviso con Tomás, la guía y sus gracias', `«${m.slice(0, 200)}»`);
     });
+    await paso('7b · En Inicio, la casa de los dos avisa que hay algo nuevo',
+      async () => { await tomas.v(`void abrir('inicio')`); return contiene(tomas, '#c-hogar', 'Hay algo nuevo en su casa', 6000); }, () => contiene(tomas, '#c-hogar-nuevo', '1'),
+      async () => { await rosa.v(`void abrir('inicio')`); return contiene(rosa, '#c-hogar', 'Hay algo nuevo en su casa', 6000); }, () => contiene(rosa, '#c-hogar-nuevo', '1'));
     await paso('8 · Rosa ve quién aprendió y sus gracias', async () => { await rosa.recargar(); return irPor(rosa, 'mis-cursos'); },
       () => en(rosa, 'mis-cursos'), () => clic(rosa, '#mc-t-enseno'), () => en(rosa, 'mis-guias'),
       () => contiene(rosa, '#contador-texto', '1 persona aprendió', 6000), () => contiene(rosa, '#mg-muro', GRACIAS));
