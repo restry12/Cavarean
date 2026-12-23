@@ -5,7 +5,7 @@ import { crearCalidad } from './calidad.js';
 import { DE_LA_CASA, HABITACIONES, PARADO, PIEZAS, PUESTOS, frase, gracias, habitacionDe } from './catalogo.js';
 import { elegir } from './elegir.js';
 import { completas, nombre, preparar, sumar, todas, totales, vista as yaVista } from './memoria.js';
-import { crearCasona } from './casona.js';
+import { LEJOS, crearCasona } from './casona.js';
 import { crearBarrio } from './barrio.js'; import { EJEMPLO, relato } from './relato.js';
 import { crearCocina } from './cocina.js';
 import { crearLiving } from './habitaciones/living.js'; import { crearCostura } from './habitaciones/costura.js'; import { crearTaller } from './habitaciones/taller.js'; import { crearHuerto } from './habitaciones/huerto.js';
@@ -137,7 +137,7 @@ const vistas = new Set(), pendiente = (c) => { c.nuevo = todas.find((x) => x.id 
 /* ---------- El barrio: en cuántas casas vive lo que enseñó ---------- */
 let barrio = null, bruma = 0, salio = null; const casasQue = (n) => sonLas(n, 'casa', 'casas'), delBarrio = () => modo === 'barrio' && salio;
 function irAlBarrio(c) {
-  salio = c.p.h; cerrarFicha(); barrio ||= crearBarrio(S); modo = 'barrio'; sala = null; document.body.dataset.modo = modo; historia(true); encabezar(); pintarPanel(); bruma ||= S.fog.density; anima(2.6, (k) => { if (modo === 'barrio') S.fog.density = bruma * (1 - .72 * k); }); for (const q of Object.values(luz.salas)) q.meta = 1; volar(vista('barrio'), 3.2);
+  salio = c.p.h; cerrarFicha(); barrio ||= crearBarrio(S, enPantalla(vista('barrio'))); LEJOS.luces.visible = false; modo = 'barrio'; sala = null; document.body.dataset.modo = modo; historia(true); encabezar(); pintarPanel(); bruma ||= S.fog.density; anima(2.6, (k) => { if (modo === 'barrio') S.fog.density = bruma * (1 - .72 * k); }); for (const q of Object.values(luz.salas)) q.meta = 1; volar(vista('barrio'), 3.2);
   const { sujeto, vive, casas, ramas, final } = relato(c.que, c.gente, c.casas || EJEMPLO), van = (n) => `${sujeto} ${vive} en ${casasQue(n)}`; let ya = 0; const contadas = new Set();
   $('#titulo').textContent = 'Tu barrio'; $('#donde').hidden = false; $('#donde').textContent = `${sujeto} ${vive === 'viven' ? 'salen' : 'sale'} de tu casa…`; $('#cuenta').hidden = true; enfoca(() => modo === 'barrio' && $('#panel button'));
   barrio.partir(c.gente, ramas, (v, i) => {
@@ -146,8 +146,10 @@ function irAlBarrio(c) {
     const q = casas[v.de]; if (contadas.has(q)) return; contadas.add(q); dicho(`${q.nombre} aprendió de ti y ahora también enseña`, `${sonLas(q.ensena, 'persona aprendió', 'personas aprendieron')} de ${q.nombre}`);
   }, () => { $('#donde').textContent = van(c.gente); dicho(van(c.gente), final); }, quieto);
 }
+// Dónde queda en la pantalla (de -1 a 1) un punto visto desde esa toma
+function enPantalla({ cam: c, mira }) { const k = cam.clone(); k.clearViewOffset(); k.position.set(...c); k.lookAt(...mira); k.updateMatrixWorld(); return (p) => p.clone().project(k); }
 function dicho(t, x) { const d = $('#dicho'); d.innerHTML = `<b>${limpio(t)}</b>${x ? `<span>${limpio(x)}</span>` : ''}`; d.classList.remove('fuera'); d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; }
-function salirDelBarrio() { if (modo !== 'barrio') return; barrio.cerrar(); $('#dicho').classList.add('fuera'); S.fog.density = bruma; bruma = 0; for (const [h, q] of Object.entries(luz.salas)) q.meta = cosas.some((c) => c.p.h === h) ? 1 : .3; }
+function salirDelBarrio() { if (modo !== 'barrio') return; barrio.cerrar(); LEJOS.luces.visible = true; $('#dicho').classList.add('fuera'); S.fog.density = bruma; bruma = 0; for (const [h, q] of Object.entries(luz.salas)) q.meta = cosas.some((c) => c.p.h === h) ? 1 : .3; }
 const siguiente = (c) => porVer().find((x) => x !== c) || cosas[(cosas.indexOf(c) + 1) % cosas.length];
 
 /* ---------- La casa se llena sola, desde el principio ---------- */

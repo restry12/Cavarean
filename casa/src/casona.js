@@ -217,6 +217,7 @@ function cordillera() {
 }
 
 /* ---------- Árboles, pasto, cerco y vecinos ---------- */
+export const LEJOS = { luces: null };   // las ventanas del paisaje: en el barrio se apagan, ahí cada luz es una persona
 const viento = (m, fuerza) => { m.onBeforeCompile = (s) => { s.uniforms.uT = VIDA.tiempo; s.uniforms.uN = VIDA.noche; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
   vec3 wv = instanceMatrix[3].xyz; float ola = sin(uT * 1.1 + wv.x * .35 + wv.z * .22) * .6 + sin(uT * 2.7 + wv.x * 1.3 + wv.y) * .4; transformed.xz += vec2(ola, ola * .5) * ${fuerza.toFixed(3)} * max(.0, position.y + .2);`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uN;').replace('#include <color_fragment>', `#include <color_fragment>\n${LUNA}`).replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; return m; };
 function campo(lejos) {
@@ -239,7 +240,7 @@ function campo(lejos) {
   for (let i = 0; i < 260; i++) { const x = r.entre(-13, 12), z = r() > .5 ? r.entre(5, 20) : r.entre(-6.5, -3.4); if (cerca(x, z) < .5 || (nube(x * .35 + 8, z * .35, 2) < .5)) continue; if (pisada(x, z) > .45) continue; hoja(x, altura(x, z) + r.entre(.12, .24), z, r.entre(.05, .085), ['#f0982c', '#f5b13c', '#e8801f']); }
   const brizna = una('brizna', () => { const q = azar(8), t = []; for (let i = 0; i < 5; i++) { const a = q() * 6.28, d = q.entre(0, .3), x = cos(a) * d, z = sin(a) * d, b = q() * 6.28, w = .055, l = q.entre(.25, .7); t.push([[x - sin(b) * w, 0, z + cos(b) * w], [x + sin(b) * w, 0, z - cos(b) * w], [x + cos(b) * l, q.entre(.6, 1), z + sin(b) * l]]); } const g = caras(t), N = g.attributes.normal; for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 1, .25); return g; });
   const hojas = muchos(mata, viento(new T.MeshStandardMaterial({ roughness: .9, side: T.DoubleSide }), .05), matas), pasto = muchos(brizna, viento(new T.MeshStandardMaterial({ roughness: 1, side: T.DoubleSide }), .16), pastos); hojas.castShadow = pasto.castShadow = false; pasto.frustumCulled = false;
-  const mLuz = mat.luz('#ffbe6e', { dia: 0, noche: 2.6, conVida: false }), l = luces.malla(mLuz, { sombra: false }); return [hojas, pasto, l];
+  const mLuz = mat.luz('#ffbe6e', { dia: 0, noche: 2.6, conVida: false }), l = luces.malla(mLuz, { sombra: false }); LEJOS.luces = l; return [hojas, pasto, l];
 }
 
 /* ---------- Gallinas: de día picotean, de noche duermen echadas ---------- */

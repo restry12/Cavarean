@@ -16,8 +16,15 @@ function casita() {
 }
 const ventanas = () => une([-1.6, 1.6].map((x) => new T.PlaneGeometry(1.15, 1.05).translate(x, 1.5, 2.13).toNonIndexed()).concat(new T.CircleGeometry(.42, 12).translate(0, 3.25, 2.47).toNonIndexed()), [['position', 3], ['normal', 3]]);
 
-export function crearBarrio(S) {
-  const g = new T.Group(), r = azar(77), sitios = puestos(TOPE, r), O = new T.Object3D(), C = new T.Color(), oscura = new T.Color('#141a2c'), prendida = new T.Color('#ffb45e').multiplyScalar(3.4);
+// Las primeras luces son las que más importan: van donde se ven enteras, a los lados de la casa y repartidas, nunca detrás de ella ni bajo el texto
+function porVista(l, ve) {
+  const [izq, der] = [-1, 1].map((k) => ve(V3(CX + k * (PARADO ? 7.5 : 9.5), 3, 0)).x), techo = ve(V3(CX, 11, 0)).y, q = l.map((p) => { const v = ve(p.clone().add(V3(0, 2, 0))), tapada = v.x > izq - .1 && v.x < der + .1 && v.y < techo + .06, bien = !tapada && Math.abs(v.x) < .84 && v.y > -.42 && v.y < .62; return { p, x: v.x, y: v.y, pena: bien ? 0 : tapada ? 9 : 5 }; }), orden = [];
+  while (q.length) { const nota = (o) => o.pena + Math.hypot(o.x, o.y) * .35 - Math.min(.9, ...orden.map((e) => Math.hypot(e.x - o.x, e.y - o.y))) * (orden.length < 8 ? 1 : 0); q.sort((a, b) => nota(a) - nota(b)); orden.push(q.shift()); }
+  return orden.map((o) => o.p);
+}
+
+export function crearBarrio(S, ve) {
+  const g = new T.Group(), r = azar(77), sitios = porVista(puestos(TOPE, r), ve), O = new T.Object3D(), C = new T.Color(), oscura = new T.Color('#141a2c'), prendida = new T.Color('#ffb45e').multiplyScalar(3.4);
   const casas = new T.InstancedMesh(casita(), conLuna(new T.MeshStandardMaterial({ vertexColors: true, roughness: .95 })), TOPE), vidrios = new T.InstancedMesh(ventanas(), new T.MeshBasicMaterial({ color: '#fff' }), TOPE);
   const brillo = lienzo(64, 64, (x) => { const d = x.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, '#fff'); d.addColorStop(.45, '#555'); d.addColorStop(1, '#000'); x.fillStyle = d; x.fillRect(0, 0, 64, 64); }), charcos = new T.InstancedMesh(new T.PlaneGeometry(9, 7).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: brillo, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), TOPE);
   const giros = sitios.map((p) => (CX - p.x) * .008 + (r() - .5) * .3), tallas = sitios.map(() => .82 + r() * .3), muros = ['#efe3cc', '#c9dcd8', '#f0c9a4', '#dfe3c4', '#e8b9a2', '#cfd6e6'];
