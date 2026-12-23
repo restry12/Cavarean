@@ -3310,7 +3310,7 @@ function calcularHitos(mias) {
 
 function interpretarMenu(t) {
   const n = normal(t);
-  if (/^((quiero|quisiera|ver|ir|entrar|abrir|abra|muestreme|lleveme|vamos|a) )*(mi|la) (hogar|casa)$/.test(n)) return { id: 'hogar' };   // «ordenar mi casa» es algo que aprender
+  if (/^(por favor )?((quiero|quisiera|ver|ir|entrar|abre|abrir|abra|muestrame|muestreme|llevame|lleveme|vamos|a) )*(mi|la) (hogar|casa)( por favor)?$/.test(n)) return { id: 'hogar' };   // «ordenar mi casa» es algo que aprender
   if (/ensen/.test(n)) return { id: 'ensenar' };
   if (/certific|diploma/.test(n)) return { id: 'certificados' };
   if (/(mi espacio|mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
