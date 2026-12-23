@@ -485,7 +485,7 @@ grupo('Inicio con sesión', async (p) => {
       async () => (await p.v(`document.querySelector('.nav-app [data-ir="mis-cursos"]').getAttribute('aria-current')`)) === 'page' ? true : 'Mi espacio no queda marcada');
   });
   await check('14d · «quiero ver mi hogar» abre la casa; «aprender a ordenar mi casa» busca una guía', async () => {
-    const r = await p.v(`[interpretarMenu('Quiero ver mi hogar.')?.id, interpretarMenu('mi casa')?.id, interpretarMenu('quiero aprender a ordenar mi casa')?.id].join()`);
+    const r = await p.v(`[interpretarMenu('Quiero ver mi hogar.')?.id, interpretarMenu('Llévame a mi casa, por favor.')?.id, interpretarMenu('quiero aprender a ordenar mi casa')?.id].join()`);
     return r === 'hogar,hogar,aprender' ? true : falla('hogar,hogar,aprender', r);
   });
   const decir = async (frase) => {
