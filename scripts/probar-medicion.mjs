@@ -38,6 +38,7 @@ async function levantar() {
     'GET /api/guias': () => GUIAS,
     'GET /api/historias': () => [{ id: 'h-feria', titulo: 'La feria', autor: 'Luis', comuna: 'Maipú', texto: 'Tenía seis años.', resumen: '', segundos: 10, audio: '/prueba.wav', meGusta: 0 }],
     'GET /api/gracias': () => [],
+    'GET /api/hogar': () => ({ nombre: 'Ana Soto', cosas: [] }),
     'GET /api/mis-preguntas': () => ({ porResponder: [], respuestasNuevas: [] }),
     'POST /api/preguntas-autor': () => ({ puedePreguntar: false, preguntas: [], mia: null }),
     'GET /api/planes': () => ({ pagoActivo: false, gratis: { guias: 2, historias: 1, preguntasDia: 10 } }),

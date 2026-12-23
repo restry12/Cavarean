@@ -1997,6 +1997,32 @@ label.aj-fila { cursor: pointer; }
 .sb .grande:hover { transform: none; box-shadow: inset 0 0 0 2px rgba(43, 29, 20, .35); }
 .sb .g-aprender { background: #E2EBEC; }
 .sb .g-ensenar { background: #F7E4D5; }
+/* Mi hogar: la foto de la casa llena la tarjeta; el texto va sobre lo oscuro */
+.inicio-grandes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sb .g-hogar { background: #16213F; color: #FFF8EA; }
+.g-hogar > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 26% 50%; transition: transform 900ms var(--suave); }
+.g-hogar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(16, 14, 26, .92), rgba(16, 14, 26, .78) 34%, rgba(16, 14, 26, 0) 72%); }
+.sb .g-hogar:hover > img { transform: scale(1.05); }
+.g-hogar .grande-x { color: #F3E6CF; }
+.g-hogar .flecha-circ { background: var(--blanco); color: var(--tinta); }
+.hogar-nuevo { position: absolute; top: 20px; left: 20px; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 22px; background: #C4281C; color: #fff; font-weight: 700; box-shadow: 0 0 0 4px rgba(255, 248, 234, .95); }
+.hogar-nuevo[hidden] { display: none; }
+@media (min-width: 1101px) {   /* tarjeta casi cuadrada: la casa entera arriba y el texto abajo, sin taparla */
+  .sb .g-hogar { background: #100E1A; }
+  .g-hogar > img { height: 74%; object-position: 4% 50%; }
+  .g-hogar::before { background: linear-gradient(0deg, #100E1A 30%, rgba(16, 14, 26, .6) 44%, rgba(16, 14, 26, 0) 60%); }
+}
+@media (max-width: 1100px) and (min-width: 761px) {
+  .inicio-grandes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g-hogar { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .inicio-grandes { grid-template-columns: minmax(0, 1fr); }
+  .sb .g-hogar { min-height: 200px; align-items: flex-end; }
+  body[data-letra="2"] .sb .g-hogar { min-height: 220px; }
+  .hogar-nuevo { top: 14px; left: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .g-hogar > img { transition: none; } }
 .sb .dato-perfil { box-shadow: none; border-radius: var(--radio-l); }
 .mc-cert { background: #F6ECD6; }
 .plan-hero { background: #F6ECD6; box-shadow: none; }
