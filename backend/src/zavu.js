@@ -14,7 +14,7 @@ import { borrarArchivo } from "./borrado.js";
 import { guardarMedia } from "./media.js";
 import { MAX_TEXTO, guardarHistoria, historiaSegura } from "./rutas/historias.js";
 import { guiaSegura } from "./seguridad.js";
-import { ErrorAmable, dentroDelLimite, errorSinDatos, norm, primerNombre, telefonoOculto, textoCorto } from "./util.js";
+import { ErrorAmable, dentroDelLimite, enUnaLinea, errorSinDatos, norm, primerNombre, telefonoOculto, textoCorto } from "./util.js";
 
 const ZAVU = "https://api.zavu.dev/v1";
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -37,7 +37,7 @@ export function firmaValida(cabecera, cuerpo, secreto, ahora = Date.now() / 1000
 
 const produccion = () => env("NODE_ENV") === "production";
 async function responder(to, text) {
-  if (!env("ZAVUDEV_API_KEY")) return console.log(produccion() ? `[zavu] sin llave: no se mandó un mensaje a ${telefonoOculto(to)}` : `[zavu → ${to}] ${text}`);
+  if (!env("ZAVUDEV_API_KEY")) return console.log(produccion() ? `[zavu] sin llave: no se mandó un mensaje a ${enUnaLinea(telefonoOculto(to))}` : `[zavu → ${enUnaLinea(to)}] ${enUnaLinea(text)}`);
   try {
     const r = await fetch(`${ZAVU}/messages`, {
       method: "POST", headers: { ...zavuAuth(), "Content-Type": "application/json" },

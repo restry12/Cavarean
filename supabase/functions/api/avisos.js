@@ -136,7 +136,7 @@ export async function avisarAprobada({ telefono, autor, titulo, enlace } = {}) {
 }
 
 // En producción el texto (lleva nombres) no queda en los registros del servidor
-const paraRegistro = (texto) => (env("NODE_ENV") === "production" ? "" : `: ${texto}`);
+const paraRegistro = (texto) => (env("NODE_ENV") === "production" ? "" : `: ${String(texto).replace(/[\r\n]/g, " ")}`);
 
 async function enviar(telefono, mensaje) {
   const { texto } = mensaje;

@@ -24,7 +24,7 @@ import {
 } from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
 import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
-import { ErrorAmable, errorSinDatos } from "./util.js";
+import { ErrorAmable, enUnaLinea, errorSinDatos } from "./util.js";
 import { borrarPendientes, limpiarGuias } from "./borrado.js";
 import { misDatos } from "./rutas/datos.js";
 import { montarZavu } from "./zavu.js";
@@ -162,7 +162,7 @@ app.use((e, req, res, _next) => {
   if (e.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "Ese archivo es muy grande. Mándelo por WhatsApp, o grabe uno más corto." });
   if (e.type === "entity.parse.failed") return res.status(400).json({ error: "No entendí lo que me mandó." });
   if (e.status >= 400 && e.status < 500) return res.status(e.status).json({ error: "No pude hacer eso. ¿Lo intentamos de nuevo?" });
-  console.error(`[${req.method} ${req.path}]`, errorSinDatos(e));
+  console.error("[%s %s]", req.method, enUnaLinea(req.path), errorSinDatos(e));
   res.status(500).json({ error: "Algo falló en el servidor." });
 });
 

@@ -152,6 +152,8 @@ export const anotarFallo = (clave, { minutos = 120, veces = 1 } = {}) => q(
 
 // Para los registros del servidor: se reconoce el número sin dejarlo escrito
 export const telefonoOculto = (t) => String(t ?? "").replace(/\d(?=\d{3})/g, "•");
+// Lo que viene de afuera va en una sola línea: nadie puede inventar líneas en el registro
+export const enUnaLinea = (t) => String(t ?? "").replace(/[\r\n]/g, " ");
 // Un error de Postgres trae en «detail» los datos de la fila (nombre, teléfono): al registro va solo lo que sirve para arreglarlo
 export function errorSinDatos(e) {
   if (!e?.severity) return e;
