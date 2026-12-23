@@ -333,7 +333,7 @@ grupo('Historias', async (p, s) => {
     const quieta = (await mandar(p, s)).historias[0];
     if (quieta.hastaPct !== a.hastaPct || quieta.escuchadoMs !== a.escuchadoMs) return falla('lo mismo tras adelantar', J(quieta));
     await play();
-    if (!await p.hasta(`historiaSonando.audio.currentTime > 9`, 4000)) return 'no siguió sonando';
+    if (!await p.hasta(`historiaSonando.audio.currentTime > 9.3`, 4000)) return 'no siguió sonando';
     await barraA(3);   // retrocede y adelanta mientras suena
     await sleep(500);
     await barraA(7);
@@ -415,6 +415,18 @@ grupo('Quién es', async (p, s) => {
   });
 });
 
+grupo('Por dónde llegó', async (p, s) => {
+  for (const [ruta, origen, campana] of [['/', 'directo', null], ['/?guia=g-pan&utm_source=whatsapp', 'whatsapp', null], ['/?utm_source=facebook&utm_campaign=Feria%20Maipú%202026', 'redes', 'feria-maip-2026'],
+    ['/?codigo=LAREINA', 'convenio', null], ['/?historia=h-1', 'compartido', null], ['/?utm_source=radio', 'campana', null]]) {
+    await check(`${ruta} → ${origen}`, async () => {
+      await entrarComo(p, null, ruta);
+      await p.v(`tocar(); avanzar(5)`);
+      const m = await mandar(p, s);
+      return m?.visita.origen === origen && m.visita.campana === campana ? true : falla(J([origen, campana]), J(m?.visita));
+    });
+  }
+});
+
 grupo('Eventos', async (p, s) => {
   await entrarComo(p, null);
   const tipos = () => (ultima(s)?.eventos || []).map(e => e.tipo);
@@ -440,7 +452,7 @@ grupo('Eventos', async (p, s) => {
     await p.hasta(`__t.P() === 'ensenar' && !!document.querySelector('#transcripcion').oninput`);
     await p.v(`__t.escribir('#transcripcion', 'hola'); __t.escribir('#transcripcion', 'hola qué tal')`);
     await mandar(p, s);
-    return J(tipos()) === '["registro_empezado","busqueda_sin_resultado","busqueda_sin_resultado","ensenar_empezado"]' && !/zanahoria/.test(J(s.medidas)) ? true : falla('2 búsquedas y 1 enseñar, sin el texto', J(tipos()));
+    return J(tipos()) === '["registro_empezado","busqueda_con_resultado","busqueda_sin_resultado","busqueda_sin_resultado","ensenar_empezado"]' && !/zanahoria/.test(J(s.medidas)) ? true : falla('3 búsquedas y 1 enseñar, sin el texto', J(tipos()));
   });
 });
 

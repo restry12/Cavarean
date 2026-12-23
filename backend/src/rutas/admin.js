@@ -90,7 +90,7 @@ export async function panel(req, res) {
       (select min(creado_en) from public.guias where estado = 'en revisión') revision_mas_antigua,
       (select coalesce(sum(costo_usd), 0)::float from public.uso_ia where creado_en > date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago') ia_hoy_usd,
       (select coalesce(sum(costo_usd), 0)::float from public.uso_ia where creado_en > now() - interval '7 days') ia_7d_usd,
-      (select count(*)::int from public.uso_ia where creado_en > now() - interval '7 days' and not ok) ia_7d_fallas,
+      (select count(*)::int from public.uso_ia where creado_en > now() - interval '7 days' and not ok and servicio = 'texto') ia_7d_fallas,
       (select count(*)::int from public.guias where creado_en > now() - interval '7 days') guias_creadas_7d`),
     filas(`select ${COLUMNAS_GUIA} from public.guias where estado = 'en revisión' order by creado_en limit 100`),
     filas(`select id, autor, edad, comuna, titulo, situacion, hice, aprendi, consejo, etiquetas, relato, revision, creado_en

@@ -62,6 +62,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `src/rutas/usuarios.js` | `registro`, `entrar` (tolerante: primer nombre, sin tildes, clave dentro de una frase), `pedir-codigo` y `verificar-codigo` (entrar con WhatsApp). |
 | `src/rutas/guias.js` | `guias`, `buscar`, `ayuda`, `ensenar`, `publicar`, `descartar`. |
 | `src/rutas/aprendizaje.js` | `completar`, `agradecer`, `certificados`, `gracias`, `aprendi` (compatibilidad). |
+| `src/movimientos.js` | Anota los cambios de las cuentas (convenio, pago a medias, tarjeta quitada, cuenta borrada) para los indicadores. |
 | `src/rutas/medicion.js` | `medir` (uso: visitas, tiempo activo, guías, historias, eventos) y `medicion` (participar o no). |
 | `src/rutas/preguntas.js` | `preguntas-guia`, `responder-guia`, `seguimiento`: cuánto aprendió, sin IA. |
 | `src/rutas/bienestar.js` | `bienestar`, `bienestar-permiso` y `admin-bienestar`: soledad, con permiso aparte. Los errores salen sin datos de la persona. |
@@ -99,4 +100,4 @@ Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la ll
 
 ## Limpieza automática (cada hora)
 
-`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp. `limpiar_medicion()` borra las visitas, respuestas y preguntas saltadas de más de 13 meses, y `limpiar_bienestar()`, las respuestas sobre soledad.
+`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp. `limpiar_medicion()` borra las visitas, lo anotado de WhatsApp, las respuestas y las preguntas saltadas de más de 13 meses, y `limpiar_bienestar()`, las respuestas sobre soledad.
