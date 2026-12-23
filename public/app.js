@@ -969,6 +969,7 @@ function grabarHastaQueToque() {
       final = '';
       pausado = false;
       grabando = true;
+      window.MEDICION?.evento('ensenar_empezado');
       callar();
       clearInterval(relojGrabacion);
       relojGrabacion = setInterval(() => { segundos++; pintarTiempo(); }, 1000);
@@ -986,7 +987,7 @@ function grabarHastaQueToque() {
 
     // Escribir pausa la grabación; el micrófono la retoma
     caja.onfocus = () => { if (!pausado) pausar(); };
-    caja.oninput = () => { btnT.disabled = !caja.value.trim(); destacar(); };
+    caja.oninput = () => { window.MEDICION?.evento('ensenar_empezado'); btnT.disabled = !caja.value.trim(); destacar(); };
     // Sin reconocimiento de voz en el navegador (algunos iPhone, Firefox): se graba el audio y se envía,
     // y el servidor lo transcribe igual que un audio subido (auditoría #26)
     if (!SR && grabarArchivoPosible()) {
@@ -1097,6 +1098,7 @@ async function pedirApiUnaVez(metodo, url, body) {
     }
     // Cuenta sin el pago al día (pendiente, vencida o suspendida): se cierra la sesión y se explica cómo activarla
     if (res.status === 403 && datos?.sinPago) {
+      if (datos.cuentaCreada) window.MEDICION?.evento('registro_terminado');
       guardarEntrada(null);
       cerrarSesion();
       abrir('sin-acceso', datos);
@@ -1123,7 +1125,7 @@ async function pedirApiUnaVez(metodo, url, body) {
 const post = (url, body) => pedirApi('POST', url, body);
 // ¿Este aparato lo usan otras personas? (la casilla de las pantallas de entrar) → sesión que se cierra sola
 const aparatoCompartido = () => [...document.querySelectorAll('[data-compartido]')].some(c => c.checked);
-const conAparato = (body) => Object.assign({}, body, { compartido: aparatoCompartido() });
+const conAparato = (body) => Object.assign({}, body, { compartido: !!usuario?.compartido || aparatoCompartido() });
 const get = (url) => pedirApi('GET', url);
 
 // Gracias que recibió la persona con sesión (GET /api/gracias). «cuando» llega como
@@ -1229,6 +1231,7 @@ function seccionAlLlegar(id, desde) {
 let pantallaPrevia = null;
 function irA(idPantalla, seccion = configDe(idPantalla).seccion) {
   const cfg = configDe(idPantalla);
+  window.MEDICION?.pantalla(idPantalla);
   marcarSesion();
   document.querySelectorAll('.pantalla').forEach(s => { s.hidden = s.id !== idPantalla; });
   const eraJoven = document.body.dataset.barra === 'joven';
@@ -1423,6 +1426,7 @@ function alMoverseElNavegador(e) {
 
 /* ---------- Sesión ---------- */
 function guardarSesion() {
+  window.MEDICION?.identidad(usuario);   // toda entrada, salida o cambio de cuenta pasa por aquí
   if (PARAMS.get('recorrido') === '1') return;   // el recorrido es de mentira: no deja sesión guardada
   try { usuario ? localStorage.setItem(CLAVE_SESION, JSON.stringify(usuario)) : localStorage.removeItem(CLAVE_SESION); } catch (e) { /* modo privado */ }
 }
@@ -1433,6 +1437,7 @@ function leerSesion() {
 
 function iniciarSesion(datos) {
   usuario = datos;
+  if (aparatoCompartido()) usuario.compartido = true;   // lo usa compania.js: ahí no se pregunta nada delicado
   historial = [];   // lo de antes de entrar (portada, registro) ya no es a donde volver
   guardarSesion();
   pintarBarraUsuario();
@@ -1448,7 +1453,7 @@ async function aplicarInvitacion() {
   const d = await post('/api/activar-codigo', conAparato({ codigo: inv.codigo }));
   if (d && !d.error && d.token) {
     guardarInvitacion(null);
-    usuario = d;
+    usuario = Object.assign(d, { compartido: !!usuario?.compartido || aparatoCompartido() });   // sesión nueva, el mismo aparato
     guardarSesion();
     pintarBarraUsuario();
     pintarPrueba();
@@ -1915,6 +1920,7 @@ function prepararMenusBarra() {
 
 // «Salir» pregunta antes: un toque sin querer no deja a la persona afuera
 function salirDeVerdad() {
+  window.MEDICION?.enviar();   // mientras el token todavía sirve
   if (!modoMock && usuario?.token) post('/api/salir');   // lee el token antes de borrarlo
   cerrarSesion();
   abrir('bienvenida');
@@ -2193,6 +2199,7 @@ function pintarWsp(i, { pasos = crearCuenta ? PASOS_WSP : PASOS_WSP_ENTRAR, titu
   if (titulo === 'Entrar con WhatsApp') titulo = crearCuenta ? 'Crear su cuenta' : 'Iniciar sesión';
   $('#wsp-abrir span').textContent = crearCuenta ? 'Crear mi cuenta con WhatsApp' : 'Entrar con WhatsApp';
   $('#wsp-lista-t').textContent = crearCuenta ? 'Crear con WhatsApp' : 'Entrar con WhatsApp';
+  window.MEDICION?.pantalla(campo ? 'entrar-' + campo : 'entrar');
   $('#wsp-num').textContent = `Paso ${i + 1} de ${pasos.length}`;
   pintarPuntos($('#wsp-puntos'), pasos.length, i);
   pintarListaCuenta($('#wsp-lista'), pasos, i, hechos);
@@ -2363,6 +2370,7 @@ async function flujoWhatsapp(g, a = {}) {
   crearCuenta = !!(a.crear ?? guardada?.crear);
   // Sin WhatsApp: para crear la cuenta, las preguntas por voz; para entrar, nombre y palabra clave
   const sinWhatsapp = () => (crearCuenta ? empezarRegistro({ seguir: Object.keys(estadoRegistro.respuestas).length > 0 }) : abrir('entrar-clave', a));
+  if (crearCuenta && !guardada) window.MEDICION?.evento('registro_empezado');
   let reanudar = !!guardada;
   let paso = 'mensaje', entrada = guardada?.entrada || null, telefono = '', legible = '', codigo = '', error = '', esperaHasta = 0;
   const nuevos = {};
@@ -2474,6 +2482,7 @@ async function flujoWhatsapp(g, a = {}) {
         if (d.vencida) { paso = 'mensaje'; entrada = null; }
         continue;
       }
+      window.MEDICION?.evento('registro_terminado');
       return entrar(d);
     }
   }
@@ -2739,6 +2748,7 @@ function pintarPregunta(i) {
 async function preguntarRegistro(i, intro = '') {
   estadoRegistro.paso = i;
   const p = PREGUNTAS_REGISTRO[i];
+  window.MEDICION?.pantalla('registro-' + p.clave);
   pintarPregunta(i);
   limpiarZona(zonaActiva());
   // En la comuna, al escribir aparece la lista de comunas de Chile
@@ -2790,6 +2800,7 @@ async function preguntarRegistro(i, intro = '') {
 }
 
 async function flujoRegistro(g) {
+  window.MEDICION?.evento('registro_empezado');
   for (let i = estadoRegistro.paso; i < PREGUNTAS_REGISTRO.length; i++) {
     await preguntarRegistro(i, i === 0 ? 'Le doy la bienvenida a SABERES. ' : '');
   }
@@ -3080,10 +3091,12 @@ async function flujoAjustes(g) {
   };
   $('#aj-salir-todos').onclick = async () => {
     if (!await preguntarAntes('¿Cerrar la sesión en todos los aparatos?', 'También se cierra en este. Para volver a entrar, use su WhatsApp o su palabra clave.', 'Sí, cerrar en todos')) return;
+    window.MEDICION?.enviar();
     const r = await pensar(post('/api/salir', { todas: true }));
     if (r && !r.error) { cerrarSesion(); abrir('bienvenida'); hablar('Listo: cerré su sesión en todos los aparatos. Para volver, inicie sesión de nuevo.').catch(() => {}); }
   };
   pintarAjustes();
+  window.COMPANIA?.ajuste($('#aj-compania'));   // no se espera
   await hablar('Configuración. Aquí cambia cómo entra, la letra y la voz, su privacidad, o cierra su sesión.');
   vigente(g);
 }
@@ -3099,6 +3112,23 @@ function pintarAjustes() {
     if (!r || r.error) { e.target.checked = !valor; return dice(r?.error || 'No pude guardar el cambio. Intente de nuevo.'); }
     usuario.mostrarDatos = valor;
     dice(valor ? 'Listo: sus guías muestran su edad y su comuna.' : 'Listo: sus guías muestran solo su nombre.');
+  };
+  $('#pc-medicion').checked = usuario.medicion !== false;
+  // Pudo cambiarlo en otro aparato: se muestra lo que dice su cuenta
+  let cambiado = false;
+  if (usuario.token && !modoMock) get('/api/cuenta').then((d) => { if (d && !d.error && usuario && !cambiado) { actualizarUsuario(d); $('#pc-medicion').checked = usuario.medicion !== false; } }).catch(() => {});
+  $('#pc-medicion').onchange = async (e) => {
+    const valor = e.target.checked;
+    cambiado = e.target.disabled = true;          // un cambio a la vez
+    if (!valor) window.MEDICION?.activa(false);   // deja de medir al tiro, sin esperar al servidor
+    const r = await pensar(post('/api/medicion', { activa: valor }));
+    e.target.disabled = false;
+    cuidarFoco(e.target);
+    if (!usuario) return;                         // la sesión se cerró mientras tanto
+    if (!r || r.error) { e.target.checked = !valor; if (!valor) window.MEDICION?.activa(true); return dice(r?.error || 'No pude guardar el cambio. Intente de nuevo.'); }
+    window.MEDICION?.activa(valor);
+    actualizarUsuario({ medicion: valor });
+    dice(valor ? 'Listo. Gracias: ver cómo usa SABERES nos ayuda a mejorarlo.' : 'Listo: ya no medimos su uso, y borramos lo que habíamos medido.');
   };
   $('#pc-clave-form').onsubmit = async (e) => {
     e.preventDefault();
@@ -3178,6 +3208,7 @@ async function flujoPerfil(g) {
     const datos = await pensar(post('/api/registro', conAparato({ respuestas: r })));
     vigente(g);
     if (datos && !datos.error) {
+      window.MEDICION?.evento('registro_terminado');
       iniciarSesion(Object.assign({ oficio: r.oficio, sueno: r.sueno }, datos));
       break;
     }
@@ -3379,6 +3410,8 @@ async function flujoInicio(g) {
   pintarPrueba();
   if (usuario.token && !modoMock) get('/api/cuenta').then((d) => { if (d && !d.error && usuario) { actualizarUsuario(d); pintarPrueba(); } }).catch(() => {});
 
+  const otraTarjeta = window.PREGUNTAS?.seguimiento(g);   // no se espera: si hay una pregunta, aparece como tarjeta
+
   const guias = await traerGuias();
   vigente(g);
   const mias = guias.filter(esMia);
@@ -3397,13 +3430,15 @@ async function flujoInicio(g) {
   $('#c-atajo-gracias').classList.toggle('atajo--nuevo', nuevoGracias);
   $('#c-gracias-nuevo').hidden = !nuevoGracias;
   if (nuevoGracias) $('#c-logro').textContent = `${ultimo.nombre} le dio las gracias`;
+  window.COMPANIA?.tarjeta(g, otraTarjeta);   // no se espera; solo si no salió la otra
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.${window.PREGUNTAS?.dicho() || ''}`);
   let aviso = '';
   while (true) {
     const t = await escucharBarraInicio({ aviso });
     const destino = interpretarMenu(t);
     if (destino) return abrir(destino.id, destino.args || {});
+    if (window.PREGUNTAS?.oir(t)) { aviso = ''; continue; }
     // Lo que no se entendió se dice y también queda escrito junto al micrófono
     aviso = `No le entendí «${t}» · pruebe otra vez`;
     $('#c-voz-linea').textContent = aviso;
@@ -3435,6 +3470,7 @@ async function flujoAprender(g, args = {}) {
     vigente(g);
     pregunta = '';
     if (!guia || guia.error || !Array.isArray(guia.pasos) || !guia.pasos.length) {
+      if (guia?.noHay) window.MEDICION?.evento('busqueda_sin_resultado');
       dice.textContent = `${guia?.error || 'No encontré una guía sobre eso.'} Puede intentarlo otra vez, o elegir una de las que más están aprendiendo.`;
       await hablar(dice.textContent);
       continue;
@@ -3566,6 +3602,7 @@ async function leerHastaListo(g, texto, paso, { anterior = false } = {}) {
       pintarBurbuja('', 'No hay apuro. Cuando quiera seguir, dígame «listo».');
       await hablar('No hay apuro. Cuando quiera seguir, dígame «listo».');
     } else {
+      window.MEDICION?.ayuda();
       const r = await pensar(post('/api/ayuda', { guia: guiaActual, paso, duda: orden.texto || 'No entendí' }));
       vigente(g);
       const explicacion = r?.texto || `Se lo leo otra vez, con calma. ${texto}`;
@@ -3578,6 +3615,8 @@ async function leerHastaListo(g, texto, paso, { anterior = false } = {}) {
 async function correrGuia(g, guia) {
   if (!requiereUsuario()) return;
   guiaActual = guia;
+  window.PREGUNTAS?.preparar(guia);   // se piden ya, para que nadie las espere después de los materiales
+  window.MEDICION?.guia(guia);
   const pasos = guia.pasos || [];
   // Una sola guía, dos formas de verla (auditoría #8): todos los pasos juntos, para leerlos o marcarlos
   $('#g-todos').onclick = () => abrir('guia-joven', { guia });
@@ -3594,6 +3633,7 @@ async function correrGuia(g, guia) {
   // El avance queda guardado por guía: si sale y vuelve, sigue donde iba (auditoría #7)
   const clave = `saberes-avance:${guia.id}`;
   let i = Math.max(0, Math.min(pasos.length - 1, Number(leerLocal(clave)) || 0));
+  const retoma = i > 0;
   if (i > 0) {
     $('#g-paso').innerHTML = `<p class="paso-x paso-x-grande">La última vez llegó al paso ${i + 1} de ${pasos.length}.</p>`;
     await hablar(`La última vez llegó al paso ${i + 1}. ¿Seguimos ahí?`);
@@ -3602,9 +3642,11 @@ async function correrGuia(g, guia) {
     if (!seguir) i = 0;
   }
   if (i === 0) await leerHastaListo(g, intro, 'Materiales: ' + mats.join(', '));
+  if (!retoma) await window.PREGUNTAS?.antes(g, guia);   // quien ya vio pasos no puede responder «antes»
 
   while (i < pasos.length) {
     guardarLocal(clave, String(i));
+    window.MEDICION?.paso(i + 1, pasos.length);
     pintarPasoGuia(guia, i);
     pintarAsideGuia(guia, i);
     const titulo = (guia.titulos || [])[i];
@@ -3613,6 +3655,7 @@ async function correrGuia(g, guia) {
     i += r === 'anterior' ? -1 : 1;
   }
   try { localStorage.removeItem(clave); } catch (e) { /* sin almacenamiento */ }
+  window.MEDICION?.terminada();
   irAPantalla('logro', { guia });
   await flujoLogro(g, guia);
 }
@@ -3632,6 +3675,7 @@ async function flujoLogro(g, guia) {
   if (!finalizacion?.certificado) throw new Error(finalizacion?.error || 'No se pudo emitir el certificado');
   if (finalizacion.aprendieron != null) guia.aprendieron = finalizacion.aprendieron;
   pintarCertificadoEntregado(cajaCertificado, finalizacion.certificado);
+  window.PREGUNTAS?.preparar(guia);
   const consejo = (guia.consejos || [])[0];
   const texto = (guia.logro || `Terminó «${guia.titulo}». ¡Muy bien hecho!`) + (consejo ? ` Un consejo de ${nombreAutor(guia.autor)}: ${consejo}` : '');
   $('#d3-texto').textContent = texto;
@@ -3651,6 +3695,7 @@ async function flujoLogro(g, guia) {
       await hablar($('#d3-texto').textContent);
     }
   }
+  await window.PREGUNTAS?.despues(g, guia);   // al final: primero la celebración, el certificado y las gracias
   const destino = await elegir([
     { texto: 'Aprender otra cosa', clase: 'btn-p', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
     { texto: 'Ver mis certificados', clase: 'btn-s', icono: 'award', valor: 'certificados', voz: ['certificado', 'mis certificados'] },
@@ -3741,6 +3786,7 @@ function subirCurso(dado) {
     hablar(aviso).catch(() => {});
     return;
   }
+  window.MEDICION?.evento('ensenar_empezado');
   ejecutar(async (g) => {
     const btn = $('#btn-subir'), estado = $('#e1-subida-estado');
     const pintar = (t) => { btn.querySelector('span').textContent = t || 'Subir un audio o video'; estado.textContent = t; };
@@ -3968,6 +4014,7 @@ async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
         continue;
       }
       if (r.estado) guia.estado = r.estado;
+      window.MEDICION?.evento('ensenar_publicado');
     }
     usuario.ensenados = (Number(usuario.ensenados) || 0) + 1;
     irAPantalla('publicada', { guia });
@@ -4430,6 +4477,7 @@ async function flujoGuiaJoven(g, { guia }) {
     pintarGuiaBloqueada(guia);
     return hablar(`${guia.titulo}. Esta guía es para personas con cuenta en SABERES.`);
   }
+  window.MEDICION?.guia(guia);
   const c = cat(guia);
   const pn = nombreAutor(guia.autor);
   $('#j2-pills').innerHTML = `<span>${esc(c.nombre)}</span>`
@@ -4477,6 +4525,7 @@ async function flujoGuiaJoven(g, { guia }) {
         b.setAttribute('aria-pressed', String(on));
         pintarAvanceJoven(pasos.length, hechos.size);
         const completo = pasos.length > 0 && hechos.size === pasos.length;
+        completo ? window.MEDICION?.terminada() : window.MEDICION?.paso(pasos.findIndex((_, k) => !hechos.has(k)) + 1, pasos.length);   // va en el primero sin marcar
         const botonFinal = $('#j2-gracias');
         if (!botonFinal) return;
         botonFinal.disabled = !completo;
@@ -4490,6 +4539,7 @@ async function flujoGuiaJoven(g, { guia }) {
       ol.append(li);
     });
     pintarAvanceJoven(pasos.length, 0);
+    if (pasos.length) window.MEDICION?.paso(1, pasos.length);
   }
   cuerpo.insertAdjacentHTML('afterbegin', bloqueMedia(guia));
   $('#j2-gracias')?.addEventListener('click', () => abrir('gracias-joven', { guia }));
@@ -4520,6 +4570,7 @@ async function flujoGuiaJoven(g, { guia }) {
     barra.style.width = '0';
   });
   pintarPreguntas(guia);
+  window.PREGUNTAS?.antes(g, guia);
 }
 
 // Bloque «Preguntas» bajo la ficha de la guía: la persona escribe o dice su duda
@@ -4547,6 +4598,7 @@ function pintarPreguntas(guia) {
     if (!texto) { campo.focus(); return; }
     caja.hidden = false;
     caja.innerHTML = '<p>Un momento, estoy buscando la respuesta…</p>';
+    window.MEDICION?.ayuda(false);
     const r = await pensar(post('/api/ayuda', { guia, paso: '', duda: texto }));
     const respuesta = r?.texto || 'Disculpe, no pude responder ahora. Inténtelo otra vez en un momento.';
     caja.innerHTML = `<p class="preguntas-dijo">Usted preguntó: «${esc(texto)}»</p><p>${esc(respuesta)}</p>`;
@@ -4648,6 +4700,7 @@ async function flujoGraciasJoven(g, { guia }) {
   $('#j3-ok').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
   await hablar(`Le haremos llegar su agradecimiento a ${guia.autor}.` + (r.certificado ? ' Su certificado ya está guardado en la plataforma y puede descargarlo cuando quiera.' : ''));
+  if (r.certificado) await window.PREGUNTAS?.despues(g, guia);
 }
 
 /* =========================================================
@@ -4919,6 +4972,7 @@ function init() {
   document.querySelectorAll('[data-letra-ciclo]').forEach(b => b.addEventListener('click', () => ponerTamano((tamanoLetra + 1) % ESCALAS.length)));
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
+  $('#buscador').addEventListener('change', () => { if (normal($('#buscador').value) && !$('#lista-jovenes .gcard')) window.MEDICION?.evento('busqueda_sin_resultado'); });
   $('#j-temas').addEventListener('change', (e) => { filtroCategoria = e.target.value || 'todas'; pintarListaJovenes(); });
   $('#demo-fab').hidden = !MODO_DEMO;
   $('#demo-fab').addEventListener('click', alternarDemo);
@@ -4935,6 +4989,7 @@ function init() {
   if (!enRecorrido) {
     const guardada = leerSesion();
     if (guardada && guardada.nombre) { usuario = guardada; pintarBarraUsuario(); }
+    window.MEDICION?.identidad(usuario);
   }
   // Al recargar, la persona sigue en la pantalla donde estaba (si se puede abrir sola)
   const previo = history.state && history.state.saberes ? history.state : null;

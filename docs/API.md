@@ -118,11 +118,20 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/perfil` | **obligatoria** | no |
 | `POST /api/cambiar-clave` | **obligatoria** | no |
 | `POST /api/borrar-cuenta` | **obligatoria** | no |
+| `POST /api/medir` | opcional (no la renueva) | no |
+| `POST /api/medicion` | **obligatoria** | no |
+| `POST /api/preguntas-guia` | **obligatoria** | no |
+| `POST /api/responder-guia` | **obligatoria** | no |
+| `GET /api/seguimiento` | **obligatoria** | no |
+| `GET /api/bienestar` | **obligatoria** | no |
+| `POST /api/bienestar` | **obligatoria** | no |
+| `POST /api/bienestar-permiso` | **obligatoria** | no |
 | `GET /api/admin` | **llave del equipo** | no |
 | `POST /api/admin-accion` | **llave del equipo** | no |
 | `POST /api/admin-cuentas` | **llave del equipo** | no |
 | `POST /api/admin-pago` | **llave del equipo** | no |
 | `POST /api/admin-cuenta` | **llave del equipo** | no |
+| `GET /api/admin-bienestar` | **llave del equipo** | no |
 
 ### Acceso solo con pago
 
@@ -134,7 +143,7 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - Sesiones: 30 días que se renuevan con el uso. En un aparato compartido (`compartido: true` al entrar) la sesión se cierra tras 30 minutos sin uso. `POST /api/salir` borra la sesión en la base.
 
 ### Cuenta de la persona
-- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`).
+- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`, `medicion`).
 - `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
 - `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 3 letras.
 - `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre.
@@ -235,7 +244,7 @@ Guardado: `usuarios.telefono_verificado = true` en las cuentas que entraron con 
 ```json
 { "pregunta": "quiero aprender a hacer pan" }
 ```
-→ La guía publicada que mejor calce, o `{ "error": "Todavía no tengo una guía sobre eso." }` (status 200 o 404).
+→ La guía publicada que mejor calce, o `{ "error": "Todavía no tengo una guía sobre eso.", "noHay": true }` (status 200 o 404). `noHay` distingue «no existe» de una falla: solo eso cuenta como búsqueda sin resultado.
 Sin IA: palabras en común con `titulo`, `categoria` y `claves`, ignorando "quiero, aprender, como, hacer, para…" (ver `buscar()` en `supabase/functions/api/index.ts`).
 
 ### `POST /api/ayuda` (IA)
@@ -344,6 +353,44 @@ No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. 
 - **`POST /api/me-gusta`** `{ "historiaId", "propietarioClave", "gusta": true | false }` → `{ ok, meGusta, leGusta }`. Uno por persona (misma `propietarioClave` que los certificados) y se puede quitar. Nadie se da me gusta a sí mismo. Sin cuenta: máximo 5 por IP e historia cada hora. Avisa por WhatsApp a la autora en los mismos hitos que las guías (1, 10, 50, 100…), una sola vez por hito.
 - Los borradores de más de 24 h se borran con su audio.
 
+### Uso y aprendizaje (trackers)
+Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`superpowers/specs/2026-12-22-trackers-design.md`](superpowers/specs/2026-12-22-trackers-design.md). Nunca se guarda la IP, el user-agent ni lo que la persona dice o busca. Se guarda 13 meses y se borra con la cuenta.
+
+- **`POST /api/medir`** → `{ ok: true }`. Totales **acumulados** de la visita: se guarda el mayor, así que repetir un envío o que llegue atrasado no cuenta doble.
+  ```json
+  { "visita": { "id": "<uuid>", "aparato": "celular | tablet | computador", "letra": 0, "voz": true, "vozLenta": false, "activoMs": 61000 },
+    "pantallas": { "inicio": 21000, "guia": 40000 },
+    "guias": [{ "id": "<uuid>", "guiaId": "g-…", "activoMs": 40000, "pasosTotal": 6, "pasoMax": 3, "ayudas": 1, "terminada": false,
+                "pasos": { "1": { "activoMs": 20000, "ayudas": 0 } } }],
+    "historias": [{ "id": "<uuid>", "historiaId": "h-…", "escuchadoMs": 90000, "hastaPct": 55 }],
+    "eventos": [{ "id": "<uuid>", "tipo": "registro_empezado | registro_terminado | ensenar_empezado | ensenar_publicado | busqueda_sin_resultado" }] }
+  ```
+  - `400` solo si no viene `visita.id` (uuid) o el cuerpo no es JSON; `429` con más de 120 envíos por visita o 3.000 por IP cada 10 min. Un token que no sirve, o sin acceso pagado, **nunca** da 401/403: con el primero se responde igual, pero no se guarda nada (puede ser otra pestaña de una cuenta borrada). También `429` con más de 300 visitas distintas por IP; sin sesión se guardan hasta 200 pasos por envío.
+  - **No renueva la sesión**, para no dejar abierta la de un aparato compartido.
+  - Lo que no sirve (una guía que no existe, un número raro, un id repetido o de otra visita) se ignora y el resto se guarda. Máximos: 40 pantallas (`^[a-z-]{1,40}$`), 30 guías de 60 pasos, 30 historias, 30 eventos.
+  - Ningún tiempo pasa de 12 h ni del tiempo real desde el primer envío de la visita (+60 s).
+  - Una visita con dueña solo la escribe su dueña (si no, `{ ok: true }` y no se guarda). Sin dueña y con sesión, pasa a su nombre con todo lo suyo. Con la medición apagada no se guarda nada.
+- **`POST /api/medicion`** `{ "activa": true | false }` → `{ ok, medicion }`. Apagarla borra también lo medido y lo respondido.
+- **`POST /api/preguntas-guia`** `{ "guiaId" }` → `{ activas: true, antes, despues, comprension: [{ id, pregunta, opciones: [3 textos] }] }`: solo lo que falta por responder o saltar. Con la medición apagada, `{ activas: false }`. Hasta 2 preguntas, armadas con los pasos de la guía (sin IA). `antes` es `false` si ya terminó la guía, y una guía que es más bien una lista de consejos no tiene preguntas de orden; `[]` con menos de 4 pasos distintos. Nunca dice cuál es la correcta. Guía sin publicar: `404`.
+- **`POST /api/responder-guia`** → `{ ok: true }`. Manda la primera respuesta.
+  - `{ guiaId, momento: "antes" | "despues", valor: 1–5 }` · `{ guiaId, momento: "practica", valor: 0 | 1 }`
+  - `{ guiaId, momento: "comprension" | "recuerdo7" | "recuerdo30", respuestas: [{ id, opcion: 0–2 }] }`, con **todas** las preguntas en la misma llamada → además `{ correctas, total, detalle: [{ id, correcta, acerto }] }`.
+  - `{ guiaId, momento, saltar: true }`: «Ahora no». No se vuelve a preguntar.
+  - `409`: falta el certificado de la guía (todo menos `antes`), todavía no llega el plazo, ya venció, o la guía se editó después de preguntar (no se corrige con otra versión). `400`: respuesta inválida o incompleta.
+- **`GET /api/seguimiento`** → `{ pregunta: null }` o una sola `{ pregunta: { guiaId, titulo, momento: "practica" | "recuerdo7" | "recuerdo30", preguntas? } }`. Práctica a los 3 días del certificado y recuerdo a los 7 y 30; cada una se ofrece por 21 días. Máximo una respondida o saltada al día (hora de Chile); primero la que vence antes.
+
+### Soledad (con un permiso aparte)
+3 preguntas (UCLA), una vez al mes como máximo. Diseño y textos: [`superpowers/specs/2026-12-22-soledad-design.md`](superpowers/specs/2026-12-22-soledad-design.md). Es un dato sensible: sin permiso no se guarda nada, ninguna ruta devuelve las respuestas ni el puntaje de una persona, y los registros del servidor tampoco los incluyen. Es independiente de `medicion`. Se guarda 13 meses y se borra con la cuenta.
+
+- **`GET /api/bienestar`** → `{ participa: bool, mostrar: null | "permiso" | "preguntas", conAcompana: bool }`.
+  - `"permiso"`: no participa, su cuenta tiene 3 días o más y al menos un certificado, y no dijo «Ahora no» en los últimos 30 días, ni dos veces, ni «No, gracias».
+  - `"preguntas"`: participa, no ha respondido en 28 días ni saltado en 30.
+  - `conAcompana`: ya respondió antes, así que se agrega «¿SABERES le ha ayudado…?».
+  - En un aparato compartido (`compartido: true` al entrar), `mostrar` es siempre `null`.
+- **`POST /api/bienestar-permiso`** `{ "respuesta": "si" | "ahora-no" | "no" }` → `{ ok: true, participa }`. `"no"` retira el permiso y borra todas sus respuestas. `"ahora-no"` no le cambia nada a quien ya participa, y repetido dentro de los 30 días cuenta una vez. Otra cosa: `400`.
+- **`POST /api/bienestar`** `{ "faltaCompania": 1–3, "dejadoDeLado": 1–3, "lejos": 1–3, "acompana"?: 1–3 }` → `{ ok: true, apoyoPrimero: bool }` (`true` con 6 o más: los teléfonos van primero). O `{ "saltar": true }` → `{ ok: true }`: no se pregunta por 30 días.
+  - `403` sin permiso (también al saltar; sin `sinPago`) · `409` antes de 28 días desde la última · `400` respuesta inválida o incompleta. `acompana` en la primera respuesta se ignora.
+
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
 `multipart/form-data` con `archivo` (audio/* o video/*), y opcionales `titulo`, `autor`, `comuna` (la cuenta sale del token).
@@ -421,6 +468,20 @@ Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equi
 - `POST /api/admin-cuentas` `{ buscar?, filtro: "pendientes" | "vencen" | "todas" }` → cuentas (nombre, comuna, estado, acceso hasta, último pago).
 - `POST /api/admin-pago` `{ usuarioId, monto, medio, referencia?, meses: 1–24 }` → `{ ok, cuenta }`. Activa la cuenta y suma los meses desde hoy o desde que vence, lo que sea más tarde.
 - `POST /api/admin-cuenta` `{ usuarioId, estado: "bloqueado" | "activo" }`: suspender (cierra sus sesiones) o reactivar.
+- `GET /api/admin-bienestar` → soledad, solo en grupos de 10 o más personas, con la última respuesta de cada una:
+  ```json
+  { "minimo": 10, "participantes": 84, "promedio": 5.1, "conSoledad": 38,
+    "cambio": { "personas": 40, "promedioPrimera": 5.6, "promedioUltima": 5.0 },
+    "acompana": { "personas": 40, "nada": 10, "unPoco": 35, "mucho": 55 },
+    "porEdad": [{ "grupo": "60 a 69", "personas": 41, "promedio": 5.0, "conSoledad": 34 }],
+    "porRegion": [{ "grupo": "Metropolitana", "personas": null, "promedio": null, "conSoledad": null }],
+    "historia": [{ "dia": "2026-12-22", "participantes": 84, "promedio": 5.1, "conSoledad": 38 }],
+    "actualizado": "2026-12-22" }
+  ```
+  - **No es en vivo.** Se guarda lo mostrado (`bienestar_resumen`) y se renueva solo con respuestas nuevas de 10 personas o más; si algún grupo de `porEdad` o `porRegion` (o el resto oculto) cambió por 1 a 9 personas, no se renueva nada todavía: todo cambia junto o no cambia. `historia`: el total de cada renovación, para mostrar la evolución. Así, mirar antes y después de una respuesta no dice qué respondió esa persona. `actualizado`: el día de lo que se muestra (`null` si aún no hay nada).
+  - `participantes`: personas con al menos una respuesta. `conSoledad` (6 o más), `nada`, `unPoco` y `mucho` son porcentajes de 0 a 100. `cambio`: solo quienes respondieron dos veces o más; dice que cambió, no que SABERES lo produjo.
+  - Las listas traen siempre los mismos grupos y en el mismo orden: 5 de edad (`Menos de 60`, `60 a 69`, `70 a 79`, `80 o más`, `Sin dato`), las 16 regiones de norte a sur más `Sin dato` (según la comuna del perfil).
+  - **`null` = «muy pocas personas»**, de 0 a 9: no se distingue un grupo vacío. También se oculta un grupo de 10 o más si, restándolo del total o de otra cifra visible, se sabría de 1 a 9 personas. Por eso, cuando los ocultos de una lista suman menos de 10, se oculta además el visible más chico; y `cambio` va en `null` si quienes respondieron una sola vez son 1 a 9.
 
 ## Implementación
 

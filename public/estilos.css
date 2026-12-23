@@ -1920,7 +1920,7 @@ label.aj-fila { cursor: pointer; }
 .aj-fila--form { flex-direction: column; align-items: stretch; }
 .aj-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .aj-t { display: block; font-weight: 700; font-size: max(18px, .85em); }
-.aj-x { display: block; color: var(--tinta-2); font-size: max(17px, .75em); line-height: 1.45; }
+.aj-x { display: block; color: var(--tinta-2); font-size: max(18px, .75em); line-height: 1.45; }
 .aj-controles { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .aj-segmento { display: inline-flex; padding: 4px; border-radius: var(--radio-m); background: var(--crema-2); }
 .sb .aj-segmento button { min-height: 48px; padding: 0 16px; border-radius: var(--radio-s); font-weight: 600; color: var(--tinta-2); }
@@ -2092,6 +2092,33 @@ label.aj-fila { cursor: pointer; }
 .sb button.prueba-aviso--boton:hover { border-color: #E0B865; background: #FFEFD2; }
 .sb .plan-dudas .enlace { display: inline; min-height: 0; padding: 0; font-size: inherit; }
 
+/* ---------- Compañía (compania.js): tarjeta en Inicio, preguntas de a una, cierre y su opción en Configuración ---------- */
+.compania { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px 32px; }
+.compania-botones { display: flex; flex-wrap: wrap; gap: 12px; }
+.sb :is(.compania, .compania-paso) .btn { white-space: normal; }
+.compania-paso { display: flex; flex-direction: column; align-items: stretch; gap: 24px; width: 100%; max-width: 880px; margin: 0 auto; padding-bottom: 32px; }
+.compania-paso .lead { max-width: 60ch; }
+.compania-opciones { display: flex; flex-direction: column; gap: 12px; }
+.sb .compania-opciones .btn { width: 100%; }
+.compania-pie { align-items: center; }
+.compania-bloques { display: flex; flex-direction: column; gap: 16px; }
+.compania-bloque { display: flex; flex-direction: column; gap: 16px; padding: 24px 32px; }
+.compania-fono { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.compania-estado { font-size: max(18px, .8em); font-weight: 600; color: var(--tinta-2); }
+.compania-estado:empty { display: none; }
+.aj-compania .aj-x { font-size: max(18px, .75em); }
+.aj-compania .compania-estado { padding-left: 4px; }
+.aj-compania .aj-interruptor:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 760px) {
+  .compania, .compania-bloque { padding: 16px; }
+  .compania-botones, .compania-fono { flex-direction: column; align-items: stretch; width: 100%; }
+  /* «Escuchar» y «Ahora no» juntos: que «Ahora no» se vea sin bajar */
+  .compania-paso { gap: 16px; }
+  .compania-pie { flex-flow: row wrap; }
+  .sb .compania-pie .btn { flex: 1 1 auto; padding: 0 12px; }
+  .sb .compania-pie .btn-p { flex-basis: 100%; }
+}
+
 /* Mi plan: el resultado del pago con tarjeta, arriba */
 .sb .plan-aviso { margin: 0 0 16px; padding: 16px 16px; border-radius: var(--radio-m); background: #EAF3E4; border: 1px solid #BFD8B0; color: #2F4A22; font-weight: 600; line-height: 1.45; }
 .sb .plan-aviso--mal { background: #FBEAE8; border-color: #EBC1BC; color: #8C1F18; }
@@ -2141,4 +2168,26 @@ label.aj-fila { cursor: pointer; }
   .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num { flex-direction: column; align-items: stretch; gap: 10px; font-size: max(18px, calc(20px * var(--escala, 1))); white-space: normal; }
   .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num .segmentos { gap: 6px; }
   .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num .segmentos i { flex: 1 1 0; width: auto; height: 12px; border-radius: var(--radio-pildora); }
+}
+
+/* ---------- Preguntas de aprendizaje (preguntas.js): en la guía, al terminar y en Inicio ---------- */
+.saber { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; padding: 24px 32px; text-align: left; scroll-margin: 96px 0 calc(var(--alto-lectura, 0px) + 16px); }
+.saber--guia { flex: 1; justify-content: center; padding: 40px 48px; }
+.saber--guia .t3 { font-size: 1.6em; font-weight: 400; }
+.saber-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 0; list-style: none; }
+/* Una opción puede ser un paso entero: baja de línea y deja de ser píldora */
+.sb .saber-opciones .btn { width: 100%; padding: 12px 24px; border-radius: var(--radio-l); justify-content: flex-start; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.saber-aviso:empty { display: none; }
+.saber-aviso { font-size: max(18px, .8em); font-weight: 700; color: var(--terracota-osc); }
+.sb .saber-no { min-height: 48px; padding: 0 12px; font-size: max(18px, .8em); }
+/* Dentro de la tarjeta «Enviado»: sin otra sombra encima, y sus botones caben con A++ */
+.j3-card .saber { background: var(--crema-2); box-shadow: none; }
+.sb #j3-enviado > .controles .btn { white-space: normal; }
+.saber-detalle { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.saber-detalle .ico { display: inline-block; vertical-align: -.15em; margin-right: 8px; color: var(--salvia); }
+@media (max-width: 760px) {
+  .saber { padding: 16px; }
+  .saber--guia { justify-content: flex-start; }
+  .saber--guia .t3 { font-size: 1.3em; }
+  .saber-opciones { flex-direction: column; align-items: stretch; gap: 8px; }
 }

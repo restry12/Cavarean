@@ -52,6 +52,7 @@ function reproductorHistoria(h) {
     if (audio) return;
     audio = new Audio(h.audio);
     audio.preload = 'auto';
+    window.MEDICION?.historia(h, audio);
     ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'durationchange'].forEach(ev => audio.addEventListener(ev, pintar));
     audio.addEventListener('error', () => {
       const p = $c('.hist-error');
@@ -269,6 +270,7 @@ async function flujoHistorias(g, { id } = {}) {
   };
   buscador.value = '';
   buscador.oninput = pintar;
+  buscador.onchange = () => { if (normal(buscador.value) && !lista.querySelector('.hist-card')) window.MEDICION?.evento('busqueda_sin_resultado'); };
   $('#hist-buscar').onsubmit = (e) => { e.preventDefault(); pintar(); anunciar($('#hist-cuenta').textContent); };
   pintar();
   if (!id) return;

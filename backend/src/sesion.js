@@ -8,7 +8,7 @@ const SESION_VENCIDA = "Su sesión se cerró. Por favor, entre de nuevo.";
 // Sesión de 30 días que se renueva al usarla (sin escribir en la base en cada pedido: a lo más una vez por hora)
 const DIAS_SESION = 30;
 // En un aparato compartido (un centro, una biblioteca) la sesión se cierra sola tras 30 minutos sin uso
-const MINUTOS_COMPARTIDA = 30;
+export const MINUTOS_COMPARTIDA = 30;
 
 export const tokenDe = (req) => /^Bearer\s+(\S+)$/i.exec(req.get("authorization") || "")?.[1] || null;
 

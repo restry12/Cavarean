@@ -20,6 +20,8 @@
     a { color: var(--acento); }
     .volver { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--tinta); color: #fff; text-decoration: none; font-weight: 600; margin-bottom: 32px; }
     .fecha { font-size: .85em; }
+    button { min-height: 56px; padding: 0 24px; border: 2px solid var(--tinta); border-radius: 999px; background: #fff; color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
   </style>
 </head>
 <body>
@@ -34,15 +36,43 @@
       <li><strong>Su número de WhatsApp,</strong> si entra con él. Lo usamos solo para que pueda entrar y para avisarle cosas de SABERES.</li>
       <li><strong>Su palabra clave,</strong> guardada de forma que nadie, ni siquiera nosotros, puede leerla.</li>
       <li><strong>Lo que usted crea:</strong> sus guías, historias y lecciones de vida, con los audios o videos que suba.</li>
-      <li><strong>Lo que aprende:</strong> las guías que terminó y sus certificados.</li>
+      <li><strong>Lo que aprende:</strong> las guías que terminó, sus certificados y lo que responde cuando le preguntamos qué aprendió. Siempre puede tocar «Ahora no».</li>
+      <li><strong>Cómo usa SABERES:</strong> se lo explicamos aquí abajo.</li>
       <li><strong>Sus pagos:</strong> la fecha, el monto y hasta cuándo tiene acceso. No guardamos datos de tarjetas ni de cuentas bancarias.</li>
     </ul>
+
+    <h2>Qué medimos cuando usa SABERES</h2>
+    <p>Queremos saber qué guías ayudan de verdad y dónde cuesta avanzar, para mejorarlas. Por eso medimos:</p>
+    <ul>
+      <li><strong>El tiempo:</strong> cuánto rato usa SABERES y cada pantalla.</li>
+      <li><strong>Las guías:</strong> cuáles abre, hasta qué paso llega, cuánto demora en cada uno, cuántas veces pide ayuda y si las termina.</li>
+      <li><strong>Las historias:</strong> cuáles escucha y hasta qué parte.</li>
+      <li><strong>Algunos momentos:</strong> cuando empieza o termina de crear su cuenta, cuando empieza a enseñar o publica una guía, y cuando una búsqueda no encuentra nada.</li>
+      <li><strong>Cómo le acomoda usarlo:</strong> si es un celular, una tablet o un computador, el tamaño de letra, si usa la voz y si la prefiere más lenta.</li>
+    </ul>
+    <p><strong>Al medir, nunca guardamos</strong> lo que dice, lo que escribe ni lo que busca. Tampoco grabamos su pantalla.</p>
+    <p>Si tiene su sesión abierta, estos datos quedan unidos a su cuenta. Si entra sin cuenta, medimos lo mismo sin saber quién es; si después entra a su cuenta en esa misma visita, esa visita queda unida a ella.</p>
+    <p>Los ve el equipo de SABERES. <strong>No se los entregamos a ninguna otra empresa.</strong> Los guardamos 13 meses.</p>
+    <p><strong>Si no quiere que midamos,</strong> y tiene cuenta, entre a Configuración → «Privacidad y datos» y apague «Ayudar a mejorar SABERES con mi uso». Dejamos de medir y de hacerle preguntas, y borramos lo que habíamos medido y lo que respondió. Todo lo demás sigue funcionando igual.</p>
+    <p><strong>Si entra sin cuenta,</strong> puede pedirlo aquí. Vale solo para este aparato. Lo que ya medimos sin saber quién era no lo podemos encontrar para borrarlo: se elimina solo a los 13 meses.</p>
+    <p><button type="button" id="no-medir" hidden>No medir en este aparato</button></p>
+    <p id="no-medir-dice" role="status"></p>
 
     <h2>Quién ve qué</h2>
     <ul>
       <li>Sus guías publicadas se muestran con <strong>su nombre y su voz</strong>. Su edad y su comuna, <strong>solo si usted lo permite</strong>. Puede cambiarlo en Mi perfil.</li>
       <li>Su teléfono, su palabra clave y sus pagos <strong>nunca se muestran</strong> a otras personas.</li>
       <li>Un pequeño equipo de SABERES revisa las guías antes de publicarlas cuando tocan temas delicados, y registra los pagos.</li>
+    </ul>
+
+    <h2>Las preguntas sobre compañía</h2>
+    <p>Si usted acepta, una vez al mes le hacemos 3 preguntas cortas sobre cómo se ha sentido de compañía. Desde la segunda vez, también si SABERES le ha ayudado. Nos sirven para saber si SABERES acompaña a las personas.</p>
+    <ul>
+      <li><strong>Es voluntario y aparte.</strong> Está apagado hasta que usted lo acepte. Si dice que no, todo lo demás funciona igual.</li>
+      <li><strong>Quién ve qué:</strong> sus respuestas se guardan en su cuenta, pero no le mostramos a nadie lo que respondió una persona, tampoco al equipo de SABERES. Solo mostramos cifras de grupos de 10 personas o más, y no cambian hasta que hay respuestas nuevas de otras 10.</li>
+      <li><strong>No es un examen de salud.</strong> No le damos un resultado, y no avisamos a nadie por lo que responda.</li>
+      <li><strong>Cuánto las guardamos:</strong> 13 meses, o menos si borra su cuenta antes.</li>
+      <li><strong>Cómo dejarlo:</strong> en Configuración, apague «Preguntarme una vez al mes cómo me siento de compañía». Dejamos de preguntarle y borramos todas sus respuestas.</li>
     </ul>
 
     <h2>Con quién trabajamos</h2>
@@ -57,14 +87,15 @@
     <h2>Sus derechos</h2>
     <ul>
       <li><strong>Ver y corregir</strong> sus datos: en Mi espacio → Mi perfil.</li>
-      <li><strong>Borrar su cuenta:</strong> en Mi perfil → «Borrar mi cuenta». Se borran sus datos, sus sesiones y sus pagos. Usted elige si sus guías publicadas se borran o quedan sin su nombre. Las guías con las que otra persona ya aprendió quedan siempre sin su nombre, para no quitarle su certificado.</li>
+      <li><strong>Borrar su cuenta:</strong> en Mi perfil → «Borrar mi cuenta». Se borran sus datos, sus certificados, sus sesiones y sus pagos. Usted elige si sus guías publicadas se borran o quedan sin su nombre. Las guías con las que otra persona ya aprendió quedan siempre sin su nombre, para no quitarle su certificado.</li>
       <li><strong>Pedir una copia</strong> de sus datos u oponerse a algún uso: escríbanos por el WhatsApp de SABERES y le respondemos en un plazo máximo de 30 días.</li>
     </ul>
 
     <h2>Cuánto tiempo los guardamos</h2>
-    <p>Mientras tenga su cuenta. Si la borra, sus datos se eliminan de inmediato.</p>
+    <p>Mientras tenga su cuenta. Lo que medimos de su uso y lo que responde a nuestras preguntas, solo 13 meses. Si borra su cuenta, sus datos se eliminan de inmediato, también lo que medimos.</p>
 
     <p class="fecha">Última actualización: diciembre de 2026.</p>
   </main>
+  <script src="/privacidad.js"></script>
 </body>
 </html>

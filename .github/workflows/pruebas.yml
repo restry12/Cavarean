@@ -22,8 +22,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Preguntas de compañía (con una API de mentira)
+        run: npm run probar-compania
       - name: Cada botón y enlace, como una persona
         run: npm run probar-flujo
+      - name: Preguntas de aprendizaje
+        run: npm run probar-preguntas
+      - name: Medición de uso (con una API de mentira)
+        run: npm run probar-medicion
 
   backend:
     runs-on: ubuntu-latest
@@ -61,14 +67,16 @@ jobs:
       - name: Migraciones y datos de ejemplo
         run: node scripts/migrar.js --semilla
       - name: Pruebas unitarias
-        run: node --test $(ls test/*.test.js | grep -v -e contrato -e acceso -e entrada)
+        run: node --test $(ls test/*.test.js | grep -v -e contrato -e acceso -e entrada -e medicion -e bienestar)
       - name: IA de mentira
         run: node test/ia-falsa.js 8799 &
-      - name: Contrato de la API (acceso libre)
+      - name: Contrato de la API, medición y soledad (acceso libre)
         run: |
           env ACCESO_LIBRE=1 $IA PORT=8787 node src/servidor.js > backend-libre.log 2>&1 &
           npx --yes wait-on -t 30000 http://localhost:8787/salud
           node --test test/contrato.test.js
+          node --test test/medicion.test.js
+          node --test test/bienestar.test.js
           kill $!
       - name: Acceso solo con pago
         run: |

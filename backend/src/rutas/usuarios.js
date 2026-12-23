@@ -21,13 +21,13 @@ export async function aUsuario(u, extra = {}) {
     id: u.id, nombre: u.nombre, comuna: u.comuna, edad: u.edad, oficio: u.oficio, sueno: u.sueno,
     intereses: u.intereses, saberes: u.saberes, telefono: u.telefono, ensenados: u.ensenados,
     leccion: !!leccion?.si, telefonoVerificado: !!u.telefono_verificado, mostrarDatos: !!u.mostrar_datos,
-    consentimiento: !!u.consentimiento_en,
+    consentimiento: !!u.consentimiento_en, medicion: u.medicion !== false,
     ...datosDeAcceso(u), ...extra,
   };
 }
 
 // «Este aparato lo usan otras personas»: la sesión se cierra sola tras 30 minutos sin uso
-const opcionesSesion = (req) => ({ compartida: req.body?.compartido === true });
+const opcionesSesion = (req) => ({ compartida: req.body?.compartido === true || req.usuario?.sesion_compartida === true }); // quien ya venía en un aparato compartido, sigue así;
 
 // Entra solo con el acceso pagado al día. Si no, 403 { sinPago } (la página explica cómo activarla)
 export async function entregarSesion(req, res, u, extra = {}) {
@@ -492,6 +492,8 @@ export async function borrarCuenta(req, res) {
     await c.query(`update public.guias set autor = 'Una persona de SABERES', autor_id = null, edad = null, comuna = '', telefono = ''
       where autor_id = $1 and (${anonimizar})`, [u.id]);
     const { rows } = await c.query("delete from public.guias where autor_id = $1 returning media", [u.id]);
+    // Sus certificados llevan su nombre
+    await c.query("delete from public.certificados where usuario_id = $1 or propietario_clave = $2", [u.id, `usuario:${u.id}`]);
     await c.query("delete from public.usuarios where id = $1", [u.id]);
     return rows.map((r) => r.media?.url).filter(Boolean);
   });

@@ -32,6 +32,14 @@ Las pruebas de entrar con WhatsApp (`test/codigo.test.js`) levantan su propio ba
 PRUEBA_DATABASE_URL=postgres://postgres@localhost:5432/saberes_prueba npm run probar
 ```
 
+Las de uso y aprendizaje (`test/medicion.test.js`) necesitan el backend corriendo con `ACCESO_LIBRE=1` **y** la misma base local, porque adelantan fechas por SQL:
+
+```bash
+BASE=http://localhost:8787 PRUEBA_DATABASE_URL=<la DATABASE_URL local del backend> node --test test/medicion.test.js
+```
+
+Las de soledad (`test/bienestar.test.js`) corren igual, y además con la `ADMIN_CLAVE` del backend. **Borran** lo que haya en `public.bienestar`: solo aceptan una base local. Lo que ve el equipo (nunca menos de 10 personas) se prueba sin base en `test/soledad.test.js`.
+
 ## Desplegar (Render + Supabase)
 
 1. **Supabase:** crear un proyecto. Copiar *Project Settings → Database → Connection string → Session pooler* (IPv4, puerto 5432) como `DATABASE_URL`, y *Project URL* y la llave `service_role` como `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` (para guardar audios y videos en Storage).
@@ -52,6 +60,9 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `src/rutas/usuarios.js` | `registro`, `entrar` (tolerante: primer nombre, sin tildes, clave dentro de una frase), `pedir-codigo` y `verificar-codigo` (entrar con WhatsApp). |
 | `src/rutas/guias.js` | `guias`, `buscar`, `ayuda`, `ensenar`, `publicar`, `descartar`. |
 | `src/rutas/aprendizaje.js` | `completar`, `agradecer`, `certificados`, `gracias`, `aprendi` (compatibilidad). |
+| `src/rutas/medicion.js` | `medir` (uso: visitas, tiempo activo, guías, historias, eventos) y `medicion` (participar o no). |
+| `src/rutas/preguntas.js` | `preguntas-guia`, `responder-guia`, `seguimiento`: cuánto aprendió, sin IA. |
+| `src/rutas/bienestar.js` | `bienestar`, `bienestar-permiso` y `admin-bienestar`: soledad, con permiso aparte. Los errores salen sin datos de la persona. |
 | `src/rutas/lecciones.js` | Lecciones de vida: crear (IA), publicar, listar. |
 | `src/rutas/voz.js` | `voz` (opcional, con `?voz=ia`): texto → MP3 con OpenRouter, con caché en memoria. |
 | `src/rutas/subir.js` + `src/cursos.js` | `subir-curso`: ffmpeg → Storage + transcripción → guía en borrador. |
@@ -72,6 +83,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `ayuda` con IA | 60 por IP por hora (después responde sin IA) |
 | `voz` | 400 por IP por hora (las frases repetidas salen de la caché y no cuentan) |
 | `agradecer` | 10 por IP por hora, y 1 por IP y guía cada 10 min |
+| `medir` | 120 por visita y 3.000 por IP cada 10 min (en memoria: no escribe en la tabla de límites) |
 | `completar` | suma `aprendieron` 1 vez por IP y guía cada 10 min |
 
 La IP es la primera de `X-Forwarded-For`, que pone el proxy del frontend. Ojo: alguien que llame **directo** al backend puede inventarla. Si se quiere cerrar eso, el siguiente paso es un secreto compartido entre el proxy (`lib/reenviar.js`) y el backend.
@@ -84,4 +96,4 @@ Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la ll
 
 ## Limpieza automática (cada hora)
 
-`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp.
+`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp. `limpiar_medicion()` borra las visitas, respuestas y preguntas saltadas de más de 13 meses, y `limpiar_bienestar()`, las respuestas sobre soledad.

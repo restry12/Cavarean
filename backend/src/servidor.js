@@ -10,9 +10,12 @@ import { pool } from "./db.js";
 import { CARPETA_LOCAL, hayAlmacenamiento } from "./media.js";
 import * as admin from "./rutas/admin.js";
 import * as aprendizaje from "./rutas/aprendizaje.js";
+import * as bienestar from "./rutas/bienestar.js";
 import * as guias from "./rutas/guias.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
+import { medicion, medir } from "./rutas/medicion.js";
+import { preguntasGuia, responderGuia, seguimiento } from "./rutas/preguntas.js";
 import * as tarjeta from "./rutas/tarjeta.js";
 import { cobrosDelMes } from "./tarjeta.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
@@ -125,12 +128,23 @@ api.post("/borrar-historia", conSesion, r(historias.borrar));
 api.post("/me-gusta", conSesion, r(historias.meGusta));
 // Frases ya guardadas: para todos. Generar una frase nueva (cuesta): solo con sesión
 api.post("/voz", sesionOpcional, r(voz));
+// Uso y aprendizaje. /medir reconoce a la persona por su cuenta: medir no renueva la sesión ni responde 401/403
+api.post("/medir", r(medir));
+api.post("/medicion", conSesion, r(medicion));
+api.post("/preguntas-guia", conSesion, r(preguntasGuia));
+api.post("/responder-guia", conSesion, r(responderGuia));
+api.get("/seguimiento", conSesion, r(seguimiento));
+// Soledad: con un permiso aparte. Al equipo solo le llegan cifras de grupos de 10 o más
+api.get("/bienestar", conSesion, r(bienestar.estado));
+api.post("/bienestar", conSesion, r(bienestar.responder));
+api.post("/bienestar-permiso", conSesion, r(bienestar.permiso));
 // Panel del equipo (public/admin.html): solo con ADMIN_CLAVE
 api.get("/admin", admin.soloEquipo, r(admin.panel));
 api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
 api.post("/admin-cuentas", admin.soloEquipo, r(admin.cuentas));
 api.post("/admin-pago", admin.soloEquipo, r(admin.registrarPago));
 api.post("/admin-cuenta", admin.soloEquipo, r(admin.estadoCuenta));
+api.get("/admin-bienestar", admin.soloEquipo, r(bienestar.resumenEquipo));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
@@ -145,8 +159,11 @@ app.use((e, req, res, _next) => {
   res.status(500).json({ error: "Algo falló en el servidor." });
 });
 
-// Limpieza cada hora: borradores de más de 24 h, sesiones vencidas, intentos viejos
-const limpiar = () => Promise.all([pool.query("select public.limpiar_saberes()"), historias.limpiarBorradores()])
+// Limpieza cada hora: borradores de más de 24 h, sesiones vencidas, intentos viejos, mediciones y respuestas de más de 13 meses
+const limpiar = () => Promise.all([
+  pool.query("select public.limpiar_saberes()"), pool.query("select public.limpiar_medicion()"), pool.query("select public.limpiar_bienestar()"),
+  historias.limpiarBorradores(),
+])
   .catch((e) => console.warn("[limpieza]", e.message));
 setInterval(limpiar, 60 * 60 * 1000).unref();
 limpiar();

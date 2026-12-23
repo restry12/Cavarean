@@ -75,6 +75,13 @@ async function entrarComoRosa(p) {
 
 const menuPerfil = (p, que) => pasos(() => clic(p, '#btn-perfil'), () => siVe(p, '#menu-perfil'), () => clic(p, `[data-perfil="${que}"]`));
 
+// Las preguntas de aprendizaje se prueban en probar-preguntas.mjs: aquí se saltan con «Ahora no», si las hay
+async function ahoraNo(p, antes = 'true') {
+  await p.hasta(`__t.ve(document.querySelector('.pantalla:not([hidden]) [data-controles] .btn-p')) || !!document.querySelector('.saber')`, 2500);
+  await p.v(antes);
+  if (await p.hasta(`__t.ve(document.querySelector('.saber-no'))`, 1500)) await p.v(`__t.clic('.saber-no')`);
+}
+
 async function irAInicio(p) {
   await p.v(`__t.clic('.nav-app [data-ir="inicio"]') || void abrir('inicio')`);
   if (!await p.hasta(`__t.P() === 'inicio' && !!document.querySelector('#c-escribir').onsubmit`, 4000)) throw new Error('no volvió a Mi inicio');
@@ -539,6 +546,7 @@ grupo('Aprender con sesión', async (p) => {
     await p.hasta(`__t.P() === 'aprender' && !!document.querySelector('#sugerencias .gcard')`);
     await p.v(`__t.clic('#sugerencias .gcard')`);
     if (!await p.hasta(`__t.P() === 'guia'`)) throw new Error('no abrió la guía');
+    await ahoraNo(p, `__t.clic('#guia [data-controles] .btn-p')`);   // después de los materiales, «¿Cuánto sabe de esto?»
     for (let i = 0; i < 20 && await p.P() === 'guia'; i++) {
       await p.hasta(`__t.ve(document.querySelector('#guia [data-controles] .btn-p'))`, 2000);
       await p.v(`__t.clic('#guia [data-controles] .btn-p')`);
@@ -546,6 +554,7 @@ grupo('Aprender con sesión', async (p) => {
     }
     if (!await p.hasta(`__t.P() === 'logro'`, 3000)) throw new Error('no llegó a «¡Lo logró!»');
     if (await p.hasta(`__t.hayTexto('No, gracias')`, 2500)) await p.v(`__t.clicTexto('No, gracias')`);
+    await ahoraNo(p);
   };
   await check('28 · Guía hasta «¡Lo logró!»: sin Volver, y Atrás no repite la guía', async () => {
     await terminarGuia();

@@ -603,6 +603,10 @@
               <span class="aj-txt"><span class="aj-t">Mostrar mi edad y mi comuna</span><span class="aj-x">Aparecen junto a su nombre en las guías que enseña.</span></span>
               <input type="checkbox" role="switch" class="aj-interruptor" id="pc-mostrar">
             </label>
+            <label class="aj-fila">
+              <span class="aj-txt"><span class="aj-t">Ayudar a mejorar SABERES con mi uso</span><span class="aj-x">Medimos cuánto tiempo usa cada pantalla y cada guía. Nunca lo que dice ni lo que busca. Si lo apaga, también se borra lo que ya medimos y sus respuestas a las preguntas de las guías.</span></span>
+              <input type="checkbox" role="switch" class="aj-interruptor" id="pc-medicion">
+            </label>
             <div class="aj-fila">
               <div class="aj-txt"><p class="aj-t">Copia de sus datos</p><p class="aj-x">Su perfil y sus guías, en un archivo.</p></div>
               <button type="button" class="btn btn-s btn-md" id="aj-descargar">Descargar</button>
@@ -613,6 +617,9 @@
             </div>
           </div>
         </section>
+
+        <!-- Permiso aparte para las preguntas de compañía: lo llena compania.js -->
+        <section class="aj-grupo aj-compania" id="aj-compania" aria-labelledby="compania-aj-t" hidden></section>
 
         <section class="aj-grupo" aria-labelledby="aj-sesion-t">
           <h2 class="aj-grupo-t" id="aj-sesion-t">Sesión</h2>
@@ -1287,9 +1294,12 @@
 <script src="comunas.js"></script>
 <script src="mock.js"></script>
 <script src="certificados.js"></script>
+<script src="compania.js"></script>
 <script src="efectos.js"></script>
 <script src="mosaico.js"></script>
+<script src="medicion.js"></script>
 <script src="historias.js"></script>
+<script src="preguntas.js"></script>
 <script src="app.js"></script>
 <script src="replay.js"></script>
 </body>
