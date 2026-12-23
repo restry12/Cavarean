@@ -263,6 +263,10 @@ export function calcular(d, f, ahora = Date.now()) {
   const pagos = d.pagos.filter((p) => A.en(p) && A.suyo(p)), ia = d.ia.filter(A.en);
   const eventos = (tipo) => d.eventos.filter((e) => e.tipo === tipo && A.ids.has(e.v)).length;
   const plan = agrupar(personas, (p) => p.plan);
+  // Con un filtro, quiénes pagan también puede ser un grupo de 1 a 4. Sin filtro son los totales de SABERES: se ven siempre
+  const planesFuera = porPersona ? reservados([...plan].map(([x, g]) => [x, g.length])) : new Set();
+  const cuentasDe = (x) => (planesFuera.has(x) ? null : (plan.get(x) || []).length);
+  const pagosReservados = (porPersona || !!f.aparato) && pocos(distintos(pagos, (p) => p.u));
   const dormidas = personas.filter((p) => { const v = visitasDe.get(p.id) || []; const u = Math.max(0, ...v.map((x) => x.t)); return v.length >= 4 && u < ahora - 21 * DIA && u >= ahora - 60 * DIA; }).length;
 
   return {
@@ -272,14 +276,14 @@ export function calcular(d, f, ahora = Date.now()) {
     secciones: [...porSeccion].map(([nombre, x]) => ({ nombre, ms: suma(x.map((p) => p.ms)) })).sort((a, b) => b.ms - a.ms),
     duracion: DURAN.map(([nombre, a, b]) => ({ nombre, visitas: A.visitas.filter((v) => v.ms >= a * MIN && v.ms < b * MIN).length })),
     oyen: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((q) => pct(A.escuchas.filter((e) => e.pct >= q).length, A.escuchas.length)),
-    porEdad: cortar(activas, (p) => p.tramo, EDADES), porPlan: cortar(activas, (p) => p.plan, PLANES).map((g) => ({ ...g, cuentas: (plan.get(g.nombre) || []).length })),
+    porEdad: cortar(activas, (p) => p.tramo, EDADES), porPlan: cortar(activas, (p) => p.plan, PLANES).map((g) => ({ ...g, cuentas: cuentasDe(g.nombre) })),
     porRegion, porComuna: { total: porComuna.length, visibles: porComuna.filter((c) => c.personas != null).slice(0, 40) },
     aparatos, usan: { voz: usan((v) => v.voz), letra: usan((v) => v.letra > 0) },
     impacto: { aprendieron: reservar(aprendieron.size), ensenaron: reservar(ensenaron.size), ambos: reservar([...ensenaron].filter((u) => aprendieron.has(u)).length),
       gracias: d.gracias.filter((g) => A.en(g) && A.suyo(g)).length },
     recorrido: { registroEmpezado: eventos("registro_empezado"), registroTerminado: eventos("registro_terminado"), ensenarEmpezado: eventos("ensenar_empezado"),
       ensenarPublicado: eventos("ensenar_publicado"), sinResultado: eventos("busqueda_sin_resultado") },
-    negocio: { cuentas: personas.length, pagan: (plan.get("Persona") || []).length, ingresos: suma(pagos.map((p) => p.monto)), pagos: pagos.length,
+    negocio: { cuentas: personas.length, pagan: cuentasDe("Persona"), ingresos: pagosReservados ? null : suma(pagos.map((p) => p.monto)), pagos: pagosReservados ? null : pagos.length,
       // El costo de la IA no se anota por persona: es siempre el de toda la plataforma
       iaUsd: suma(ia.map((x) => x.usd)), iaLlamadas: suma(ia.map((x) => x.n)) },
   };

@@ -168,7 +168,7 @@ export function crearTablero(raiz, api) {
     },
     impacto() {
       const i = D.impacto;
-      return ks(k("Personas que aprendieron", gente(i.aprendieron), "terminaron una guía"), k("Personas que enseñaron", gente(i.ensenaron), "publicaron una guía"), k("Aprendieron y enseñaron", gente(i.ambos), "cierran el círculo"),
+      return ks(k("Personas que aprendieron", gente(i.aprendieron), "con un certificado nuevo"), k("Personas que enseñaron", gente(i.ensenaron), "publicaron una guía"), k("Aprendieron y enseñaron", gente(i.ambos), "cierran el círculo"),
         k("Certificados", num(D.ahora.certificados), cambio("certificados")), k("Mensajes de gracias", num(i.gracias), "a quienes enseñan"))
         + c(6, "Guías que enseñaron a más personas", "Personas distintas que obtuvieron el certificado.", barras([...D.guias].sort((x, y) => y.aprendieron - x.aprendieron).slice(0, 8).filter((g) => g.aprendieron).map((g) => ({ n: g.titulo, v: g.aprendieron }))))
         + c(6, "Se animan a enseñar", "Visitas en que alguien empezó a enseñar, y en que publicó.", barras([{ n: "Empezaron", v: D.recorrido.ensenarEmpezado }, { n: "Publicaron", v: D.recorrido.ensenarPublicado }]))
@@ -184,9 +184,9 @@ export function crearTablero(raiz, api) {
     },
     negocio() {
       const n = D.negocio, a = D.ahora;
-      return ks(k("Cuentas registradas", num(n.cuentas), "hoy, en total"), k("Pagan plan Persona", num(n.pagan), "al día hoy"), k("Ingresos", pesos(n.ingresos), `${plural(n.pagos, "pago", "pagos")} en el período`),
+      return ks(k("Cuentas registradas", num(n.cuentas), "hoy, en total"), k("Pagan plan Persona", hay(n.pagan) ? num(n.pagan) : "Reservado", "al día hoy"), k("Ingresos", hay(n.ingresos) ? pesos(n.ingresos) : "Reservado", hay(n.pagos) ? `${plural(n.pagos, "pago", "pagos")} en el período` : `pagaron menos de ${D.minimo} personas`),
         k("Costo de la IA", usd(n.iaUsd), "toda la plataforma, sin filtros"), k("Costo de IA por persona activa", hayFiltro() ? NADA : usd(a.activas ? n.iaUsd / a.activas : null, 3), hayFiltro() ? "quite los filtros para verlo" : "en el período"))
-        + c(6, "Cuentas por plan", "Todas las cuentas registradas.", barras(D.porPlan.map((p) => ({ n: p.nombre, v: p.cuentas })))) + c(6, "Uso según plan", "Tiempo activo por persona.", grupos(D.porPlan, "msPersona", minutos))
+        + c(6, "Cuentas por plan", "Todas las cuentas registradas.", barras(D.porPlan.map((p) => ({ n: p.nombre, v: p.cuentas, pocas: p.cuentas === null })))) + c(6, "Uso según plan", "Tiempo activo por persona.", grupos(D.porPlan, "msPersona", minutos))
         + c(12, "Personas nuevas", "Cuentas creadas en cada tramo del período.", linea("Personas nuevas", D.series.nuevas, dias()));
     },
   }));

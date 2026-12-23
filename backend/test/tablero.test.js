@@ -57,6 +57,23 @@ test("lo medido llega a las cifras, sin decir de quién es", opciones, async () 
   assert.equal((await pedir({ dias: 7 })).datos.ahora.activas, antes.ahora.activas + 6);
 });
 
+test("plan: quien terminó su convenio y paga por su cuenta es Persona, como en «Mi plan»", opciones, async () => {
+  const cuentas = async () => Object.fromEntries((await pedir({ dias: 7 })).datos.porPlan.map((p) => [p.nombre, p.cuentas]));
+  const antes = await cuentas(), VIGENTE = `V${marca.toUpperCase()}`, TERMINADO = `T${marca.toUpperCase()}`;
+  await sql("insert into public.codigos_acceso (codigo, organizacion, cupos, acceso_hasta) values ($1, 'Vigente', 9, now() + interval '60 days'), ($2, 'Terminado', 9, now() - interval '5 days')", [VIGENTE, TERMINADO]);
+  try {
+    const poner = (u, codigo, dias) => sql("update public.usuarios set estado_acceso = 'activo', codigo_acceso = $2, acceso_hasta = now() + make_interval(days => $3) where id = $1", [u, codigo, dias]);
+    await poner(personas[0], VIGENTE, 60 - 1); // su organización paga
+    await poner(personas[1], TERMINADO, 20); // terminó el convenio y paga
+    await poner(personas[2], null, 20); // siempre pagó
+    const ahora = await cuentas();
+    assert.deepEqual([ahora.Convenio - antes.Convenio, ahora.Persona - antes.Persona, ahora.Gratis - antes.Gratis], [1, 2, -3]);
+  } finally {
+    await sql("update public.usuarios set codigo_acceso = null where id = any($1)", [personas]);
+    await sql("delete from public.codigos_acceso where codigo = any($1)", [[VIGENTE, TERMINADO]]);
+  }
+});
+
 test("queda anotado quién miró, y el ejemplo no toca la base", opciones, async () => {
   assert.ok((await sql("select 1 from public.auditoria where accion = 'ver los indicadores' limit 1")).length);
   const { datos } = await pedir({ ejemplo: true, dias: 90 });

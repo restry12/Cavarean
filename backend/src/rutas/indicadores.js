@@ -36,9 +36,10 @@ async function traer(dias) {
   const desde = `now() - interval '${2 * dias + 1} days'`; // el período y el anterior. «dias» sale de PERIODOS
   const [inicio, personas, visitas, pantallas, guias, sesiones, pasos, historias, escuchas, meGusta, respuestas, certificados, eventos, ensenaron, gracias, pagos, ia] = await Promise.all([
     una(`select ${MS("min(inicio)")} as t from public.visitas`),
-    filas(`select id, ${MS("creado_en")} as t, edad, comuna, medicion as mide,
-        case when estado_acceso = 'activo' and acceso_hasta > now() then case when codigo_acceso is null then 'Persona' else 'Convenio' end else 'Gratis' end as plan
-      from public.usuarios where id <> all($1)`, [SEMILLA]),
+    // Convenio, igual que en «Mi plan»: mientras su organización pague. Quien después paga por su cuenta es Persona, aunque conserve el código
+    filas(`select u.id, ${MS("u.creado_en")} as t, u.edad, u.comuna, u.medicion as mide,
+        case when u.estado_acceso = 'activo' and u.acceso_hasta > now() then case when o.acceso_hasta > now() and u.acceso_hasta <= o.acceso_hasta then 'Convenio' else 'Persona' end else 'Gratis' end as plan
+      from public.usuarios u left join public.codigos_acceso o on o.codigo = u.codigo_acceso where u.id <> all($1)`, [SEMILLA]),
     filas(`select id, usuario_id as u, ${MS("inicio")} as t, activo_ms as ms, aparato, letra, voz,
         extract(isodow from inicio at time zone 'America/Santiago')::int - 1 as dia, extract(hour from inicio at time zone 'America/Santiago')::int as hora
       from public.visitas where activo_ms > 0 and (usuario_id is null or usuario_id <> all($1))`, [SEMILLA]),

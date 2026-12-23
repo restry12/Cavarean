@@ -124,3 +124,16 @@ test("ejemplo: siempre igual, con todas las cifras, y la soledad en grupos de 10
   for (const [k, v] of Object.entries(a.ahora)) assert.ok(v !== null && !Number.isNaN(v), k);
   assert.ok(bienestarDeEjemplo(AHORA).porEdad.every((g) => g.personas === null || g.personas >= 10));
 });
+
+test("negocio: con un filtro, de 1 a 4 personas que pagan no se muestran ni se deducen; sin filtro, los totales sí", () => {
+  const d = vacio(); gente(d, 8, { comuna: "Arica", region: "Arica y Parinacota" }, "a"); gente(d, 3, { comuna: "Arica", region: "Arica y Parinacota", plan: "Persona" }, "b"); gente(d, 6, { plan: "Persona" }, "c");
+  for (const p of d.personas) if (p.plan === "Persona") d.pagos.push({ u: p.id, monto: 9990, t: hace(2) });
+  const cuentas = (r) => Object.fromEntries(r.porPlan.map((p) => [p.nombre, p.cuentas]));
+  const arica = calcular(d, { ...F, region: "Arica y Parinacota" }, AHORA);
+  assert.deepEqual([arica.negocio.cuentas, arica.negocio.pagan, arica.negocio.ingresos, arica.negocio.pagos], [11, null, null, null]);
+  assert.deepEqual(cuentas(arica), { Gratis: null, Convenio: 0, Persona: null }, "con Gratis a la vista bastaría restar");
+  const rm = calcular(d, { ...F, region: "Metropolitana" }, AHORA);
+  assert.deepEqual([rm.negocio.pagan, rm.negocio.ingresos, rm.negocio.pagos], [6, 6 * 9990, 6]);
+  const todo = calcular(d, F, AHORA);
+  assert.deepEqual([todo.negocio.pagan, todo.negocio.ingresos], [9, 9 * 9990]);
+});
