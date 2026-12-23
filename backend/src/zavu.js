@@ -118,6 +118,7 @@ async function bajarArchivo(messageId) {
 
 const urlPublica = () => (env("URL_PUBLICA") || "http://localhost:3000").replace(/\/+$/, "");
 const link = (tipo, id) => `${urlPublica()}/?${tipo}=${encodeURIComponent(id)}`;
+const lineaHogar = () => `\nVéala en su hogar: ${urlPublica()}/hogar`;
 
 // Atender cada messageId una sola vez (aunque Zavu reintente)
 async function primeraVez(messageId) {
@@ -146,7 +147,7 @@ async function crearGuiaWsp(p, antes) {
   });
   const n = guia.pasos?.length || 0, pasos = `${n} ${n === 1 ? "paso" : "pasos"}`;
   const cambiar = " Si no estaba enseñando sino contando una historia, escríbame CAMBIAR.";
-  if (g.estado !== "en revisión") return `✅ ¡Listo! Su guía "${guia.titulo}" quedó con ${pasos} en SABERES. Véala aquí: ${link("guia", guia.id)} 💛${cambiar}`;
+  if (g.estado !== "en revisión") return `✅ ¡Listo! Su guía "${guia.titulo}" quedó con ${pasos} en SABERES. Véala aquí: ${link("guia", guia.id)} 💛${cambiar}${lineaHogar()}`;
   // Alguien que puede estar en peligro: solo la ayuda, sin hablarle de guías
   if (g.revision.aviso === MENSAJE_RIESGO_PERSONA) return g.revision.aviso;
   // Sin link: nadie la ve hasta que el equipo la apruebe
@@ -171,7 +172,7 @@ async function crearHistoriaWsp(p, antes) {
   if (h.revision?.aviso === MENSAJE_RIESGO_PERSONA) return h.revision.aviso;
   const cambiar = " Si quería enseñar a hacer algo, escríbame CAMBIAR.";
   return estado === "publicada"
-    ? `✅ ¡Gracias por contarla! Su historia "${fila.titulo}" ya se puede escuchar en SABERES: ${link("historia", fila.id)} 💛${cambiar}`
+    ? `✅ ¡Gracias por contarla! Su historia "${fila.titulo}" ya se puede escuchar en SABERES: ${link("historia", fila.id)} 💛${cambiar}${lineaHogar()}`
     : `✅ Recibí su historia "${fila.titulo}". ${h.revision.aviso} 💛${cambiar}`;
 }
 
