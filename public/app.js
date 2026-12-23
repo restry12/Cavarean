@@ -567,7 +567,8 @@ function micEstado(boton, estado, etiqueta) {
   boton.classList.remove('idle', 'listening', 'processing', 'done', 'rec');
   boton.classList.add(estado);
   boton.setAttribute('aria-label', MIC_ARIA[estado] || MIC_ARIA.idle);
-  const z = boton.closest('.voz');
+  // La zona de voz de cada pantalla, o la barra chica con micrófono de la guía
+  const z = boton.closest('.voz') || boton.closest('.voz-pill');
   if (z) z.dataset.estado = ESTADO_VOZ[estado] || 'reposo';
   const linea = z && z.querySelector('[data-mic-etiqueta]');
   if (linea && etiqueta) linea.textContent = etiqueta;
@@ -735,9 +736,11 @@ function ponerControles(...nodos) {
 
 // Campo chico para responder escribiendo junto a los botones
 let numCampo = 0;
-function formularioRespuesta(etiqueta, textoBoton, alEnviar, alEscribir) {
+// conMic: suma el micrófono a la izquierda (la guía: «Diga “listo”» solo sirve si hay algo que tocar para hablar)
+function formularioRespuesta(etiqueta, textoBoton, alEnviar, alEscribir, { conMic = false } = {}) {
   const id = 'resp-' + (++numCampo);
-  const f = el(`<form class="escribir-chico voz-pill"><div class="voz-centro"><label class="voz-estado" for="${id}">${esc(etiqueta)}</label><input id="${id}" class="voz-campo" type="text" autocomplete="off" placeholder="Escriba aquí"></div><button type="submit" class="btn btn-s voz-listo">${esc(textoBoton)}</button></form>`);
+  const mic = conMic ? `<button type="button" class="voz-mic mic idle" data-mic aria-label="${MIC_ARIA.idle}">${MIC_INTERIOR}</button>` : '';
+  const f = el(`<form class="escribir-chico voz-pill${conMic ? ' con-mic' : ''}" data-estado="reposo">${mic}<div class="voz-centro"><label class="voz-estado" for="${id}"><span data-mic-etiqueta>${esc(etiqueta)}</span></label><input id="${id}" class="voz-campo" type="text" autocomplete="off" placeholder="Escriba aquí"></div><button type="submit" class="btn btn-s voz-listo">${esc(textoBoton)}</button></form>`);
   const campo = f.querySelector('input');
   campo.addEventListener('focus', alEscribir);
   campo.addEventListener('input', alEscribir);
@@ -877,10 +880,16 @@ function esperarOrden({ anterior = false } = {}) {
     caja.innerHTML = '';
     // «Más lento» o «Velocidad normal», según cómo esté sonando ahora
     ORDENES.filter(o => o.tipo !== (velocidadVoz < VOZ_NORMAL ? 'lento' : 'normal') && (anterior || o.tipo !== 'anterior')).forEach(o => caja.append(boton(o.texto, o.clase, () => fin({ tipo: o.tipo, texto: o.tipo === 'duda' ? 'No entendí' : '' }), o.icono)));
-    // Siempre se puede escribir: «listo», «repita» o una duda
-    caja.append(formularioRespuesta('Diga «listo» o escriba su duda', 'Enviar',
+    // Siempre se puede escribir: «listo», «repita» o una duda. Con micrófono, también decirlo (tocándolo primero)
+    const ETIQUETA_REPOSO = micOk ? (VOZ_AUTO ? 'Le escucho · o escriba su duda' : 'Toque el micrófono y diga «listo»') : 'Escriba «listo» o su duda';
+    const form = formularioRespuesta(ETIQUETA_REPOSO, 'Enviar',
       (t) => fin({ tipo: clasificarOrden(t), texto: t }),
-      () => { escribiendo = true; detenerEscucha(); }));
+      () => { escribiendo = true; detenerEscucha(); if (mic) micEstado(mic, 'idle', ETIQUETA_REPOSO); },
+      { conMic: micOk });
+    caja.append(form);
+    const mic = form.querySelector('[data-mic]');
+    // Al tocarlo se nota que escucha (el clic mismo lo atiende esperarToqueMic)
+    if (mic) mic.addEventListener('click', () => { if (!hecho) { escribiendo = false; micEstado(mic, 'listening', 'Le escucho…'); } });
     mostrarControles(caja);
     cuidarFoco(caja.querySelector('button'));
 
@@ -888,10 +897,16 @@ function esperarOrden({ anterior = false } = {}) {
       while (!hecho && g === generacion && micOk) {
         if (escribiendo) { await pausa(400); continue; }
         try {
-          const t = await escuchar();
+          const t = await escuchar({ onParcial: (x) => { if (mic && !hecho) micEstado(mic, 'listening', x); } });
           if (!hecho && g === generacion) fin({ tipo: clasificarOrden(t), texto: t });
-        } catch (e) { await pausa(300); }
+        } catch (e) {
+          // No se oyó nada (o se cortó): vuelve a esperar un toque, sin dejar el micrófono aparentando escuchar
+          if (mic && !hecho) micEstado(mic, 'idle', ['no-speech', 'sin-voz'].includes(e?.message) ? 'No le escuché. Toque el micrófono otra vez' : ETIQUETA_REPOSO);
+          await pausa(300);
+        }
       }
+      // Sin permiso para el micrófono: se saca, y queda escribir y los botones
+      if (mic && !micOk && !hecho) { mic.remove(); form.classList.remove('con-mic'); form.querySelector('[data-mic-etiqueta]').textContent = 'Escriba «listo» o su duda'; }
     })();
   });
 }
