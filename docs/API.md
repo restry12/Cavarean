@@ -402,12 +402,17 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
   - `403` sin permiso (también al saltar; sin `sinPago`) · `409` antes de 28 días desde la última · `400` respuesta inválida o incompleta. `acompana` en la primera respuesta se ignora.
 
 ### Indicadores del equipo (dashboard de `/admin.html`)
-**`POST /api/admin-indicadores`** (llave del equipo) `{ "dias": 7 | 30 | 90 | 365, "region"?, "comuna"?, "edad"?, "plan"?, "aparato"?, "tema"?, "ejemplo"?: bool }` → las cifras del período, ya resumidas (`backend/src/indicadores.js`). Un filtro que no existe: `400`.
+**`POST /api/admin-indicadores`** (llave del equipo, o una que solo mira) `{ "dias": 7 | 30 | 90 | 365, "region"?, "comuna"?, "edad"?, "plan"?, "aparato"?, "tema"?, "convenio"?: "<organización>", "ejemplo"?: bool }` → las cifras del período, ya resumidas (`backend/src/indicadores.js`). Un filtro que no existe: `400`.
 - **Solo cifras.** Nunca nombres, teléfonos ni ids de personas. Si un filtro deja 1 a 4 personas activas: `{ pocas: true }` y nada más. En las listas, un grupo así viene con `personas: null`; si entre los reservados suman menos de 5, se reserva también el siguiente más chico (si no, se deduce restando). Ninguna cifra de aprendizaje sale de menos de 5 personas, y una guía que abrieron menos de 5 trae `pocas: true` sin detalle. Límite conocido: quien tiene la llave puede comparar consultas con filtros distintos.
 - **`null` es «sin dato», no cero.** `antes` (el período anterior) viene solo si se medía desde antes de que empezara. «Vuelven» cuenta solo cuentas creadas desde que se mide, y con 5 o más.
 - **Índice de aprendizaje** (0 a 100, propuesta por validar): comprensión 40, práctica 30, recuerdo 20, avance 10. Si falta una parte, las demás se reparten su peso; con menos de la mitad del peso, `null`.
 - «Terminan» es por persona y guía (al segundo intento también vale); el tiempo y las ayudas son por cada vez que se abre.
-- El costo de la IA no se anota por persona: no cambia con los filtros. Las cuentas de la semilla no cuentan.
+- **«Típico» es la mediana** (visitas, guías, pasos, demoras): la mitad está por encima y la mitad por debajo. Una visita larguísima no la mueve.
+- **Recordar** compara a las mismas personas en las mismas guías, al terminar y a los 7 o 30 días. **Activación:** de quienes crearon su cuenta hace 7 días o más, quiénes terminaron una guía en sus primeros 7 días.
+- **Ingresos:** suman también los pagos de cuentas borradas (`movimientos_cuenta`), salvo con filtros. `mensual`: lo vigente hoy, repartido por mes. `renuevan`: de a quienes se les venció lo pagado (con 3 días de margen), quiénes pagaron de nuevo.
+- **Convenios** (`convenios`, `organizaciones`): por nombre de la organización. El código para entrar nunca sale.
+- El costo de la IA no se anota por persona: no cambia con los filtros. La voz y la transcripción (ElevenLabs) no informan su costo: vienen en `sinPrecio`, o estimadas con `VOZ_USD_MIL_LETRAS` y `AUDIO_USD_HORA`.
+- Las cuentas de la semilla no cuentan, ni las de `CUENTAS_EQUIPO` (teléfonos o ids separados por coma).
 - `ejemplo: true`: personas inventadas (`backend/src/ejemplo.js`) por el mismo cálculo, sin tocar la base. La página lo rotula siempre.
 - La soledad viene de `GET /api/admin-bienestar`, en grupos de 10 o más, y no se filtra.
 - Queda anotado en `auditoria` quién los miró. Pruebas: `backend/test/indicadores.test.js`, `backend/test/tablero.test.js` y `npm run probar-indicadores`.
@@ -476,6 +481,7 @@ La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES g
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
 
 - Llaves: `ADMIN_CLAVES=nombre:llave,nombre:llave`, una por persona, o una sola `ADMIN_CLAVE`. Lo que hace cada una queda en la tabla `auditoria` (24 meses; no se puede modificar).
+- `INDICADORES_CLAVES=nombre:llave,nombre:llave`: solo miran los indicadores (`admin-indicadores` y `admin-bienestar`), con todas sus secciones. En el resto del panel reciben `403` con `soloIndicadores: true`, y la página les muestra solo eso.
 - Cabecera: `Authorization: Admin <llave>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
 - `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
 - `POST /api/admin-accion` `{ accion, tipo, id }`:

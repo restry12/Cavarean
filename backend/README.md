@@ -98,6 +98,8 @@ Cómo deciden los agentes, las alarmas y las consultas para revisar: [`docs/AGEN
 
 Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la llave propia de cada persona (`ADMIN_CLAVES=nombre:llave,nombre:llave` en Render; generar cada una con `openssl rand -hex 24`). Lo que hace cada una queda en la tabla `auditoria`. Ahí se aprueban o rechazan las guías y lecciones en revisión (con el audio o video, la transcripción y por qué quedaron en espera), se atienden las alarmas y se puede ocultar una guía ya publicada. Rutas: `GET /api/admin` y `POST /api/admin-accion` (ver `docs/API.md`, *Moderación*).
 
+Para que alguien de afuera vea solo los indicadores (una municipalidad, un socio), agregue su llave en `INDICADORES_CLAVES=nombre:llave`. Ve todas las secciones, también ingresos y convenios, y no puede cambiar nada. En `CUENTAS_EQUIPO` van los teléfonos del equipo, para que sus pruebas no cuenten como uso.
+
 ## Limpieza automática (cada hora)
 
 `limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp. `limpiar_medicion()` borra las visitas, lo anotado de WhatsApp, las respuestas y las preguntas saltadas de más de 13 meses, y `limpiar_bienestar()`, las respuestas sobre soledad.

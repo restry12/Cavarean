@@ -20,7 +20,7 @@ const MALO = '<img src=x onerror="window.__roto=1">';
 const estado = { modo: 'vacio', pedidos: [], acciones: 0 };
 const guiaPendiente = { id: 'g-1', titulo: 'Pan', categoria: 'cocina', autor: 'Rosa', materiales: [], pasos: ['a'], ayudas: [], consejos: [], advertencias: [], dudas: [], creado_en: new Date().toISOString() };
 const API = {
-  '/api/admin': () => ({ cifras: {}, guias: [guiaPendiente], lecciones: [], alarmas: [], publicadas: [] }),
+  '/api/admin': () => estado.soloMira ? { __status: 403, error: 'Con su llave puede ver los indicadores, no la bandeja.', soloIndicadores: true } : ({ cifras: {}, guias: [guiaPendiente], lecciones: [], alarmas: [], publicadas: [] }),
   '/api/admin-accion': () => { estado.acciones++; return { ok: true }; },
   '/api/admin-bienestar': () => ({ minimo: 10, participantes: null }),
   '/api/admin-indicadores': b => {
@@ -29,7 +29,7 @@ const API = {
     if (b.ejemplo) return { ejemplo: true, ...calcular(datosDeEjemplo(AHORA), leerFiltros(b), AHORA), bienestar: bienestarDeEjemplo(AHORA) };
     if (estado.modo === 'vacio') return { ejemplo: false, ...calcular(VACIO, leerFiltros(b)) };
     const d = datosDeEjemplo(AHORA); // reales de mentira, con un título escrito por alguien con malas intenciones
-    return { ejemplo: false, ...calcular({ ...d, desde: AHORA - 5 * DIA, guias: d.guias.map((g, i) => i === 14 ? { ...g, titulo: MALO } : g), historias: d.historias.map(h => ({ ...h, titulo: MALO })) }, leerFiltros(b), AHORA) };
+    return { ejemplo: false, ...calcular({ ...d, desde: AHORA - 5 * DIA, guias: d.guias.map((g, i) => i === 14 ? { ...g, titulo: estado.titulo || MALO } : g), historias: d.historias.map(h => ({ ...h, titulo: MALO })) }, leerFiltros(b), AHORA) };
   }
 };
 const srv = createServer((req, res) => {
@@ -39,7 +39,7 @@ const srv = createServer((req, res) => {
     for (const { key, value } of CABECERAS) res.setHeader(key, value);
     if (API[ruta]) {
       const ok = req.headers.authorization === `Admin ${CLAVE}`, d = ok ? API[ruta](trozos.length ? JSON.parse(Buffer.concat(trozos)) : {}) : { error: 'Esa llave no es la del equipo.' };
-      res.writeHead(!ok ? 401 : d ? 200 : 500, { 'Content-Type': 'application/json' });
+      res.writeHead(!ok ? 401 : d ? d.__status || 200 : 500, { 'Content-Type': 'application/json' });
       return res.end(J(d || { error: 'Algo falló en el servidor.' }));
     }
     const archivo = join(RAIZ, 'public', ruta);
@@ -54,11 +54,13 @@ const base = `http://127.0.0.1:${srv.address().port}`;
 const LISTO = `!!document.querySelector('#tb-vista:not([aria-busy])')?.children.length`;
 const clic = (p, sel) => p.v(`(() => { const b = [...document.querySelectorAll(${J(sel)})].find(__t.ve); b?.click(); return !!b; })()`);
 const texto = (p, sel = '#tb-vista') => p.v(`document.querySelector(${J(sel)})?.innerText || ''`);
-const SECCIONES = ['resumen', 'aprendizaje', 'tiempo', 'personas', 'guias', 'historias', 'impacto', 'territorio', 'negocio'];
+const SECCIONES = ['resumen', 'llegada', 'personas', 'territorio', 'tiempo', 'guias', 'historias', 'whatsapp', 'aprendizaje', 'impacto', 'negocio', 'convenios', 'operacion'];
+// Por el menú, o por la lista que lo reemplaza en el celular
+const irA = (p, s) => p.v(`(() => { const b = document.querySelector('.tb-riel [data-ver=${s}]'), l = document.querySelector('[data-ir]'); if (__t.ve(b)) b.click(); else if (__t.ve(l)) { l.value = '${s}'; l.dispatchEvent(new Event('change', { bubbles: true })); } return document.querySelector('.tb h1').innerText; })()`);
 // Nada se sale de la pantalla, ni un texto de su tarjeta, ni quedó «undefined» o «NaN» a la vista
 const SANO = `(() => { const m = [];
   if (document.documentElement.scrollWidth > innerWidth + 1) m.push('la página se sale de lado');
-  for (const e of document.querySelectorAll('.tb-k b, .tb-k p, .tb-c h2, .tb-b em, .tb-b > span:first-child')) if (__t.ve(e) && e.scrollWidth > e.clientWidth + 1) m.push('cortado: ' + e.textContent);
+  for (const e of document.querySelectorAll('.tb-k b, .tb-k p, .tb-k span, .tb-c h2, .tb-b em, .tb-b > span:first-child, .tb-ad em, .tb-frase, .tb-cal span')) if (__t.ve(e) && e.scrollWidth > e.clientWidth + 1) m.push('cortado: ' + e.textContent);
   const t = document.querySelector('.tb').innerText.match(/undefined|NaN|null|Infinity|\\[object/); if (t) m.push('dice ' + t[0]);
   return m.slice(0, 5).join(' · ') || true; })()`;
 
@@ -75,14 +77,14 @@ async function foto(p, nombre) {
   writeFileSync(join(process.env.FOTOS, `${nombre}.png`), Buffer.from(r.result.data, 'base64'));
 }
 const abrir = async p => { await entrar(p); await clic(p, '[data-vista=indicadores]'); if (!await p.hasta(LISTO)) throw new Error('no cargaron los indicadores'); };
-const conEjemplo = async p => { await clic(p, '.tb-seg [data-ejemplo="1"]'); if (!await p.hasta(`document.querySelector('.tb-aviso').innerText.includes('inventadas') && ${LISTO} && !!document.querySelector('.tb-l path')`)) throw new Error('no cargó el ejemplo'); };
+const conEjemplo = async p => { await irA(p, 'resumen'); await clic(p, '.tb-seg [data-ejemplo="1"]'); if (!await p.hasta(`document.querySelector('.tb-aviso').innerText.includes('inventadas') && ${LISTO} && !!document.querySelector('.tb-l path')`)) throw new Error('no cargó el ejemplo'); };
 
 const secciones = tam => async p => {
   await abrir(p);
   await foto(p, `${tam}-vacio`);
-  await check(`Sin datos: se entiende y nada se rompe (${tam})`, async () => { for (const s of SECCIONES) { await clic(p, `.tb-riel [data-ver=${s}]`); const r = await p.v(SANO); if (r !== true) return `${s}: ${r}`; } return (await texto(p, '.tb-aviso')).includes('Todavía no hay ninguna visita'); });
+  await check(`Sin datos: se entiende y nada se rompe (${tam})`, async () => { for (const s of SECCIONES) { await irA(p, s); const r = await p.v(SANO); if (r !== true) return `${s}: ${r}`; } return (await texto(p, '.tb-aviso')).includes('Todavía no hay ninguna visita'); });
   await conEjemplo(p);
-  for (const s of SECCIONES) await check(`${s} (${tam})`, async () => { await clic(p, `.tb-riel [data-ver=${s}]`); await foto(p, `${tam}-${s}`); return p.v(SANO); });
+  for (const s of SECCIONES) await check(`${s} (${tam})`, async () => { await irA(p, s); await foto(p, `${tam}-${s}`); return p.v(SANO); });
 };
 
 const fallas = await correr([
@@ -107,12 +109,12 @@ const fallas = await correr([
       await clic(p, '[data-limpiar-todo]');
       return p.hasta(`!!document.querySelector('.tb-k')`);
     });
-    await check('Ficha de una guía', async () => { await clic(p, '.tb-riel [data-ver=guias]'); await clic(p, '#tb-vista [data-guia]'); await foto(p, 'ficha'); const t = await texto(p, 'dialog.ficha'); await clic(p, 'dialog.ficha [data-cerrar]'); return /Quiénes llegan a cada paso/i.test(t) || t.slice(0, 80); });
+    await check('Ficha de una guía', async () => { await irA(p, 'guias'); await clic(p, '#tb-vista [data-guia]'); await foto(p, 'ficha'); const t = await texto(p, 'dialog.ficha'); await clic(p, 'dialog.ficha [data-cerrar]'); return /Paso a paso/i.test(t) || t.slice(0, 80); });
     await check('Un título con código se ve como texto', async () => {
       estado.modo = 'reales'; await clic(p, '.tb-seg [data-ejemplo="0"]');
       if (!await p.hasta(`document.querySelector('.tb-aviso').innerText.includes('Se mide desde')`)) return 'no volvió a los reales';
-      for (const s of SECCIONES) await clic(p, `.tb-riel [data-ver=${s}]`);
-      await clic(p, '.tb-riel [data-ver=guias]'); const se = (await texto(p)).includes('<img');
+      for (const s of SECCIONES) await irA(p, s);
+      await irA(p, 'guias'); const se = (await texto(p)).includes('<img');
       return se && !await p.v(`!!window.__roto || !!document.querySelector('.tb img')`);
     });
     await check('Si falla, lo dice y no deja cifras viejas', async () => {
@@ -122,11 +124,36 @@ const fallas = await correr([
       estado.modo = 'reales'; await clic(p, '[data-reintentar]');
       return p.hasta(`!!document.querySelector('.tb-k')`);
     });
+    await check('Descargar para Excel: con acentos, separado por ; y sin fórmulas', async () => {
+      await p.v(`window.__blob = null; const u = URL.createObjectURL; URL.createObjectURL = b => { window.__blob = b; return u.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__archivo = this.download; }; true`);
+      estado.titulo = '=HYPERLINK("http://malo")'; await clic(p, '#actualizar'); await p.hasta(LISTO); await irA(p, 'guias');
+      await p.hasta(`document.querySelector('#tb-vista').innerText.includes('=HYPERLINK')`);
+      await clic(p, '[data-bajar]');
+      const t = await p.v(`window.__blob.arrayBuffer().then(b => [new Uint8Array(b).slice(0, 3).join(), new TextDecoder().decode(b), window.__archivo])`);
+      estado.titulo = null;
+      if (t[0] !== '239,187,191') return 'sin la marca de acentos: ' + t[0];
+      if (!/^saberes-guias-\d{4}-\d{2}-\d{2}\.csv$/.test(t[2])) return t[2];
+      if (/(^|;)"[=@]/m.test(t[1])) return 'quedó una fórmula';
+      return /"Guías publicadas";"\d+"/.test(t[1]) && t[1].includes(`"'=HYPERLINK(""http://malo"")`) || t[1].slice(0, 300);
+    });
+    await check('Tocar un convenio deja todo filtrado por esa organización', async () => {
+      await conEjemplo(p); await irA(p, 'convenios'); await clic(p, '#tb-vista [data-convenio]');
+      if (!await p.hasta(`document.querySelector('.tb h1').innerText === 'Resumen' && document.querySelector('.tb-chips').innerText.includes('Municipalidad') && ${LISTO}`)) return 'no filtró';
+      await clic(p, '[data-quitar=convenio]'); await clic(p, '.tb-seg [data-ejemplo="0"]');
+      return p.hasta(`!document.querySelector('[data-quitar=convenio]') && ${LISTO}`);
+    });
     await check('Volver a la bandeja, y salir borra las cifras', async () => {
       await clic(p, '[data-vista=bandeja]');
       if (!await p.v(`__t.ve(document.querySelector('#bandeja')) && !__t.ve(document.querySelector('#tablero'))`)) return 'no volvió a la bandeja';
       await clic(p, '[data-vista=indicadores]'); await p.hasta(LISTO); await clic(p, '#salir');
       return p.v(`__t.ve(document.querySelector('#clave')) && !document.querySelector('.tb-k')`);
+    });
+    await check('Una llave que solo mira ve los indicadores y no la bandeja', async () => {
+      estado.soloMira = true; await entrar(p);
+      if (!await p.hasta(LISTO)) return 'no cargaron los indicadores';
+      const r = await p.v(`[__t.ve(document.querySelector('.vistas')), __t.ve(document.querySelector('#bandeja')), document.title].join()`);
+      await clic(p, '#salir'); estado.soloMira = false;
+      return r === 'false,false,SABERES · Indicadores' || r;
     });
   } },
 ], { base });

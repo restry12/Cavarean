@@ -153,8 +153,8 @@ api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
 api.post("/admin-cuentas", admin.soloEquipo, r(admin.cuentas));
 api.post("/admin-pago", admin.soloEquipo, r(admin.registrarPago));
 api.post("/admin-cuenta", admin.soloEquipo, r(admin.estadoCuenta));
-api.get("/admin-bienestar", admin.soloEquipo, r(bienestar.resumenEquipo));
-api.post("/admin-indicadores", admin.soloEquipo, r(indicadores));
+api.get("/admin-bienestar", admin.quienMira, r(bienestar.resumenEquipo));
+api.post("/admin-indicadores", admin.quienMira, r(indicadores));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));

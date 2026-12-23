@@ -74,6 +74,42 @@ test("plan: quien terminó su convenio y paga por su cuenta es Persona, como en 
   }
 });
 
+test("llave que solo mira: los indicadores sí; la bandeja, las cuentas y los pagos no", { skip: opciones.skip || (!process.env.INDICADORES_CLAVE && "falta INDICADORES_CLAVE") }, async () => {
+  const mira = process.env.INDICADORES_CLAVE;
+  assert.equal((await pedir({ dias: 7 }, mira)).status, 200);
+  for (const [metodo, ruta] of [["GET", "admin"], ["POST", "admin-accion"], ["POST", "admin-cuentas"], ["POST", "admin-pago"], ["POST", "admin-cuenta"]]) {
+    const r = await fetch(`${BASE}/api/${ruta}`, { method: metodo, headers: { "Content-Type": "application/json", Authorization: `Admin ${mira}` }, body: metodo === "POST" ? "{}" : undefined });
+    assert.deepEqual([ruta, r.status, (await r.json()).soloIndicadores], [ruta, 403, true]);
+  }
+  assert.ok((await sql("select 1 from public.auditoria where accion = 'ver los indicadores' and quien like '%(solo mira)' limit 1")).length);
+});
+
+test("lo nuevo sale de la base: origen, WhatsApp, pagos, convenios y borrar una cuenta", opciones, async () => {
+  const f = { dias: 7, comuna: "Futrono" }, O = `Org ${marca}`, C = `C${marca.toUpperCase()}`;
+  const total = (await pedir({ dias: 7 })).datos;
+  await sql("insert into public.codigos_acceso (codigo, organizacion, cupos, usados, acceso_hasta) values ($1, $2, 9, 6, now() + interval '60 days')", [C, O]);
+  try {
+    await sql("update public.visitas set origen = 'redes', campana = 'feria' where usuario_id = any($1)", [personas]);
+    for (const u of personas) {
+      await sql("insert into public.mensajes_whatsapp (usuario_id, tipo, resultado, ms) values ($1, 'audio', 'guia', 9000)", [u]);
+      await sql("insert into public.pagos (usuario_id, monto, medio, periodo_desde, periodo_hasta) values ($1, 9990, 'tarjeta', now() - interval '1 day', now() + interval '29 days')", [u]);
+    }
+    await sql("update public.usuarios set codigo_acceso = $2 where id = any($1)", [personas, C]);
+    const { datos: r } = await pedir(f);
+    assert.deepEqual(r.llegada, { origenes: [{ nombre: "redes", visitas: 6, cuentas: 0 }], campanas: [{ nombre: "feria", visitas: 6, cuentas: 0 }] });
+    assert.deepEqual([r.ahora.mensajes, r.ahora.wspSirven, r.ahora.wspMs, r.whatsapp.personas], [6, 100, 9000, 6]);
+    assert.deepEqual([r.negocio.ingresos, r.negocio.mensual, r.negocio.empezaron, r.negocio.porTarjeta], [6 * 9990, 6 * 9990, 6, 6]);
+    assert.deepEqual([r.ahora.diasPersona, r.frecuencia.map((x) => x.personas)], [1, [6, 0, 0, 0]]);
+    const { datos: o } = await pedir({ dias: 7, convenio: O });
+    assert.deepEqual([o.ahora.activas, o.convenios.map((c) => [c.nombre, c.cupos, c.usados, c.vigente, c.personas])], [6, [[O, 9, 6, true, 6]]]);
+    assert.doesNotMatch(JSON.stringify(o), new RegExp(C), "el código para entrar no sale nunca");
+    assert.equal((await pedir({ dias: 7 })).datos.negocio.ingresos, total.negocio.ingresos + 6 * 9990);
+  } finally {
+    await sql("update public.usuarios set codigo_acceso = null where id = any($1)", [personas]);
+    await sql("delete from public.codigos_acceso where codigo = $1", [C]);
+  }
+});
+
 test("queda anotado quién miró, y el ejemplo no toca la base", opciones, async () => {
   assert.ok((await sql("select 1 from public.auditoria where accion = 'ver los indicadores' limit 1")).length);
   const { datos } = await pedir({ ejemplo: true, dias: 90 });
