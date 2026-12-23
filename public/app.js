@@ -1131,8 +1131,9 @@ const post = (url, body) => pedirApi('POST', url, body);
 const aparatoCompartido = () => [...document.querySelectorAll('[data-compartido]')].some(c => c.checked);
 const CLAVE_COMPARTIDO = 'saberes-aparato-compartido';   // se anota al entrar: al salir se borra lo que quedó en el aparato
 const conAparato = (body) => {
-  guardarLocal(CLAVE_COMPARTIDO, aparatoCompartido() ? '1' : '');
-  return Object.assign({}, body, { compartido: !!usuario?.compartido || aparatoCompartido() });
+  const compartido = !!usuario?.compartido || aparatoCompartido();
+  guardarLocal(CLAVE_COMPARTIDO, compartido ? '1' : '');
+  return Object.assign({}, body, { compartido });
 };
 const get = (url) => pedirApi('GET', url);
 
@@ -1540,7 +1541,7 @@ function tengoCodigo() {
 // Solo «Salir» (o una sesión vencida) cierra la sesión
 function cerrarSesion() {
   // En un aparato que usan otras personas no queda la dedicatoria de «Mi libro»
-  try { if (usuario && localStorage.getItem(CLAVE_COMPARTIDO) === '1') localStorage.removeItem(claveLibro()); } catch (e) { /* sin almacenamiento */ }
+  try { if (usuario && (usuario.compartido || localStorage.getItem(CLAVE_COMPARTIDO) === '1')) localStorage.removeItem(claveLibro()); } catch (e) { /* sin almacenamiento */ }
   usuario = null;
   estadoRegistro = { paso: 0, respuestas: {} };
   historial = [];
