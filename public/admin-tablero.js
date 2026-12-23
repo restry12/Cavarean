@@ -195,7 +195,7 @@ export function crearTablero(raiz, api) {
   const kIndice = () => k("Índice de aprendizaje", num(D.ahora.indice), hay(D.ahora.indice) ? cambio("indice", "pts") : "Faltan respuestas", "h", "de 100");
 
   // ---------- Lo principal de cada sección, en una frase ----------
-  const FRASES = {
+  const FRASES = new Map(Object.entries({
     resumen() {
       const a = D.ahora;
       return `<b>${plural(a.activas, "persona usó", "personas usaron")} SABERES</b> ${enPeriodo()}${contra("activas")}.${hay(a.terminan) ? ` De quienes abren una guía, <b>${de10(a.terminan)}</b> la terminan` : ""}${hay(a.terminan) && hay(a.practica) ? `, y <b>${de10(a.practica)}</b> cuentan que la hicieron en su casa.` : hay(a.terminan) ? "." : ""}`;
@@ -236,7 +236,7 @@ export function crearTablero(raiz, api) {
       const o = D.operacion, p = [o.sinAtender && `<b>${plural(o.sinAtender, "alarma", "alarmas")}</b> sin atender`, o.enRevision && `<b>${plural(o.enRevision, "guía", "guías")}</b> por aprobar`].filter(Boolean);
       return p.length ? `Hay ${p.join(" y ")}. Se resuelve en la Bandeja.` : "No hay alarmas ni guías esperando.";
     },
-  };
+  }));
 
   // ---------- Vistas ----------
   const DIBUJOS = new Map(Object.entries({
@@ -524,8 +524,8 @@ export function crearTablero(raiz, api) {
     else if (nuevo) av.innerHTML = `<span>${D.desde ? `<b>Se mide desde el ${esc(fecha(D.desde, { day: "numeric", month: "long", year: "numeric" }))}.</b> Lo anterior no se guardó y no se puede recuperar.` : "<b>Todavía no hay ninguna visita medida.</b> Las cifras aparecen solas cuando la gente entre."}</span><button type="button" class="tb-pil" data-ejemplo="1">Ver con datos de ejemplo</button>`;
     $(".tb-cuenta").textContent = cuantas();
     $(".tb-pie .tb-pp").textContent = `Ver ${cuantas().toLowerCase()}`;
-    const seccion = DIBUJOS.get(vista);
-    $(".tb-frase").innerHTML = D.pocas || !D.ahora.visitas ? "" : `${FRASES[vista]?.() || ""}${D.antes ? "" : " <small>Todavía no hay un período anterior completo para comparar.</small>"}`;
+    const seccion = DIBUJOS.get(vista), frase = FRASES.get(vista);
+    $(".tb-frase").innerHTML = D.pocas || !D.ahora.visitas ? "" : `${frase ? frase() : ""}${D.antes ? "" : " <small>Todavía no hay un período anterior completo para comparar.</small>"}`;
     $(".tb-que").hidden = !!D.pocas;
     $(".tb-que dl").innerHTML = [...(QUE_ES[vista] || []), ...QUE_ES.todas].map(([t, x]) => `<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join("");
     $("#tb-vista").innerHTML = D.pocas ? `<div class="tb-vacio"><h2>Muy pocas personas para mostrar</h2><p>Se necesitan al menos ${D.minimo}, para que no se pueda reconocer a nadie. Pruebe con un período más largo o quite un filtro.</p><button type="button" class="tb-pil" data-limpiar-todo>Quitar filtros</button></div>` : typeof seccion === "function" ? seccion() : "";
