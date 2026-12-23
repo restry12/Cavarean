@@ -25,8 +25,8 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 4C12.4 4 4 11.6 4 21.5c0 5.3 2.5 10 6.6 13.2L9 43l9.2-4.9c1.8.4 3.8.7 5.8.7 11.6 0 20-7.6 20-17.3S35.6 4 24 4z' fill='%23C4552D'/%3E%3Cpath d='M24 32V21' stroke='%23FFF8EE' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24 22c0-4.5-3-7.5-8-7.5 0 4.5 3 7.5 8 7.5zM24 25c0-4 2.6-7 7.5-7 0 4-2.6 7-7.5 7z' fill='%23FFF8EE'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/fuentes/app.css">
   <link rel="stylesheet" href="estilos.css">
-  <!-- La intro sale solo la primera vez en este aparato (o nunca, con movimiento reducido) -->
-  <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||localStorage.getItem('saberes-intro'))document.documentElement.dataset.intro='vista';else{document.documentElement.classList.add('con-intro');localStorage.setItem('saberes-intro','1')}}catch(e){}</script>
+  <!-- La intro sale en cada visita (al abrir SABERES en una pestaña); al recargar o navegar en la misma pestaña no se repite. Nunca con movimiento reducido -->
+  <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('saberes-intro'))document.documentElement.dataset.intro='vista';else{document.documentElement.classList.add('con-intro');sessionStorage.setItem('saberes-intro','1')}}catch(e){}</script>
 </head>
 <body data-barra="landing">
   <div class="intro" id="intro" aria-hidden="true">
