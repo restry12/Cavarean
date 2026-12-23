@@ -1,6 +1,6 @@
 // SABERES · Registro y entrada (sin IA)
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { DIAS_PRUEBA, GRATIS, GUIAS_PRUEBA, PRECIO_MENSUAL, accesoActivo, datosDeAcceso, enGratis, fechaDePrueba, leerPase, pagoActivo, sinAcceso } from "../acceso.js";
+import { DIAS_PRUEBA, GRATIS, GUIAS_PRUEBA, PRECIO_MENSUAL, RESUMEN_GRATIS, accesoActivo, datosDeAcceso, enGratis, fechaDePrueba, leerPase, pagoActivo, sinAcceso } from "../acceso.js";
 import { filas, q, transaccion, una } from "../db.js";
 import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
@@ -314,7 +314,7 @@ async function datosDeEntrada(telefono, { u, nueva, sueltas }, token) {
   if (sueltas.guias || sueltas.historias) extra.traspasadas = sueltas;
   if (nueva) {
     extra.nueva = true;
-    extra.bienvenida = `¡Listo, ${primerNombre(u.nombre)}! Ya tiene su cuenta en SABERES.${u.prueba_hasta ? ` Tiene ${DIAS_PRUEBA} días o ${GUIAS_PRUEBA} guías gratis para probar, lo que pase primero.` : ""}`;
+    extra.bienvenida = `¡Listo, ${primerNombre(u.nombre)}! Ya tiene su cuenta en SABERES.${enGratis(u) ? ` ${RESUMEN_GRATIS}.` : u.prueba_hasta ? ` Tiene ${DIAS_PRUEBA} días o ${GUIAS_PRUEBA} guías gratis para probar, lo que pase primero.` : ""}`;
   }
   return aUsuario(u, extra);
 }
