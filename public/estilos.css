@@ -2006,6 +2006,7 @@ label.aj-fila { cursor: pointer; }
   .inicio-grandes { grid-template-columns: minmax(0, 1fr); }
   .sb .g-hogar { min-height: 200px; align-items: flex-end; }
   body[data-letra="2"] .sb .g-hogar { min-height: 220px; }
+  body[data-letra="2"] .g-hogar .grande-x.hay { display: block; }   /* con A++ se esconde lo secundario, pero esto es la noticia */
   .hogar-nuevo { top: 14px; left: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .g-hogar > img { transition: none; } }

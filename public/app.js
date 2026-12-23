@@ -3387,6 +3387,7 @@ async function pintarMiHogar() {
     dice.textContent = n ? `Hay ${n === 1 ? 'algo nuevo' : `${n} cosas nuevas`} en su casa.` : 'La casa que se llena con lo suyo.';
     circulo.textContent = n || '';
     circulo.hidden = !n;
+    dice.classList.toggle('hay', !!n);
   };
   pintar(0);
   if (modoMock) return;
