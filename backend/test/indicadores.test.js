@@ -84,6 +84,12 @@ test("lo que respondieron menos de 5 no se muestra, y filtrar por tema también 
   assert.equal(calcular(d, { ...F, tema: "cocina" }, AHORA).pocas, true);
 });
 
+test("las visitas sin cuenta no completan el mínimo de 5", () => {
+  const d = vacio(); gente(d, 8); abre(d, "p0", visita(d, "p0", 2));
+  for (let i = 0; i < 6; i++) abre(d, null, visita(d, null, 2));
+  assert.equal(calcular(d, F, AHORA).guias[0].pocas, true);
+});
+
 test("un grupo reservado no se puede deducir restando", () => {
   const d = vacio();
   gente(d, 20, { edad: 65 }, "a"); gente(d, 7, { edad: 72 }, "b"); gente(d, 2, { edad: 85 }, "c");

@@ -63,7 +63,8 @@ const indiceDe = (resp, ap) => indice(resp, ap.length, ap.filter((a) => a.ok).le
 // ---------- Que no se reconozca a nadie ----------
 const pocos = (n) => n > 0 && n < MINIMO;
 const reservar = (n) => (pocos(n) ? null : n);
-const cuantas = (xs) => distintos(xs, (x) => x.u) + xs.filter((x) => x.u == null).length; // sin cuenta: una por visita
+// Si hay alguien con cuenta, cuentan solo las cuentas: varias visitas sin cuenta pueden ser de una misma persona
+const cuantas = (xs) => distintos(xs, (x) => x.u) || xs.length;
 const PARTE = { comprension: "comprension", practica: "practica", recuerdo7: "recuerdo", recuerdo30: "recuerdo" };
 // El índice de un grupo: la parte que respondieron menos de 5 personas no cuenta ni se muestra
 function indiceGrupo(resp, ap) {
