@@ -71,9 +71,9 @@ test("registro: errores", async () => {
   assert.equal((await otra(`Nieves${sufijo} Rivas`, `petirrojo${sufijo}`, { ipFija: ipx })).status, 429, "no dice si acertó");
   // Una cuenta creada también descarta una palabra: hay tope por conexión y primer nombre, y no afecta a otros nombres
   const ipy = `${RED}.250.7`;
-  for (let i = 0; i < 20; i++) assert.equal((await otra(`Olga${sufijo} Vera`, `propia${letras(i)}${sufijo}`, { ipFija: ipy })).status, 200);
-  assert.equal((await otra(`Olga${sufijo} Vera`, `propiaz${sufijo}`, { ipFija: ipy })).status, 429);
-  assert.equal((await otra(`Irma${sufijo} Vera`, `propiaz${sufijo}`, { ipFija: ipy })).status, 200);
+  for (let i = 0; i < 20; i++) assert.equal((await otra(`Olga${sufijo} Vera Lagos`, `propia${letras(i)}${sufijo}`, { ipFija: ipy })).status, 200);
+  assert.equal((await otra(`Olga${sufijo} Vera Lagos`, `propiaz${sufijo}`, { ipFija: ipy })).status, 429);
+  assert.equal((await otra(`Irma${sufijo} Vera Lagos`, `propiaz${sufijo}`, { ipFija: ipy })).status, 200);
 });
 
 test("cambiar-clave: probar palabras de otra persona cuenta como intento con ese nombre", async () => {
