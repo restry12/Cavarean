@@ -101,6 +101,6 @@ export const frase = (c) => `Acá ${YO[c.modo]} ${c.modo === 'contó' ? `«${c.q
 // Lo que se le dice al tocar la cosa
 export const gracias = (c) => {
   if (c.modo === 'contó') return `Contaste tu historia: «${c.que}»`;
-  if (c.modo === 'enseñó') return c.aviso ? `¡${c.aviso} aprendió de ti ${c.que}!` : `¡Enseñaste ${c.que}!`;
+  if (c.modo === 'enseñó') return c.aviso ? `¡${c.aviso[0].toUpperCase() + c.aviso.slice(1)} aprendió de ti ${c.que}!` : `¡Enseñaste ${c.que}!`;
   return c.con ? `¡Gracias ${`a ${c.con.split(',')[0]}`.replace(/^a el /, 'al ')} aprendiste ${c.que}!` : `¡Aprendiste ${c.que}!`;
 };

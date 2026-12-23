@@ -10,6 +10,8 @@ test('gracias a quien enseñó, y quién aprendió de ti', () => {
   assert.equal(gracias(convertir(x({ modo: 'aprendió', con: 'Elena Rojas' }))), '¡Gracias a Elena aprendiste a hacer pan amasado!');
   assert.equal(gracias(convertir(x({ modo: 'aprendió', con: 'don Luis' }))), '¡Gracias a don Luis aprendiste a hacer pan amasado!');
   assert.equal(gracias(convertir(x({ aviso: { nombre: 'Tomás Soto', cuando: '2026-12-21T12:00:00Z' } }))), '¡Tomás aprendió de ti a hacer pan amasado!');
+  assert.equal(gracias(convertir(x({ aviso: { nombre: 'Una persona de SABERES', cuando: '2026-12-21T12:00:00Z' } }))), '¡Una persona de SABERES aprendió de ti a hacer pan amasado!', 'borró su cuenta');
+  assert.equal(gracias(convertir(x({ modo: 'aprendió', con: 'Una persona de SABERES' }))), '¡Gracias a una persona de SABERES aprendiste a hacer pan amasado!');
   assert.equal(gracias(convertir(x({ modo: 'aprendió', con: 'Equipo SABERES' }))), '¡Gracias al Equipo SABERES aprendiste a hacer pan amasado!');
   assert.equal(gracias(convertir(x({ modo: 'aprendió', con: 'Una persona de SABERES' }))), '¡Gracias a una persona de SABERES aprendiste a hacer pan amasado!');
   assert.equal(frase(convertir(x({ modo: 'contó', titulo: 'El día que llegué a Santiago', categoria: 'historias' }))), 'Acá conté «El día que llegué a Santiago»');
