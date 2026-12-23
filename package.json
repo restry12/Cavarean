@@ -6,13 +6,16 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "probar-compania": "node scripts/probar-compania.mjs",
     "probar-ia": "node scripts/probar-ia.js",
     "probar-transcripcion": "node scripts/probar-transcripcion.js",
     "probar-agentes": "node scripts/probar-agentes.js",
     "probar-historias": "node scripts/probar-historias.js",
     "probar-casos": "node scripts/probar-casos.js",
     "probar-certificado": "node scripts/probar-certificado.js",
-    "probar-flujo": "node scripts/probar-flujo.mjs"
+    "probar-flujo": "node scripts/probar-flujo.mjs",
+    "probar-preguntas": "node scripts/probar-preguntas.mjs",
+    "probar-medicion": "node scripts/probar-medicion.mjs"
   },
   "repository": {
     "type": "git",

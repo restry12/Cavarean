@@ -4,7 +4,8 @@ import { avisarMeGusta } from "../../../supabase/functions/api/avisos.js";
 import { presentarHistoria } from "../../../supabase/functions/api/ia.js";
 import { NO_ENTENDI, procesarArchivo, tipoDeMime } from "../cursos.js";
 import { filas, pool, q, transaccion, una } from "../db.js";
-import { borrarMedia } from "../media.js";
+import { borrarArchivo as borrarAudio } from "../borrado.js";
+import { datosVisibles, exigirPermiso } from "../permiso.js";
 import { apartarHistoriaGratis } from "../acceso.js";
 import { AVISO_RELATO, revisarRelato } from "../seguridad.js";
 import { falla, ipDe, limitar, mayus, textoCorto } from "../util.js";
@@ -19,12 +20,10 @@ const PRESUPUESTO_MS = 50000;
 
 const aHistoria = (h, usuario) => ({
   id: h.id, titulo: h.titulo, resumen: h.resumen, texto: h.texto, audio: h.media_url, segundos: h.segundos,
-  autor: h.autor, autorId: h.autor_id, edad: h.edad, comuna: h.comuna,
+  autor: h.autor, autorId: h.autor_id, ...datosVisibles(h, usuario),
   estado: h.estado, meGusta: h.me_gusta, leGusta: !!h.le_gusta, nueva: !!h.nueva,
   ...(h.autor_id === usuario?.id && h.revision?.aviso && { aviso: h.revision.aviso }),
 });
-
-const borrarAudio = (url) => borrarMedia(url).catch((e) => console.warn("[historia] no se borró el audio:", e.message));
 
 // Sin IA: las primeras palabras de la persona
 export function presentarSinIA(texto) {
@@ -97,11 +96,12 @@ export async function subir(req, res) {
   }
 }
 
-// ---------- POST /api/publicar-historia { id, titulo? } (sesión obligatoria) ----------
+// ---------- POST /api/publicar-historia { id, titulo?, consentimiento? } (sesión obligatoria) ----------
 export async function publicar(req, res) {
   const u = req.usuario, id = String(req.body?.id ?? "");
   const h = await una("select * from public.historias where id = $1 and autor_id = $2 and estado = 'borrador'", [id, u.id]);
   if (!h) throw falla(404, "No encontré esa historia.");
+  await exigirPermiso(u, req.body?.consentimiento, "su historia");
   const titulo = textoCorto(req.body?.titulo, 80) || h.titulo;
   // Un título escrito a mano también lo revisa el detector
   const revision = h.revision || (titulo !== h.titulo
@@ -127,7 +127,7 @@ export async function borrar(req, res) {
 export async function listar(req, res) {
   const u = req.usuario;
   const rows = await filas(
-    `select h.*, h.publicada_en > now() - interval '7 days' as nueva,
+    `select h.*, (select x.mostrar_datos from public.usuarios x where x.id = h.autor_id) as mostrar_datos, h.publicada_en > now() - interval '7 days' as nueva,
        exists (select 1 from public.historias_me_gusta m where m.historia_id = h.id and m.propietario_clave = $2) as le_gusta
      from public.historias h
      where h.estado = 'publicada' or (h.estado = 'en revisión' and h.autor_id = $1)

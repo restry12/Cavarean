@@ -13,10 +13,11 @@ import {
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
-import { borrarMedia, guardarMedia } from "./media.js";
+import { borrarArchivo } from "./borrado.js";
+import { guardarMedia } from "./media.js";
 import { MAX_TEXTO, guardarHistoria, historiaSegura } from "./rutas/historias.js";
 import { guiaSegura } from "./seguridad.js";
-import { ErrorAmable, dentroDelLimite, norm, primerNombre, textoCorto } from "./util.js";
+import { ErrorAmable, dentroDelLimite, enUnaLinea, errorSinDatos, norm, primerNombre, telefonoOculto, textoCorto } from "./util.js";
 
 const ZAVU = "https://api.zavu.dev/v1";
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -37,8 +38,9 @@ export function firmaValida(cabecera, cuerpo, secreto, ahora = Date.now() / 1000
   return recibido.length === esperado.length && timingSafeEqual(recibido, esperado);
 }
 
+const produccion = () => env("NODE_ENV") === "production";
 async function responder(to, text) {
-  if (!env("ZAVUDEV_API_KEY")) return console.log(`[zavu → ${to}] ${text}`);
+  if (!env("ZAVUDEV_API_KEY")) return console.log(produccion() ? `[zavu] sin llave: no se mandó un mensaje a ${enUnaLinea(telefonoOculto(to))}` : `[zavu → ${enUnaLinea(to)}] ${enUnaLinea(text)}`);
   try {
     const r = await fetch(`${ZAVU}/messages`, {
       method: "POST", headers: { ...zavuAuth(), "Content-Type": "application/json" },
@@ -129,7 +131,6 @@ async function primeraVez(messageId) {
   return r.rowCount === 1;
 }
 
-const borrarArchivo = (url) => borrarMedia(url).catch((e) => console.warn("[media] no se borró:", e.message));
 const sumarEnsenado = (c, cuentaId, n) => cuentaId && c.query("update public.usuarios set ensenados = greatest(0, ensenados + $2) where id = $1", [cuentaId, n]);
 
 // Por WhatsApp no hay botón «Publicar»: se publica al tiro, o queda en revisión si la tiene que aprobar una persona.
@@ -475,7 +476,7 @@ async function procesar(evento) {
       if (que.tipo === "guia") { await decir(await crearGuiaWsp(p, olvidarEscrito)); return preguntar(); }
       // De una historia en video se publica solo la voz
       if (!media || media.tipo === "video") {
-        p.media = { tipo: "audio", url: await guardarMedia(voz, `c-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}.mp3`, "audio/mpeg") };
+        p.media = { tipo: "audio", url: await guardarMedia(voz, `c-${randomBytes(16).toString("hex")}.mp3`, "audio/mpeg") };
         archivos.push(p.media.url);
       }
       const respuesta = await crearHistoriaWsp(p, olvidarEscrito);
@@ -511,6 +512,6 @@ export function montarZavu(app) {
     // Zavu exige 2xx en menos de 30 s: se responde al tiro y se procesa en segundo plano
     res.status(200).json({ ok: true });
     if (evento.type !== "message.inbound" || evento.data?.channel !== "whatsapp") return;
-    setImmediate(() => procesar(evento).catch((e) => console.error("[zavu]", e)));
+    setImmediate(() => procesar(evento).catch((e) => console.error("[zavu]", errorSinDatos(e))));
   });
 }

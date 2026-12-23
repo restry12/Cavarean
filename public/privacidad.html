@@ -20,51 +20,98 @@
     a { color: var(--acento); }
     .volver { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--tinta); color: #fff; text-decoration: none; font-weight: 600; margin-bottom: 32px; }
     .fecha { font-size: .85em; }
+    button { min-height: 56px; padding: 0 24px; border: 2px solid var(--tinta); border-radius: 999px; background: #fff; color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
   </style>
 </head>
 <body>
   <main>
     <a class="volver" href="/">← Volver a SABERES</a>
     <h1>Cómo cuidamos sus datos</h1>
-    <p>Lo contamos en palabras simples. Cumplimos la ley chilena de protección de datos personales (Ley 19.628 y su reforma, la Ley 21.719).</p>
+    <p>Lo contamos en palabras simples. Nos guiamos por la ley chilena de datos personales (Ley 19.628) y por su reforma, la Ley 21.719, que empieza a regir en octubre de 2027.</p>
 
     <h2>Qué guardamos</h2>
     <ul>
       <li><strong>Su cuenta:</strong> su nombre, su comuna y, si nos los da, su edad, a qué se dedicó, su sueño y lo que sabe hacer.</li>
       <li><strong>Su número de WhatsApp,</strong> si entra con él. Lo usamos solo para que pueda entrar y para avisarle cosas de SABERES.</li>
+      <li><strong>Lo que nos manda por WhatsApp:</strong> si nos envía un audio o un video, lo ordenamos y <strong>lo publicamos</strong> con su nombre. Mande solo lo que quiera compartir.</li>
       <li><strong>Su palabra clave,</strong> guardada de forma que nadie, ni siquiera nosotros, puede leerla.</li>
-      <li><strong>Lo que usted crea:</strong> sus guías, historias y lecciones de vida, con los audios o videos que suba.</li>
-      <li><strong>Lo que aprende:</strong> las guías que terminó y sus certificados.</li>
-      <li><strong>Sus pagos:</strong> la fecha, el monto y hasta cuándo tiene acceso. No guardamos datos de tarjetas ni de cuentas bancarias.</li>
+      <li><strong>Lo que usted crea:</strong> sus guías, historias y lecciones de vida, con los audios o videos que suba. Antes de guardar un video le quitamos la ubicación y otros datos ocultos que ponen los celulares.</li>
+      <li><strong>Lo que aprende:</strong> las guías que terminó, sus certificados y lo que responde cuando le preguntamos qué aprendió. Siempre puede tocar «Ahora no».</li>
+      <li><strong>Cómo usa SABERES:</strong> se lo explicamos aquí abajo.</li>
+      <li><strong>Sus pagos:</strong> la fecha, el monto y hasta cuándo tiene acceso. Si paga con tarjeta, los datos los recibe Transbank: nosotros guardamos solo el tipo de tarjeta, sus últimos 4 números y un permiso para cobrar, que puede quitar cuando quiera.</li>
+      <li><strong>Avisos de seguridad:</strong> si algo va contra las normas o parece que alguien está en peligro, guardamos ese texto para que el equipo lo revise. Lo borramos a los 90 días.</li>
     </ul>
+
+    <h2>Qué medimos cuando usa SABERES</h2>
+    <p>Queremos saber qué guías ayudan de verdad y dónde cuesta avanzar, para mejorarlas. Por eso medimos:</p>
+    <ul>
+      <li><strong>El tiempo:</strong> cuánto rato usa SABERES y cada pantalla.</li>
+      <li><strong>Las guías:</strong> cuáles abre, hasta qué paso llega, cuánto demora en cada uno, cuántas veces pide ayuda y si las termina.</li>
+      <li><strong>Las historias:</strong> cuáles escucha y hasta qué parte.</li>
+      <li><strong>Algunos momentos:</strong> cuando empieza o termina de crear su cuenta, cuando empieza a enseñar o publica una guía, y cuando una búsqueda no encuentra nada.</li>
+      <li><strong>Cómo le acomoda usarlo:</strong> si es un celular, una tablet o un computador, el tamaño de letra, si usa la voz y si la prefiere más lenta.</li>
+    </ul>
+    <p><strong>Al medir, nunca guardamos</strong> lo que dice, lo que escribe ni lo que busca. Tampoco grabamos su pantalla.</p>
+    <p>Si tiene su sesión abierta, estos datos quedan unidos a su cuenta. Si entra sin cuenta, medimos lo mismo sin saber quién es; si después entra a su cuenta en esa misma visita, esa visita queda unida a ella.</p>
+    <p>Los ve el equipo de SABERES. <strong>No se los entregamos a ninguna otra empresa.</strong> Los guardamos 13 meses.</p>
+    <p><strong>Si no quiere que midamos,</strong> y tiene cuenta, entre a Configuración → «Privacidad y datos» y apague «Ayudar a mejorar SABERES con mi uso». Dejamos de medir y de hacerle preguntas, y borramos lo que habíamos medido y lo que respondió. Todo lo demás sigue funcionando igual.</p>
+    <p><strong>Si entra sin cuenta,</strong> puede pedirlo aquí. Vale solo para este aparato. Lo que ya medimos sin saber quién era no lo podemos encontrar para borrarlo: se elimina solo a los 13 meses.</p>
+    <p><button type="button" id="no-medir" hidden>No medir en este aparato</button></p>
+    <p id="no-medir-dice" role="status"></p>
 
     <h2>Quién ve qué</h2>
     <ul>
-      <li>Sus guías publicadas se muestran con <strong>su nombre y su voz</strong>. Su edad y su comuna, <strong>solo si usted lo permite</strong>. Puede cambiarlo en Mi perfil.</li>
+      <li>Sus guías publicadas se muestran con <strong>su nombre y su voz</strong>. Su edad y su comuna, <strong>solo si usted lo permite</strong>. Puede cambiarlo en Configuración. Las historias se muestran igual; las lecciones de vida, solo con su nombre.</li>
       <li>Su teléfono, su palabra clave y sus pagos <strong>nunca se muestran</strong> a otras personas.</li>
-      <li>Un pequeño equipo de SABERES revisa las guías antes de publicarlas cuando tocan temas delicados, y registra los pagos.</li>
+      <li>Un pequeño equipo de SABERES revisa las guías antes de publicarlas cuando tocan temas delicados, y registra los pagos. Queda anotado quién del equipo hizo cada cosa.</li>
+      <li>Una <strong>inteligencia artificial</strong> revisa primero lo que quiere publicar. Puede dejarlo esperando a que lo vea una persona, o no aceptarlo si va contra las normas. Si cree que se equivocó, escríbanos y lo mira una persona.</li>
+    </ul>
+
+    <h2>Las preguntas sobre compañía</h2>
+    <p>Si usted acepta, una vez al mes le hacemos 3 preguntas cortas sobre cómo se ha sentido de compañía. Desde la segunda vez, también si SABERES le ha ayudado. Nos sirven para saber si SABERES acompaña a las personas.</p>
+    <ul>
+      <li><strong>Es voluntario y aparte.</strong> Está apagado hasta que usted lo acepte. Si dice que no, todo lo demás funciona igual.</li>
+      <li><strong>Quién ve qué:</strong> sus respuestas se guardan en su cuenta, pero no le mostramos a nadie lo que respondió una persona, tampoco al equipo de SABERES. Solo mostramos cifras de grupos de 10 personas o más, y no cambian hasta que hay respuestas nuevas de otras 10.</li>
+      <li><strong>No es un examen de salud.</strong> No le damos un resultado, y no avisamos a nadie por lo que responda.</li>
+      <li><strong>Cuánto las guardamos:</strong> 13 meses, o menos si borra su cuenta antes.</li>
+      <li><strong>Cómo dejarlo:</strong> en Configuración, apague «Preguntarme una vez al mes cómo me siento de compañía». Dejamos de preguntarle y borramos todas sus respuestas.</li>
     </ul>
 
     <h2>Con quién trabajamos</h2>
-    <p>Para funcionar usamos algunos servicios. Solo reciben lo necesario y no pueden usarlo para otra cosa:</p>
+    <p>Para funcionar usamos servicios de otras empresas. A cada una le mandamos solo lo que necesita para su parte. Varias trabajan <strong>fuera de Chile</strong>, sobre todo en Estados Unidos.</p>
     <ul>
-      <li><strong>Inteligencia artificial (OpenRouter):</strong> ordena en pasos lo que usted cuenta. Recibe el texto de su explicación, no su teléfono.</li>
-      <li><strong>Voz (ElevenLabs):</strong> convierte los textos de SABERES en voz.</li>
-      <li><strong>WhatsApp (Zavu):</strong> manda los códigos para entrar y los avisos.</li>
-      <li><strong>Su navegador:</strong> cuando usted habla, el reconocimiento de voz lo hace su teléfono o computador (Google o Apple, según el aparato).</li>
+      <li><strong>Supabase, Render y Vercel:</strong> donde funciona SABERES y se guardan los datos, los audios y los videos.</li>
+      <li><strong>Inteligencia artificial (OpenRouter,</strong> con modelos de Google, Anthropic y OpenAI): ordena en pasos lo que usted cuenta y revisa que cumpla las normas. Recibe lo que contó, y a veces su nombre y su comuna; si hace falta, también el audio. Nunca su teléfono. Pedimos que solo lo atiendan empresas que no lo usan para entrenar sus sistemas.</li>
+      <li><strong>Voz (ElevenLabs):</strong> convierte los textos de SABERES en voz, y pasa a texto los audios y videos que usted graba.</li>
+      <li><strong>WhatsApp (Meta) y Zavu:</strong> llevan los códigos para entrar, los avisos y lo que usted nos manda.</li>
+      <li><strong>Transbank:</strong> cobra, si paga con tarjeta.</li>
+      <li><strong>Su navegador:</strong> cuando dicta en la página, su voz la pasa a texto el navegador de su teléfono o computador (por ejemplo, el de Google o el de Apple).</li>
     </ul>
 
     <h2>Sus derechos</h2>
+    <p>Son gratis. Los primeros puede usarlos usted mismo, al momento:</p>
     <ul>
-      <li><strong>Ver y corregir</strong> sus datos: en Mi espacio → Mi perfil.</li>
-      <li><strong>Borrar su cuenta:</strong> en Mi perfil → «Borrar mi cuenta». Se borran sus datos, sus sesiones y sus pagos. Usted elige si sus guías publicadas se borran o quedan sin su nombre. Las guías con las que otra persona ya aprendió quedan siempre sin su nombre, para no quitarle su certificado.</li>
-      <li><strong>Pedir una copia</strong> de sus datos u oponerse a algún uso: escríbanos por el WhatsApp de SABERES y le respondemos en un plazo máximo de 30 días.</li>
+      <li><strong>Ver una copia de todo:</strong> en Configuración → «Copia de sus datos». Se descarga un archivo con todo lo que guardamos de usted.</li>
+      <li><strong>Corregir:</strong> en Mi espacio → Mi perfil.</li>
+      <li><strong>Cambiar de opinión:</strong> apague en Configuración que midamos su uso, las preguntas de compañía, o que se vean su edad y su comuna.</li>
+      <li><strong>Borrar su cuenta:</strong> en Configuración → «Borrar mi cuenta». Se borran sus datos, sus audios y videos, sus certificados, sus sesiones y sus pagos. Usted elige si sus guías publicadas se borran o quedan sin su nombre ni su voz. Las guías con las que otra persona ya aprendió quedan siempre así, solo con los pasos, para no quitarle su certificado.</li>
+      <li><strong>Oponerse a algún uso, o pedir que dejemos de usar sus datos por un tiempo:</strong> escríbanos por el WhatsApp de SABERES. Le respondemos en un plazo máximo de 30 días.</li>
     </ul>
 
     <h2>Cuánto tiempo los guardamos</h2>
-    <p>Mientras tenga su cuenta. Si la borra, sus datos se eliminan de inmediato.</p>
+    <ul>
+      <li><strong>Su cuenta y lo que creó:</strong> mientras tenga su cuenta.</li>
+      <li><strong>Lo que medimos de su uso y lo que responde a nuestras preguntas:</strong> 13 meses.</li>
+      <li><strong>Lo que grabó y no publicó:</strong> 24 horas.</li>
+      <li><strong>Si borra su cuenta,</strong> la eliminamos de inmediato. Un audio o video ya publicado puede tardar cerca de una hora en dejar de escucharse. Solo si algo suyo estaba prohibido (por ejemplo, una estafa), guardamos ese texto sin su nombre ni su teléfono hasta cumplir 90 días.</li>
+    </ul>
 
-    <p class="fecha">Última actualización: diciembre de 2026.</p>
+    <h2>Cómo los cuidamos</h2>
+    <p>Todo viaja cifrado. Su palabra clave y sus sesiones se guardan de forma que no se pueden leer. Limitamos los intentos de adivinar una palabra clave, y su sesión se cierra sola a los 180 días (a los 30 minutos sin uso en un aparato compartido). Si una falla de seguridad pone en riesgo sus datos, se lo contaremos.</p>
+
+    <p class="fecha">Versión 2026-12. Última actualización: 24 de diciembre de 2026.</p>
   </main>
+  <script src="/privacidad.js"></script>
 </body>
 </html>

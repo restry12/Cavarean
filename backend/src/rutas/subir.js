@@ -2,8 +2,8 @@
 import multer from "multer";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo, tipoDeMime } from "../cursos.js";
 import { guardarGuia } from "../guias.js";
-import { borrarMedia } from "../media.js";
-import { FueraDePolitica, guiaSegura } from "../seguridad.js";
+import { borrarArchivo } from "../borrado.js";
+import { guiaSegura } from "../seguridad.js";
 import { falla, limitar, textoCorto } from "../util.js";
 
 // La página deja subir hasta 4 MB (límite de Vercel); aquí se acepta un poco más por si se llama directo
@@ -35,8 +35,8 @@ export async function subirCurso(req, res) {
     texto, titulo: textoCorto(req.body?.titulo, 80), autor: u.nombre, comuna: u.comuna, usuarioId: u.id, conVideo: tipo === "video",
     presupuestoMs: Math.max(5000, PRESUPUESTO_MS - (Date.now() - inicio)),
   }).catch((e) => {
-    // Lo prohibido tampoco queda guardado como audio o video
-    if (e instanceof FueraDePolitica && media?.url) borrarMedia(media.url).catch((x) => console.warn("[media] no se borró:", x.message));
+    // Lo prohibido, o lo que no llegó a ser una guía, tampoco queda guardado como audio o video
+    if (media?.url) borrarArchivo(media.url);
     throw e;
   });
   res.json(await guardarGuia({

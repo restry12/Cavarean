@@ -364,6 +364,9 @@
   const primerNombre = (n) => String(n || '').split(' ')[0];
 
   // ---------- Endpoints simulados ----------
+  function darPermiso(sesion, consentimiento) {
+    if (sesion && consentimiento) { sesion.consentimiento = true; sesion.mostrarDatos = !!consentimiento.mostrarDatos; }
+  }
   function registro({ respuestas = {} }) {
     const r = respuestas;
     const clave = String(r.clave || '').toLowerCase();
@@ -573,6 +576,87 @@
     }));
   }
 
+  // ---------- Preguntas de aprendizaje (mismas formas que el backend: docs, «Trackers de uso y aprendizaje») ----------
+  const LLAVE_RESPUESTAS = 'saberes-mock-respuestas';
+  const DIA = 24 * 60 * 60 * 1000;
+  const PLAZOS = { practica: 3, recuerdo7: 7, recuerdo30: 30 };
+  const respuestas = (() => { try { return JSON.parse(localStorage.getItem(LLAVE_RESPUESTAS)) || {}; } catch (e) { return {}; } })();   // «usuario:guía:momento» → { valor | saltada, en }
+  const cuentaDe = (sesion) => sesion && usuarios.find(x => x.id === sesion.id);
+  const respondida = (u, guiaId, momento) => respuestas[`${u.id}:${guiaId}:${momento}`];
+  const certificadoDe = (u, guiaId) => certificadosGuardados.find(c => c.guiaId === guiaId && c.usuarioId === u.id);
+  // «¿Qué viene justo después de…?», armadas con los pasos y siempre en el mismo orden
+  function comprensionDe(g) {
+    const pasos = [...new Set((g.titulos || []).length ? g.titulos : g.pasos || [])];
+    if (pasos.length < 4) return [];
+    return [0, Math.floor(pasos.length / 2)].map((i, k) => {
+      const otros = pasos.filter((_, j) => j !== i && j !== i + 1);
+      const opciones = [otros[0], otros[otros.length - 1]];
+      const correcta = (g.id.length + k) % 3;
+      opciones.splice(correcta, 0, pasos[i + 1]);
+      return { id: `p${i + 1}`, pregunta: `¿Qué viene justo después de «${pasos[i]}»?`, opciones, correcta };
+    });
+  }
+  const sinRespuesta = (lista) => lista.map(({ correcta, ...q }) => q);
+  function preguntasGuia({ guiaId }, sesion) {
+    const u = cuentaDe(sesion), g = GUIAS.find(x => x.id === guiaId);
+    if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+    if (!g) return { error: 'No encontré esa guía.' };
+    if (u.medicion === false) return { activas: false };
+    return { activas: true, antes: !respondida(u, guiaId, 'antes'), despues: !respondida(u, guiaId, 'despues'),
+      comprension: respondida(u, guiaId, 'comprension') ? [] : sinRespuesta(comprensionDe(g)) };
+  }
+  function responderGuia({ guiaId, momento, valor, respuestas: dadas, saltar }, sesion) {
+    const u = cuentaDe(sesion), g = GUIAS.find(x => x.id === guiaId);
+    if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+    if (!g) return { error: 'No encontré esa guía.' };
+    const salida = { ok: true };
+    if (!saltar && momento !== 'antes' && !certificadoDe(u, guiaId)) return { error: 'Primero termine la guía.' };
+    const deElegir = ['comprension', 'recuerdo7', 'recuerdo30'].includes(momento);
+    const [min, max] = momento === 'practica' ? [0, 1] : [1, 5];
+    if (!deElegir && !saltar && !(Number.isInteger(valor) && valor >= min && valor <= max)) return { error: 'No entendí su respuesta. ¿Lo intentamos de nuevo?' };
+    if (deElegir && !saltar) {
+      const preguntas = comprensionDe(g);
+      // Como el backend: todas las respuestas juntas, en un solo envío
+      if (!Array.isArray(dadas) || dadas.length !== preguntas.length || !preguntas.every(q => dadas.some(d => d.id === q.id && [0, 1, 2].includes(d.opcion)))) return { error: 'Falta responder una pregunta.' };
+      salida.detalle = dadas.map(d => { const q = preguntas.find(x => x.id === d.id); return { id: d.id, correcta: q.correcta, acerto: q.correcta === d.opcion }; });
+      salida.total = salida.detalle.length;
+      salida.correctas = salida.detalle.filter(d => d.acerto).length;
+      valor = Math.round(100 * salida.correctas / salida.total);
+    }
+    if (!respondida(u, guiaId, momento)) {
+      respuestas[`${u.id}:${guiaId}:${momento}`] = Object.assign({ en: Date.now() }, saltar ? { saltada: true } : { valor });
+      try { localStorage.setItem(LLAVE_RESPUESTAS, JSON.stringify(respuestas)); } catch (e) { /* sin almacenamiento */ }
+    }
+    return salida;
+  }
+  function seguimiento(_, sesion) {
+    const u = cuentaDe(sesion);
+    if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+    const nada = { pregunta: null };
+    if (u.medicion === false) return nada;
+    // Máximo una al día por persona
+    if (Object.entries(respuestas).some(([k, r]) => k.startsWith(u.id + ':') && PLAZOS[k.split(':')[2]] && Date.now() - r.en < DIA)) return nada;
+    for (const c of certificadosGuardados.filter(x => x.usuarioId === u.id)) {
+      const g = GUIAS.find(x => x.id === c.guiaId), dias = (Date.now() - new Date(c.emitidoEn)) / DIA;
+      for (const [momento, plazo] of Object.entries(PLAZOS)) {
+        if (!g || dias < plazo || dias > plazo + 21 || respondida(u, c.guiaId, momento)) continue;
+        const preguntas = momento === 'practica' ? null : sinRespuesta(comprensionDe(g));
+        if (preguntas && !preguntas.length) continue;
+        return { pregunta: Object.assign({ guiaId: g.id, titulo: g.titulo, momento }, preguntas && { preguntas }) };
+      }
+    }
+    return nada;
+  }
+  function medicion({ activa }, sesion) {
+    const u = cuentaDe(sesion);
+    if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+    u.medicion = activa !== false;
+    if (!u.medicion) Object.keys(respuestas).filter(k => k.startsWith(u.id + ':')).forEach(k => delete respuestas[k]);
+    try { localStorage.setItem(LLAVE_RESPUESTAS, JSON.stringify(respuestas)); } catch (e) { /* sin almacenamiento */ }
+    guardarUsuarios();
+    return { ok: true, medicion: u.medicion };
+  }
+
   // El backend real identifica a la persona por su token; aquí basta la sesión de la página
   function ensenar({ relato = '' }, sesion) {
     const usuarioId = sesion && sesion.id;
@@ -685,6 +769,47 @@
     };
   }
 
+  // ---------- Compañía (mismas formas que el backend: docs, «Medir la soledad») ----------
+  // Guarda si acepta y cuándo se le preguntó. Lo que respondió no se guarda en ninguna parte.
+  const LLAVE_BIENESTAR = 'saberes-mock-bienestar', UN_DIA = 24 * 60 * 60 * 1000;
+  const bienestares = (() => { try { return JSON.parse(localStorage.getItem(LLAVE_BIENESTAR)) || {}; } catch (e) { return {}; } })();
+  const SIN_SESION = { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+  function bienestarDe(sesion, cambios) {
+    if (!sesion || !usuarios.some(u => u.id === sesion.id)) return null;
+    const b = bienestares[sesion.id] = Object.assign({ participa: false, saltos: 0, noInvitar: false, esperaHasta: 0, veces: 0, ultima: 0 }, bienestares[sesion.id], cambios);
+    if (cambios) try { localStorage.setItem(LLAVE_BIENESTAR, JSON.stringify(bienestares)); } catch (e) { /* sin almacenamiento */ }
+    return b;
+  }
+  function verBienestar(_, sesion) {
+    const b = bienestarDe(sesion);
+    if (!b) return SIN_SESION;
+    // La primera invitación: cuenta con unos días (aquí, la de demostración) y una guía terminada
+    const lista = USUARIOS_BASE.some(u => u.id === sesion.id) && certificadosGuardados.some(c => c.usuarioId === sesion.id);
+    const toca = Date.now() > b.esperaHasta;
+    return { participa: b.participa, conAcompana: b.participa && b.veces > 0,
+      mostrar: !toca ? null : b.participa ? 'preguntas' : lista && !b.noInvitar ? 'permiso' : null };
+  }
+  function permisoBienestar({ respuesta }, sesion) {
+    const b = bienestarDe(sesion);
+    if (!b) return SIN_SESION;
+    if (respuesta === 'si') bienestarDe(sesion, { participa: true, noInvitar: false, esperaHasta: 0 });
+    else if (respuesta === 'no') bienestarDe(sesion, { participa: false, noInvitar: true, veces: 0, ultima: 0 });
+    else if (respuesta === 'ahora-no') bienestarDe(sesion, { saltos: b.saltos + 1, noInvitar: b.saltos >= 1, esperaHasta: Date.now() + 30 * UN_DIA });
+    else return { error: 'No entendí su respuesta.' };
+    return { ok: true, participa: bienestarDe(sesion).participa };
+  }
+  function responderBienestar(r, sesion) {
+    const b = bienestarDe(sesion);
+    if (!b) return SIN_SESION;
+    if (!b.participa) return { error: 'Primero acepte que le preguntemos.' };
+    if (r.saltar) { bienestarDe(sesion, { esperaHasta: Date.now() + 30 * UN_DIA }); return { ok: true }; }
+    if (Date.now() - b.ultima < 28 * UN_DIA) return { error: 'Ya respondió este mes.' };
+    const tres = [r.faltaCompania, r.dejadoDeLado, r.lejos];
+    if (!tres.concat(r.acompana ?? 1).every(v => [1, 2, 3].includes(v))) return { error: 'Falta responder una pregunta.' };
+    bienestarDe(sesion, { veces: b.veces + 1, ultima: Date.now(), esperaHasta: Date.now() + 30 * UN_DIA });
+    return { ok: true, apoyoPrimero: tres[0] + tres[1] + tres[2] >= 6 };
+  }
+
   const leccionesBorrador = new Map();
 
   // ---------- Enrutador ----------
@@ -702,12 +827,19 @@
     'POST /api/agradecer': agradecer,
     'POST /api/certificados': certificados,
     'POST /api/aprendi': aprendi,
+    'POST /api/preguntas-guia': preguntasGuia,
+    'POST /api/responder-guia': responderGuia,
+    'GET /api/seguimiento': seguimiento,
+    'POST /api/medicion': medicion,
     'POST /api/publicar': ({ id, consentimiento }, sesion) => {
-      if (sesion && consentimiento) { sesion.consentimiento = true; sesion.mostrarDatos = !!consentimiento.mostrarDatos; }
+      darPermiso(sesion, consentimiento);
       const g = GUIAS.find(x => x.id === id);
       return g ? { ok: true, estado: g.estado } : { error: 'No encontré esa guía.' };
     },
     'POST /api/descartar': ({ id }) => { descartar(id); return { ok: true }; },
+    'GET /api/bienestar': verBienestar,
+    'POST /api/bienestar-permiso': permisoBienestar,
+    'POST /api/bienestar': responderBienestar,
     'GET /api/gracias': (_, sesion) => GRACIAS.filter(x => sesion && x.autorId === sesion.id),
     'GET /api/lecciones': () => LECCIONES,
     'POST /api/lecciones': ({ relato = '' }, sesion) => {
@@ -716,7 +848,8 @@
       leccionesBorrador.set(l.id, l);
       return l;
     },
-    'POST /api/publicar-leccion': ({ id }) => {
+    'POST /api/publicar-leccion': ({ id, consentimiento }, sesion) => {
+      darPermiso(sesion, consentimiento);
       const l = leccionesBorrador.get(id);
       if (!l) return { error: 'No encontré esa lección.' };
       leccionesBorrador.delete(id);
@@ -733,7 +866,8 @@
       HISTORIAS.unshift(h);
       return h;
     },
-    'POST /api/publicar-historia': ({ id, titulo }) => {
+    'POST /api/publicar-historia': ({ id, titulo, consentimiento }, sesion) => {
+      darPermiso(sesion, consentimiento);
       const h = HISTORIAS.find(x => x.id === id);
       if (!h) return { error: 'No encontré esa historia.' };
       Object.assign(h, { estado: 'publicada', titulo: titulo || h.titulo });
@@ -754,11 +888,19 @@
     },
     'GET /api/guias': (_, sesion) => guiasPara(sesion),
     'POST /api/perfil': perfil,
-    'GET /api/cuenta': (_, sesion) => (sesion ? perfil({}, sesion) : { error: 'Su sesión se cerró.' }),
+    'GET /api/cuenta': (_, sesion) => (sesion ? Object.assign({ medicion: cuentaDe(sesion)?.medicion !== false }, perfil({}, sesion)) : { error: 'Su sesión se cerró.' }),
+    'POST /api/medicion': ({ activa }, sesion) => {
+      const u = sesion && usuarios.find(x => x.id === sesion.id);
+      if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+      u.medicion = !!activa;
+      guardarUsuarios();
+      return { ok: true, medicion: u.medicion };
+    },
+    'GET /api/mis-datos': (_, sesion) => (sesion ? { descargado: new Date().toISOString(), perfil: perfil({}, sesion), guias: GUIAS.filter(g => g.autorId === sesion.id) } : { error: 'Su sesión se cerró.' }),
     'POST /api/salir': () => ({ ok: true }),
     'POST /api/cambiar-clave': ({ clave }, sesion) => {
       const u = sesion && usuarios.find(x => x.id === sesion.id);
-      if (!u || String(clave || '').trim().length < 3) return { error: 'La palabra clave debe tener al menos 3 letras.' };
+      if (!u || String(clave || '').trim().length < 4) return { error: 'La palabra clave debe tener al menos 4 letras.' };
       u.palabra_clave = String(clave).trim().toLowerCase();
       guardarUsuarios();
       return { ok: true };

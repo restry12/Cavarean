@@ -52,6 +52,7 @@ function reproductorHistoria(h) {
     if (audio) return;
     audio = new Audio(h.audio);
     audio.preload = 'auto';
+    window.MEDICION?.historia(h, audio);
     ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'durationchange'].forEach(ev => audio.addEventListener(ev, pintar));
     audio.addEventListener('error', () => {
       const p = $c('.hist-error');
@@ -269,6 +270,7 @@ async function flujoHistorias(g, { id } = {}) {
   };
   buscador.value = '';
   buscador.oninput = pintar;
+  buscador.onchange = () => { if (normal(buscador.value) && !lista.querySelector('.hist-card')) window.MEDICION?.evento('busqueda_sin_resultado'); };
   $('#hist-buscar').onsubmit = (e) => { e.preventDefault(); pintar(); anunciar($('#hist-cuenta').textContent); };
   pintar();
   if (!id) return;
@@ -437,6 +439,8 @@ async function flujoContarHistoria(g) {
   $('#h2-revision').textContent = h.aviso || '';
   $('#h2-texto').textContent = h.texto;
   aviso2.hidden = true;
+  $('#h2-permiso').replaceChildren();
+  $('#h2-publicar').parentElement.hidden = false;
   mostrarParteHistoria('h2-parte-lista');
   hablar(`Así quedó su historia. Le puse «${h.titulo}». Puede cambiarle el nombre, escucharla y publicarla.${h.aviso ? ' ' + h.aviso : ''}`).catch(() => {});
   let r = null;
@@ -449,8 +453,17 @@ async function flujoContarHistoria(g) {
       post('/api/borrar-historia', { id: h.id }).catch(() => {});
       return abrir('contar-historia', {}, { desdeVolver: true });
     }
-    r = await pensar(post('/api/publicar-historia', { id: h.id, titulo: titulo.value.trim() }));
-    vigente(g);
+    // Mientras pregunta por el permiso, solo están los botones de esa pregunta
+    const fila = publicar.parentElement;
+    fila.hidden = !usuario.consentimiento;
+    r = await publicarConPermiso(g, '/api/publicar-historia', { id: h.id, titulo: titulo.value.trim() }, 'Su historia se va a mostrar en SABERES con su nombre y su voz.');
+    fila.hidden = false;
+    if (r === 'ahora no') {
+      aviso2.textContent = 'Su historia no se publicó. Si cambia de idea, toque «Publicar mi historia».';
+      aviso2.hidden = false;
+      publicar.focus();
+      continue;
+    }
     if (!r?.ok) {
       aviso2.textContent = r?.error || 'No pude publicarla. Inténtelo de nuevo.';
       aviso2.hidden = false;

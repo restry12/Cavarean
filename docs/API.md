@@ -116,13 +116,23 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/salir` | **obligatoria** | no |
 | `GET /api/cuenta` | **obligatoria** | no |
 | `POST /api/perfil` | **obligatoria** | no |
+| `GET /api/mis-datos` | **obligatoria** | no |
 | `POST /api/cambiar-clave` | **obligatoria** | no |
 | `POST /api/borrar-cuenta` | **obligatoria** | no |
+| `POST /api/medir` | opcional (no la renueva) | no |
+| `POST /api/medicion` | **obligatoria** | no |
+| `POST /api/preguntas-guia` | **obligatoria** | no |
+| `POST /api/responder-guia` | **obligatoria** | no |
+| `GET /api/seguimiento` | **obligatoria** | no |
+| `GET /api/bienestar` | **obligatoria** | no |
+| `POST /api/bienestar` | **obligatoria** | no |
+| `POST /api/bienestar-permiso` | **obligatoria** | no |
 | `GET /api/admin` | **llave del equipo** | no |
 | `POST /api/admin-accion` | **llave del equipo** | no |
 | `POST /api/admin-cuentas` | **llave del equipo** | no |
 | `POST /api/admin-pago` | **llave del equipo** | no |
 | `POST /api/admin-cuenta` | **llave del equipo** | no |
+| `GET /api/admin-bienestar` | **llave del equipo** | no |
 
 ### Acceso solo con pago
 
@@ -134,10 +144,11 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - Sesiones: 30 días que se renuevan con el uso. En un aparato compartido (`compartido: true` al entrar) la sesión se cierra tras 30 minutos sin uso. `POST /api/salir` borra la sesión en la base.
 
 ### Cuenta de la persona
-- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`).
+- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`, `medicion`).
 - `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
-- `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 3 letras.
-- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre.
+- `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 4 letras y no de las fáciles de adivinar (`backend/src/palabras.js`): `400` con `campo: "clave"`. Cierra la sesión en los demás aparatos.
+- `GET /api/mis-datos` → todo lo que se guarda de la persona, en un JSON descargable (derecho de acceso y portabilidad). Sin hashes, tokens ni datos de otras personas. Máximo 10 por hora. **Si se agrega una tabla con `usuario_id`, va también en `backend/src/rutas/datos.js`** (lo exige `test/privacidad.test.js`).
+- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, solo con los pasos: sin nombre, voz, video ni relato. Los audios y videos se borran del almacenamiento; si falla, quedan en `media_por_borrar` y se reintenta cada hora.
 
 ### `POST /api/registro`
 ```json
@@ -157,9 +168,11 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 { "nombre": "Rosa", "clave": "clavel" }
 ```
 → Usuario + `token`, o `404 { error: "No encontré una cuenta con ese nombre y esa palabra clave." }`.
-- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → probar cada palabra contra el hash).
+- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → se quita el relleno y se prueban a lo más 4 palabras; **cada una cuenta como un intento**).
+- Si su palabra es de las fáciles de adivinar, entra igual y la respuesta trae `claveDebil: true`: la página le propone cambiarla.
 - **Límite de intentos:** estricto **por nombre** (~20 fallos cada 10 min; los aciertos no cuentan, para que nadie adivine la palabra clave de otra persona) y amplio **por IP** (~100 cada 10 min: en un centro todos comparten el mismo WiFi) (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
-- Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
+- Además, 60 intentos por nombre al día desde una misma conexión.
+- Token: aleatorio (≥ 32 bytes), guardar su hash. Dura 180 días como máximo aunque se use a diario (12 horas en un aparato compartido).
 
 ### Entrar mandando un mensaje: `POST /api/pedir-entrada` y `POST /api/estado-entrada`
 La forma principal de entrar: la página abre WhatsApp con un mensaje ya escrito, la persona toca Enviar y la página entra sola. Nadie escribe un número ni un código. Si es la primera vez, se pide **solo el nombre**, como con el código.
@@ -235,8 +248,8 @@ Guardado: `usuarios.telefono_verificado = true` en las cuentas que entraron con 
 ```json
 { "pregunta": "quiero aprender a hacer pan" }
 ```
-→ La guía publicada que mejor calce, o `{ "error": "Todavía no tengo una guía sobre eso." }` (status 200 o 404).
-Sin IA: palabras en común con `titulo`, `categoria` y `claves`, ignorando "quiero, aprender, como, hacer, para…" (ver `buscar()` en `supabase/functions/api/index.ts`).
+→ La guía publicada que mejor calce, o `{ "error": "Todavía no tengo una guía sobre eso.", "noHay": true }` (status 200 o 404). `noHay` distingue «no existe» de una falla: solo eso cuenta como búsqueda sin resultado.
+Sin IA: palabras en común con `titulo`, `categoria` y `claves`, ignorando "quiero, aprender, como, hacer, para…" (ver `buscar()` en `backend/src/rutas/guias.js`).
 
 ### `POST /api/ayuda` (IA)
 Dos usos:
@@ -318,7 +331,7 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
 - `etiquetas[0]` debe ser una de: `Estudio y trabajo`, `Primera generación`, `Cambié de rumbo`, `Cuidé a mi familia`.
 - El título, con las palabras de la persona. Mismas reglas que `ensenar`: no inventar, sin links ni teléfonos. Respaldo sin IA: ver `armarLeccion()` en `public/mock.js`.
 
-**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…" }` → `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
+**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…", "consentimiento"? }` (la primera vez responde `409 { pedirConsentimiento: true }`, igual que `/api/publicar`) → `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
 
 **`GET /api/lecciones`** → lecciones publicadas, más nuevas primero:
 ```json
@@ -338,11 +351,49 @@ No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. 
 ```
 
 - **`POST /api/subir-historia`** `multipart/form-data` con `archivo` (audio; de un video se guarda solo la voz) → historia en **borrador**. Hasta **10 minutos** y, por Vercel, 4 MB. El detector lee la transcripción **completa**. Prohibida → `422 { error, politica: true }` y el audio se borra.
-- **`POST /api/publicar-historia`** `{ "id", "titulo"? }` → `{ ok, estado }`. Si la persona cambió el título, también lo revisa el detector.
+- **`POST /api/publicar-historia`** `{ "id", "titulo"?, "consentimiento"? }` (la primera vez, `409 { pedirConsentimiento: true }`) → `{ ok, estado }`. Si la persona cambió el título, también lo revisa el detector.
 - **`POST /api/borrar-historia`** `{ "id" }` → `{ ok }`. Su autora la puede borrar siempre, también publicada. Borra el audio.
 - **`GET /api/historias`** → las publicadas y, con token, las propias que esperan revisión. `leGusta` solo se sabe con cuenta; sin cuenta lo recuerda el navegador.
 - **`POST /api/me-gusta`** `{ "historiaId", "propietarioClave", "gusta": true | false }` → `{ ok, meGusta, leGusta }`. Uno por persona (misma `propietarioClave` que los certificados) y se puede quitar. Nadie se da me gusta a sí mismo. Sin cuenta: máximo 5 por IP e historia cada hora. Avisa por WhatsApp a la autora en los mismos hitos que las guías (1, 10, 50, 100…), una sola vez por hito.
 - Los borradores de más de 24 h se borran con su audio.
+
+### Uso y aprendizaje (trackers)
+Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`superpowers/specs/2026-12-22-trackers-design.md`](superpowers/specs/2026-12-22-trackers-design.md). Nunca se guarda la IP, el user-agent ni lo que la persona dice o busca. Se guarda 13 meses y se borra con la cuenta.
+
+- **`POST /api/medir`** → `{ ok: true }`. Totales **acumulados** de la visita: se guarda el mayor, así que repetir un envío o que llegue atrasado no cuenta doble.
+  ```json
+  { "visita": { "id": "<uuid>", "aparato": "celular | tablet | computador", "letra": 0, "voz": true, "vozLenta": false, "activoMs": 61000 },
+    "pantallas": { "inicio": 21000, "guia": 40000 },
+    "guias": [{ "id": "<uuid>", "guiaId": "g-…", "activoMs": 40000, "pasosTotal": 6, "pasoMax": 3, "ayudas": 1, "terminada": false,
+                "pasos": { "1": { "activoMs": 20000, "ayudas": 0 } } }],
+    "historias": [{ "id": "<uuid>", "historiaId": "h-…", "escuchadoMs": 90000, "hastaPct": 55 }],
+    "eventos": [{ "id": "<uuid>", "tipo": "registro_empezado | registro_terminado | ensenar_empezado | ensenar_publicado | busqueda_sin_resultado" }] }
+  ```
+  - `400` solo si no viene `visita.id` (uuid) o el cuerpo no es JSON; `429` con más de 120 envíos por visita o 3.000 por IP cada 10 min. Un token que no sirve, o sin acceso pagado, **nunca** da 401/403: con el primero se responde igual, pero no se guarda nada (puede ser otra pestaña de una cuenta borrada). También `429` con más de 300 visitas distintas por IP; sin sesión se guardan hasta 200 pasos por envío.
+  - **No renueva la sesión**, para no dejar abierta la de un aparato compartido.
+  - Lo que no sirve (una guía que no existe, un número raro, un id repetido o de otra visita) se ignora y el resto se guarda. Máximos: 40 pantallas (`^[a-z-]{1,40}$`), 30 guías de 60 pasos, 30 historias, 30 eventos.
+  - Ningún tiempo pasa de 12 h ni del tiempo real desde el primer envío de la visita (+60 s).
+  - Una visita con dueña solo la escribe su dueña (si no, `{ ok: true }` y no se guarda). Sin dueña y con sesión, pasa a su nombre con todo lo suyo. Con la medición apagada no se guarda nada.
+- **`POST /api/medicion`** `{ "activa": true | false }` → `{ ok, medicion }`. Apagarla borra también lo medido y lo respondido.
+- **`POST /api/preguntas-guia`** `{ "guiaId" }` → `{ activas: true, antes, despues, comprension: [{ id, pregunta, opciones: [3 textos] }] }`: solo lo que falta por responder o saltar. Con la medición apagada, `{ activas: false }`. Hasta 2 preguntas, armadas con los pasos de la guía (sin IA). `antes` es `false` si ya terminó la guía, y una guía que es más bien una lista de consejos no tiene preguntas de orden; `[]` con menos de 4 pasos distintos. Nunca dice cuál es la correcta. Guía sin publicar: `404`.
+- **`POST /api/responder-guia`** → `{ ok: true }`. Manda la primera respuesta.
+  - `{ guiaId, momento: "antes" | "despues", valor: 1–5 }` · `{ guiaId, momento: "practica", valor: 0 | 1 }`
+  - `{ guiaId, momento: "comprension" | "recuerdo7" | "recuerdo30", respuestas: [{ id, opcion: 0–2 }] }`, con **todas** las preguntas en la misma llamada → además `{ correctas, total, detalle: [{ id, correcta, acerto }] }`.
+  - `{ guiaId, momento, saltar: true }`: «Ahora no». No se vuelve a preguntar.
+  - `409`: falta el certificado de la guía (todo menos `antes`), todavía no llega el plazo, ya venció, o la guía se editó después de preguntar (no se corrige con otra versión). `400`: respuesta inválida o incompleta.
+- **`GET /api/seguimiento`** → `{ pregunta: null }` o una sola `{ pregunta: { guiaId, titulo, momento: "practica" | "recuerdo7" | "recuerdo30", preguntas? } }`. Práctica a los 3 días del certificado y recuerdo a los 7 y 30; cada una se ofrece por 21 días. Máximo una respondida o saltada al día (hora de Chile); primero la que vence antes.
+
+### Soledad (con un permiso aparte)
+3 preguntas (UCLA), una vez al mes como máximo. Diseño y textos: [`superpowers/specs/2026-12-22-soledad-design.md`](superpowers/specs/2026-12-22-soledad-design.md). Es un dato sensible: sin permiso no se guarda nada, ninguna ruta devuelve las respuestas ni el puntaje de una persona, y los registros del servidor tampoco los incluyen. Es independiente de `medicion`. Se guarda 13 meses y se borra con la cuenta.
+
+- **`GET /api/bienestar`** → `{ participa: bool, mostrar: null | "permiso" | "preguntas", conAcompana: bool }`.
+  - `"permiso"`: no participa, su cuenta tiene 3 días o más y al menos un certificado, y no dijo «Ahora no» en los últimos 30 días, ni dos veces, ni «No, gracias».
+  - `"preguntas"`: participa, no ha respondido en 28 días ni saltado en 30.
+  - `conAcompana`: ya respondió antes, así que se agrega «¿SABERES le ha ayudado…?».
+  - En un aparato compartido (`compartido: true` al entrar), `mostrar` es siempre `null`.
+- **`POST /api/bienestar-permiso`** `{ "respuesta": "si" | "ahora-no" | "no" }` → `{ ok: true, participa }`. `"no"` retira el permiso y borra todas sus respuestas. `"ahora-no"` no le cambia nada a quien ya participa, y repetido dentro de los 30 días cuenta una vez. Otra cosa: `400`.
+- **`POST /api/bienestar`** `{ "faltaCompania": 1–3, "dejadoDeLado": 1–3, "lejos": 1–3, "acompana"?: 1–3 }` → `{ ok: true, apoyoPrimero: bool }` (`true` con 6 o más: los teléfonos van primero). O `{ "saltar": true }` → `{ ok: true }`: no se pregunta por 30 días.
+  - `403` sin permiso (también al saltar; sin `sinPago`) · `409` antes de 28 días desde la última · `400` respuesta inválida o incompleta. `acompana` en la primera respuesta se ignora.
 
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
@@ -407,7 +458,8 @@ La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES g
 
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
 
-- Cabecera: `Authorization: Admin <ADMIN_CLAVE>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
+- Llaves: `ADMIN_CLAVES=nombre:llave,nombre:llave`, una por persona, o una sola `ADMIN_CLAVE`. Lo que hace cada una queda en la tabla `auditoria` (24 meses; no se puede modificar).
+- Cabecera: `Authorization: Admin <llave>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
 - `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
 - `POST /api/admin-accion` `{ accion, tipo, id }`:
   - `aprobar` (`tipo`: `guia` | `leccion`): `en revisión` → `publicada`.
@@ -421,9 +473,21 @@ Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equi
 - `POST /api/admin-cuentas` `{ buscar?, filtro: "pendientes" | "vencen" | "todas" }` → cuentas (nombre, comuna, estado, acceso hasta, último pago).
 - `POST /api/admin-pago` `{ usuarioId, monto, medio, referencia?, meses: 1–24 }` → `{ ok, cuenta }`. Activa la cuenta y suma los meses desde hoy o desde que vence, lo que sea más tarde.
 - `POST /api/admin-cuenta` `{ usuarioId, estado: "bloqueado" | "activo" }`: suspender (cierra sus sesiones) o reactivar.
+- `GET /api/admin-bienestar` → soledad, solo en grupos de 10 o más personas, con la última respuesta de cada una:
+  ```json
+  { "minimo": 10, "participantes": 84, "promedio": 5.1, "conSoledad": 38,
+    "cambio": { "personas": 40, "promedioPrimera": 5.6, "promedioUltima": 5.0 },
+    "acompana": { "personas": 40, "nada": 10, "unPoco": 35, "mucho": 55 },
+    "porEdad": [{ "grupo": "60 a 69", "personas": 41, "promedio": 5.0, "conSoledad": 34 }],
+    "porRegion": [{ "grupo": "Metropolitana", "personas": null, "promedio": null, "conSoledad": null }],
+    "historia": [{ "dia": "2026-12-22", "participantes": 84, "promedio": 5.1, "conSoledad": 38 }],
+    "actualizado": "2026-12-22" }
+  ```
+  - **No es en vivo.** Se guarda lo mostrado (`bienestar_resumen`) y se renueva solo con respuestas nuevas de 10 personas o más; si algún grupo de `porEdad` o `porRegion` (o el resto oculto) cambió por 1 a 9 personas, no se renueva nada todavía: todo cambia junto o no cambia. `historia`: el total de cada renovación, para mostrar la evolución. Así, mirar antes y después de una respuesta no dice qué respondió esa persona. `actualizado`: el día de lo que se muestra (`null` si aún no hay nada).
+  - `participantes`: personas con al menos una respuesta. `conSoledad` (6 o más), `nada`, `unPoco` y `mucho` son porcentajes de 0 a 100. `cambio`: solo quienes respondieron dos veces o más; dice que cambió, no que SABERES lo produjo.
+  - Las listas traen siempre los mismos grupos y en el mismo orden: 5 de edad (`Menos de 60`, `60 a 69`, `70 a 79`, `80 o más`, `Sin dato`), las 16 regiones de norte a sur más `Sin dato` (según la comuna del perfil).
+  - **`null` = «muy pocas personas»**, de 0 a 9: no se distingue un grupo vacío. También se oculta un grupo de 10 o más si, restándolo del total o de otra cifra visible, se sabría de 1 a 9 personas. Por eso, cuando los ocultos de una lista suman menos de 10, se oculta además el visible más chico; y `cambio` va en `null` si quienes respondieron una sola vez son 1 a 9.
 
 ## Implementación
 
 **`backend/`** es el backend de producción que cumple este contrato (Node + Express + Postgres). Cómo correrlo, probarlo y desplegarlo: [`backend/README.md`](../backend/README.md). El esquema está en `supabase/migrations/` y las 5 guías de ejemplo en `supabase/seed.sql`.
-
-`supabase/functions/api/index.ts` es el backend viejo de la hackatón (Supabase Edge Function, **ya no está desplegado**): se deja solo como referencia.

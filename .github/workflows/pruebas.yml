@@ -16,14 +16,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Dependencias con fallas de seguridad conocidas
+        run: npm audit --omit=dev --audit-level=high
+      - name: Preguntas de compañía (con una API de mentira)
+        run: npm run probar-compania
       - name: Cada botón y enlace, como una persona
         run: npm run probar-flujo
+      - name: Preguntas de aprendizaje
+        run: npm run probar-preguntas
+      - name: Medición de uso (con una API de mentira)
+        run: npm run probar-medicion
 
   backend:
     runs-on: ubuntu-latest
@@ -47,13 +55,15 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - name: Dependencias con fallas de seguridad conocidas
+        run: npm audit --omit=dev --audit-level=high
       - name: La CSP permite los scripts de la página
         run: node ../scripts/revisar-csp.js
       - name: Sintaxis de la página
@@ -61,19 +71,22 @@ jobs:
       - name: Migraciones y datos de ejemplo
         run: node scripts/migrar.js --semilla
       - name: Pruebas unitarias
-        run: node --test $(ls test/*.test.js | grep -v -e contrato -e acceso -e entrada)
+        run: node --test $(ls test/*.test.js | grep -v -e contrato -e acceso -e entrada -e medicion -e bienestar -e privacidad)
       - name: IA de mentira
         run: node test/ia-falsa.js 8799 &
-      - name: Contrato de la API (acceso libre)
+      - name: Contrato de la API, medición, soledad y datos personales (acceso libre)
         run: |
           env ACCESO_LIBRE=1 $IA PORT=8787 node src/servidor.js > backend-libre.log 2>&1 &
-          npx --yes wait-on -t 30000 http://localhost:8787/salud
+          curl -fsS -o /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8787/salud
           node --test test/contrato.test.js
+          node --test test/medicion.test.js
+          node --test test/bienestar.test.js
+          node --test test/privacidad.test.js
           kill $!
       - name: Acceso solo con pago
         run: |
           env PAGO_TARJETA=1 $IA PORT=8787 node src/servidor.js > backend-pago.log 2>&1 &
-          npx --yes wait-on -t 30000 http://localhost:8787/salud
+          curl -fsS -o /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8787/salud
           node --test test/acceso.test.js
           kill $!
       - name: Entrar por WhatsApp

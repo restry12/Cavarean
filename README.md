@@ -169,7 +169,6 @@ Cavarean/
 │  └─ mock.js                   # modo simulado (/?mock=1), imita el contrato de docs/API.md
 ├─ supabase/                    # backend de la hackatón, solo como REFERENCIA
 │  ├─ functions/api/
-│  │  ├─ index.ts               # rutas /api/* (versión antigua, sin tokens)
 │  │  ├─ ia.js                  # IA: ordenar y explicar (OpenRouter) ← reutilizable
 │  │  └─ avisos.js              # "gracias" por WhatsApp en hitos (Zavu) ← reutilizable
 │  ├─ migrations/               # tablas, funciones y RLS
