@@ -1359,6 +1359,8 @@ const ENTRADAS = {
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
 // entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
 const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
+// ¿Está corriendo el recorrido automático (?recorrido=1)? Lo usan otras partes para no interrumpirlo
+const recorridoActivo = () => typeof recorrido !== 'undefined' && recorrido.activo;
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
   if (cfg.sesion === 'si' && !usuario) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
