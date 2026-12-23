@@ -52,6 +52,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `src/rutas/usuarios.js` | `registro`, `entrar` (tolerante: primer nombre, sin tildes, clave dentro de una frase), `pedir-codigo` y `verificar-codigo` (entrar con WhatsApp). |
 | `src/rutas/guias.js` | `guias`, `buscar`, `ayuda`, `ensenar`, `publicar`, `descartar`. |
 | `src/rutas/aprendizaje.js` | `completar`, `agradecer`, `certificados`, `gracias`, `aprendi` (compatibilidad). |
+| `src/rutas/hogar.js` | `hogar`: lo que la persona enseñó, aprendió y contó, para *Tu hogar*. |
 | `src/rutas/lecciones.js` | Lecciones de vida: crear (IA), publicar, listar. |
 | `src/rutas/voz.js` | `voz` (opcional, con `?voz=ia`): texto → MP3 con OpenRouter, con caché en memoria. |
 | `src/rutas/subir.js` + `src/cursos.js` | `subir-curso`: ffmpeg → Storage + transcripción → guía en borrador. |

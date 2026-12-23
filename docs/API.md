@@ -103,6 +103,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/agradecer` | — | no (WhatsApp) |
 | `POST /api/certificados` | opcional | no |
 | `GET /api/gracias` | **obligatoria** | no |
+| `GET /api/hogar` | **obligatoria** | no |
 | `GET /api/lecciones` | — | no |
 | `POST /api/lecciones` | **obligatoria** | **sí** |
 | `POST /api/publicar-leccion` | **obligatoria** | no |
@@ -306,6 +307,24 @@ Los agradecimientos que recibió la persona (se muestran en *Inicio* y en *Mis g
 - Se guarda uno cada vez que `completar` (con `agradecer: true`) o `agradecer` reciben un `mensaje` para una guía de esta persona. `edad` y `comuna` son opcionales (solo si quien aprende tiene cuenta).
 - `mensaje` con el mismo filtro que el WhatsApp: máx. 200 caracteres, sin links ni teléfonos.
 - `cuando` en ISO; el frontend lo muestra como "Hoy", "Ayer", "Lunes"…
+
+### `GET /api/hogar` (sesión obligatoria)
+Para *Tu hogar*: lo que la persona ha enseñado, aprendido y contado, de lo más antiguo a lo más nuevo (las 200 cosas más nuevas).
+```json
+{ "nombre": "Rosa Pérez", "cosas": [
+  { "id": "guia:g-…", "modo": "enseñó", "titulo": "Pan amasado", "categoria": "cocina", "cuando": "2026-12-02T15:00:00.000Z",
+    "con": null, "gente": 34, "nota": "Me quedó igual al de mi abuela.", "guiaId": "g-…", "historiaId": null,
+    "aviso": { "nombre": "Tomás", "cuando": "2026-12-05T18:20:00.000Z" } }] }
+```
+| `modo` | `id` | `categoria` | `con` | `gente` | `nota` | `aviso` |
+|---|---|---|---|---|---|---|
+| `enseñó` | `guia:<id>` | la de la guía | `null` | cuántas personas aprendieron | el último gracias | quién lo mandó y cuándo, o `null` |
+| `aprendió` | `certificado:<id>` | la de la guía (`null` si se borró) | quien la enseñó | `null` | `null` | `null` |
+| `contó` | `historia:<id>` | `historias` | `null` | cuántos me gusta | cómo empieza, con sus palabras | `null` |
+- Solo lo publicado y solo lo propio. `nota` es siempre una cita de verdad o `null`: el saludo que pone SABERES cuando un gracias no pasa el filtro no cuenta.
+- `guiaId` de algo aprendido es `null` si la guía se borró o ya no está publicada: el certificado queda, pero no hay guía que abrir.
+- Qué cosas ya miró la persona lo recuerda la página en el aparato, con el `id`.
+- Con `URL_PUBLICA`, los WhatsApp del gracias y de guía o historia publicada llevan el link `URL_PUBLICA/hogar`.
 
 ### Lecciones de vida
 Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena en 4 partes y, si ella quiere, se comparte en *Por experiencia*.
