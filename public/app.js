@@ -4673,7 +4673,7 @@ async function flujoGuiaJoven(g, { guia }) {
   });
   pintarPreguntas(guia);
   await pintarPreguntasAlAutor(g, guia);
-  window.PREGUNTAS?.antes(g, guia);
+  window.PREGUNTAS?.antes(g, guia).catch(() => {});   // nadie la espera: si la persona ya cambió de pantalla, no pasa nada
 }
 
 // Bloque «Preguntas» bajo la ficha de la guía: la persona escribe o dice su duda
