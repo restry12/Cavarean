@@ -1,7 +1,7 @@
 // SABERES · Service worker sencillo (auditoría dic. 2026, #23)
 // Primero la red, siempre: así nunca se ve una versión vieja. Si no hay conexión, lo último guardado.
 // Nunca guarda /api (datos de la persona) ni nada que no sea de este mismo sitio.
-const CAJA = 'saberes-v2';
+const CAJA = 'saberes-v3';
 const BASICO = ['/', '/index.html', '/estilos.css', '/app.js', '/dibujos.js', '/medicion.js', '/preguntas.js', '/compania.js', '/historias.js', '/comunas.js', '/certificados.js', '/efectos.js', '/mosaico.js', '/fuentes/app.css', '/privacidad.html', '/privacidad.js'];
 
 self.addEventListener('install', (e) => {

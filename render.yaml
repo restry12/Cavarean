@@ -68,6 +68,12 @@ services:
         sync: false
       - key: SABERES_PROXY_KEY
         sync: false
-      # Llave del panel del equipo (/admin.html). Mínimo 20 caracteres: openssl rand -hex 24
+      # Certificado de la base (ver backend/.env.example)
+      - key: PG_CA
+        sync: false
+      # Llaves del panel del equipo (/admin.html), una por persona: nombre:llave,nombre:llave. Mínimo 20 caracteres: openssl rand -hex 24
+      - key: ADMIN_CLAVES
+        sync: false
+      # Una sola llave para todos. Mejor ADMIN_CLAVES
       - key: ADMIN_CLAVE
         sync: false

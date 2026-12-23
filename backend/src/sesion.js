@@ -9,6 +9,8 @@ const SESION_VENCIDA = "Su sesión se cerró. Por favor, entre de nuevo.";
 const DIAS_SESION = 30;
 // En un aparato compartido (un centro, una biblioteca) la sesión se cierra sola tras 30 minutos sin uso
 export const MINUTOS_COMPARTIDA = 30;
+// Aunque se use todos los días, una sesión no dura para siempre: 180 días (12 horas en un aparato compartido)
+const DIAS_MAXIMO = 180, HORAS_MAXIMO_COMPARTIDA = 12;
 
 export const tokenDe = (req) => /^Bearer\s+(\S+)$/i.exec(req.get("authorization") || "")?.[1] || null;
 
@@ -21,7 +23,9 @@ async function usuarioDelToken(req) {
             (s.ultimo_uso < now() - interval '1 hour') as renovar
      from public.sesiones s join public.usuarios u on u.id = s.usuario_id
      where s.token_hash = $1 and s.vence_en > now()
-       and (not s.compartida or s.ultimo_uso > now() - make_interval(mins => $2))`, [hash, MINUTOS_COMPARTIDA]);
+       and (not s.compartida or s.ultimo_uso > now() - make_interval(mins => $2))
+       and s.creado_en > now() - case when s.compartida then make_interval(hours => $3) else make_interval(days => $4) end`,
+    [hash, MINUTOS_COMPARTIDA, HORAS_MAXIMO_COMPARTIDA, DIAS_MAXIMO]);
   if (!u) {
     // Vencida o abandonada en un aparato compartido: se borra para que no sirva más
     await q("delete from public.sesiones where token_hash = $1", [hash]).catch(() => {});

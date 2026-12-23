@@ -671,6 +671,14 @@ grupo('Enseñar con sesión', async (p) => {
     return pasos(() => clicTexto(p, 'Compartir con quienes viven lo mismo'),
       () => clicTexto(p, 'Ver cómo la ven'), () => en(p, 'experiencia'), () => barra(p, 'app'));
   });
+  await check('34b · Una lección también pide permiso la primera vez, y «Ahora no publicar» no la comparte', async () => {
+    await contarLeccion();
+    await p.v('usuario.consentimiento = false');
+    return pasos(() => clicTexto(p, 'Compartir con quienes viven lo mismo'), () => contiene(p, '#leccion', 'su edad y su comuna'),
+      () => clicTexto(p, 'Ahora no publicar'), () => contiene(p, '#leccion', 'no se compartió'),
+      () => clicTexto(p, 'Compartir con quienes viven lo mismo'), () => clicTexto(p, 'Solo mi nombre'),
+      () => clicTexto(p, 'Ver cómo la ven'), () => en(p, 'experiencia'));
+  });
   await check('36b · «Quiero enseñar» de la barra de Explorar con sesión abre Enseñar', async () => {
     await p.v(`document.querySelector('#btn-soy-mayor').click()`);
     return en(p, 'ensenar');
@@ -722,6 +730,19 @@ grupo('Historias', async (p) => {
         return m.w >= 64 && m.svg && m.toca && m.fondo !== 'rgba(0, 0, 0, 0)' ? true : falla('un micrófono de 64 px o más, con ícono, que recibe el toque', J(m));
       },
       () => siVe(p, '#h2-grabar'), () => contiene(p, '#h2-grabar', 'Empezar a grabar'));
+  });
+  await check('54b · Una historia pide permiso la primera vez, sin otros botones que confundan', async () => {
+    // Sin micrófono en la prueba: la grabación es de mentira
+    await p.v(`usuario.consentimiento = false; window.__grabar = grabarHistoria; grabarHistoria = async () => ({ archivo: new Blob(['x']), segundos: 5 }); void abrir('inicio')`);
+    await en(p, 'inicio');
+    await p.v(`void abrir('contar-historia')`);
+    const r = await pasos(async () => (await p.hasta(`__t.ve(document.querySelector('#h2-publicar'))`)) ? true : 'no llegó a «Así quedó su historia»',
+      () => clic(p, '#h2-publicar'), () => contiene(p, '#h2-permiso', 'su nombre y su voz'), () => siVe(p, '#h2-publicar', false),
+      () => clicTexto(p, 'Ahora no publicar'), () => contiene(p, '#h2-aviso2', 'no se publicó'), () => siVe(p, '#h2-publicar'),
+      () => clic(p, '#h2-publicar'), () => clicTexto(p, 'Solo mi nombre'),
+      async () => (await p.hasta(`__t.ve(document.querySelector('#h2-parte-fin'))`)) ? true : 'no llegó a «Historia enviada»');
+    await p.v(`grabarHistoria = window.__grabar; void abrir('contar-historia')`);
+    return r;
   });
   await check('55 · Contar sin desborde a 390 y 1440', () => sinDesborde('contar-historia'));
 }, { ancho: 1440, alto: 900 });

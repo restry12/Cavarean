@@ -1,5 +1,6 @@
 // SABERES · Panel del equipo (public/admin.html)
-// Solo con la llave ADMIN_CLAVE (Authorization: Admin <clave>). Sin ella configurada, el panel está apagado.
+// Solo con una llave del equipo (Authorization: Admin <clave>): ADMIN_CLAVES o ADMIN_CLAVE. Sin ellas, el panel está apagado.
+// Todo lo que se hace aquí queda en la tabla «auditoria».
 //   GET  /api/admin          → resumen, guías y lecciones en revisión, alarmas sin atender y guías publicadas
 //   POST /api/admin-accion   → { accion, tipo, id }: aprobar, rechazar u ocultar una guía o lección; atender una alarma;
 //                              «muestra»: la guía que se ve completa sin cuenta
@@ -8,7 +9,8 @@
 //   POST /api/admin-cuenta   → suspender o reactivar una cuenta
 import { createHash, timingSafeEqual } from "node:crypto";
 import { filas, transaccion, una } from "../db.js";
-import { borrarMedia } from "../media.js";
+import { borrarArchivo } from "../borrado.js";
+import { anotar } from "../auditoria.js";
 import { anotarFallo, falla, ipDe, revisarFallos } from "../util.js";
 import { avisarAprobada } from "../../../supabase/functions/api/avisos.js";
 
@@ -16,23 +18,40 @@ const LARGO_MINIMO = 20;
 const MUCHOS_FALLOS = { max: 10, minutos: 15, mensaje: "Hubo muchos intentos con una llave equivocada. Espere 15 minutos." };
 const resumen = (s) => createHash("sha256").update(String(s)).digest();
 
-/** ¿La cabecera trae la llave del panel? Compara en tiempo constante. */
-export function llaveAdminValida(cabecera, clave = process.env.ADMIN_CLAVE) {
-  if (!clave || clave.length < LARGO_MINIMO) return false;
-  const m = /^Admin\s+(\S+)$/i.exec(String(cabecera || ""));
-  return !!m && timingSafeEqual(resumen(m[1]), resumen(clave));
+// Cada persona del equipo con su propia llave: ADMIN_CLAVES=renata:llave,marcos:llave. Así se sabe quién hizo qué, y
+// cuando alguien deja el equipo se quita solo la suya. ADMIN_CLAVE (una para todos) sigue sirviendo, como «equipo».
+export function llavesDelEquipo(entorno = process.env) {
+  const llaves = String(entorno.ADMIN_CLAVES || "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+    const i = x.indexOf(":");
+    return i > 0 ? { quien: x.slice(0, i).trim().slice(0, 40), clave: x.slice(i + 1).trim() } : { quien: "", clave: "" };
+  });
+  if (entorno.ADMIN_CLAVE) llaves.push({ quien: "equipo", clave: entorno.ADMIN_CLAVE });
+  return llaves.filter((l) => l.quien && l.clave.length >= LARGO_MINIMO);
 }
+
+/** De quién es la llave que trae la cabecera (null si no es de nadie). Compara todas, en tiempo constante. */
+export function quienEsDelEquipo(cabecera, llaves = llavesDelEquipo()) {
+  const m = /^Admin\s+(\S+)$/i.exec(String(cabecera || ""));
+  if (!m) return null;
+  const recibida = resumen(m[1]);
+  let quien = null;
+  for (const l of llaves) if (timingSafeEqual(recibida, resumen(l.clave))) quien ??= l.quien;
+  return quien;
+}
+export const llaveAdminValida = (cabecera, clave = process.env.ADMIN_CLAVE) =>
+  !!quienEsDelEquipo(cabecera, llavesDelEquipo({ ADMIN_CLAVE: clave }));
 
 export async function soloEquipo(req, _res, next) {
   try {
-    const clave = process.env.ADMIN_CLAVE;
-    if (!clave || clave.length < LARGO_MINIMO) {
-      if (clave) console.error(`[admin] ADMIN_CLAVE es muy corta (mínimo ${LARGO_MINIMO} caracteres): el panel está apagado`);
+    const llaves = llavesDelEquipo();
+    if (!llaves.length) {
+      if (process.env.ADMIN_CLAVE || process.env.ADMIN_CLAVES) console.error(`[admin] ninguna llave sirve (mínimo ${LARGO_MINIMO} caracteres): el panel está apagado`);
       throw falla(503, "El panel del equipo está apagado: falta configurar ADMIN_CLAVE en el servidor.");
     }
     const intento = `admin:${ipDe(req)}`;
     await revisarFallos(intento, MUCHOS_FALLOS);
-    if (!llaveAdminValida(req.get("authorization"), clave)) {
+    req.quien = quienEsDelEquipo(req.get("authorization"), llaves);
+    if (!req.quien) {
       await anotarFallo(intento);
       throw falla(401, "Esa llave no es la del equipo.");
     }
@@ -40,11 +59,21 @@ export async function soloEquipo(req, _res, next) {
   } catch (e) { next(e); }
 }
 
+// Mirar datos de personas también queda anotado, a lo más una vez por hora por persona del equipo
+const mirando = new Map();
+async function anotarQueMiro(quien, que) {
+  const k = `${quien}:${que}`;
+  if (Date.now() - (mirando.get(k) || 0) < 60 * 60 * 1000) return;
+  await anotar(quien, que);
+  mirando.set(k, Date.now());
+}
+
 const COLUMNAS_GUIA = `id, titulo, categoria, autor, autor_id, edad, comuna, materiales, pasos, ayudas, consejos, advertencias,
   riesgo, estado, aprendieron, media, origen, telefono, dudas, revision, relato, transcripcion, creado_en, publicada_en`;
 
 // ---------- GET /api/admin ----------
-export async function panel(_req, res) {
+export async function panel(req, res) {
+  await anotarQueMiro(req.quien, "ver el panel");
   const [cifras, guias, lecciones, alarmas, publicadas] = await Promise.all([
     una(`select
       (select count(*)::int from public.usuarios) usuarios,
@@ -86,7 +115,7 @@ export async function accion(req, res) {
   if (que === "atender") {
     const a = await una("update public.alarmas set atendida_en = now() where id = $1 and atendida_en is null returning id", [id]);
     if (!a) throw falla(404, "Esa alarma no existe o ya estaba atendida.");
-    console.info(`[admin] alarma ${id} atendida`);
+    await anotar(req.quien, "atender alarma", id);
     return res.json({ ok: true });
   }
 
@@ -101,10 +130,10 @@ export async function accion(req, res) {
       if (!x) return null;
       await c.query("update public.guias set muestra = false where muestra");
       await c.query("update public.guias set muestra = true where id = $1", [id]);
+      await anotar(req.quien, "poner de muestra", id, "guia", c);
       return x;
     });
     if (!g) throw falla(404, "Esa guía no está publicada.");
-    console.info(`[admin] guía ${id} es ahora la muestra`);
     return res.json({ ok: true });
   }
 
@@ -112,7 +141,7 @@ export async function accion(req, res) {
     const f = await una(`update public.${tabla} set estado = 'publicada', publicada_en = now()
       where id = $1 and estado = 'en revisión' returning id`, [id]);
     if (!f) throw falla(404, "No encontré eso en revisión (quizás alguien ya lo decidió).");
-    console.info(`[admin] ${tipo} ${id} aprobada`);
+    await anotar(req.quien, "aprobar", id, tipo);
     // Se le avisa a quien la escribió (sin esperar: si WhatsApp falla, la aprobación ya quedó)
     if (tipo === "guia") {
       una(`select g.titulo, g.autor, u.telefono from public.guias g join public.usuarios u on u.id = g.autor_id
@@ -130,7 +159,7 @@ export async function accion(req, res) {
     const f = await una(`update public.${tabla} set estado = 'en revisión', publicada_en = null${tabla === "guias" ? ", muestra = false" : ""}
       where id = $1 and estado = 'publicada' returning id`, [id]);
     if (!f) throw falla(404, "No encontré eso publicado.");
-    console.info(`[admin] ${tipo} ${id} ocultada (vuelve a revisión)`);
+    await anotar(req.quien, "ocultar", id, tipo);
     return res.json({ ok: true, estado: "en revisión" });
   }
 
@@ -138,11 +167,13 @@ export async function accion(req, res) {
   const borrada = await transaccion(async (c) => {
     if (tipo === "leccion") {
       const { rows: [l] } = await c.query("delete from public.lecciones where id = $1 and estado = 'en revisión' returning id", [id]);
+      if (l) await anotar(req.quien, "rechazar", id, tipo, c);
       return l;
     }
     const { rows: [g] } = await c.query(
       `delete from public.guias where id = $1 and estado = 'en revisión' and aprendieron = 0 returning id, autor_id, media`, [id]);
     if (g?.autor_id) await c.query("update public.usuarios set ensenados = greatest(0, ensenados - 1) where id = $1", [g.autor_id]);
+    if (g) await anotar(req.quien, "rechazar", id, tipo, c);
     return g;
   });
   if (!borrada) {
@@ -150,8 +181,7 @@ export async function accion(req, res) {
     if (g?.aprendieron > 0) throw falla(409, "Con esta guía ya aprendió alguien (tiene certificados): no se borra, queda oculta.");
     throw falla(404, "No encontré eso en revisión (quizás alguien ya lo decidió).");
   }
-  if (borrada.media?.url) borrarMedia(borrada.media.url).catch((e) => console.warn("[media] no se borró:", e.message));
-  console.info(`[admin] ${tipo} ${id} rechazada y borrada`);
+  borrarArchivo(borrada.media?.url);
   res.json({ ok: true, estado: "borrada" });
 }
 
@@ -167,6 +197,7 @@ const aCuenta = (u) => ({
 // ---------- POST /api/admin-cuentas { buscar: <nombre o teléfono>, filtro: pendientes|vencen|todas } ----------
 // (POST: el proxy del frontend no reenvía la parte «?…» de la URL)
 export async function cuentas(req, res) {
+  await anotarQueMiro(req.quien, "ver cuentas");
   const buscar = String(req.body?.buscar ?? "").trim().slice(0, 80);
   const filtro = String(req.body?.filtro ?? "todas");
   const condiciones = [];
@@ -202,16 +233,16 @@ export async function registrarPago(req, res) {
     const { rows: [u] } = await c.query("select * from public.usuarios where id = $1 for update", [usuarioId]);
     if (!u) return null;
     const { rows: [p] } = await c.query(
-      `insert into public.pagos (usuario_id, monto, medio, referencia, periodo_desde, periodo_hasta)
-       values ($1, $2, $3, $4, greatest(now(), coalesce($5::timestamptz, now())),
+      `insert into public.pagos (usuario_id, monto, medio, referencia, registrado_por, periodo_desde, periodo_hasta)
+       values ($1, $2, $3, $4, $7, greatest(now(), coalesce($5::timestamptz, now())),
                greatest(now(), coalesce($5::timestamptz, now())) + make_interval(months => $6))
-       returning *`, [u.id, monto, medio, referencia, u.acceso_hasta, meses]);
+       returning *`, [u.id, monto, medio, referencia, u.acceso_hasta, meses, req.quien]);
     const { rows: [nuevo] } = await c.query(
       `update public.usuarios set estado_acceso = 'activo', acceso_hasta = $2 where id = $1 returning *`, [u.id, p.periodo_hasta]);
+    await anotar(req.quien, "registrar pago", u.id, `${monto} · ${medio} · ${meses} meses`, c);
     return { u: nuevo, p };
   });
   if (!r) throw falla(404, "No encontré esa cuenta.");
-  console.info(`[admin] pago registrado: ${usuarioId} hasta ${r.p.periodo_hasta.toISOString()}`);
   res.json({ ok: true, cuenta: aCuenta(r.u) });
 }
 
@@ -225,10 +256,10 @@ export async function estadoCuenta(req, res) {
     const { rows: [x] } = await c.query(
       `update public.usuarios set estado_acceso = case when $2 = 'activo' and acceso_hasta is null then 'pendiente' else $2 end
        where id = $1 returning *`, [usuarioId, estado]);
+    if (x) await anotar(req.quien, estado === "bloqueado" ? "suspender cuenta" : "reactivar cuenta", usuarioId, "", c);
     if (x && estado === "bloqueado") await c.query("delete from public.sesiones where usuario_id = $1", [usuarioId]);
     return x;
   });
   if (!u) throw falla(404, "No encontré esa cuenta.");
-  console.info(`[admin] cuenta ${usuarioId} → ${u.estado_acceso}`);
   res.json({ ok: true, cuenta: aCuenta(u) });
 }

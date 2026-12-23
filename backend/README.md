@@ -38,6 +38,8 @@ Las de uso y aprendizaje (`test/medicion.test.js`) necesitan el backend corriend
 BASE=http://localhost:8787 PRUEBA_DATABASE_URL=<la DATABASE_URL local del backend> node --test test/medicion.test.js
 ```
 
+Las de datos personales (`test/privacidad.test.js`) corren igual que las de medición: comprueban que se cumpla lo que promete `public/privacidad.html` (copia, borrado, permiso, límites y auditoría).
+
 Las de soledad (`test/bienestar.test.js`) corren igual, y además con la `ADMIN_CLAVE` del backend. **Borran** lo que haya en `public.bienestar`: solo aceptan una base local. Lo que ve el equipo (nunca menos de 10 personas) se prueba sin base en `test/soledad.test.js`.
 
 ## Desplegar (Render + Supabase)
@@ -92,7 +94,7 @@ La IP es la primera de `X-Forwarded-For`, que pone el proxy del frontend. Ojo: a
 
 Cómo deciden los agentes, las alarmas y las consultas para revisar: [`docs/AGENTES.md`](../docs/AGENTES.md).
 
-Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la llave `ADMIN_CLAVE` (ponerla en Render; generarla con `openssl rand -hex 24` y compartirla solo con el equipo). Ahí se aprueban o rechazan las guías y lecciones en revisión (con el audio o video, la transcripción y por qué quedaron en espera), se atienden las alarmas y se puede ocultar una guía ya publicada. Rutas: `GET /api/admin` y `POST /api/admin-accion` (ver `docs/API.md`, *Moderación*).
+Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la llave propia de cada persona (`ADMIN_CLAVES=nombre:llave,nombre:llave` en Render; generar cada una con `openssl rand -hex 24`). Lo que hace cada una queda en la tabla `auditoria`. Ahí se aprueban o rechazan las guías y lecciones en revisión (con el audio o video, la transcripción y por qué quedaron en espera), se atienden las alarmas y se puede ocultar una guía ya publicada. Rutas: `GET /api/admin` y `POST /api/admin-accion` (ver `docs/API.md`, *Moderación*).
 
 ## Limpieza automática (cada hora)
 

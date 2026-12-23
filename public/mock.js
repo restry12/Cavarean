@@ -364,6 +364,9 @@
   const primerNombre = (n) => String(n || '').split(' ')[0];
 
   // ---------- Endpoints simulados ----------
+  function darPermiso(sesion, consentimiento) {
+    if (sesion && consentimiento) { sesion.consentimiento = true; sesion.mostrarDatos = !!consentimiento.mostrarDatos; }
+  }
   function registro({ respuestas = {} }) {
     const r = respuestas;
     const clave = String(r.clave || '').toLowerCase();
@@ -829,7 +832,7 @@
     'GET /api/seguimiento': seguimiento,
     'POST /api/medicion': medicion,
     'POST /api/publicar': ({ id, consentimiento }, sesion) => {
-      if (sesion && consentimiento) { sesion.consentimiento = true; sesion.mostrarDatos = !!consentimiento.mostrarDatos; }
+      darPermiso(sesion, consentimiento);
       const g = GUIAS.find(x => x.id === id);
       return g ? { ok: true, estado: g.estado } : { error: 'No encontré esa guía.' };
     },
@@ -845,7 +848,8 @@
       leccionesBorrador.set(l.id, l);
       return l;
     },
-    'POST /api/publicar-leccion': ({ id }) => {
+    'POST /api/publicar-leccion': ({ id, consentimiento }, sesion) => {
+      darPermiso(sesion, consentimiento);
       const l = leccionesBorrador.get(id);
       if (!l) return { error: 'No encontré esa lección.' };
       leccionesBorrador.delete(id);
@@ -862,7 +866,8 @@
       HISTORIAS.unshift(h);
       return h;
     },
-    'POST /api/publicar-historia': ({ id, titulo }) => {
+    'POST /api/publicar-historia': ({ id, titulo, consentimiento }, sesion) => {
+      darPermiso(sesion, consentimiento);
       const h = HISTORIAS.find(x => x.id === id);
       if (!h) return { error: 'No encontré esa historia.' };
       Object.assign(h, { estado: 'publicada', titulo: titulo || h.titulo });
@@ -891,10 +896,11 @@
       guardarUsuarios();
       return { ok: true, medicion: u.medicion };
     },
+    'GET /api/mis-datos': (_, sesion) => (sesion ? { descargado: new Date().toISOString(), perfil: perfil({}, sesion), guias: GUIAS.filter(g => g.autorId === sesion.id) } : { error: 'Su sesión se cerró.' }),
     'POST /api/salir': () => ({ ok: true }),
     'POST /api/cambiar-clave': ({ clave }, sesion) => {
       const u = sesion && usuarios.find(x => x.id === sesion.id);
-      if (!u || String(clave || '').trim().length < 3) return { error: 'La palabra clave debe tener al menos 3 letras.' };
+      if (!u || String(clave || '').trim().length < 4) return { error: 'La palabra clave debe tener al menos 4 letras.' };
       u.palabra_clave = String(clave).trim().toLowerCase();
       guardarUsuarios();
       return { ok: true };

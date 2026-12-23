@@ -73,11 +73,24 @@ export async function hashClave(clave) {
   const h = await scryptAsync(clave, sal, LARGO, { N, r: R, p: P });
   return `scrypt$${N}$${R}$${P}$${sal.toString("base64")}$${h.toString("base64")}`;
 }
+// scrypt ocupa el procesador a propósito. De a dos a la vez: muchos intentos juntos no pueden dejar pegado el servidor.
+const turnos = { max: 2, enUso: 0, espera: [], maxEspera: 200 };
+async function conTurno(fn) {
+  if (turnos.enUso < turnos.max) turnos.enUso++;
+  else {
+    if (turnos.espera.length >= turnos.maxEspera) throw falla(503, "Hay mucha gente entrando a la vez. Espere un momento y vuelva a probar.");
+    await new Promise((seguir) => turnos.espera.push(seguir));
+  }
+  try { return await fn(); } finally {
+    const siguiente = turnos.espera.shift();
+    if (siguiente) siguiente(); else turnos.enUso--;
+  }
+}
 export async function claveCorrecta(clave, guardado) {
   const [tipo, n, r, p, sal, h] = String(guardado || "").split("$");
   if (tipo !== "scrypt" || !h) return false;
   const esperado = Buffer.from(h, "base64");
-  const calculado = await scryptAsync(clave, Buffer.from(sal, "base64"), esperado.length, { N: +n, r: +r, p: +p });
+  const calculado = await conTurno(() => scryptAsync(clave, Buffer.from(sal, "base64"), esperado.length, { N: +n, r: +r, p: +p }));
   return timingSafeEqual(calculado, esperado);
 }
 
@@ -118,7 +131,7 @@ export async function limitar(clave, { max, minutos, mensaje = "Hubo muchos inte
     `with previos as (
        select count(*)::int n from public.limites where clave = $1 and creado_en > now() - make_interval(mins => $2)
      ), nuevo as (
-       insert into public.limites (clave) select $1 from previos where n < $3 returning 1
+       insert into public.limites (clave, guardar_hasta) select $1, now() + make_interval(mins => $2) from previos where n < $3 returning 1
      )
      select n from previos`, [k, minutos, max]);
   if (r.n >= max) throw falla(429, mensaje);
@@ -132,7 +145,18 @@ export async function revisarFallos(clave, { max, minutos, mensaje = "Hubo mucho
     [hashToken(clave), minutos]);
   if (r.n >= max) throw falla(429, mensaje);
 }
-export const anotarFallo = (clave) => q("insert into public.limites (clave) values ($1)", [hashToken(clave)]);
+// minutos: la ventana más larga con que se revisa. veces: cuántos fallos cuenta
+export const anotarFallo = (clave, { minutos = 120, veces = 1 } = {}) => q(
+  "insert into public.limites (clave, guardar_hasta) select $1, now() + make_interval(mins => $2) from generate_series(1, $3::int)",
+  [hashToken(clave), minutos, veces]);
+
+// Para los registros del servidor: se reconoce el número sin dejarlo escrito
+export const telefonoOculto = (t) => String(t ?? "").replace(/\d(?=\d{3})/g, "•");
+// Un error de Postgres trae en «detail» los datos de la fila (nombre, teléfono): al registro va solo lo que sirve para arreglarlo
+export function errorSinDatos(e) {
+  if (!e?.severity) return e;
+  return `[postgres ${e.code}] ${[e.table, e.constraint, e.column, e.routine].filter(Boolean).join(" · ")}\n${String(e.stack || "").split("\n").slice(1).join("\n")}`;
+}
 
 // Igual que limitar, pero devuelve true/false en vez de responder 429
 export async function dentroDelLimite(clave, opciones) {

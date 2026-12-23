@@ -47,7 +47,9 @@ async function llamar(p, cuerpo, signal) {
     // Los Gemini nuevos "piensan" antes de responder y ese razonamiento se come los max_tokens
     // (la respuesta llegaba vacía). Para ordenar y explicar no hace falta: se pide el mínimo.
     // usage.include: OpenRouter informa el costo de cada llamada (para el panel del equipo)
-    body: JSON.stringify({ model: p.model, reasoning: { effort: "minimal" }, usage: { include: true }, ...cuerpo }),
+    // provider: solo empresas que no guardan lo que cuentan las personas para entrenar sus modelos.
+    // OPENROUTER_DATOS=allow lo apaga (si un modelo no tuviera ninguna que lo cumpla, OpenRouter respondería error)
+    body: JSON.stringify({ model: p.model, ...(env("OPENROUTER_DATOS") !== "allow" && { provider: { data_collection: "deny" } }), reasoning: { effort: "minimal" }, usage: { include: true }, ...cuerpo }),
     signal,
   });
   if (!r.ok) {
