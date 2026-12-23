@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { avisarGracias } from "../../../supabase/functions/api/avisos.js";
 import { filas, q, transaccion, una } from "../db.js";
 import { GRACIAS, graciasSeguras } from "../seguridad.js";
-import { falla, ipDe, limitar, textoCorto } from "../util.js";
+import { enlaceHogar, falla, ipDe, limitar, textoCorto } from "../util.js";
 
 const COLUMNAS_CERTIFICADO = "id, codigo, guia_id, usuario_id, aprendiz, curso_titulo, autor, emitido_en";
 const aCertificado = (c) => ({
@@ -40,6 +40,7 @@ function avisarSinEsperar(g, total, aprendiz, mensaje) {
   avisarGracias({
     telefono: g.telefono, autor: g.autor, titulo: g.titulo,
     aprendiz: textoCorto(aprendiz, 40) || "Alguien", aprendieron: total, nota: mensaje, // ya pasó por graciasSeguras
+    hogar: g.autor_id ? enlaceHogar() : "", // sin cuenta no hay hogar que ver
   }).catch((e) => console.warn("[aviso] falló:", e.message));
 }
 

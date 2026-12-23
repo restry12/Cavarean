@@ -431,6 +431,17 @@ grupo('Inicio con sesión', async (p) => {
     await ventana(1280, 900);
     return c.abajo === c.vh && c.pestanas === 5 && c.sw <= c.vw && c.marcada === e.marcada ? true : falla('5 pestañas pegadas abajo, la misma marcada y sin desborde', J(c));
   });
+  await check('14c · «Mi hogar» abre la casa, con lo suyo adentro', async () => {
+    const abrio = await clic(p, '#inicio [data-ir="hogar"]');
+    if (abrio !== true) return abrio;
+    // Aquí Chrome corre sin tarjeta gráfica: se revisa la lista, que muestra lo mismo que la casa
+    if (!await p.hasta(`location.pathname === '/hogar/' && location.search === '?mock=1'`, 5000)) return falla('abrir /hogar/', await p.v('location.href'));
+    await p.ir('/hogar/?mock=1&lista');
+    if (!await p.hasta(`document.querySelectorAll('#lista li').length === 10`, 8000)) return falla('10 cosas en la lista', await p.v(`document.querySelector('#lista')?.innerText.slice(0, 200)`));
+    const gracias = await p.v(`document.querySelector('#lista').innerText.includes('¡Gracias a Elena aprendiste a hacer mermelada de mora!')`);
+    await p.ir('/?mock=1');
+    return gracias ? en(p, 'inicio') : falla('agradecer a quien enseñó', 'no lo dice');
+  });
   await check('23f · La barra tiene 5 pestañas y el atajo «Mi sueño» abre su camino en Mi espacio', async () => {
     const tabs = await p.v(`[...document.querySelectorAll('.nav-app [data-ir]')].map(b => b.innerText.replace(/\\s+/g, ' ').trim())`);
     if (tabs.join('|') !== 'Inicio|Aprender|Enseñar|Historias|Mi espacio') return falla('Inicio, Aprender, Enseñar, Historias, Mi espacio', tabs.join(', '));

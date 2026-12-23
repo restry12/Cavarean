@@ -1177,6 +1177,7 @@ const PANTALLAS = {
   'sin-acceso': { barra: 'simple', angosta: true, volver: false, sinHistorial: true },
   perfil: { barra: 'simple', volver: false, conSesion: CON_APP('mis-cursos', { padre: 'mis-cursos' }), recarga: true },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true, sesion: 'si' },
+  hogar: { sesion: 'si' },   // la casa 3D es otra página (/hogar): ver abrir()
   // Menú de la cuenta: Mi plan y Configuración (lo de la cuenta, aparte del perfil)
   // padre: la pantalla de la que cuelga. Arriba se ven las migas («Mi espacio › Mi plan») en vez de «Volver»,
   // y llevan siempre al mismo lugar, se haya llegado desde donde se haya llegado (Atrás del celular sí sigue el historial)
@@ -1382,6 +1383,12 @@ function revisarCuenta(id) {
 
 function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false, seccion } = {}) {
   const [id, args] = destinoPermitido(idPedido, argsPedidos);
+  if (id === 'hogar') {
+    cancelarTodo();
+    anotarNavegador('inicio', {}, false);   // al volver de la casa se llega a Mi inicio, no a una pantalla a medias
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }, { once: true });
+    return location.assign(`/hogar/${modoMock ? '?mock=1' : ''}`);
+  }
   revisarCuenta(id);
   return ejecutar(async (g) => {
     if (desdeVolver) {
@@ -2324,7 +2331,7 @@ function otroCaminoEnlace(antes) {
   b.type = 'button';
   b.className = 'enlace';
   b.textContent = crearCuenta ? 'Iniciar sesión' : 'Crear una cuenta';
-  b.addEventListener('click', () => { if (antes) antes(); abrir('entrar', { crear: !crearCuenta }); });
+  b.addEventListener('click', () => { const { despues } = pantallaActual?.args || {}; if (antes) antes(); abrir('entrar', { crear: !crearCuenta, despues }); });
   p.append(b);
   return p;
 }
@@ -2511,14 +2518,15 @@ function pintarPasoEntrar(i, nombre = '') {
 // Olvidó su palabra clave: nunca un callejón sin salida. Con WhatsApp entra sin palabra clave;
 // si no, el equipo (o su centro) le ayuda
 async function olvideMiClave(g) {
+  const { despues } = pantallaActual?.args || {};   // a dónde quería ir: no se pierde por olvidar la clave
   const dice = $('#entrar-dice');
   const contacto = CONTACTO_PAGO ? ` o escríbanos a ${CONTACTO_PAGO}` : '';
   $('#entrar-q').textContent = '¿Olvidó su palabra clave?';
   dice.textContent = `No se preocupe. Si tiene WhatsApp, entre con WhatsApp: así no necesita palabra clave. Si no, pídale ayuda a su centro${contacto}.`;
   limpiarZona(zonaActiva());
   ponerControles(
-    boton('Entrar con WhatsApp', 'btn-p', () => abrir('entrar', { crear: false }), 'chat'),
-    boton('Intentar de nuevo', 'btn-s', () => abrir('entrar-clave'), 'repeat')
+    boton('Entrar con WhatsApp', 'btn-p', () => abrir('entrar', { crear: false, despues }), 'chat'),
+    boton('Intentar de nuevo', 'btn-s', () => abrir('entrar-clave', { despues }), 'repeat')
   );
   // Aquí no se responde nada: solo los dos botones
   modoAyudaClave(true);
@@ -3707,7 +3715,8 @@ async function flujoLogro(g, guia) {
   }
   await window.PREGUNTAS?.despues(g, guia);   // al final: primero la celebración, el certificado y las gracias
   const destino = await elegir([
-    { texto: 'Aprender otra cosa', clase: 'btn-p', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
+    { texto: 'Verlo en mi hogar', clase: 'btn-p', icono: 'home', valor: 'hogar', voz: ['hogar', 'mi casa', 'verlo'] },
+    { texto: 'Aprender otra cosa', clase: 'btn-s', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
     { texto: 'Ver mis certificados', clase: 'btn-s', icono: 'award', valor: 'certificados', voz: ['certificado', 'mis certificados'] },
     { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
@@ -4063,10 +4072,10 @@ async function flujoPublicada(g, { guia }) {
     </div>`;
   await hablar(`${$('#e4-titulo').textContent} ${$('#e4-dice').textContent} ¡Gracias por compartir lo que sabe, ${primerNombre(usuario.nombre)}!`);
   const v = await elegir([
-    ...(revision ? [] : [{ texto: 'Ver cómo la ven', clase: 'btn-p', icono: 'next', valor: 'joven', voz: ['ver como', 'ver'] }]),
+    ...(revision ? [] : [{ texto: 'Ver cómo la ven', clase: 'btn-p', icono: 'next', valor: 'joven', voz: ['ver como', 'ver'] }, { texto: 'Verla en mi hogar', clase: 'btn-s', icono: 'home', valor: 'hogar', voz: ['hogar', 'mi casa'] }]),
     { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
-  return v === 'joven' ? abrir('guia-joven', { guia }) : abrir('inicio');
+  return v === 'joven' ? abrir('guia-joven', { guia }) : abrir(v);
 }
 
 /* =========================================================
@@ -5025,17 +5034,24 @@ function init() {
     history.replaceState(history.state, '', url.toString());
     return volverDelPago(pago);
   }
-  // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
+  // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo. Con sesión, «atrás» sigue de largo a donde estaba (su hogar) sin pasar por la portada
   const idHistoria = PARAMS.get('historia');   // /?historia=<id> abre esa historia
-  if (idHistoria) return abrir('historias', { id: idHistoria });
+  if (idHistoria) return abrir('historias', { id: idHistoria }, { desdeVolver: !!usuario });
   const idGuia = PARAMS.get('guia');
   if (idGuia) {
     traerGuias().then(guias => {
       const guia = guias.find(x => x.id === idGuia);
       // Un enlace viejo o mal copiado: se explica y se muestran las demás guías (antes caía en la portada sin decir nada)
-      guia ? abrir('guia-joven', { guia }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' });
+      guia ? abrir('guia-joven', { guia }, { desdeVolver: !!usuario }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' }, { desdeVolver: !!usuario });
     });
     return;
+  }
+  // /?hogar=1 (viene de /hogar sin sesión): se entra y se sigue a la casa
+  if (PARAMS.get('hogar') === '1') {
+    const url = new URL(location.href);
+    url.searchParams.delete('hogar');
+    history.replaceState(history.state, '', url.toString());
+    return abrir('hogar');
   }
   // /?codigo=LAREINA: invitación de una municipalidad, centro o club
   leerInvitacionDelLink();
@@ -5048,7 +5064,7 @@ function init() {
     return quieroEmpezar();
   }
   const alRecargar = previo && PANTALLAS[previo.saberes]?.recarga ? previo.saberes : null;
-  if (alRecargar && alRecargar !== 'bienvenida') return abrir(alRecargar, {}, { desdeVolver: true });
+  if (alRecargar && alRecargar !== 'bienvenida') return abrir(alRecargar, alRecargar === 'entrar' ? { despues: previo.args?.despues } : {}, { desdeVolver: true });
   if (usuario && !enRecorrido && !previo) return abrir('inicio', {}, { desdeVolver: true });
   return ejecutar(flujoBienvenida);
 }

@@ -32,6 +32,9 @@ jobs:
         run: npm run probar-preguntas
       - name: Medición de uso (con una API de mentira)
         run: npm run probar-medicion
+      - name: Tu hogar (casa/) y que public/hogar esté armado con lo último
+        working-directory: casa
+        run: npm ci && npm test && npm run armar && git diff --exit-code ../public/hogar && test -z "$(git status --porcelain ../public/hogar)"
 
   backend:
     runs-on: ubuntu-latest

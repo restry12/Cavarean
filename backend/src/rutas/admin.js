@@ -11,7 +11,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { filas, transaccion, una } from "../db.js";
 import { borrarArchivo } from "../borrado.js";
 import { anotar } from "../auditoria.js";
-import { anotarFallo, falla, ipDe, revisarFallos } from "../util.js";
+import { anotarFallo, enlaceHogar, falla, ipDe, revisarFallos } from "../util.js";
 import { avisarAprobada } from "../../../supabase/functions/api/avisos.js";
 
 const LARGO_MINIMO = 20;
@@ -147,7 +147,7 @@ export async function accion(req, res) {
       una(`select g.titulo, g.autor, u.telefono from public.guias g join public.usuarios u on u.id = g.autor_id
            where g.id = $1 and u.telefono_verificado`, [id])
         .then((x) => x && avisarAprobada({ telefono: x.telefono, autor: x.autor, titulo: x.titulo,
-          enlace: process.env.URL_PUBLICA ? `${process.env.URL_PUBLICA.replace(/\/+$/, "")}/?guia=${encodeURIComponent(id)}` : "" }))
+          enlace: process.env.URL_PUBLICA ? `${process.env.URL_PUBLICA.replace(/\/+$/, "")}/?guia=${encodeURIComponent(id)}` : "", hogar: enlaceHogar() }))
         .then((r) => r?.enviado === false || console.info(`[admin] aviso de guía aprobada: ${r?.ok ? "enviado" : "falló"}`))
         .catch((e) => console.warn("[admin] no se pudo avisar la aprobación:", e.message));
     }
