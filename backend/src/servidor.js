@@ -12,6 +12,7 @@ import * as admin from "./rutas/admin.js";
 import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as bienestar from "./rutas/bienestar.js";
 import * as guias from "./rutas/guias.js";
+import { indicadores } from "./rutas/indicadores.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
 import { medicion, medir } from "./rutas/medicion.js";
@@ -152,6 +153,7 @@ api.post("/admin-cuentas", admin.soloEquipo, r(admin.cuentas));
 api.post("/admin-pago", admin.soloEquipo, r(admin.registrarPago));
 api.post("/admin-cuenta", admin.soloEquipo, r(admin.estadoCuenta));
 api.get("/admin-bienestar", admin.soloEquipo, r(bienestar.resumenEquipo));
+api.post("/admin-indicadores", admin.soloEquipo, r(indicadores));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));

@@ -61,7 +61,7 @@ export async function soloEquipo(req, _res, next) {
 
 // Mirar datos de personas también queda anotado, a lo más una vez por hora por persona del equipo
 const mirando = new Map();
-async function anotarQueMiro(quien, que) {
+export async function anotarQueMiro(quien, que) {
   const k = `${quien}:${que}`;
   if (Date.now() - (mirando.get(k) || 0) < 60 * 60 * 1000) return;
   await anotar(quien, que);

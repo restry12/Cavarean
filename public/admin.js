@@ -4,6 +4,8 @@
 // /api/admin-cuenta (backend/src/rutas/admin.js).
 // La llave queda solo en esta pestaña (sessionStorage) y nunca se escribe en la página.
 
+import { crearTablero } from "./admin-tablero.js";
+
 const LLAVE = "saberes-admin";
 const $ = (s) => document.querySelector(s);
 
@@ -108,6 +110,8 @@ async function api(ruta, { metodo = "GET", body } = {}) {
 // ---------- Entrar / salir ----------
 function salir(mensaje = "") {
   sessionStorage.removeItem(LLAVE);
+  tablero.vaciar();
+  if (vista !== "bandeja") verVista("bandeja");
   $("#vista-panel").hidden = true;
   $("#vista-entrar").hidden = false;
   $("#error-entrar").textContent = mensaje;
@@ -122,7 +126,20 @@ $("#form-entrar").addEventListener("submit", async (ev) => {
   try { await cargar(); } catch { /* cargar ya muestra el error */ } finally { boton.disabled = false; }
 });
 $("#salir").addEventListener("click", () => salir());
-$("#actualizar").addEventListener("click", () => cargar().then(() => avisar("Actualizado")).catch(() => {}));
+$("#actualizar").addEventListener("click", () => (vista === "indicadores" ? tablero.actualizar() : cargar()).then(() => avisar("Actualizado")).catch(() => {}));
+
+// ---------- Bandeja o indicadores (admin-tablero.js) ----------
+const tablero = crearTablero($("#tablero"), api);
+let vista = "bandeja";
+function verVista(nueva) {
+  vista = nueva;
+  document.querySelectorAll("[data-vista]").forEach((b) => (b.dataset.vista === nueva ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  $("#pagina-bandeja").hidden = nueva !== "bandeja";
+  $("#tablero").hidden = nueva !== "indicadores";
+  if (nueva === "indicadores") tablero.abrir();
+  else if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+}
+document.querySelectorAll("[data-vista]").forEach((b) => b.addEventListener("click", () => verVista(b.dataset.vista)));
 
 // ---------- Estado ----------
 let datos = null;
@@ -490,7 +507,8 @@ async function cargarCuentas() {
 }
 
 document.addEventListener("keydown", (ev) => {
-  if ($("#vista-panel").hidden || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  // En los indicadores, una A o una R sueltas no aprueban ni rechazan nada que no se está viendo
+  if (vista !== "bandeja" || $("#vista-panel").hidden || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.target.closest?.("input, textarea, select, video, audio")) return;
   const lista = visibles();
   const i = lista.findIndex((x) => x.clave === elegido);
@@ -534,6 +552,7 @@ async function cargar() {
   pintarLista();
   if (primeraCarga || !visibles().some((i) => i.clave === elegido)) elegir(visibles()[0]?.clave ?? null);
   else elegir(elegido);
+  if (primeraCarga && location.hash.startsWith("#indicadores")) verVista("indicadores");
   primeraCarga = false;
 }
 

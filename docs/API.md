@@ -395,6 +395,17 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
 - **`POST /api/bienestar`** `{ "faltaCompania": 1–3, "dejadoDeLado": 1–3, "lejos": 1–3, "acompana"?: 1–3 }` → `{ ok: true, apoyoPrimero: bool }` (`true` con 6 o más: los teléfonos van primero). O `{ "saltar": true }` → `{ ok: true }`: no se pregunta por 30 días.
   - `403` sin permiso (también al saltar; sin `sinPago`) · `409` antes de 28 días desde la última · `400` respuesta inválida o incompleta. `acompana` en la primera respuesta se ignora.
 
+### Indicadores del equipo (dashboard de `/admin.html`)
+**`POST /api/admin-indicadores`** (llave del equipo) `{ "dias": 7 | 30 | 90 | 365, "region"?, "comuna"?, "edad"?, "plan"?, "aparato"?, "tema"?, "ejemplo"?: bool }` → las cifras del período, ya resumidas (`backend/src/indicadores.js`). Un filtro que no existe: `400`.
+- **Solo cifras.** Nunca nombres, teléfonos ni ids de personas. Si un filtro deja 1 a 4 personas activas: `{ pocas: true }` y nada más. En las listas, un grupo así viene con `personas: null`.
+- **`null` es «sin dato», no cero.** `antes` (el período anterior) viene solo si se medía desde antes de que empezara. «Vuelven» cuenta solo cuentas creadas desde que se mide, y con 5 o más.
+- **Índice de aprendizaje** (0 a 100, propuesta por validar): comprensión 40, práctica 30, recuerdo 20, avance 10. Si falta una parte, las demás se reparten su peso; con menos de la mitad del peso, `null`.
+- «Terminan» es por persona y guía (al segundo intento también vale); el tiempo y las ayudas son por cada vez que se abre.
+- El costo de la IA no se anota por persona: no cambia con los filtros. Las cuentas de la semilla no cuentan.
+- `ejemplo: true`: personas inventadas (`backend/src/ejemplo.js`) por el mismo cálculo, sin tocar la base. La página lo rotula siempre.
+- La soledad viene de `GET /api/admin-bienestar`, en grupos de 10 o más, y no se filtra.
+- Queda anotado en `auditoria` quién los miró. Pruebas: `backend/test/indicadores.test.js`, `backend/test/tablero.test.js` y `npm run probar-indicadores`.
+
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
 `multipart/form-data` con `archivo` (audio/* o video/*), y opcionales `titulo`, `autor`, `comuna` (la cuenta sale del token).

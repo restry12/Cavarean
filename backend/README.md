@@ -65,6 +65,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `src/rutas/medicion.js` | `medir` (uso: visitas, tiempo activo, guías, historias, eventos) y `medicion` (participar o no). |
 | `src/rutas/preguntas.js` | `preguntas-guia`, `responder-guia`, `seguimiento`: cuánto aprendió, sin IA. |
 | `src/rutas/bienestar.js` | `bienestar`, `bienestar-permiso` y `admin-bienestar`: soledad, con permiso aparte. Los errores salen sin datos de la persona. |
+| `src/rutas/indicadores.js` + `src/indicadores.js` | `admin-indicadores`: las cifras del dashboard del equipo. `src/ejemplo.js`: personas inventadas para mostrarlo. |
 | `src/rutas/lecciones.js` | Lecciones de vida: crear (IA), publicar, listar. |
 | `src/rutas/voz.js` | `voz` (opcional, con `?voz=ia`): texto → MP3 con OpenRouter, con caché en memoria. |
 | `src/rutas/subir.js` + `src/cursos.js` | `subir-curso`: ffmpeg → Storage + transcripción → guía en borrador. |
