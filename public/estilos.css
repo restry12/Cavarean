@@ -1921,7 +1921,7 @@ label.aj-fila { cursor: pointer; }
 .aj-fila--form { flex-direction: column; align-items: stretch; }
 .aj-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .aj-t { display: block; font-weight: 700; font-size: max(18px, .85em); }
-.aj-x { display: block; color: var(--tinta-2); font-size: max(18px, .75em); line-height: 1.45; }
+.aj-x { display: block; color: var(--tinta-2); font-size: max(17px, .75em); line-height: 1.45; }
 .aj-controles { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .aj-segmento { display: inline-flex; padding: 4px; border-radius: var(--radio-m); background: var(--crema-2); }
 .sb .aj-segmento button { min-height: 48px; padding: 0 16px; border-radius: var(--radio-s); font-weight: 600; color: var(--tinta-2); }
@@ -2107,7 +2107,6 @@ label.aj-fila { cursor: pointer; }
 .compania-fono { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .compania-estado { font-size: max(18px, .8em); font-weight: 600; color: var(--tinta-2); }
 .compania-estado:empty { display: none; }
-.aj-compania .aj-x { font-size: max(18px, .75em); }
 .aj-compania .compania-estado { padding-left: 4px; }
 .aj-compania .aj-interruptor:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 760px) {
