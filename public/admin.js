@@ -103,7 +103,7 @@ async function api(ruta, { metodo = "GET", body } = {}) {
   });
   const datos = await r.json().catch(() => ({}));
   if (r.status === 401) { salir(datos.error || "La llave no sirve."); throw new Error(datos.error); }
-  if (!r.ok) throw new Error(datos.error || `Error ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(datos.error || `Error ${r.status}`), { soloIndicadores: datos.soloIndicadores });
   return datos;
 }
 
@@ -114,6 +114,8 @@ function salir(mensaje = "") {
   if (vista !== "bandeja") verVista("bandeja");
   $("#vista-panel").hidden = true;
   $("#vista-entrar").hidden = false;
+  $(".vistas").hidden = false;
+  primeraCarga = true;
   $("#error-entrar").textContent = mensaje;
   $("#clave").value = "";
   $("#clave").focus();
@@ -528,6 +530,14 @@ async function cargar() {
   try {
     d = await api("admin");
   } catch (e) {
+    // Una llave que solo mira: los indicadores y nada más
+    if (e.soloIndicadores) {
+      $("#vista-entrar").hidden = true;
+      $("#vista-panel").hidden = false;
+      $(".vistas").hidden = true;
+      document.title = "SABERES · Indicadores";
+      return verVista("indicadores");
+    }
     if (!$("#vista-panel").hidden) { $("#error-panel").textContent = e.message; $("#error-panel").hidden = false; }
     else $("#error-entrar").textContent = e.message;
     throw e;

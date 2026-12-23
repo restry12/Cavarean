@@ -77,3 +77,12 @@ services:
       # Una sola llave para todos. Mejor ADMIN_CLAVES
       - key: ADMIN_CLAVE
         sync: false
+      # Llaves que solo miran los indicadores, y otros datos para calcularlos (ver backend/.env.example)
+      - key: INDICADORES_CLAVES
+        sync: false
+      - key: CUENTAS_EQUIPO
+        sync: false
+      - key: VOZ_USD_MIL_LETRAS
+        sync: false
+      - key: AUDIO_USD_HORA
+        sync: false

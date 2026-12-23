@@ -51,6 +51,8 @@ jobs:
       DATABASE_URL: postgres://postgres:prueba@localhost:5432/saberes
       PRUEBA_DATABASE_URL: postgres://postgres:prueba@localhost:5432/saberes
       ADMIN_CLAVE: clave-de-prueba-del-panel-local-123
+      INDICADORES_CLAVES: municipio:clave-que-solo-mira-de-prueba-456
+      INDICADORES_CLAVE: clave-que-solo-mira-de-prueba-456
       BASE: http://localhost:8787
       IA: OPENROUTER_API_KEY=prueba OPENROUTER_URL=http://localhost:8799/v1
     defaults:

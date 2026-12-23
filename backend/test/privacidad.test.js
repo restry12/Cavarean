@@ -200,6 +200,19 @@ prueba("borrar la cuenta: no queda su nombre, su voz, su relato ni su teléfono 
   }
 });
 
+prueba("borrar la cuenta: los ingresos siguen cuadrando, sin nada que diga de quién eran", async () => {
+  const u = await persona(), monto = 1000 + Math.floor(Math.random() * 9_000_000);
+  await sql("insert into public.pagos (usuario_id, monto, periodo_desde, periodo_hasta, creado_en) values ($1, $2, now() - interval '40 days', now() - interval '10 days', now() - interval '40 days')", [u.id, monto]);
+  await sql("insert into public.movimientos_cuenta (usuario_id, tipo) values ($1, 'tarjeta_quitada')", [u.id]);
+  await sql("update public.usuarios set estado_acceso = 'activo', acceso_hasta = now() + interval '5 days' where id = $1", [u.id]);
+  const borradas = async () => (await sql("select count(*)::int as n from public.movimientos_cuenta where tipo = 'cuenta_borrada' and plan = 'Persona'"))[0].n;
+  const antes = await borradas();
+  assert.equal((await api("POST", "borrar-cuenta", { token: u.token, body: { confirmo: true, guias: "borrar" } })).status, 200);
+  assert.equal(await borradas(), antes + 1);
+  const r = await sql("select usuario_id, now() - creado_en > interval '39 days' as vieja from public.movimientos_cuenta where tipo = 'pago_de_cuenta_borrada' and monto = $1", [monto]);
+  assert.deepEqual(r, [{ usuario_id: null, vieja: true }]);
+});
+
 // ---------- Limpieza ----------
 prueba("limpieza: los límites largos siguen, y un borrador de guía viejo se va con su audio en la lista por borrar", async () => {
   await sql("insert into public.limites (clave, creado_en, guardar_hasta) values ('prueba-largo', now() - interval '3 hours', now() + interval '21 hours'), ('prueba-corto', now() - interval '3 hours', now() - interval '1 hour')");
