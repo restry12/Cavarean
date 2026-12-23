@@ -184,9 +184,10 @@ export async function registro(req, res) {
   if (await palabraOcupada(nombre, clave, otras)) {
     throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor."), { campo: "clave" });
   }
-  await noEraIntento();
-  // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
+  // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas. Va antes de devolver el intento:
+  // quien ya lo pasó también gasta intentos, o podría probar palabras de otra persona sin tope
   await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
+  await noEraIntento();
   const ensenar = textoLimpio(textoCorto(soloLetras(r.ensenar), 120));
   const aprender = textoLimpio(textoCorto(soloLetras(r.aprender), 120));
   // Su prueba gratis (salvo que desde esta conexión ya se crearon varias cuentas)
@@ -566,6 +567,8 @@ export async function cambiarClave(req, res) {
   const clave = palabraClave(soloLetras(req.body?.clave));
   const mala = claveMala(clave, u);
   if (mala) throw Object.assign(falla(400, mala), { campo: "clave" });
+  // Saber si otra persona usa esa palabra es probarla: cuenta como intento con ese nombre, y no se devuelve
+  await reservar(req, u.nombre);
   const otras = (await tocayas(u.nombre)).filter((o) => o.id !== u.id);
   if (await palabraOcupada(u.nombre, clave, otras)) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
   await q("update public.usuarios set clave_hash = $2 where id = $1", [u.id, await hashClave(clave)]);
