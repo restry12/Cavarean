@@ -225,7 +225,7 @@ test("WhatsApp del gracias: link a su hogar solo si quien enseñó tiene cuenta"
   await esperar(`«${una}»`);
   await esperar(`«${suelta}»`);
   const aviso = (titulo) => salida.split("[aviso] simulado: ").find((x) => x.includes(`«${titulo}»`));
-  assert.match(aviso(una), /\sVéalo en su hogar: https:\/\/saberes\.prueba\/hogar /);
+  assert.match(aviso(una), /\sVéalo en su hogar: https:\/\/saberes\.prueba\/hogar\?utm_source=whatsapp /);
   assert.doesNotMatch(aviso(suelta), /hogar/);
 });
 
@@ -241,6 +241,6 @@ test("WhatsApp de guía o historia publicada: link a su hogar", { skip }, async 
     await cambiar();
     for (let i = 0; i < 100 && respuestas().length < n; i++) await new Promise((r) => setTimeout(r, 100));
     assert.match(respuestas()[n - 1] || "", dice);
-    assert.match(respuestas()[n - 1], /\sVéala en su hogar: https:\/\/saberes\.prueba\/hogar\s/);
+    assert.match(respuestas()[n - 1], /\sVéala en su hogar: https:\/\/saberes\.prueba\/hogar\?utm_source=whatsapp\s/);
   }
 });
