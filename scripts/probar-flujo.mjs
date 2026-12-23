@@ -241,7 +241,7 @@ grupo('Portada sin sesión', async (p) => {
     return pasos(
       async () => (await p.v(`location.search.includes('recorrido=1')`)) ? true : falla('?recorrido=1', await p.v('location.search')),
       async () => (await p.hasta(`!!document.querySelector('.recorrido')`)) ? true : 'no apareció la tarjeta del recorrido',
-      () => contiene(p, '#rec-cuenta', 'Paso 1 de 10'));
+      () => contiene(p, '#rec-cuenta', 'Paso 1 de 12'));
   });
 });
 
@@ -856,34 +856,45 @@ grupo('WhatsApp con número', async (p) => {
 grupo('Recorrido', async (p) => {
   const SELECTORES = {
     bienvenida: ['.lp-h1', '#bienvenida .lp-botones', '#bienvenida [data-accion="registro"]'],
-    registro: ['#registro [data-dicho]'],
-    perfil: ['#perfil .perfil-card', '#perfil [data-dato="nombre"]', '#perfil .dato-perfil[data-dato="oficio"]', '#perfil .dato-perfil[data-dato="sueno"]', '#perfil .dato-perfil[data-dato="ensenar"]'],
+    entrar: ['#entrar .cuenta-lista', '#wsp-abrir', '#wsp-dice'],
+    inicio: ['#inicio-saludo', '#inicio .grande[data-ir="ensenar"]', '#c-atajo-gracias'],
+    publicada: ['#publicada .logro-texto', '#e4-tarjeta'],
     ensenar: ['#ensenar .grabadora-cabeza', '#e1-mic', '#ensenar .grabadora', '#transcripcion', '#btn-terminar'],
     ordenando: ['#e2-tareas'],
     'guia-creada': ['#guia-creada .e3-cabecera', '#e3-mats', '#e3-pasos', '#e3-pasos li', '#guia-creada .barra-acciones .btn-p'],
     jovenes: ['#j-buscar', '#buscador', '#lista-jovenes .gcard'],
     'guia-joven': ['#j2-autor', '#j2-pasos li:nth-child(1) .steprow', '#j2-pasos li:nth-child(3) .steprow'],
-    'gracias-joven': ['#j3-rapidos', '#j3-rapidos .chip', '#nombre-joven', '#j3-enviar'],
+    'gracias-joven': ['#j3-rapidos', '#j3-rapidos .chip', '#j3-enviar'],
     'mis-guias': ['#mis-guias .pill-oro', '#mg-celular', '#mg-celular .notificacion']
   };
   await p.ir('/?recorrido=1', { listo: false });
-  await check('43 · Los 10 pasos del recorrido muestran su pantalla y lo que iluminan', async () => {
+  await check('43 · Cada paso del recorrido muestra su pantalla real, con la cuenta que corresponde, y la franja no se mueve', async () => {
     await p.hasta(`typeof PASOS_RECORRIDO !== 'undefined'`);
-    const ids = await p.v(`PASOS_RECORRIDO.map(x => x.id)`);
+    const pasosRec = await p.v(`PASOS_RECORRIDO.map(x => ({ id: x.id, quien: x.quien }))`);
     const problemas = [];
-    for (let i = 0; i < ids.length; i++) {
-      if (!await p.hasta(`__t.P() === ${J(ids[i])} && __t.txt('#rec-cuenta').includes(${J(`Paso ${i + 1} de`)})`, 4000)) problemas.push(`paso ${i + 1}: se esperaba «${ids[i]}», quedó en «${await p.P()}»`);
+    let lugar = null;
+    for (let i = 0; i < pasosRec.length; i++) {
+      const { id, quien } = pasosRec[i];
+      if (!await p.hasta(`__t.P() === ${J(id)} && __t.txt('#rec-cuenta').includes(${J(`Paso ${i + 1} de`)})`, 4000)) problemas.push(`paso ${i + 1}: se esperaba «${id}», quedó en «${await p.P()}»`);
       await sleep(1500);
-      const faltan = await p.v(`${J(SELECTORES[ids[i]] || [])}.filter(s => !__t.ve(document.querySelector(s)))`);
-      if (faltan.length) problemas.push(`paso ${i + 1} (${ids[i]}) no se ve: ${faltan.join(', ')}`);
+      const faltan = await p.v(`${J(SELECTORES[id] || [])}.filter(s => !__t.ve(document.querySelector(s)))`);
+      if (faltan.length) problemas.push(`paso ${i + 1} (${id}) no se ve: ${faltan.join(', ')}`);
+      // Rosa antes de crear la cuenta no tiene sesión; después, la de Rosa; Tomás, la suya
+      const nombre = await p.v(`usuario ? usuario.nombre : null`);
+      const esperado = { nadie: null, rosa: 'Rosa', tomas: 'Tomás' }[quien];
+      if (esperado === null ? nombre !== null : !String(nombre || '').startsWith(esperado)) problemas.push(`paso ${i + 1} (${id}): cuenta «${nombre}», se esperaba «${esperado}»`);
+      const r = await p.v(`(() => { const r = document.querySelector('.recorrido').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)].join(','); })()`);
+      // La franja va en el mismo lugar en todas las pantallas de la app (la portada no tiene menú lateral)
+      if (id !== 'bienvenida' && id !== 'entrar') { if (lugar && r !== lugar) problemas.push(`paso ${i + 1}: la franja se movió (${lugar} → ${r})`); lugar = r; }
       await p.v(`__t.clic('#rec-siguiente')`);
     }
     return problemas.length ? problemas.join(' · ') : true;
   });
   await check('44 · Fin del recorrido: «Ver de nuevo» vuelve al paso 1 y el registro parte sin sesión', () => pasos(
     () => contiene(p, '#rec-cuenta', 'Fin del recorrido'),
-    () => clic(p, '#rec-otra'), () => contiene(p, '#rec-cuenta', 'Paso 1 de 10'), () => en(p, 'bienvenida'),
-    () => clic(p, '#rec-siguiente'), () => en(p, 'registro')));
+    () => clic(p, '#rec-otra'), () => contiene(p, '#rec-cuenta', 'Paso 1 de 12'), () => en(p, 'bienvenida'),
+    () => clic(p, '#rec-siguiente'), () => en(p, 'entrar'), () => contiene(p, '#wsp-q', 'Crear su cuenta'),
+    async () => (await p.v(`!usuario`)) ? true : 'quedó una sesión abierta antes de crear la cuenta'));
   await check('44b · «Salir» del recorrido deja la portada limpia', async () => {
     await p.v(`__t.clic('#rec-salir')`);
     await sleep(500);
@@ -893,7 +904,8 @@ grupo('Recorrido', async (p) => {
   await check('45 · El botón final del recorrido explica cómo se empieza', async () => {
     await p.ir('/?recorrido=1', { listo: false });
     await p.hasta(`!!document.querySelector('#rec-siguiente')`);
-    for (let i = 0; i < 10; i++) { await p.v(`__t.clic('#rec-siguiente')`); await sleep(250); }
+    const total = await p.v(`PASOS_RECORRIDO.length`);
+    for (let i = 0; i < total; i++) { await p.v(`__t.clic('#rec-siguiente')`); await sleep(250); }
     if (!await p.hasta(`!!document.querySelector('#rec-probar')`, 3000)) return 'no llegó al final';
     await p.v(`__t.clic('#rec-probar')`);
     await sleep(500);
