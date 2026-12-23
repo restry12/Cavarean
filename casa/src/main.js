@@ -61,7 +61,9 @@ function vista(m = modo) {
 }
 let viaje = null; const fijar = (v) => { toma.cam.set(...v.cam); toma.mira.set(...v.mira); toma.apertura = v.apertura; paseo.tope = v.tope || 0; paseo.x = 0; };
 function volar(v, dura = 1.9) { paseo.x = 0; paseo.tope = v.tope || 0; if (viaje) animaciones.delete(viaje); const a = toma.cam.clone(), b = new T.Vector3(...v.cam), c = toma.mira.clone(), d = new T.Vector3(...v.mira), ap = toma.apertura; viaje = anima(dura, (k) => { const e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; toma.cam.lerpVectors(a, b, e); toma.mira.lerpVectors(c, d, e); toma.apertura = ap + (v.apertura - ap) * e; }, () => { viaje = null; }); }
-function ir(m, dura) { cerrarFicha(); modo = m === 'casa' ? 'casa' : 'sala'; sala = m === 'casa' ? null : m; document.body.dataset.modo = modo; historia(m !== 'casa'); encabezar(); pintarPanel(); document.querySelectorAll('#salas button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.h === (sala || 'casa'))); volar(vista(m), dura); }
+function ir(m, dura) { const de = abierta, desde = sala; cerrarFicha(); modo = m === 'casa' ? 'casa' : 'sala'; sala = m === 'casa' ? null : m; document.body.dataset.modo = modo; historia(m !== 'casa'); encabezar(); pintarPanel(); document.querySelectorAll('#salas button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.h === (sala || 'casa'))); volar(vista(m), dura); if (desde) setTimeout(() => enfoca(() => (modo === 'sala' ? (de?.el.hidden ? de.borde : de?.el) : modo === 'casa' && rotulos[desde])), 80); }
+// Con teclado o lector de pantalla se sigue desde donde se estaba: al abrir, la ficha; al volver, la cosa o la habitación
+const enfoca = (cual, veces = 14) => { const e = cual(); if (e && (veces === 14 || document.activeElement === document.body)) e.focus({ preventScroll: true }); if (veces) setTimeout(() => enfoca(cual, veces - 1), 150); };   // mientras la cámara viaja los círculos se esconden y sueltan el foco
 
 /* ---------- Dónde estoy y cómo vuelvo ---------- */
 const SONIDO = 'tu-hogar.sonido'; let suenan = true; try { suenan = localStorage.getItem(SONIDO) !== 'no'; } catch { /* sin memoria, con sonido */ }
@@ -108,13 +110,14 @@ function contarCosas() {
   despertar(); encabezar(); pintarPanel();
   const n = (m) => cosas.filter((c) => c.modo === m).length, dice = { 'enseñó': 'enseñaste', 'aprendió': 'aprendiste', 'contó': 'contaste' };
   $('#cuenta').innerHTML = Object.keys(dice).map((m) => `<li data-modo="${m}"><b>${totales?.[m] ?? n(m)}</b> ${dice[m]}</li>`).join('');
-  for (const [h, b] of Object.entries(rotulos)) { const k = cosas.filter((c) => c.p.h === h).length; b.lastElementChild.textContent = k || ''; b.classList.toggle('sola', !k); b.t = b.k = null; }
+  for (const [h, b] of Object.entries(rotulos)) { const k = cosas.filter((c) => c.p.h === h).length; b.lastElementChild.textContent = k || ''; b.classList.toggle('sola', !k); b.t = b.k = null; b.setAttribute('aria-label', `Entrar a ${HABITACIONES[h].nombre}${k ? `, ${sonLas(k, 'cosa', 'cosas')}` : ''}`); }
+  for (const c of cosas) c.el.setAttribute('aria-label', `${c.nuevo ? 'Nuevo: ' : ''}${gracias(c)}`);
 }
 
 /* ---------- La ficha de una cosa ---------- */
 function abrirFicha(c) {
   abierta = c; modo = 'cosa'; sala = c.p.h; document.body.dataset.modo = modo; historia(true); encabezar(); celebrar(c.p); gesto(c.p); suena(c.pieza); const f = $('#ficha'); f.dataset.modo = c.modo; $('#f-t').textContent = gracias(c); $('#f-n').textContent = c.nota ? `«${c.nota}»` : ''; $('#f-n').hidden = !c.nota;
-  $('#f-m').textContent = [c.cuando, c.con ? `Te lo enseñó ${c.con}` : c.gente ? (c.modo === 'contó' ? (c.gusta ? `A ${sonLas(c.gente, 'persona le', 'personas les')} gustó tu historia` : `${sonLas(c.gente, 'persona escuchó', 'personas escucharon')} tu historia`) : `${sonLas(c.gente, 'persona lo aprendió', 'personas lo aprendieron')} de ti`) : c.cuando === 'Hoy' ? 'Recién llegado a tu hogar' : ''].filter(Boolean).join(' · '); $('#f-a').textContent = c.modo === 'contó' ? 'Ver la historia' : c.modo === 'aprendió' ? 'Repasar' : 'Ver mi guía'; $('#f-d').hidden = true; $('#f-a').hidden = c.abre === null; $('#f-s').hidden = cosas.length < 2; f.classList.remove('fuera'); volar(vista(c.p), 1.5);
+  $('#f-m').textContent = [c.cuando, c.con ? `Te lo enseñó ${c.con}` : c.gente ? (c.modo === 'contó' ? (c.gusta ? `A ${sonLas(c.gente, 'persona le', 'personas les')} gustó tu historia` : `${sonLas(c.gente, 'persona escuchó', 'personas escucharon')} tu historia`) : `${sonLas(c.gente, 'persona lo aprendió', 'personas lo aprendieron')} de ti`) : c.cuando === 'Hoy' ? 'Recién llegado a tu hogar' : ''].filter(Boolean).join(' · '); $('#f-a').textContent = c.modo === 'contó' ? 'Ver la historia' : c.modo === 'aprendió' ? 'Repasar' : 'Ver mi guía'; $('#f-d').hidden = true; $('#f-a').hidden = c.abre === null; $('#f-s').hidden = cosas.length < 2; f.classList.remove('fuera'); if (!f.contains(document.activeElement)) enfoca(() => modo === 'cosa' && f); volar(vista(c.p), 1.5);
   if (c.nuevo) { c.nuevo = false; const x = todas.find((x) => x.id === c.id); if (x) yaVista(x); setTimeout(() => c.el.classList.remove('pendiente'), quieto ? 0 : 2600); contarCosas(); }
 }
 function cerrarFicha() { abierta = null; $('#ficha').classList.add('fuera'); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
