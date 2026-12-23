@@ -3,7 +3,7 @@ import { deEjemplo, recibir } from './memoria.js';
 const Q = new URLSearchParams(location.search), espera = document.querySelector('#espera'), aparato = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, borra(k) { try { localStorage.removeItem(k); } catch { /* nada que borrar */ } } };
 const sesion = () => { try { return JSON.parse(aparato.get('saberes-sesion')); } catch { return null; } }, pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const guarda = () => { try { localStorage.setItem('saberes-prueba', '1'); localStorage.removeItem('saberes-prueba'); return true; } catch { return false; } };
-const entrar = () => { if (!guarda()) throw Object.assign(new Error('sin almacenamiento'), { dice: 'Este navegador no guarda tu sesión. Abre el link en Chrome o Safari.' }); location.replace('/?hogar=1'); return new Promise(() => {}); };
+const entrar = () => { if (!guarda()) throw Object.assign(new Error('sin almacenamiento'), { dice: 'Este navegador no guarda tu sesión. Abre el link en Chrome o Safari.' }); location.replace(`/?hogar=1${Q.has('utm_source') ? `&utm_source=${encodeURIComponent(Q.get('utm_source'))}` : ''}`); return new Promise(() => {}); };
 // La letra que eligió en SABERES (A, A+, A++) vale también en su casa: las mismas escalas de app.js
 const letra = [1, 1.11, 1.22][aparato.get('saberes-letra')] || 1; document.documentElement.style.setProperty('--l', letra); document.documentElement.toggleAttribute('data-grande', letra > 1);
 // El servidor puede estar dormido y tardar cerca de un minuto en despertar: se insiste sin asustar a nadie
@@ -24,13 +24,14 @@ function cuidar(token) {
   addEventListener('pageshow', (e) => { if (e.persisted) revisa(); }); addEventListener('storage', revisa);
 }
 // Cuánto se usa la casa, con el mismo contador y el mismo permiso de la página (public/medicion.js). Nunca qué cosa miró.
+// Parte recién con la casa a la vista, y nada lo espera: si no carga, la casa se abre igual.
 function medir() {
-  const m = window.MEDICION; if (!m) return; const mira = () => m.pantalla({ cosa: 'hogar-cosa', barrio: 'hogar-barrio' }[document.body.dataset.modo] || 'hogar-casa');
-  document.body.dataset.letra = aparato.get('saberes-letra') || '0'; m.identidad(sesion()); mira(); new MutationObserver(mira).observe(document.body, { attributeFilter: ['data-modo'] });
+  const mira = () => window.MEDICION.pantalla({ cosa: 'hogar-cosa', barrio: 'hogar-barrio' }[document.body.dataset.modo] || 'hogar-casa');
+  document.body.dataset.letra = aparato.get('saberes-letra') || '0';
+  document.head.append(Object.assign(document.createElement('script'), { src: '/medicion.js', onload() { if (!window.MEDICION) return; window.MEDICION.identidad(sesion()); mira(); new MutationObserver(mira).observe(document.body, { attributeFilter: ['data-modo'] }); } }));
 }
 async function abrir() {
-  medir();
-  if (Q.get('mock') === '1') { deEjemplo(); document.querySelector('#nota').hidden = false; document.querySelectorAll('a[href="/"]').forEach((a) => { a.href = '/?mock=1'; }); } else { const s = sesion(); if (!s?.token) return entrar(); cuidar(s.token); recibir(await traer(s.token), s.id || s.nombre); }
+  if (Q.get('mock') === '1') { deEjemplo(); document.querySelector('#nota').hidden = false; document.querySelectorAll('a[href="/"]').forEach((a) => { a.href = '/?mock=1'; }); } else { const s = sesion(); if (!s?.token) return entrar(); cuidar(s.token); recibir(await traer(s.token), s.id || s.nombre); medir(); }
   if (!location.hash.startsWith('#hogar')) history.replaceState(history.state, '', '#hogar');
   const lista = () => import('./lista.js').then((m) => m.crearLista(`${Q.has('lista') ? `<a class="p" href="/hogar/${Q.get('mock') === '1' ? '?mock=1' : ''}">Ver mi casa</a>` : ''}<a class="p" href="/">Ir a SABERES</a>`));
   if (!puede()) return lista(); return import('./main.js').then((m) => m.listo).catch((e) => { console.error('No se pudo dibujar la casa; se muestra la lista.', e); return lista(); });

@@ -46,15 +46,16 @@ const seccionDe = (p) => SECCIONES.find(([, r]) => r.test(p))?.[0] ?? "Inicio y 
 
 // ¿Ven su casa? Personas que la abrieron y, de ellas, cuántas volvieron, miraron algo de cerca o vieron su barrio.
 // Si a quienes no lo hicieron se les puede contar con los dedos (restando), esa cifra tampoco se da.
-function verHogar(pantallas, visitas) {
+function verHogar(pantallas, visitas, activas) {
   const quien = new Map(visitas.map((v) => [v.id, v.u]));
   const en = (r) => new Set(pantallas.filter((p) => r.test(p.p) && quien.get(p.v) != null).map((p) => p.v));
   const personas = (ids) => new Set([...ids].map((v) => quien.get(v)));
   const abiertas = en(/^hogar-/), abrieron = personas(abiertas).size;
   const veces = [...agrupar([...abiertas], (v) => quien.get(v)).values()];
-  const parte = (n) => (pocos(abrieron) || pocos(n) || pocos(abrieron - n) ? null : n);
-  return { abrieron: reservar(abrieron), volvieron: parte(veces.filter((x) => x.length > 1).length),
-    miraron: parte(personas(en(/^hogar-cosa$/)).size), barrio: parte(personas(en(/^hogar-barrio$/)).size) };
+  const parte = (n, de = abrieron) => (pocos(abrieron) || pocos(n) || pocos(abrieron - n) || pocos(de - n) ? null : n);
+  const miraron = personas(en(/^hogar-(cosa|barrio)$/)).size;   // al barrio se llega desde una cosa
+  return { abrieron: pocos(activas - abrieron) ? null : reservar(abrieron), volvieron: parte(veces.filter((x) => x.length > 1).length),
+    miraron: parte(miraron), barrio: parte(personas(en(/^hogar-barrio$/)).size, miraron) };
 }
 
 // ---------- Índice de aprendizaje ----------
@@ -293,7 +294,10 @@ export function calcular(datos, f, ahora = Date.now()) {
   // ---------- Cuándo y cuánto ----------
   const calor = Array.from({ length: 7 }, () => Array(12).fill(0));
   for (const v of A.visitas) calor[v.dia][Math.floor(v.hora / 2)]++;
-  const porSeccion = agrupar(d.pantallas.filter((p) => A.ids.has(p.v)), (p) => seccionDe(p.p));
+  const vistas = d.pantallas.filter((p) => A.ids.has(p.v)), hogar = verHogar(vistas, A.visitas, A.activos.size);
+  // Si la casa la abrieron 1 a 4 personas, su tiempo va junto con el de Inicio: solo, sería casi el de una persona
+  const juntarCasa = pocos(distintos(vistas.filter((p) => /^hogar-/.test(p.p)), (p) => visitaDe.get(p.v)?.u));
+  const porSeccion = agrupar(vistas, (p) => seccionDe(juntarCasa && /^hogar-/.test(p.p) ? "inicio" : p.p));
   const MIN = 60000, DURAN = [["Menos de 3 min", 0, 3], ["3 a 8 min", 3, 8], ["8 a 15 min", 8, 15], ["15 a 30 min", 15, 30], ["Más de 30 min", 30, Infinity]];
 
   // ---------- Meses: no depende del período ----------
@@ -393,7 +397,7 @@ export function calcular(datos, f, ahora = Date.now()) {
     aparatos, usan: { voz: usan((v) => v.voz), letra: usan((v) => v.letra > 0) },
     impacto: { aprendieron: reservar(aprendieron.size), ensenaron: reservar(ensenaron.size), ambos: reservar([...ensenaron].filter((u) => aprendieron.has(u)).length),
       gracias: d.gracias.filter((g) => A.en(g) && A.suyo(g)).length },
-    hogar: verHogar(d.pantallas.filter((p) => A.ids.has(p.v)), A.visitas),
+    hogar: hogar,
     recorrido: { registroEmpezado: enVisitas("registro_empezado").size, registroTerminado: crearon.size, ensenarEmpezado: enVisitas("ensenar_empezado").size,
       ensenarPublicado: enVisitas("ensenar_publicado").size, sinResultado: veces("busqueda_sin_resultado"), conResultado: veces("busqueda_con_resultado"), descargas: veces("certificado_descargado") },
     negocio: { cuentas: personas.length, pagan: cuentasDe("Persona"), ingresos: pagosReservados ? null : ingresosEn(A), ingresosAntes: B ? ingresosEn(B) : null, pagos: pagosReservados ? null : pagos.length, ingresosMes,

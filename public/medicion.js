@@ -72,6 +72,7 @@ window.MEDICION = (() => {
   // version sube con cada cambio; ok = hasta qué versión recibió el servidor (cada guía, paso, etc. lleva la suya)
   let visita = Object.assign(visitaNueva(null, null), leer(deDonde));
   let apagada = false;
+  let porSaber = leer(() => localStorage.getItem(NO_PARTICIPA)) === 'no';   // alguien la apagó aquí: hasta saber quién es, no se mide
   let epoca = 0;                          // sube al cambiar de persona: un audio de la anterior no se le anota a la nueva
   let reloj = null, visible = !document.hidden;
   let marca = ahora(), marcaFecha = Date.now();
@@ -86,7 +87,7 @@ window.MEDICION = (() => {
   }
   const empezarVisita = (dueno, token) => { visita = visitaNueva(dueno, token); ultimoEnvio = ahora(); };
   const cambio = (...cosas) => { visita.version++; cosas.forEach((x) => { x.v = visita.version; }); };
-  const detenida = () => SIMULADA || apagada || !!leer(() => modoMock);
+  const detenida = () => SIMULADA || apagada || porSaber || !!leer(() => modoMock);
 
   /* ---------- ¿Está activa? ---------- */
   const suena = (a) => !!a && !a.paused && !a.ended && a.readyState > 2;
@@ -277,6 +278,7 @@ window.MEDICION = (() => {
   function identidad(u) {
     if (SIMULADA || leer(() => modoMock)) return;
     medir();
+    porSaber = false;
     const dueno = u ? String(u.id || u.token || 'sin-id') : null, token = u?.token || null;
     if (visita.dueno === dueno) visita.token = token;
     else if (!visita.dueno) {             // entró: la visita que traía sin cuenta pasa a ser suya
@@ -300,10 +302,13 @@ window.MEDICION = (() => {
   /* ---------- Ir a la casa y volver ---------- */
   // /hogar es otra página. La visita la acompaña en la pestaña, sin el token, para que siga siendo una sola
   const EN_CASA = /^\/hogar(\/|$)/.test(location.pathname);
+  // Al volver con «atrás» desde la casa, app.js recarga la página al tiro: la visita también pasa por esa recarga
+  let deVuelta = '';                      // 'espera' lo que dejó la casa, o ya la 'tomó'
   function dejarVisita() {
+    if (deVuelta === 'espera') return;    // lo que dejó la casa sigue ahí para la página recargada
     sessionStorage.removeItem(DE_PASO);
     if (detenida() || !visita.version) return;
-    sessionStorage.setItem(DE_PASO, JSON.stringify({ casa: EN_CASA, sin: Date.now() - actividadFecha, dejada: Date.now(),
+    sessionStorage.setItem(DE_PASO, JSON.stringify({ casa: EN_CASA || deVuelta === 'tomó', sin: Date.now() - actividadFecha, dejada: Date.now(),
       visita: { ...visita, token: null, enviando: 0 } }));
   }
   // alVolver: el navegador mostró esta misma página como estaba; solo sirve si es la misma visita de antes
@@ -316,6 +321,13 @@ window.MEDICION = (() => {
     if (!(d.casa || EN_CASA) || !(sin <= VISITA_NUEVA)) return;
     if (alVolver && (d.visita.id !== visita.id || d.visita.dueno !== visita.dueno)) return;
     visita = { ...d.visita, token: alVolver ? visita.token : null };
+    if (alVolver) deVuelta = 'tomó';
+  }
+
+  function volver() {
+    deVuelta = 'espera';
+    setTimeout(() => { deVuelta = ''; }, 2000);
+    tomarVisita(true, 6);
   }
 
   function apagar(si) {
@@ -415,7 +427,7 @@ window.MEDICION = (() => {
     // La apagó en la página de privacidad, en otra pestaña
     window.addEventListener('storage', seguro((e) => { if (e.key === NO_PARTICIPA && !visita.dueno) { medir(); apagar(e.newValue === 'no'); } }));
     window.addEventListener('pagehide', seguro(() => { mostrar(false); enviar(); dejarVisita(); }));
-    window.addEventListener('pageshow', seguro((e) => { if (e.persisted) tomarVisita(true, 6); mostrar(!document.hidden); }));   // volvió con Atrás, sin recargar
+    window.addEventListener('pageshow', seguro((e) => { if (e.persisted) volver(); mostrar(!document.hidden); }));   // volvió con Atrás, sin recargar
     leer(() => tomarVisita(false));
     andar();
   }
