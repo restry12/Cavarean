@@ -31,6 +31,8 @@ jobs:
         run: npm run probar-flujo
       - name: Preguntas de aprendizaje
         run: npm run probar-preguntas
+      - name: Mi libro
+        run: npm run probar-libro
       - name: Medición de uso (con una API de mentira)
         run: npm run probar-medicion
       - name: Tu hogar (casa/) y que public/hogar esté armado con lo último
