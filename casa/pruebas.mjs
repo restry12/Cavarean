@@ -37,3 +37,11 @@ test('con muchas cosas la casa muestra 6 por habitación, sin dejar fuera lo nue
   caja.clear(); const cosas = Array.from({ length: 200 }, (_, i) => x({ id: `g${i}`, cuando: new Date(Date.UTC(2025, 0, 1 + i)).toISOString() })); cosas[3].aviso = { nombre: 'Ana', cuando: '2026-12-22T00:00:00Z' };
   const m = await nueva(); m.recibir({ nombre: 'Ana', cosas }, 'u2', Date.parse('2026-12-22T12:00:00Z')); assert.equal(m.todas.length, 6); assert.equal(m.completas.length, 200); assert.ok(m.todas.some((c) => c.id === 'g3' && c.nuevo)); assert.equal(m.nuevas().length, 1); assert.equal(m.todas.at(-1).id, 'g199'); assert.deepEqual(m.totales, { 'enseñó': 200, 'aprendió': 0, 'contó': 0 });
 });
+test('el barrio: solo personas de verdad, y nadie que no haya dejado su nombre', async () => {
+  const { relato } = await import('./src/relato.js'), v = (nombre, ensena = 0) => ({ nombre, comuna: '', nota: null, ensena }), c = convertir(x({ gente: 3, casas: [v('Tomás Soto', 2), v('Una persona de SABERES')] }));
+  assert.deepEqual(c.casas.map((q) => q.nombre), ['Tomás', 'Una persona de SABERES']); assert.deepEqual(convertir(x({ gente: 3 })).casas, [], 'sin datos no aparece ningún vecino de ejemplo');
+  const r = relato(c.que, c.gente, c.casas); assert.deepEqual(r.ramas, [0, 0]); assert.equal(r.sujeto, 'Tu pan amasado'); assert.equal(r.final, 'Y Tomás ahora también enseña.');
+  assert.deepEqual(relato(c.que, 1, [v('Ana'), v('Luis')]).casas.length, 1, 'nunca más nombres que personas'); assert.equal(relato(c.que, 9, []).final, 'Todo salió de tu casa.');
+  assert.equal(relato('a hacer', 20, Array.from({ length: 8 }, () => v('Ana', 50))).ramas.length, 8);
+  for (const [que, sujeto, vive] of [['a hacer porotos granados', 'Tus porotos granados', 'viven'], ['a hacer una videollamada', 'Tu videollamada', 'vive'], ['a hacer crecer plantas', 'Lo que enseñaste', 'vive'], ['a tejer', 'Lo que enseñaste', 'vive']]) { const s = relato(que, 1, []); assert.deepEqual([s.sujeto, s.vive], [sujeto, vive]); }
+});

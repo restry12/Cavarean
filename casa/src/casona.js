@@ -55,7 +55,7 @@ function conHorno(m) {
 }
 // De noche el ojo se acostumbra: se levantan los tonos oscuros
 const LUNA = '{ diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.)); vec3 q = pow(diffuseColor.rgb, vec3(.72)) * 1.08; diffuseColor.rgb = mix(diffuseColor.rgb, q, uN); }';
-const conLuna = (m) => { m.onBeforeCompile = (s) => { s.uniforms.uN = VIDA.noche; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uN;').replace('#include <color_fragment>', `#include <color_fragment>\n${LUNA}`); }; return m; };
+export const conLuna = (m) => { m.onBeforeCompile = (s) => { s.uniforms.uN = VIDA.noche; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uN;').replace('#include <color_fragment>', `#include <color_fragment>\n${LUNA}`); }; return m; };
 const texBarro = () => lienzo(512, 512, (g, w, h) => {
   const r = azar(5); g.fillStyle = '#e6ded2'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 260; i++) { const x = r() * w, y = r() * h, R = r.entre(8, 60), k = r() > .5 ? 255 : 130; for (const [a, b] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const d = g.createRadialGradient(x + a, y + b, 0, x + a, y + b, R); d.addColorStop(0, `rgba(${k},${k - 12},${k - 26},.13)`); d.addColorStop(1, `rgba(${k},${k - 12},${k - 26},0)`); g.fillStyle = d; g.fillRect(x + a - R, y + b - R, R * 2, R * 2); } }
@@ -178,7 +178,7 @@ const alCamino = (x, z) => { let d = 99; for (let i = 1; i < CAMINO.length; i++)
 const pisada = (x, z) => max(PARADO ? .95 * (1 - suave(.1, 1.3, delPatio(x, z) + (nube(x * .7, z * .7, 2) - .5) * .9)) : 0, 1 - suave(.86, 1.16, hypot((x + 1) / 11.2, (z - .6) / 5.6) + (nube(x * .4, z * .4 + 50, 3) - .5) * .5), (1 - suave(.7, 1.5, alCamino(x, z) + (nube(x * .6, z * .6, 2) - .5) * .8)) * .95);
 const [PX, , PZ] = HABITACIONES.huerto.en, delPatio = (x, z) => hypot(max(0, abs(x - PX) - 2.75), max(0, abs(z - PZ) - 2.1));
 const cerca = (x, z) => min(hypot(max(0, X0 - x, x - (PARADO ? X1 : 8.8)), max(0, ZA - z, z - 2.2)), delPatio(x, z));   // distancia a la casa con patio
-function altura(x, z) { const R = hypot(x, z - 8), pat = PARADO ? 1 - suave(.2, 1.8, delPatio(x, z)) : suave(2.4, 3.4, x) * (1 - suave(9, 11, x)) * (1 - suave(2.6, 4.6, z)) * suave(-6, -3, z); return mezcla(SUELO, -.1, pat) + (nube(x * .5, z * .5, 2) - .5) * .05 * suave(.2, 1.6, cerca(x, z)) + (nube(x * .05 + 9, z * .05) - .45) * suave(16, 60, R) * 3; }
+export function altura(x, z) { const R = hypot(x, z - 8), pat = PARADO ? 1 - suave(.2, 1.8, delPatio(x, z)) : suave(2.4, 3.4, x) * (1 - suave(9, 11, x)) * (1 - suave(2.6, 4.6, z)) * suave(-6, -3, z); return mezcla(SUELO, -.1, pat) + (nube(x * .5, z * .5, 2) - .5) * .05 * suave(.2, 1.6, cerca(x, z)) + (nube(x * .05 + 9, z * .05) - .45) * suave(16, 60, R) * 3; }
 function terreno() {
   const n = 512, D = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i / n - .5) * ANCHO + CX, z = (j / n - .5) * ANCHO + CZ, k = (j * n + i) * 4, b = suave(.5, .42, max(abs(i / n - .5), abs(j / n - .5))); D[k] = 255 * pisada(x, z) * b; D[k + 1] = 255 * mezcla(.5, nube(x * .16 + 4, z * .16), b); D[k + 2] = 255 * mezcla(1, .42 + .58 * suave(-.1, 1.5, cerca(x, z)), b); D[k + 3] = 255; }
   const mascara = new T.DataTexture(D, n, n); mascara.magFilter = T.LinearFilter; mascara.minFilter = T.LinearMipmapLinearFilter; mascara.generateMipmaps = true; mascara.needsUpdate = true;

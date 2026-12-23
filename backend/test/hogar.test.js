@@ -119,11 +119,12 @@ test("lo que enseñó, aprendió y contó, de lo más antiguo a lo más nuevo", 
   cosas[0].aviso.cuando = cosas[2].cuando = "hoy";
   assert.deepEqual(cosas, [
     { id: `guia:${pan}`, modo: "enseñó", titulo: "Pan amasado", categoria: "cocina", cuando: "2026-01-10T12:00:00.000Z", con: null, gente: 1,
-      nota: "Me quedó igual al de mi abuela.", guiaId: pan, historiaId: null, aviso: { nombre: elena.nombre, cuando: "hoy" } },
+      nota: "Me quedó igual al de mi abuela.", guiaId: pan, historiaId: null, aviso: { nombre: elena.nombre, cuando: "hoy" },
+      casas: [{ nombre: elena.nombre, comuna: "", nota: "Me quedó igual al de mi abuela.", ensena: 0 }] },
     { id: `historia:${tren}`, modo: "contó", titulo: "El tren", categoria: "historias", cuando: "2026-03-10T12:00:00.000Z", con: null, gente: 3,
-      nota: "Cuando era chica subíamos al tren.", guiaId: null, historiaId: tren, aviso: null },
+      nota: "Cuando era chica subíamos al tren.", guiaId: null, historiaId: tren, aviso: null, casas: [] },
     { id: `certificado:${certificado}`, modo: "aprendió", titulo: "Mermelada", categoria: "hogar", cuando: "hoy", con: elena.nombre, gente: null,
-      nota: null, guiaId: mermelada, historiaId: null, aviso: null },
+      nota: null, guiaId: mermelada, historiaId: null, aviso: null, casas: [] },
   ]);
 });
 
@@ -150,6 +151,27 @@ test("el aviso es del último gracias de esa guía; el saludo que pone SABERES n
   const [p, s] = await hogar(rosa);
   assert.deepEqual([p.nota, p.aviso], ["¡Qué rico!", { nombre: "Tomás", cuando: "2026-02-12T12:00:00.000Z" }]);
   assert.deepEqual([s.nota, s.aviso], [null, { nombre: "Luis", cuando: "2026-02-11T12:00:00.000Z" }]);
+});
+
+test("el barrio: solo quienes dieron las gracias, sin repetir, con su comuna si lo permiten y lo que ahora enseñan", { skip }, async () => {
+  const rosa = await persona("Rosa"), tomas = await persona("Tomás"), callada = await persona("Callada");
+  const pan = await guia(rosa, "Pan"), otra = await guia(rosa, "Otra", { publicada_en: "2026-01-11T12:00:00Z" });
+  const gracias = (p, guia_id, mensaje, cuando) => insertar("gracias", { autor_id: rosa.id, guia_id, guia: "x", nombre: p.nombre, comuna: "Maipú", mensaje, creado_en: cuando, de_usuario_id: p.id });
+  await gracias(tomas, pan, "La primera.", "2026-02-01T12:00:00Z");
+  await gracias(tomas, pan, "Otra vez, gracias.", "2026-04-01T12:00:00Z");
+  await aprender(callada, pan); // aprendió sin dar las gracias: Rosa no sabe quién es
+  await guia(tomas, "De antes", { publicada_en: "2026-01-15T12:00:00Z", aprendieron: 50 });
+  await guia(tomas, "Mi pan", { publicada_en: "2026-03-01T12:00:00Z", aprendieron: 2 });
+  await guia(tomas, "Sin publicar", { estado: "en revisión", publicada_en: "2026-03-02T12:00:00Z", aprendieron: 9 });
+  await bd.query("update public.usuarios set mostrar_datos = false where id = $1", [tomas.id]);
+  const ver = async () => (await hogar(rosa)).find((c) => c.guiaId === pan).casas;
+  const suya = { nombre: tomas.nombre, comuna: "", nota: "Otra vez, gracias.", ensena: 2 };
+  assert.deepEqual(await ver(), [suya]);
+  await bd.query("update public.usuarios set mostrar_datos = true where id = $1", [tomas.id]);
+  assert.deepEqual(await ver(), [{ ...suya, comuna: "Maipú" }]);
+  assert.deepEqual((await hogar(rosa)).find((c) => c.guiaId === otra).casas, []);
+  for (let i = 0; i < 12; i++) await insertar("gracias", { autor_id: rosa.id, guia_id: otra, guia: "x", nombre: "Ana", mensaje: "¡Gracias!" });
+  assert.equal((await hogar(rosa)).find((c) => c.guiaId === otra).casas.length, 8);
 });
 
 test("guía borrada u ocultada: quien aprendió conserva lo suyo, sin guía que abrir", { skip }, async () => {
