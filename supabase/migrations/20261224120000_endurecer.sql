@@ -54,6 +54,8 @@ create index if not exists gracias_de_usuario_idx on public.gracias (de_usuario_
 
 -- ---------- Límites: cada intento se guarda lo que dura su ventana (había límites de 24 h y 30 días que se borraban a las 2 h) ----------
 alter table public.limites add column if not exists guardar_hasta timestamptz not null default now() + interval '2 hours';
+-- Los intentos de entrar se anotan antes de probar; si acierta, se quitan los de ese intento
+alter table public.limites add column if not exists intento uuid;
 create index if not exists limites_guardar_idx on public.limites (guardar_hasta);
 
 -- ---------- Limpieza cada hora ----------

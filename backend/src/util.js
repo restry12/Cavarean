@@ -1,7 +1,7 @@
 // SABERES · Utilidades compartidas por las rutas
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { q, una } from "./db.js";
+import { q, transaccion, una } from "./db.js";
 
 const scryptAsync = promisify(scrypt);
 
@@ -149,6 +149,28 @@ export async function revisarFallos(clave, { max, minutos, mensaje = "Hubo mucho
 export const anotarFallo = (clave, { minutos = 120, veces = 1 } = {}) => q(
   "insert into public.limites (clave, guardar_hasta) select $1, now() + make_interval(mins => $2) from generate_series(1, $3::int)",
   [hashToken(clave), minutos, veces]);
+
+// Anota los intentos ANTES de probar, de a uno por clave: muchos pedidos a la vez no pueden pasar todos la revisión
+// antes de que se anote el primero. topes: [{ clave, veces, ventanas: [{ max, minutos }] }].
+// Devuelve una función que los quita (se llama solo si el intento acertó).
+export async function reservarIntentos(topes, mensaje = "Hubo muchos intentos. Espere unos minutos y vuelva a probar.") {
+  const claves = topes.map((t) => hashToken(t.clave));
+  const intento = randomUUID();
+  await transaccion(async (c) => {
+    for (const k of [...claves].sort()) await c.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [k]);
+    for (const [i, { veces, ventanas }] of topes.entries()) {
+      for (const { max, minutos } of ventanas) {
+        const { rows: [r] } = await c.query(
+          "select count(*)::int n from public.limites where clave = $1 and creado_en > now() - make_interval(mins => $2)", [claves[i], minutos]);
+        if (r.n >= max) throw falla(429, mensaje);
+      }
+      await c.query(
+        "insert into public.limites (clave, guardar_hasta, intento) select $1, now() + make_interval(mins => $2), $4 from generate_series(1, $3::int)",
+        [claves[i], Math.max(...ventanas.map((v) => v.minutos)), veces, intento]);
+    }
+  });
+  return () => q("delete from public.limites where clave = any($1) and intento = $2", [claves, intento]);
+}
 
 // Para los registros del servidor: se reconoce el número sin dejarlo escrito
 export const telefonoOculto = (t) => String(t ?? "").replace(/\d(?=\d{3})/g, "•");

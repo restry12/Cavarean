@@ -65,6 +65,28 @@ prueba("palabra clave: cada palabra dicha cuenta como un intento y hay tope", as
   assert.equal(l.largo, true, "el intento se recuerda un día entero");
 });
 
+prueba("palabra clave: muchos intentos a la vez no se saltan el tope, y acertar no gasta intentos", async () => {
+  const u = await persona();
+  const probar = (clave) => api("POST", "entrar", { body: { nombre: u.nombre, clave } });
+  for (let i = 0; i < 25; i++) assert.equal((await probar(u.clave)).status, 200, `acierto ${i + 1}`);
+  const r = await Promise.all(Array.from({ length: 60 }, (_, i) => probar(`mala${letras(i)}${sufijo}`)));
+  assert.equal(r.filter((x) => x.status === 404).length, 20, "solo se prueban 20 palabras");
+  assert.equal(r.filter((x) => x.status === 429).length, 40);
+});
+
+prueba("buscar: la edad y la comuna de quien enseña, solo si lo permite", async () => {
+  const autora = await persona(), otra = await persona();
+  const g = await guiaDe(autora);
+  await sql("update public.guias set titulo = $2 where id = $1", [g.id, `Volantín ${sufijo}`]);
+  const buscar = async () => (await api("POST", "buscar", { token: otra.token, body: { pregunta: sufijo } })).datos;
+  let r = await buscar();
+  assert.deepEqual([r.id, r.edad, r.comuna], [g.id, null, ""]);
+  assert.ok(!("mostrar_datos" in r) && !("telefono" in r));
+  await sql("update public.usuarios set mostrar_datos = true where id = $1", [autora.id]);
+  r = await buscar();
+  assert.deepEqual([r.edad, r.comuna], [71, "Ñuñoa"]);
+});
+
 prueba("palabra clave: cambiarla cierra las demás sesiones, y una fácil se avisa al entrar", async () => {
   const u = await persona();
   const otra = await api("POST", "entrar", { body: { nombre: u.nombre, clave: u.clave } });

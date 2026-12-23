@@ -48,7 +48,7 @@ export async function buscar(req, res) {
     const p = puntaje(palabras, g);
     if (p > max) { mejor = g; max = p; }
   }
-  res.json(mejor || { error: "Todavía no tengo una guía sobre eso.", noHay: true }); // noHay: no es una falla (medición)
+  res.json(mejor ? guiaParaVer(mejor, { conCuenta: !!req.usuario, propia: !!req.usuario && mejor.autor_id === req.usuario.id }) : { error: "Todavía no tengo una guía sobre eso.", noHay: true }); // noHay: no es una falla (medición)
 }
 
 // ---------- POST /api/ayuda (IA, con respaldo sin IA) ----------

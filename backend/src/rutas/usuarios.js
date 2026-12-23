@@ -4,7 +4,7 @@ import { DIAS_PRUEBA, GRATIS, GUIAS_PRUEBA, PRECIO_MENSUAL, accesoActivo, datosD
 import { filas, q, transaccion, una } from "../db.js";
 import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
-  revisarFallos, telefonoLimpio, textoCorto,
+  reservarIntentos, revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
 import { anotarPorBorrar, borrarPendientes } from "../borrado.js";
 import { adivinable } from "../palabras.js";
@@ -87,15 +87,11 @@ const POR_NOMBRE_LARGO = { max: 40, minutos: 120 };
 // Primer nombre: "Rosa" y "Rosa Muñoz" comparten el límite (al entrar basta el primer nombre)
 // Desde una misma conexión, además, 60 palabras por nombre en un día
 const POR_NOMBRE_DIA = { max: 60, minutos: 24 * 60 };
-async function revisarIntentos(req, nombre) {
-  await revisarFallos(claveNombre(nombre), POR_NOMBRE);
-  await revisarFallos(claveNombre(nombre), POR_NOMBRE_LARGO);
-  await revisarFallos(`${claveNombre(nombre)}:${ipDe(req)}`, POR_NOMBRE_DIA);
-}
-async function anotarIntento(req, nombre, veces = 1) {
-  await anotarFallo(claveNombre(nombre), { minutos: POR_NOMBRE_LARGO.minutos, veces });
-  await anotarFallo(`${claveNombre(nombre)}:${ipDe(req)}`, { minutos: POR_NOMBRE_DIA.minutos, veces });
-}
+// Se anotan antes de probar (reservarIntentos): devuelve cómo quitarlos si acierta
+const reservar = (req, nombre, veces = 1) => reservarIntentos([
+  { clave: claveNombre(nombre), veces, ventanas: [POR_NOMBRE, POR_NOMBRE_LARGO] },
+  { clave: `${claveNombre(nombre)}:${ipDe(req)}`, veces, ventanas: [POR_NOMBRE_DIA] },
+]);
 const claveNombre = (nombre) => `nombre:${norm(nombre).split(" ")[0]}`;
 
 // Nombre, comuna, oficio, sueño y lo que enseña: solo letras (con tildes y ñ), espacios y signos simples.
@@ -118,13 +114,13 @@ export async function registro(req, res) {
   const mala = claveMala(clave, { nombre, comuna: r.comuna });
   if (mala) throw Object.assign(falla(400, mala), { campo: "clave" });
   // Revisar si la palabra está usada también es probar una palabra clave: si ya estaba, cuenta como fallo
-  await revisarIntentos(req, nombre);
+  const noEraIntento = await reservar(req, nombre);
   // Si otra persona con el mismo nombre ya usa esa palabra, no se podría saber quién entra
   // (campo: "clave" le permite a la página volver a preguntar solo la palabra clave)
   if (await buscarCuenta(nombre, clave)) {
-    await anotarIntento(req, nombre);
     throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor."), { campo: "clave" });
   }
+  await noEraIntento();
   // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
   await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
   const ensenar = textoLimpio(textoCorto(soloLetras(r.ensenar), 120));
@@ -157,12 +153,10 @@ export async function registro(req, res) {
 export async function entrar(req, res) {
   await limitar(`entrar:${ipDe(req)}`, POR_IP_ENTRAR);
   const nombre = textoCorto(req.body?.nombre, 80), clave = textoCorto(req.body?.clave, 120);
-  await revisarIntentos(req, nombre);
+  const acerto = await reservar(req, nombre, Math.max(1, palabrasDe(clave).length));
   const u = await buscarCuenta(nombre, clave);
-  if (!u) {
-    await anotarIntento(req, nombre, Math.max(1, palabrasDe(clave).length));
-    throw falla(404, NO_ENCONTRE);
-  }
+  if (!u) throw falla(404, NO_ENCONTRE);
+  await acerto();
   // Las cuentas de antes pueden tener una palabra fácil de adivinar: entran igual, y la página les propone cambiarla
   const debil = palabrasDe(clave).some((p) => claveMala(p, u));
   await entregarSesion(req, res, u, debil ? { claveDebil: true } : {});
