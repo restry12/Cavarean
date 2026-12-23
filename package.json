@@ -15,7 +15,8 @@
     "probar-certificado": "node scripts/probar-certificado.js",
     "probar-flujo": "node scripts/probar-flujo.mjs",
     "probar-preguntas": "node scripts/probar-preguntas.mjs",
-    "probar-medicion": "node scripts/probar-medicion.mjs"
+    "probar-medicion": "node scripts/probar-medicion.mjs",
+    "probar-indicadores": "node scripts/probar-indicadores.mjs"
   },
   "repository": {
     "type": "git",

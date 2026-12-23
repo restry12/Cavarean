@@ -505,7 +505,7 @@ function escucharAhora({ onParcial = null, continuo = false } = {}) {
     };
     r.onerror = (e) => {
       fallo = e.error;
-      if (ERRORES_MIC.includes(e.error)) micOk = false;
+      if (ERRORES_MIC.includes(e.error)) { micOk = false; window.MEDICION?.evento('microfono_fallo'); }
     };
     r.onend = () => {
       if (reconActual === r) { reconActual = null; setEstado(null); }
@@ -969,7 +969,7 @@ function grabarHastaQueToque() {
         pintar(parcial);
       };
       r.onerror = (e) => {
-        if (ERRORES_MIC.includes(e.error)) { micOk = false; pausar(); $('#ensenar-aviso-mic').hidden = false; }
+        if (ERRORES_MIC.includes(e.error)) { micOk = false; window.MEDICION?.evento('microfono_fallo'); pausar(); $('#ensenar-aviso-mic').hidden = false; }
       };
       // Chrome corta la grabación cada cierto rato: se reanuda sola
       r.onend = () => {
@@ -1070,7 +1070,7 @@ async function pedirApi(metodo, url, body) {
   for (let intento = 0; ; intento++) {
     const r = await pedirApiUnaVez(metodo, url, body);
     if (!r?.reintentable || intento >= 3 || navigator.onLine === false) {
-      if (r?.reintentable) { SIN_CONEXION = textoSinConexion(); avisoConexion(true); return { error: SIN_CONEXION, sinConexion: true }; }
+      if (r?.reintentable) { SIN_CONEXION = textoSinConexion(); avisoConexion(true); window.MEDICION?.evento('sin_conexion'); return { error: SIN_CONEXION, sinConexion: true }; }
       return r;
     }
     avisoConexion(true, DESPERTANDO);
@@ -1131,6 +1131,7 @@ async function pedirApiUnaVez(metodo, url, body) {
     if (metodo === 'GET' && (e.name === 'TypeError' || e.name === 'AbortError')) return { reintentable: true };
     SIN_CONEXION = textoSinConexion();
     avisoConexion(true);
+    window.MEDICION?.evento('sin_conexion');
     return { error: SIN_CONEXION, sinConexion: true };
   } finally {
     clearTimeout(reloj);
@@ -1677,6 +1678,7 @@ async function hayCupoGratis(g, tipo) {
   return false;
 }
 function avisoSinCupo(tipo, gr = usuario?.gratis || PLANES.gratis) {
+  window.MEDICION?.evento('limite_gratis');
   const titulo = tipo === 'guias' ? `Ya enseñó sus ${cuantas(gr.guias, 'guía', 'guías')} gratis` : 'Ya contó su historia gratis';
   const texto = `Puede seguir aprendiendo todas las guías que quiera. Muy pronto podrá ${tipo === 'guias' ? 'enseñar' : 'contar'} más con el plan Persona, o ahora mismo sin límites con el código de su municipalidad, centro o club.`;
   abrir('inicio');
@@ -1995,6 +1997,7 @@ function confirmarSalir() {
    ========================================================= */
 function descargarCertificado(certificado) {
   if (!certificado || !window.SABERES_CERTIFICADOS) return;
+  window.MEDICION?.evento('certificado_descargado');
   return window.SABERES_CERTIFICADOS.descargarCertificado(certificado);
 }
 
@@ -3500,6 +3503,7 @@ async function flujoAprender(g, args = {}) {
       await hablar(dice.textContent);
       continue;
     }
+    window.MEDICION?.evento('busqueda_con_resultado');
     dice.textContent = `Encontré «${guia.titulo}», de ${guia.autor}. ¿Empezamos?`;
     await hablar(dice.textContent);
     if (await confirmar({ si: 'Sí, empecemos', no: 'No, otra cosa', iconoSi: 'next', iconoNo: 'x', vozSi: ['empec', 'empez'], vozNo: ['otra cosa'] })) {
@@ -3781,7 +3785,7 @@ let grabadoraArchivo = null;
 async function alternarGrabacionArchivo(pintar, sinMic) {
   if (grabadoraArchivo) { grabadoraArchivo.stop(); return; }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { sinMic(); return; }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { window.MEDICION?.evento('microfono_fallo'); sinMic(); return; }
   callar();
   const partes = [];
   const mr = new MediaRecorder(stream);
@@ -5016,7 +5020,7 @@ function init() {
   document.querySelectorAll('[data-letra-ciclo]').forEach(b => b.addEventListener('click', () => ponerTamano((tamanoLetra + 1) % ESCALAS.length)));
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
-  $('#buscador').addEventListener('change', () => { if (normal($('#buscador').value) && !$('#lista-jovenes .gcard')) window.MEDICION?.evento('busqueda_sin_resultado'); });
+  $('#buscador').addEventListener('change', () => { if (normal($('#buscador').value)) window.MEDICION?.evento($('#lista-jovenes .gcard') ? 'busqueda_con_resultado' : 'busqueda_sin_resultado'); });
   $('#j-temas').addEventListener('change', (e) => { filtroCategoria = e.target.value || 'todas'; pintarListaJovenes(); });
   $('#demo-fab').hidden = !MODO_DEMO;
   $('#demo-fab').addEventListener('click', alternarDemo);

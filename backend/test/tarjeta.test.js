@@ -149,6 +149,14 @@ test("cobro rechazado: se reintenta al día siguiente y para después de 3", { s
   rechazar = false;
 });
 
+test("movimientos: queda anotado empezar, anular, inscribir y dejar el cobro automático", { skip: !hayBase }, async () => {
+  const { datos } = await llamar(rutas.empezar, { usuario: await usuario() });
+  await llamar(rutas.vuelta, { query: { TBK_TOKEN: datos.token, TBK_ORDEN_COMPRA: "1" } });
+  await new Promise((r) => setTimeout(r, 100)); // se anotan sin esperar
+  const tipos = new Set((await db.filas("select tipo from public.movimientos_cuenta where usuario_id = $1", [id])).map((x) => x.tipo));
+  for (const t of ["pago_empezado", "pago_anulado", "tarjeta_inscrita"]) assert.ok(tipos.has(t), t);
+});
+
 test("primer cobro rechazado: la tarjeta no queda inscrita", { skip: !hayBase }, async () => {
   await tarjeta.quitarTarjeta(id);
   await db.q("update public.usuarios set estado_acceso = 'pendiente', acceso_hasta = null where id = $1", [id]);

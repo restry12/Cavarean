@@ -33,6 +33,16 @@ export const hayIA = () => proveedores().length > 0;
 let anotarUso = null;
 export const alUsarIA = (fn) => { anotarUso = typeof fn === "function" ? fn : null; };
 const anotar = (u) => { try { anotarUso?.(u); } catch { /* anotar nunca rompe una respuesta */ } };
+// La voz y la transcripción no informan su costo: se anota cuánto se usó (letras, o segundos de audio)
+async function anotando(servicio, modelo, unidades, pedir) {
+  const t0 = Date.now();
+  const nota = (ok, n) => anotar({ servicio, modelo, unidades: n, ms: Date.now() - t0, ok });
+  try {
+    const r = await pedir();
+    nota(true, typeof unidades === "function" ? unidades(r) : unidades);
+    return r;
+  } catch (e) { nota(false); throw e; }
+}
 // …y decir si todavía hay presupuesto del día: sin él, cada llamada falla y se usa el respaldo sin IA
 let hayPresupuesto = null;
 export const siHayPresupuesto = (fn) => { hayPresupuesto = typeof fn === "function" ? fn : null; };
@@ -459,9 +469,10 @@ async function escucharConScribe(audioBase64, key, presupuestoMs, max) {
   if (typeof j.text !== "string") throw new Error("Scribe no devolvió texto");
   const seguridad = (j.words || []).filter((p) => p.type === "word" && Number.isFinite(p.logprob)).map((p) => Math.exp(p.logprob));
   const texto = j.text.replace(/\s+/g, " ").trim().slice(0, max);
-  if (palabrasDe(texto).length < MIN_PALABRAS) return { texto: "", seguro: true };
+  const segundos = Math.max(0, ...(j.words || []).map((p) => Number(p.end) || 0));   // hasta dónde se habló
+  if (palabrasDe(texto).length < MIN_PALABRAS) return { texto: "", seguro: true, segundos };
   return {
-    texto,
+    texto, segundos,
     seguro: !seguridad.length || seguridad.reduce((a, b) => a + b, 0) / seguridad.length >= SEGURIDAD_MIN,
   };
 }
@@ -474,7 +485,8 @@ export async function transcribirAudio(audioBase64, { formato = "mp3", presupues
   if (key) {
     try {
       // Deja tiempo para que Gemini alcance a responder si Scribe no contesta
-      const r = await escucharConScribe(audioBase64, key, presupuestoMs * 0.5, max);
+      const r = await anotando("transcripcion", env("ELEVENLABS_MODELO_AUDIO") || "scribe_v3", (x) => x.segundos,
+        () => escucharConScribe(audioBase64, key, presupuestoMs * 0.5, max));
       if (r.seguro || !hayIA()) return r.seguro ? r.texto : "";
       console.info("[transcribir] Scribe no está seguro: opina Gemini");
     } catch (e) {
@@ -572,9 +584,13 @@ export async function sintetizarVoz(textoVoz, { presupuestoMs = 8000 } = {}) {
   if (!t) throw new Error("Texto vacío");
   revisarPresupuesto();
   const llaveEleven = env("ELEVENLABS_API_KEY");
-  if (llaveEleven) return vozElevenLabs(t, llaveEleven, presupuestoMs);
+  if (llaveEleven) return anotando("voz", env("ELEVENLABS_MODELO") || "eleven_multilingual_v2", t.length, () => vozElevenLabs(t, llaveEleven, presupuestoMs));
   const key = env("OPENROUTER_API_KEY");
   if (!key) throw new Error("Falta OPENROUTER_API_KEY");
+  return anotando("voz", env("OPENROUTER_MODEL_VOZ") || "openai/gpt-4o-mini-tts-2025-12-15", t.length, () => vozOpenRouter(t, key, presupuestoMs));
+}
+
+async function vozOpenRouter(t, key, presupuestoMs) {
   const r = await fetch("https://openrouter.ai/api/v1/audio/speech", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },

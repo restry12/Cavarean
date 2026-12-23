@@ -134,6 +134,34 @@ prueba("medir: una guía o historia que no existe se ignora y el resto se guarda
   assert.equal(f.visita.usuario_id, null);
 });
 
+prueba("medir: por dónde llegó manda el primero, y lo que no sirve se ignora", async () => {
+  const p = paquete();
+  Object.assign(p.visita, { origen: "whatsapp", campana: "feria-maipu" });
+  await medir(p);
+  await medir({ visita: { ...p.visita, activoMs: 31000, origen: "redes", campana: "otra" } });
+  const v = await visita(p.visita.id);
+  assert.deepEqual([v.origen, v.campana], ["whatsapp", "feria-maipu"]);
+  const malo = paquete();
+  Object.assign(malo.visita, { origen: "https://sitio.cl/juan", campana: "Con Espacios <b>" });
+  await medir(malo);
+  const m = await visita(malo.visita.id);
+  assert.deepEqual([m.origen, m.campana], [null, null]);
+});
+
+prueba("medir: los momentos nuevos se guardan", async () => {
+  const tipos = ["busqueda_con_resultado", "limite_gratis", "microfono_fallo", "sin_conexion", "certificado_descargado"];
+  const p = paquete({ eventos: tipos.map((tipo) => ({ id: randomUUID(), tipo })) });
+  await medir(p);
+  assert.deepEqual((await sql("select tipo from public.eventos_uso where visita_id = $1 order by 1", [p.visita.id])).map((x) => x.tipo), [...tipos].sort());
+});
+
+prueba("medicion: apagarla borra también lo anotado de WhatsApp", async () => {
+  const u = await persona();
+  await sql("insert into public.mensajes_whatsapp (usuario_id, tipo, resultado) values ($1, 'audio', 'guia')", [u.id]);
+  assert.equal((await api("POST", "medicion", { token: u.token, body: { activa: false } })).status, 200);
+  assert.equal((await sql("select 1 from public.mensajes_whatsapp where usuario_id = $1", [u.id])).length, 0);
+});
+
 prueba("medir: cuerpo inválido → 400", async () => {
   for (const body of ["{", "[]", "{}", "null", { visita: { id: "1" } }, { visita: "x" }]) {
     assert.equal((await api("POST", "medir", { body })).status, 400, JSON.stringify(body));
@@ -435,7 +463,7 @@ prueba("limpiar_medicion: borra lo de más de 13 meses", async () => {
 });
 
 prueba("la base: RLS en cada tabla y la limpieza solo para el servidor", async () => {
-  const tablas = ["visitas", "visita_pantallas", "guia_sesiones", "guia_pasos", "historia_sesiones", "eventos_uso", "respuestas_aprendizaje", "seguimiento_saltado"];
+  const tablas = ["visitas", "visita_pantallas", "guia_sesiones", "guia_pasos", "historia_sesiones", "eventos_uso", "respuestas_aprendizaje", "seguimiento_saltado", "mensajes_whatsapp", "movimientos_cuenta"];
   const r = await sql("select relname from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and relname = any($1)", [tablas]);
   assert.equal(r.length, tablas.length);
   for (const rol of ["anon", "authenticated"]) {

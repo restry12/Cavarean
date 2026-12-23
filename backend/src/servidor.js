@@ -12,6 +12,7 @@ import * as admin from "./rutas/admin.js";
 import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as bienestar from "./rutas/bienestar.js";
 import * as guias from "./rutas/guias.js";
+import { indicadores } from "./rutas/indicadores.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
 import { medicion, medir } from "./rutas/medicion.js";
@@ -34,8 +35,9 @@ import { modoGratis } from "./acceso.js";
 // Cada llamada a la IA queda anotada (panel del equipo: cuánto cuesta por día y por guía)
 alUsarIA((u) => {
   pool.query(
-    "insert into public.uso_ia (modelo, ms, tokens_entrada, tokens_salida, costo_usd, ok) values ($1, $2, $3, $4, $5, $6)",
-    [String(u.modelo || "?").slice(0, 120), u.ms ?? null, u.entrada ?? null, u.salida ?? null, Number.isFinite(u.costo) ? u.costo : null, u.ok !== false],
+    "insert into public.uso_ia (modelo, ms, tokens_entrada, tokens_salida, costo_usd, ok, servicio, unidades) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+    [String(u.modelo || "?").slice(0, 120), u.ms ?? null, u.entrada ?? null, u.salida ?? null, Number.isFinite(u.costo) ? u.costo : null, u.ok !== false,
+      u.servicio || "texto", Number.isFinite(u.unidades) ? Math.round(u.unidades) : null],
   ).catch((e) => console.warn("[IA] no pude anotar el uso:", e.message));
   if (Number.isFinite(u.costo)) gastadoHoy += u.costo;
 });
@@ -151,7 +153,8 @@ api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
 api.post("/admin-cuentas", admin.soloEquipo, r(admin.cuentas));
 api.post("/admin-pago", admin.soloEquipo, r(admin.registrarPago));
 api.post("/admin-cuenta", admin.soloEquipo, r(admin.estadoCuenta));
-api.get("/admin-bienestar", admin.soloEquipo, r(bienestar.resumenEquipo));
+api.get("/admin-bienestar", admin.quienMira, r(bienestar.resumenEquipo));
+api.post("/admin-indicadores", admin.quienMira, r(indicadores));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));

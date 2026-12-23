@@ -53,7 +53,7 @@
       ]
     },
     {
-      "source": "/admin.(html|js|css)",
+      "source": "/(admin|admin-tablero).(html|js|css)",
       "headers": [
         {
           "key": "X-Robots-Tag",

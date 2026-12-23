@@ -362,18 +362,24 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
 
 - **`POST /api/medir`** → `{ ok: true }`. Totales **acumulados** de la visita: se guarda el mayor, así que repetir un envío o que llegue atrasado no cuenta doble.
   ```json
-  { "visita": { "id": "<uuid>", "aparato": "celular | tablet | computador", "letra": 0, "voz": true, "vozLenta": false, "activoMs": 61000 },
+  { "visita": { "id": "<uuid>", "aparato": "celular | tablet | computador", "letra": 0, "voz": true, "vozLenta": false, "activoMs": 61000,
+                "origen": "directo | buscador | redes | whatsapp | convenio | compartido | campana | otro", "campana": "feria-maipu" },
     "pantallas": { "inicio": 21000, "guia": 40000 },
     "guias": [{ "id": "<uuid>", "guiaId": "g-…", "activoMs": 40000, "pasosTotal": 6, "pasoMax": 3, "ayudas": 1, "terminada": false,
                 "pasos": { "1": { "activoMs": 20000, "ayudas": 0 } } }],
     "historias": [{ "id": "<uuid>", "historiaId": "h-…", "escuchadoMs": 90000, "hastaPct": 55 }],
-    "eventos": [{ "id": "<uuid>", "tipo": "registro_empezado | registro_terminado | ensenar_empezado | ensenar_publicado | busqueda_sin_resultado" }] }
+    "eventos": [{ "id": "<uuid>", "tipo": "registro_empezado | registro_terminado | ensenar_empezado | ensenar_publicado | busqueda_con_resultado | busqueda_sin_resultado | limite_gratis | microfono_fallo | sin_conexion | certificado_descargado" }] }
   ```
+  - `origen`: por dónde llegó la visita; manda el primero. Un enlace con `?utm_source=whatsapp` (o `facebook`, `google`…) y `&utm_campaign=feria-maipu` queda con su origen y su campaña. Un origen o una campaña que no sirven se ignoran.
   - `400` solo si no viene `visita.id` (uuid) o el cuerpo no es JSON; `429` con más de 120 envíos por visita o 3.000 por IP cada 10 min. Un token que no sirve, o sin acceso pagado, **nunca** da 401/403: con el primero se responde igual, pero no se guarda nada (puede ser otra pestaña de una cuenta borrada). También `429` con más de 300 visitas distintas por IP; sin sesión se guardan hasta 200 pasos por envío.
   - **No renueva la sesión**, para no dejar abierta la de un aparato compartido.
   - Lo que no sirve (una guía que no existe, un número raro, un id repetido o de otra visita) se ignora y el resto se guarda. Máximos: 40 pantallas (`^[a-z-]{1,40}$`), 30 guías de 60 pasos, 30 historias, 30 eventos.
   - Ningún tiempo pasa de 12 h ni del tiempo real desde el primer envío de la visita (+60 s).
   - Una visita con dueña solo la escribe su dueña (si no, `{ ok: true }` y no se guarda). Sin dueña y con sesión, pasa a su nombre con todo lo suyo. Con la medición apagada no se guarda nada.
+- **Lo que mide el servidor solo** (sin ruta):
+  - `mensajes_whatsapp`: por cada mensaje, el tipo, en qué terminó y cuánto demoró. Nunca lo que dice ni el número. De quien apagó la medición no se anota. 13 meses.
+  - `movimientos_cuenta`: `convenio`, `pago_empezado`, `pago_anulado`, `pago_rechazado`, `tarjeta_inscrita`, `tarjeta_quitada`, `cuenta_borrada`, `pago_de_cuenta_borrada`. Al borrar la cuenta quedan sin la persona: así los ingresos siguen cuadrando.
+  - `uso_ia.servicio` (`texto`, `voz`, `transcripcion`) y `uso_ia.unidades` (letras, o segundos de audio). ElevenLabs no informa su costo: `costo_usd` va en `null` y no suma al tope del día.
 - **`POST /api/medicion`** `{ "activa": true | false }` → `{ ok, medicion }`. Apagarla borra también lo medido y lo respondido.
 - **`POST /api/preguntas-guia`** `{ "guiaId" }` → `{ activas: true, antes, despues, comprension: [{ id, pregunta, opciones: [3 textos] }] }`: solo lo que falta por responder o saltar. Con la medición apagada, `{ activas: false }`. Hasta 2 preguntas, armadas con los pasos de la guía (sin IA). `antes` es `false` si ya terminó la guía, y una guía que es más bien una lista de consejos no tiene preguntas de orden; `[]` con menos de 4 pasos distintos. Nunca dice cuál es la correcta. Guía sin publicar: `404`.
 - **`POST /api/responder-guia`** → `{ ok: true }`. Manda la primera respuesta.
@@ -394,6 +400,22 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
 - **`POST /api/bienestar-permiso`** `{ "respuesta": "si" | "ahora-no" | "no" }` → `{ ok: true, participa }`. `"no"` retira el permiso y borra todas sus respuestas. `"ahora-no"` no le cambia nada a quien ya participa, y repetido dentro de los 30 días cuenta una vez. Otra cosa: `400`.
 - **`POST /api/bienestar`** `{ "faltaCompania": 1–3, "dejadoDeLado": 1–3, "lejos": 1–3, "acompana"?: 1–3 }` → `{ ok: true, apoyoPrimero: bool }` (`true` con 6 o más: los teléfonos van primero). O `{ "saltar": true }` → `{ ok: true }`: no se pregunta por 30 días.
   - `403` sin permiso (también al saltar; sin `sinPago`) · `409` antes de 28 días desde la última · `400` respuesta inválida o incompleta. `acompana` en la primera respuesta se ignora.
+
+### Indicadores del equipo (dashboard de `/admin.html`)
+**`POST /api/admin-indicadores`** (llave del equipo, o una que solo mira) `{ "dias": 7 | 30 | 90 | 365, "region"?, "comuna"?, "edad"?, "plan"?, "aparato"?, "tema"?, "convenio"?: "<organización>", "ejemplo"?: bool }` → las cifras del período, ya resumidas (`backend/src/indicadores.js`). Un filtro que no existe: `400`.
+- **Solo cifras.** Nunca nombres, teléfonos ni ids de personas. Si un filtro deja 1 a 4 personas activas: `{ pocas: true }` y nada más. En las listas, un grupo así viene con `personas: null`; si entre los reservados suman menos de 5, se reserva también el siguiente más chico (si no, se deduce restando). Ninguna cifra de aprendizaje sale de menos de 5 personas, y una guía que abrieron menos de 5 trae `pocas: true` sin detalle. Límite conocido: quien tiene la llave puede comparar consultas con filtros distintos.
+- **`null` es «sin dato», no cero.** `antes` (el período anterior) viene solo si se medía desde antes de que empezara. «Vuelven» cuenta solo cuentas creadas desde que se mide, y con 5 o más.
+- **Índice de aprendizaje** (0 a 100, propuesta por validar): comprensión 40, práctica 30, recuerdo 20, avance 10. Si falta una parte, las demás se reparten su peso; con menos de la mitad del peso, `null`.
+- «Terminan» es por persona y guía (al segundo intento también vale); el tiempo y las ayudas son por cada vez que se abre.
+- **«Típico» es la mediana** (visitas, guías, pasos, demoras): la mitad está por encima y la mitad por debajo. Una visita larguísima no la mueve.
+- **Recordar** compara a las mismas personas en las mismas guías, al terminar y a los 7 o 30 días. **Activación:** de quienes crearon su cuenta hace 7 días o más, quiénes terminaron una guía en sus primeros 7 días.
+- **Ingresos:** suman también los pagos de cuentas borradas (`movimientos_cuenta`), salvo con filtros. `mensual`: lo vigente hoy, repartido por mes. `renuevan`: de a quienes se les venció lo pagado (con 3 días de margen), quiénes pagaron de nuevo.
+- **Convenios** (`convenios`, `organizaciones`): por nombre de la organización. El código para entrar nunca sale.
+- El costo de la IA no se anota por persona: no cambia con los filtros. La voz y la transcripción (ElevenLabs) no informan su costo: vienen en `sinPrecio`, o estimadas con `VOZ_USD_MIL_LETRAS` y `AUDIO_USD_HORA`.
+- Las cuentas de la semilla no cuentan, ni las de `CUENTAS_EQUIPO` (teléfonos o ids separados por coma).
+- `ejemplo: true`: personas inventadas (`backend/src/ejemplo.js`) por el mismo cálculo, sin tocar la base. La página lo rotula siempre.
+- La soledad viene de `GET /api/admin-bienestar`, en grupos de 10 o más, y no se filtra.
+- Queda anotado en `auditoria` quién los miró. Pruebas: `backend/test/indicadores.test.js`, `backend/test/tablero.test.js` y `npm run probar-indicadores`.
 
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
@@ -459,6 +481,7 @@ La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES g
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
 
 - Llaves: `ADMIN_CLAVES=nombre:llave,nombre:llave`, una por persona, o una sola `ADMIN_CLAVE`. Lo que hace cada una queda en la tabla `auditoria` (24 meses; no se puede modificar).
+- `INDICADORES_CLAVES=nombre:llave,nombre:llave`: solo miran los indicadores (`admin-indicadores` y `admin-bienestar`), con todas sus secciones. En el resto del panel reciben `403` con `soloIndicadores: true`, y la página les muestra solo eso.
 - Cabecera: `Authorization: Admin <llave>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
 - `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
 - `POST /api/admin-accion` `{ accion, tipo, id }`:
