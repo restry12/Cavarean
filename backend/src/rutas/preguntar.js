@@ -22,7 +22,7 @@ const buscarGuia = (id) => una(`select g.id, g.titulo, g.autor, g.autor_id, g.mu
   from public.guias g left join public.usuarios a on a.id = g.autor_id
   where g.id = $1 and g.estado = 'publicada'`, [String(id ?? "").slice(0, 64)]);
 
-// ---------- POST /api/preguntas-guia { guiaId }: lo ya contestado, para todos los que pueden abrir la guía ----------
+// ---------- POST /api/preguntas-autor { guiaId }: lo ya contestado, para todos los que pueden abrir la guía ----------
 export async function deGuia(req, res) {
   const yo = req.usuario?.id || null;
   const g = await buscarGuia(req.body?.guiaId);

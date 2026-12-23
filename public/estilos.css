@@ -2154,7 +2154,7 @@ label.aj-fila { cursor: pointer; }
   .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num .segmentos i { flex: 1 1 0; width: auto; height: 12px; border-radius: var(--radio-pildora); }
 }
 
-/* ---------- Preguntarle al autor (preguntas.js) ---------- */
+/* ---------- Preguntarle al autor (preguntar.js) ---------- */
 .preg-avisos { display: flex; flex-direction: column; gap: 12px; }
 .preg-aviso { display: flex; align-items: center; gap: 16px; padding: 16px 16px 16px 24px; border-radius: var(--radio-l); background: var(--papel); box-shadow: var(--borde-fino); }
 .preg-aviso > .ico { flex: none; color: var(--terracota); }

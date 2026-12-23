@@ -12,7 +12,7 @@ import { filas, transaccion, una } from "../db.js";
 import { SUELTOS_AL_FINAL } from "../errores.js";
 import { borrarMedia } from "../media.js";
 import { anotarFallo, falla, ipDe, revisarFallos } from "../util.js";
-import { decidir, paraElPanel } from "./preguntas.js";
+import { decidir, paraElPanel } from "./preguntar.js";
 import { avisarAprobada } from "../../../supabase/functions/api/avisos.js";
 
 const LARGO_MINIMO = 20;
