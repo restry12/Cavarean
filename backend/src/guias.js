@@ -35,5 +35,7 @@ export async function guardarGuia(g, { estado = "borrador", cliente = pool } = {
 }
 
 export async function guiasPublicadas() {
-  return (await filas(`select ${COLUMNAS} from public.guias where estado = 'publicada' order by creado_en desc`)).map(aGuia);
+  // Con mostrar_datos y muestra: al navegador salen siempre por guiaParaVer() (rutas/guias.js)
+  return filas(`select ${COLUMNAS}, muestra, (select u.mostrar_datos from public.usuarios u where u.id = guias.autor_id) as mostrar_datos
+    from public.guias where estado = 'publicada' order by creado_en desc`);
 }

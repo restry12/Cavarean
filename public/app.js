@@ -2559,8 +2559,16 @@ async function flujoEntrar(g, a = {}) {
     if (otraVez) return flujoEntrar(g, a);
     return olvideMiClave(g);
   }
+  const { claveDebil, ...cuenta } = datos;
   // La reconoció: directo a Mi inicio (o a donde quería ir), sin otro toque
-  iniciarSesion(datos);
+  iniciarSesion(cuenta);
+  if (claveDebil) {
+    dice.textContent = 'Ya entró. Una cosa: su palabra clave es fácil de adivinar y otra persona podría entrar a su cuenta. ¿La cambiamos ahora?';
+    await hablar(dice.textContent);
+    const cambiar = await confirmar({ si: 'Sí, cambiarla', no: 'Ahora no', iconoNo: 'next', vozSi: ['cambiar'], vozNo: ['ahora no', 'despues'] });
+    vigente(g);
+    if (cambiar) return abrir('ajustes');
+  }
   if (a.despues && PANTALLAS[a.despues.id]) return abrir(a.despues.id, a.despues.args || {});
   return abrir('inicio');
 }
@@ -2576,7 +2584,7 @@ const PREGUNTAS_REGISTRO = [
   // confirmar: lo dicho con el micrófono se lee y se pregunta «¿Está bien?». Solo en el número y
   // la palabra clave, donde un error cuesta caro; lo demás se revisa al final en el perfil.
   { clave: 'telefono', confirmar: true, corto: 'Su WhatsApp', q: '¿Cuál es su WhatsApp?', h: 'Es para avisarle cuando alguien aprenda con usted o le dé las gracias. Diga o escriba los 9 números (empiezan con 9), o diga «no tengo».' },
-  { clave: 'clave', confirmar: true, corto: 'Su palabra clave', q: 'Diga una palabra clave para entrar', h: 'Una palabra fácil de recordar, por ejemplo el nombre de una flor. No se la diga a nadie.' }
+  { clave: 'clave', confirmar: true, corto: 'Su palabra clave', q: 'Diga una palabra clave para entrar', h: 'Una palabra que usted recuerde y nadie adivine: ni su nombre, ni una flor, ni su mascota. No se la diga a nadie.' }
 ];
 
 // Quita «me llamo», «soy de», «fui…», etc.
@@ -3079,9 +3087,9 @@ async function flujoAjustes(g) {
   $('#aj-probar').onclick = () => hablar(`Hola, ${primerNombre(usuario.nombre)}. Así suena mi voz.`, { forzar: true }).catch(() => {});
   // Sus datos: una copia en un archivo
   $('#aj-descargar').onclick = async () => {
-    const guias = (await pensar(traerGuias())).filter(esMia);
-    const { token, ...perfil } = usuario;
-    const datos = { descargado: new Date().toISOString(), perfil, guias };
+    const datos = await pensar(get('/api/mis-datos'));
+    vigente(g);
+    if (!datos || datos.error) { $('#pc-dice').textContent = datos?.error || 'No pude preparar su copia. Intente de nuevo.'; return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
     a.download = 'mis-datos-saberes.json';
@@ -3133,11 +3141,13 @@ function pintarAjustes() {
   $('#pc-clave-form').onsubmit = async (e) => {
     e.preventDefault();
     const clave = $('#pc-clave').value.trim();
-    if (clave.length < 3) return dice('La palabra clave debe tener al menos 3 letras.');
+    if (clave.length < 4) return dice('La palabra clave debe tener al menos 4 letras.');
     const r = await pensar(post('/api/cambiar-clave', { clave }));
     if (!r || r.error) return dice(r?.error || 'No pude cambiar su palabra clave. Intente de nuevo.');
     $('#pc-clave').value = '';
-    dice(`Listo. Su nueva palabra clave es «${clave}». Anótela en un lugar seguro.`);
+    // En pantalla sí, en voz alta no: la voz la hace otra empresa y además la puede oír quien esté al lado
+    $('#pc-dice').textContent = `Listo. Su nueva palabra clave es «${clave}». Anótela en un lugar seguro. Si había entrado en otro aparato, ahí se cerró su sesión.`;
+    hablar('Listo, cambié su palabra clave. Está escrita en la pantalla: anótela en un lugar seguro.').catch(() => {});
   };
   $('#pc-borrar').onclick = () => { $('#pc-confirmar').hidden = false; $('#pc-borrar-no').focus(); hablar('¿Seguro que quiere borrar su cuenta? No se puede deshacer.').catch(() => {}); };
   $('#pc-borrar-no').onclick = () => { $('#pc-confirmar').hidden = true; $('#pc-borrar').focus(); };
@@ -3959,6 +3969,31 @@ function textoGuiaCompleta(guia) {
     + (guia.pasos || []).map((p, i) => `Paso ${i + 1}: ${p}`).join(' ');
 }
 
+// Publicar por primera vez (guía, historia o lección) pide su permiso para mostrarla y, si quiere, su edad y su comuna.
+// Devuelve lo que respondió el servidor, o 'ahora no' si prefirió no publicar.
+async function publicarConPermiso(g, ruta, datos, comoSeVe) {
+  while (true) {
+    let consentimiento;
+    if (!usuario.consentimiento) {
+      const texto = `${comoSeVe} ¿Quiere mostrar también su edad y su comuna?`;
+      await hablar(texto);
+      const v = await elegir([
+        { texto: 'Sí, mostrar edad y comuna', clase: 'btn-p principal', icono: 'check', valor: 'si', voz: ['si', 'mostrar', 'dale'] },
+        { texto: 'Solo mi nombre', clase: 'btn-s', icono: 'user', valor: 'no', voz: ['solo', 'nombre', 'no'] },
+        { texto: 'Ahora no publicar', clase: 'btn-s', icono: 'x', valor: 'cancelar', voz: ['ahora no', 'no publicar', 'cancelar'] }
+      ], { aviso: texto + ' Puede cambiarlo cuando quiera en Configuración, donde también está «Cómo cuidamos sus datos».' });
+      vigente(g);
+      if (v === 'cancelar') return 'ahora no';
+      consentimiento = { mostrarDatos: v === 'si' };
+    }
+    const r = await pensar(post(ruta, consentimiento ? { ...datos, consentimiento } : datos));
+    vigente(g);
+    if (r && !r.error && consentimiento) actualizarUsuario({ consentimiento: true, mostrarDatos: consentimiento.mostrarDatos });
+    if (r?.pedirConsentimiento && !consentimiento) { usuario.consentimiento = false; continue; }
+    return r;
+  }
+}
+
 // relato: lo que contó la persona, para «Corregir lo que dije» sin empezar de cero
 async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
   if (!requiereUsuario()) return;
@@ -3991,23 +4026,8 @@ async function flujoGuiaCreada(g, { guia, nueva, relato = null }) {
     }
     if (nueva) {
       // La primera vez: su permiso para mostrar la guía (y, si quiere, su edad y comuna)
-      let consentimiento;
-      if (!usuario.consentimiento) {
-        const texto = 'Su guía se va a mostrar en SABERES con su nombre y su voz. ¿Quiere mostrar también su edad y su comuna?';
-        await hablar(texto);
-        const v = await elegir([
-          { texto: 'Sí, mostrar edad y comuna', clase: 'btn-p principal', icono: 'check', valor: 'si', voz: ['si', 'mostrar', 'dale'] },
-          { texto: 'Solo mi nombre', clase: 'btn-s', icono: 'user', valor: 'no', voz: ['solo', 'nombre', 'no'] },
-          { texto: 'Ahora no publicar', clase: 'btn-s', icono: 'x', valor: 'cancelar', voz: ['ahora no', 'no publicar', 'cancelar'] }
-        ], { aviso: texto + ' Puede cambiarlo cuando quiera en Mi perfil, donde también está «Cómo cuidamos sus datos».' });
-        vigente(g);
-        if (v === 'cancelar') { aviso = 'Su guía quedó guardada sin publicar. Cuando quiera, toque «Publicar mi guía».'; continue; }
-        consentimiento = { mostrarDatos: v === 'si' };
-      }
-      const r = await pensar(post('/api/publicar', consentimiento ? { id: guia.id, consentimiento } : { id: guia.id }));
-      vigente(g);
-      if (r && !r.error && consentimiento) { usuario.consentimiento = true; usuario.mostrarDatos = consentimiento.mostrarDatos; }
-      if (r?.pedirConsentimiento) { usuario.consentimiento = false; continue; }
+      const r = await publicarConPermiso(g, '/api/publicar', { id: guia.id }, 'Su guía se va a mostrar en SABERES con su nombre y su voz.');
+      if (r === 'ahora no') { aviso = 'Su guía quedó guardada sin publicar. Cuando quiera, toque «Publicar mi guía».'; continue; }
       if (!r || r.error) {
         aviso = `${r?.error || 'No pude publicar su guía.'} Su guía no se perdió: toque «Publicar mi guía» para intentarlo de nuevo.`;
         await hablar(aviso);
@@ -4144,12 +4164,12 @@ async function flujoLeccion(g) {
   let aviso = '', compartida;
   while (true) {
     const v = await elegir([
-      { texto: aviso ? 'Intentar de nuevo' : 'Compartir con quienes viven lo mismo', clase: 'btn-p', icono: aviso ? 'repeat' : 'users', valor: 'compartir', voz: ['compart', 'intent', 'si', 'dale'] },
+      { texto: compartida?.error ? 'Intentar de nuevo' : 'Compartir con quienes viven lo mismo', clase: 'btn-p', icono: compartida?.error ? 'repeat' : 'users', valor: 'compartir', voz: ['compart', 'intent', 'si', 'dale'] },
       { texto: 'Contarla de nuevo', clase: 'btn-s', icono: 'edit', valor: 'cambiar', voz: ['cambi', 'corrig', 'de nuevo'] }
     ], { aviso });
     if (v === 'cambiar') return abrir('leccion');
-    compartida = await pensar(post('/api/publicar-leccion', { id: leccion.id }));
-    vigente(g);
+    compartida = await publicarConPermiso(g, '/api/publicar-leccion', { id: leccion.id }, 'Su lección se va a mostrar en SABERES con su nombre.');
+    if (compartida === 'ahora no') { aviso = 'Su lección no se compartió. Si cambia de idea, toque «Compartir con quienes viven lo mismo».'; continue; }
     if (compartida && !compartida.error) break;
     aviso = `${compartida?.error || 'No pude compartir su lección.'} Su lección no se perdió.`;
     await hablar(`${aviso} Toque «Intentar de nuevo».`);

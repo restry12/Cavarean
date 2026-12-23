@@ -4,9 +4,10 @@ import { DIAS_PRUEBA, GRATIS, GUIAS_PRUEBA, PRECIO_MENSUAL, accesoActivo, datosD
 import { filas, q, transaccion, una } from "../db.js";
 import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
-  revisarFallos, telefonoLimpio, textoCorto,
+  reservarIntentos, revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
-import { borrarMedia } from "../media.js";
+import { anotarPorBorrar, borrarPendientes } from "../borrado.js";
+import { adivinable } from "../palabras.js";
 import { comunaOficial, nombrePropio, textoLimpio } from "../ortografia.js";
 import { datosDeTarjeta, quitarTarjeta, tarjetaDe } from "../tarjeta.js";
 import { avisarTraspaso, mandarCodigo, numeroEntradas, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
@@ -37,7 +38,21 @@ export async function entregarSesion(req, res, u, extra = {}) {
 
 // Una palabra, minúsculas, sin tildes ni puntuación ("Es CLAVEL." → "clavel")
 const palabraClave = (c) => norm(c).split(" ").filter(Boolean).pop() || "";
-const palabrasDe = (c) => [...new Set(norm(c).split(" ").filter(Boolean))].slice(0, 8);
+// Al entrar por voz la palabra viene dentro de una frase («mi palabra clave es clavel»): se quita el relleno y se
+// prueban a lo más 4. Cada una cuenta como un intento: si no, una sola frase probaría muchas palabras a la vez.
+const RELLENO = new Set(["mi", "la", "el", "una", "un", "es", "era", "de", "con", "y", "que", "sea", "sera", "elijo", "quiero", "palabra", "clave", "creo", "bueno", "ya"]);
+export function palabrasDe(c) {
+  const todas = [...new Set(norm(c).split(" ").filter(Boolean))];
+  const utiles = todas.filter((p) => !RELLENO.has(p));
+  return (utiles.length ? utiles : todas).slice(0, 4);
+}
+const LARGO_CLAVE = 4;
+// null si sirve; si no, qué decirle a la persona
+function claveMala(clave, { nombre, comuna }) {
+  if (clave.length < LARGO_CLAVE) return `La palabra clave debe tener al menos ${LARGO_CLAVE} letras.`;
+  if (adivinable(clave, { nombre, comuna })) return "Esa palabra es fácil de adivinar para otra persona. Elija una más suya, que nadie se imagine.";
+  return null;
+}
 
 // Personas con ese nombre (completo o solo el primero) que tienen palabra clave.
 // Una cuenta con su WhatsApp verificado entra solo con WhatsApp: su palabra clave ya no abre nada.
@@ -48,7 +63,7 @@ async function candidatos(nombre) {
     `select * from public.usuarios
      where clave_hash <> '' and not telefono_verificado
        and (nombre_busqueda = $1 or split_part(nombre_busqueda, ' ', 1) = $2)
-     order by creado_en desc limit 20`, [n, n.split(" ")[0]]);
+     order by nombre_busqueda = $1 desc, creado_en desc limit 20`, [n, n.split(" ")[0]]);
 }
 
 async function buscarCuenta(nombre, clave) {
@@ -70,6 +85,13 @@ const POR_NOMBRE = { max: 20, minutos: 10 };
 // Y en dos horas (lo que guarda la tabla de límites), para que probar palabras de a poco tampoco sirva
 const POR_NOMBRE_LARGO = { max: 40, minutos: 120 };
 // Primer nombre: "Rosa" y "Rosa Muñoz" comparten el límite (al entrar basta el primer nombre)
+// Desde una misma conexión, además, 60 palabras por nombre en un día
+const POR_NOMBRE_DIA = { max: 60, minutos: 24 * 60 };
+// Se anotan antes de probar (reservarIntentos): devuelve cómo quitarlos si acierta
+const reservar = (req, nombre, veces = 1) => reservarIntentos([
+  { clave: claveNombre(nombre), veces, ventanas: [POR_NOMBRE, POR_NOMBRE_LARGO] },
+  { clave: `${claveNombre(nombre)}:${ipDe(req)}`, veces, ventanas: [POR_NOMBRE_DIA] },
+]);
 const claveNombre = (nombre) => `nombre:${norm(nombre).split(" ")[0]}`;
 
 // Nombre, comuna, oficio, sueño y lo que enseña: solo letras (con tildes y ñ), espacios y signos simples.
@@ -89,14 +111,16 @@ export async function registro(req, res) {
   const nombre = nombreLimpio(r.nombre);
   const clave = palabraClave(soloLetras(r.clave));
   if (!clave) throw Object.assign(falla(400, "Me faltó su palabra clave."), { campo: "clave" });
+  const mala = claveMala(clave, { nombre, comuna: r.comuna });
+  if (mala) throw Object.assign(falla(400, mala), { campo: "clave" });
   // Revisar si la palabra está usada también es probar una palabra clave: si ya estaba, cuenta como fallo
-  await revisarFallos(claveNombre(nombre), POR_NOMBRE);
+  const noEraIntento = await reservar(req, nombre);
   // Si otra persona con el mismo nombre ya usa esa palabra, no se podría saber quién entra
   // (campo: "clave" le permite a la página volver a preguntar solo la palabra clave)
   if (await buscarCuenta(nombre, clave)) {
-    await anotarFallo(claveNombre(nombre));
     throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor."), { campo: "clave" });
   }
+  await noEraIntento();
   // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
   await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
   const ensenar = textoLimpio(textoCorto(soloLetras(r.ensenar), 120));
@@ -128,15 +152,14 @@ export async function registro(req, res) {
 
 export async function entrar(req, res) {
   await limitar(`entrar:${ipDe(req)}`, POR_IP_ENTRAR);
-  const { nombre, clave } = req.body || {};
-  await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE);
-  await revisarFallos(claveNombre(textoCorto(nombre, 80)), POR_NOMBRE_LARGO);
-  const u = await buscarCuenta(textoCorto(nombre, 80), textoCorto(clave, 120));
-  if (!u) {
-    await anotarFallo(claveNombre(textoCorto(nombre, 80)));
-    throw falla(404, NO_ENCONTRE);
-  }
-  await entregarSesion(req, res, u);
+  const nombre = textoCorto(req.body?.nombre, 80), clave = textoCorto(req.body?.clave, 120);
+  const acerto = await reservar(req, nombre, Math.max(1, palabrasDe(clave).length));
+  const u = await buscarCuenta(nombre, clave);
+  if (!u) throw falla(404, NO_ENCONTRE);
+  await acerto();
+  // Las cuentas de antes pueden tener una palabra fácil de adivinar: entran igual, y la página les propone cambiarla
+  const debil = palabrasDe(clave).some((p) => claveMala(p, u));
+  await entregarSesion(req, res, u, debil ? { claveDebil: true } : {});
 }
 
 // ---------- Entrar con WhatsApp: celular → código por WhatsApp → adentro ----------
@@ -458,46 +481,73 @@ export async function perfil(req, res) {
   const nuevo = await una(
     `update public.usuarios set ${columnas.map((c, i) => `${c} = $${i + 2}`).join(", ")} where id = $1 returning *`,
     [u.id, ...columnas.map((c) => cambios[c])]);
-  // Su nombre también va en sus guías y lecciones
+  // Su nombre también va en sus guías, lecciones e historias
   if (cambios.nombre) {
     await q("update public.guias set autor = $2 where autor_id = $1", [u.id, cambios.nombre]);
     await q("update public.lecciones set autor = $2 where autor_id = $1", [u.id, cambios.nombre]);
+    await q("update public.historias set autor = $2 where autor_id = $1", [u.id, cambios.nombre]);
   }
   res.json(await aUsuario(nuevo));
 }
 
-// ---------- POST /api/cambiar-clave: palabra clave nueva (con sesión) ----------
+// ---------- POST /api/cambiar-clave: palabra clave nueva (con sesión). Cierra la cuenta en los demás aparatos ----------
 export async function cambiarClave(req, res) {
   const u = req.usuario;
   await limitar(`cambiar-clave:${u.id}`, { max: 10, minutos: 60 });
   const clave = palabraClave(soloLetras(req.body?.clave));
-  if (!clave || clave.length < 3) throw Object.assign(falla(400, "La palabra clave debe tener al menos 3 letras."), { campo: "clave" });
+  const mala = claveMala(clave, u);
+  if (mala) throw Object.assign(falla(400, mala), { campo: "clave" });
   const otra = await buscarCuenta(u.nombre, clave);
   if (otra && otra.id !== u.id) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
   await q("update public.usuarios set clave_hash = $2 where id = $1", [u.id, await hashClave(clave)]);
+  // Si alguien más había entrado con la palabra anterior, queda afuera
+  await q("delete from public.sesiones where usuario_id = $1 and token_hash <> $2", [u.id, req.tokenHash]);
   res.json({ ok: true });
 }
 
 // ---------- POST /api/borrar-cuenta: la persona borra su cuenta y sus datos (Ley 19.628) ----------
 // guias: "borrar" (por defecto) o "anonimas" (las publicadas quedan como «Una persona de SABERES»).
-// Las guías con las que alguien ya aprendió (tienen certificados) siempre quedan, pero anónimas.
+// Las guías con las que alguien ya aprendió (tienen certificados) siempre quedan, pero anónimas: sin su nombre, sin su
+// voz ni su video, y sin lo que contó con sus palabras. Quedan solo los pasos.
+// Todo lo que diga public/privacidad.html sobre borrar tiene que cumplirse aquí (test/privacidad.test.js).
+const ANONIMO = "Una persona de SABERES";
 export async function borrarCuenta(req, res) {
   const u = req.usuario;
   if (req.body?.confirmo !== true) throw falla(400, "Para borrar su cuenta, primero confírmelo.");
   const anonimas = req.body?.guias === "anonimas";
   // Su tarjeta se borra también en Transbank: no se le vuelve a cobrar
   await quitarTarjeta(u.id);
-  const medias = await transaccion(async (c) => {
+  // Lo que mandó por WhatsApp antes de tener cuenta también es suyo, si el número está comprobado
+  const tel = u.telefono_verificado ? u.telefono : "";
+  const suyas = "(autor_id = $1 or ($2 <> '' and autor_id is null and telefono = $2))";
+  await transaccion(async (c) => {
+    // Sus audios y videos, los de todas sus guías e historias: se borran aunque la guía quede anónima
+    const { rows } = await c.query(
+      `select media->>'url' as url from public.guias where ${suyas}
+       union all select media_url from public.historias where ${suyas}`, [u.id, tel]);
+    await anotarPorBorrar(rows.map((r) => r.url), c);
+    // Los certificados de otras personas dicen quién les enseñó
+    await c.query(`update public.certificados set autor = $3 where guia_id in (select id from public.guias where ${suyas})`, [u.id, tel, ANONIMO]);
     const anonimizar = anonimas ? "estado = 'publicada' or aprendieron > 0" : "aprendieron > 0";
-    await c.query(`update public.guias set autor = 'Una persona de SABERES', autor_id = null, edad = null, comuna = '', telefono = ''
-      where autor_id = $1 and (${anonimizar})`, [u.id]);
-    const { rows } = await c.query("delete from public.guias where autor_id = $1 returning media", [u.id]);
-    // Sus certificados llevan su nombre
+    await c.query(`update public.guias set autor = $3, autor_id = null, edad = null, comuna = '', telefono = '', media = null,
+        relato = null, transcripcion = null, resumen_voz = '', revision = case when estado = 'publicada' then null else revision end
+      where ${suyas} and (${anonimizar})`, [u.id, tel, ANONIMO]);
+    await c.query(`delete from public.guias where ${suyas}`, [u.id, tel]);
+    await c.query(`delete from public.historias where ${suyas}`, [u.id, tel]);
+    // Sus certificados llevan su nombre; los «gracias» que mandó quedan sin él
     await c.query("delete from public.certificados where usuario_id = $1 or propietario_clave = $2", [u.id, `usuario:${u.id}`]);
+    await c.query("delete from public.historias_me_gusta where propietario_clave = $1", [`usuario:${u.id}`]);
+    await c.query("update public.gracias set nombre = $2, edad = null, comuna = '' where de_usuario_id = $1", [u.id, ANONIMO]);
+    // Alarmas: solo lo prohibido se conserva, sin su cuenta ni su teléfono, hasta cumplir 90 días (por si hay que denunciarlo)
+    await c.query("delete from public.alarmas where nivel <> 'prohibido' and (usuario_id = $1 or ($2 <> '' and telefono = $2))", [u.id, tel]);
+    await c.query("update public.alarmas set usuario_id = null, telefono = '' where usuario_id = $1 or ($2 <> '' and telefono = $2)", [u.id, tel]);
+    if (tel) for (const tabla of ["zavu_pendientes", "zavu_traspasos", "codigos_whatsapp", "entradas_whatsapp"]) {
+      await c.query(`delete from public.${tabla} where telefono = $1`, [tel]);
+    }
+    // Lo demás se va con la cuenta (on delete cascade): sesiones, lecciones, pagos, tarjeta, uso, respuestas y compañía
     await c.query("delete from public.usuarios where id = $1", [u.id]);
-    return rows.map((r) => r.media?.url).filter(Boolean);
   });
-  medias.forEach((url) => borrarMedia(url).catch((e) => console.warn("[media] no se borró:", e.message)));
+  borrarPendientes();
   console.info(`[cuenta] ${u.id} borrada por la persona (${anonimas ? "guías anónimas" : "guías borradas"})`);
   res.json({ ok: true });
 }

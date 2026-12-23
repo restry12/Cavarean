@@ -561,7 +561,7 @@
             <form class="aj-fila aj-fila--form" id="pc-clave-form" novalidate>
               <div class="aj-txt"><label class="aj-t" for="pc-clave">Palabra clave</label><p class="aj-x">Para entrar con su nombre, sin WhatsApp. Escriba una nueva para crearla o cambiarla.</p></div>
               <div class="pc-linea">
-                <input id="pc-clave" class="campo" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ej: girasol">
+                <input id="pc-clave" class="campo" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Que nadie la adivine">
                 <button type="submit" class="btn btn-s btn-md">Guardar</button>
               </div>
             </form>
@@ -608,7 +608,7 @@
               <input type="checkbox" role="switch" class="aj-interruptor" id="pc-medicion">
             </label>
             <div class="aj-fila">
-              <div class="aj-txt"><p class="aj-t">Copia de sus datos</p><p class="aj-x">Su perfil y sus guías, en un archivo.</p></div>
+              <div class="aj-txt"><p class="aj-t">Copia de sus datos</p><p class="aj-x">Todo lo que guardamos de usted, en un archivo.</p></div>
               <button type="button" class="btn btn-s btn-md" id="aj-descargar">Descargar</button>
             </div>
             <div class="aj-fila">
@@ -646,7 +646,7 @@
               <p class="pc-c-t" id="pc-c-t"><strong>¿Seguro que quiere borrar su cuenta?</strong> No se puede deshacer.</p>
               <p>¿Qué hacemos con sus guías publicadas?</p>
               <label class="compartido"><input type="radio" name="pc-guias" value="borrar" checked> Borrarlas también</label>
-              <label class="compartido"><input type="radio" name="pc-guias" value="anonimas"> Dejarlas publicadas, sin mi nombre</label>
+              <label class="compartido"><input type="radio" name="pc-guias" value="anonimas"> Dejarlas publicadas, sin mi nombre ni mi voz</label>
               <p class="fila-botones">
                 <button type="button" class="btn btn-rojo btn-md" id="pc-borrar-si">Sí, borrar mi cuenta</button>
                 <button type="button" class="btn btn-s btn-md" id="pc-borrar-no">No, volver</button>
@@ -1192,6 +1192,7 @@
             <button type="button" class="btn btn-p" id="h2-publicar"><i data-icono="check" data-s="28"></i>Publicar mi historia</button>
             <button type="button" class="btn btn-s" id="h2-otra"><i data-icono="repeat" data-s="26"></i>Grabarla de nuevo</button>
           </div>
+          <div class="controles" data-controles id="h2-permiso"></div>
         </div>
         <article class="panel papel hist-previa">
           <label class="ceja" for="h2-titulo">¿Cómo se llama? · puede cambiarlo</label>

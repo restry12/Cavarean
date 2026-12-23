@@ -7,7 +7,7 @@
 import { createHmac } from "node:crypto";
 import { MAX_CARACTERES_VOZ, hayVoz, sintetizarVoz } from "../../../supabase/functions/api/ia.js";
 import { guardarMedia, leerMedia } from "../media.js";
-import { falla, ipDe, limitar } from "../util.js";
+import { falla, ipDe, limitar, norm, primerNombre } from "../util.js";
 
 // Las mismas frases se repiten mucho ("¿Está todo bien?"): las más usadas quedan también en memoria
 const CACHE_MAX_BYTES = 50 * 1024 * 1024;
@@ -26,13 +26,19 @@ function recordar(clave, audio) {
 
 // Si varias personas piden a la vez la misma frase nueva, se genera (y se paga) una sola vez
 const enCurso = new Map(); // nombre del archivo → Promise<Buffer>
-function generar(clave, texto) {
+// Lo que nombra a la persona («Buenos días, Marta») o dice un teléfono queda solo en la memoria del servidor un rato:
+// si se guardara como archivo, seguiría ahí después de que borre su cuenta.
+export function esPersonal(texto, usuario) {
+  const nombre = norm(primerNombre(usuario?.nombre));
+  return /(?:\d[\s.-]?){7,}/.test(texto) || (!!nombre && norm(texto).split(" ").includes(nombre));
+}
+function generar(clave, texto, personal) {
   if (!enCurso.has(clave)) {
     enCurso.set(clave, sintetizarVoz(texto).then((bytes) => {
       const audio = Buffer.from(bytes);
       recordar(clave, audio);
       // Se guarda sin hacer esperar a la persona; si falla, se generará de nuevo la próxima vez
-      guardarMedia(audio, clave, "audio/mpeg").catch((e) => console.warn("[voz] no se pudo guardar:", e.message));
+      if (!personal) guardarMedia(audio, clave, "audio/mpeg", { guardarEn: 31536000 }).catch((e) => console.warn("[voz] no se pudo guardar:", e.message));
       return audio;
     }).finally(() => enCurso.delete(clave)));
   }
@@ -81,7 +87,7 @@ export async function voz(req, res) {
       }
     }
     try {
-      audio = cache.get(clave) || await generar(clave, texto);
+      audio = cache.get(clave) || await generar(clave, texto, esPersonal(texto, req.usuario));
     } catch (e) {
       console.warn("[voz]", e.message);
       return res.status(503).json({ error: "La voz no está disponible ahora." });

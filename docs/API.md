@@ -116,6 +116,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/salir` | **obligatoria** | no |
 | `GET /api/cuenta` | **obligatoria** | no |
 | `POST /api/perfil` | **obligatoria** | no |
+| `GET /api/mis-datos` | **obligatoria** | no |
 | `POST /api/cambiar-clave` | **obligatoria** | no |
 | `POST /api/borrar-cuenta` | **obligatoria** | no |
 | `POST /api/medir` | opcional (no la renueva) | no |
@@ -145,8 +146,9 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 ### Cuenta de la persona
 - `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`, `medicion`).
 - `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
-- `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 3 letras.
-- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, sin nombre.
+- `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 4 letras y no de las fáciles de adivinar (`backend/src/palabras.js`): `400` con `campo: "clave"`. Cierra la sesión en los demás aparatos.
+- `GET /api/mis-datos` → todo lo que se guarda de la persona, en un JSON descargable (derecho de acceso y portabilidad). Sin hashes, tokens ni datos de otras personas. Máximo 10 por hora. **Si se agrega una tabla con `usuario_id`, va también en `backend/src/rutas/datos.js`** (lo exige `test/privacidad.test.js`).
+- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, solo con los pasos: sin nombre, voz, video ni relato. Los audios y videos se borran del almacenamiento; si falla, quedan en `media_por_borrar` y se reintenta cada hora.
 
 ### `POST /api/registro`
 ```json
@@ -166,9 +168,11 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 { "nombre": "Rosa", "clave": "clavel" }
 ```
 → Usuario + `token`, o `404 { error: "No encontré una cuenta con ese nombre y esa palabra clave." }`.
-- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → probar cada palabra contra el hash).
+- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → se quita el relleno y se prueban a lo más 4 palabras; **cada una cuenta como un intento**).
+- Si su palabra es de las fáciles de adivinar, entra igual y la respuesta trae `claveDebil: true`: la página le propone cambiarla.
 - **Límite de intentos:** estricto **por nombre** (~20 fallos cada 10 min; los aciertos no cuentan, para que nadie adivine la palabra clave de otra persona) y amplio **por IP** (~100 cada 10 min: en un centro todos comparten el mismo WiFi) (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
-- Token: aleatorio (≥ 32 bytes), guardar su hash, vence en ~180 días.
+- Además, 60 intentos por nombre al día desde una misma conexión.
+- Token: aleatorio (≥ 32 bytes), guardar su hash. Dura 180 días como máximo aunque se use a diario (12 horas en un aparato compartido).
 
 ### Entrar mandando un mensaje: `POST /api/pedir-entrada` y `POST /api/estado-entrada`
 La forma principal de entrar: la página abre WhatsApp con un mensaje ya escrito, la persona toca Enviar y la página entra sola. Nadie escribe un número ni un código. Si es la primera vez, se pide **solo el nombre**, como con el código.
@@ -245,7 +249,7 @@ Guardado: `usuarios.telefono_verificado = true` en las cuentas que entraron con 
 { "pregunta": "quiero aprender a hacer pan" }
 ```
 → La guía publicada que mejor calce, o `{ "error": "Todavía no tengo una guía sobre eso.", "noHay": true }` (status 200 o 404). `noHay` distingue «no existe» de una falla: solo eso cuenta como búsqueda sin resultado.
-Sin IA: palabras en común con `titulo`, `categoria` y `claves`, ignorando "quiero, aprender, como, hacer, para…" (ver `buscar()` en `supabase/functions/api/index.ts`).
+Sin IA: palabras en común con `titulo`, `categoria` y `claves`, ignorando "quiero, aprender, como, hacer, para…" (ver `buscar()` en `backend/src/rutas/guias.js`).
 
 ### `POST /api/ayuda` (IA)
 Dos usos:
@@ -327,7 +331,7 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
 - `etiquetas[0]` debe ser una de: `Estudio y trabajo`, `Primera generación`, `Cambié de rumbo`, `Cuidé a mi familia`.
 - El título, con las palabras de la persona. Mismas reglas que `ensenar`: no inventar, sin links ni teléfonos. Respaldo sin IA: ver `armarLeccion()` en `public/mock.js`.
 
-**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…" }` → `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
+**`POST /api/publicar-leccion`** (sesión obligatoria) `{ "id": "l-…", "consentimiento"? }` (la primera vez responde `409 { pedirConsentimiento: true }`, igual que `/api/publicar`) → `{ "ok": true, "estado": "publicada" | "en revisión" }`. Solo su autora. Si nunca se publica, el borrador se puede borrar a las 24 h.
 
 **`GET /api/lecciones`** → lecciones publicadas, más nuevas primero:
 ```json
@@ -347,7 +351,7 @@ No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. 
 ```
 
 - **`POST /api/subir-historia`** `multipart/form-data` con `archivo` (audio; de un video se guarda solo la voz) → historia en **borrador**. Hasta **10 minutos** y, por Vercel, 4 MB. El detector lee la transcripción **completa**. Prohibida → `422 { error, politica: true }` y el audio se borra.
-- **`POST /api/publicar-historia`** `{ "id", "titulo"? }` → `{ ok, estado }`. Si la persona cambió el título, también lo revisa el detector.
+- **`POST /api/publicar-historia`** `{ "id", "titulo"?, "consentimiento"? }` (la primera vez, `409 { pedirConsentimiento: true }`) → `{ ok, estado }`. Si la persona cambió el título, también lo revisa el detector.
 - **`POST /api/borrar-historia`** `{ "id" }` → `{ ok }`. Su autora la puede borrar siempre, también publicada. Borra el audio.
 - **`GET /api/historias`** → las publicadas y, con token, las propias que esperan revisión. `leGusta` solo se sabe con cuenta; sin cuenta lo recuerda el navegador.
 - **`POST /api/me-gusta`** `{ "historiaId", "propietarioClave", "gusta": true | false }` → `{ ok, meGusta, leGusta }`. Uno por persona (misma `propietarioClave` que los certificados) y se puede quitar. Nadie se da me gusta a sí mismo. Sin cuenta: máximo 5 por IP e historia cada hora. Avisa por WhatsApp a la autora en los mismos hitos que las guías (1, 10, 50, 100…), una sola vez por hito.
@@ -454,7 +458,8 @@ La persona inscribe su tarjeta **una vez** en la página de Transbank; SABERES g
 
 Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equipo las aprueba. Se hace en **`/admin.html`**, con la llave `ADMIN_CLAVE` (variable de Render, mínimo 20 caracteres; sin ella el panel responde `503`).
 
-- Cabecera: `Authorization: Admin <ADMIN_CLAVE>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
+- Llaves: `ADMIN_CLAVES=nombre:llave,nombre:llave`, una por persona, o una sola `ADMIN_CLAVE`. Lo que hace cada una queda en la tabla `auditoria` (24 meses; no se puede modificar).
+- Cabecera: `Authorization: Admin <llave>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
 - `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
 - `POST /api/admin-accion` `{ accion, tipo, id }`:
   - `aprobar` (`tipo`: `guia` | `leccion`): `en revisión` → `publicada`.
@@ -486,5 +491,3 @@ Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equi
 ## Implementación
 
 **`backend/`** es el backend de producción que cumple este contrato (Node + Express + Postgres). Cómo correrlo, probarlo y desplegarlo: [`backend/README.md`](../backend/README.md). El esquema está en `supabase/migrations/` y las 5 guías de ejemplo en `supabase/seed.sql`.
-
-`supabase/functions/api/index.ts` es el backend viejo de la hackatón (Supabase Edge Function, **ya no está desplegado**): se deja solo como referencia.

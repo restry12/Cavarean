@@ -8,10 +8,26 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import ffmpeg from "ffmpeg-static";
+import { borrarArchivo } from "./borrado.js";
 import { transcribirAudio } from "../../supabase/functions/api/ia.js";
-import { borrarMedia, guardarMedia } from "./media.js";
+import { guardarMedia } from "./media.js";
 
-const correr = promisify(execFile);
+// Al proceso de ffmpeg no se le pasan las llaves del servidor: abre archivos que manda cualquiera
+const correr = (programa, opciones, extra) => promisify(execFile)(programa, ["-nostdin", ...opciones], { env: { PATH: process.env.PATH || "" }, maxBuffer: 8 * 1024 * 1024, ...extra });
+// Solo formatos de audio y video. Sin esto, un «audio» puede ser una lista (HLS, concat…) que hace que ffmpeg
+// abra otros archivos del servidor o direcciones de internet.
+const SOLO_GRABACIONES = ["-protocol_whitelist", "file,pipe", "-format_whitelist",
+  "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,mp3,wav,aac,aiff,flac,amr,caf,avi,mpeg,mpegts,asf"];
+// Los celulares anotan dentro del archivo dónde y con qué se grabó: eso no se publica
+const SIN_METADATOS = ["-map_metadata", "-1", "-map_chapters", "-1"];
+
+/** El mismo video, sin volver a comprimirlo y sin sus datos ocultos (ubicación, fecha, aparato). */
+export async function videoLimpio(original, destino, opciones = {}) {
+  await correr(ffmpeg, ["-y", ...SOLO_GRABACIONES, "-i", original, "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", ...SIN_METADATOS,
+    ...(/\.(mp4|mov)$/.test(destino) ? ["-movflags", "+faststart"] : []), destino], { timeout: 20000, ...opciones });
+  return readFile(destino);
+}
+const MIME_VIDEO = { ".webm": "video/webm", ".mov": "video/quicktime", ".mp4": "video/mp4" };
 export const NO_ENTENDI = "No alcancé a entender la grabación. ¿La intentamos de nuevo?";
 // Cuando la que falló fue la IA (no la grabación)
 export const SIN_IA_GRABACION = "Ahora no pude escuchar su grabación: estoy con problemas por un ratito. Inténtelo de nuevo en unos minutos, o cuénteme escribiendo.";
@@ -45,7 +61,7 @@ export function duracion(salidaFfmpeg) {
  */
 export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 60000, soloVoz = false, buenSonido = soloVoz, maxSegundos = 0, maxTexto }) {
   const inicio = Date.now();
-  const nombre = `c-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
+  const nombre = `c-${randomBytes(16).toString("hex")}`; // imposible de adivinar: los borradores también están en el almacenamiento
   const carpeta = await mkdtemp(path.join(tmpdir(), "saberes-"));
   try {
     const original = path.join(carpeta, "original" + extension(tipo, mime));
@@ -57,7 +73,7 @@ export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 
       : ["-af", "volumedetect", "-ac", "1", "-ar", "16000", "-b:a", "48k"];
     // Con 10 s de margen: "diez minutos" grabados en la página pueden pasarse por un poco
     const tope = maxSegundos ? ["-t", String(maxSegundos + 11)] : [];
-    const { stderr } = await correr(ffmpeg, ["-y", "-i", original, "-vn", ...salida, ...tope, mp3],
+    const { stderr } = await correr(ffmpeg, ["-y", ...SOLO_GRABACIONES, "-i", original, "-vn", ...salida, ...SIN_METADATOS, ...tope, mp3],
       { timeout: Math.min(60000, presupuestoMs / 2) });
     // Con un audio en silencio la IA puede inventar un relato: no se le manda
     if (enSilencio(stderr)) return { texto: "", media: null, iaCaida: false };
@@ -66,8 +82,9 @@ export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 
     const audio = await readFile(mp3);
 
     // Se sube mientras se transcribe. El audio se sirve en mp3 (los .ogg de WhatsApp no suenan en Safari).
+    const ext = extension(tipo, mime);
     const subida = tipo === "video" && !soloVoz
-      ? guardarMedia(datos, nombre + extension(tipo, mime), mime || "video/mp4")
+      ? videoLimpio(original, path.join(carpeta, "limpio" + ext)).then((limpio) => guardarMedia(limpio, nombre + ext, MIME_VIDEO[ext]))
       : guardarMedia(audio, nombre + ".mp3", "audio/mpeg");
     subida.catch(() => {}); // si la transcripción falla primero, no queda una promesa sin atender
     let texto = "";
@@ -82,7 +99,7 @@ export async function procesarArchivo({ datos, tipo, mime = "", presupuestoMs = 
     }
     const url = await subida.catch((e) => { console.error("[curso] no se guardó el archivo:", e.message); return null; });
     if (!texto.trim()) {
-      if (url) borrarMedia(url).catch(() => {});
+      if (url) borrarArchivo(url);
       return { texto: "", media: null, iaCaida };
     }
     return { texto, media: url ? { tipo: soloVoz ? "audio" : tipo, url } : null, segundos, voz: audio };
