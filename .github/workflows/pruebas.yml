@@ -24,6 +24,9 @@ jobs:
       - run: npm ci
       - name: Cada botón y enlace, como una persona
         run: npm run probar-flujo
+      - name: Tu hogar (casa/) y que public/hogar esté armado con lo último
+        working-directory: casa
+        run: npm ci && npm test && npm run armar && git diff --exit-code ../public/hogar && test -z "$(git status --porcelain ../public/hogar)"
 
   backend:
     runs-on: ubuntu-latest

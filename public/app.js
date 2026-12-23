@@ -1175,6 +1175,7 @@ const PANTALLAS = {
   'sin-acceso': { barra: 'simple', angosta: true, volver: false, sinHistorial: true },
   perfil: { barra: 'simple', volver: false, conSesion: CON_APP('mis-cursos', { padre: 'mis-cursos' }), recarga: true },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true, sesion: 'si' },
+  hogar: { sesion: 'si' },   // la casa 3D es otra página (/hogar): ver abrir()
   // Menú de la cuenta: Mi plan y Configuración (lo de la cuenta, aparte del perfil)
   // padre: la pantalla de la que cuelga. Arriba se ven las migas («Mi espacio › Mi plan») en vez de «Volver»,
   // y llevan siempre al mismo lugar, se haya llegado desde donde se haya llegado (Atrás del celular sí sigue el historial)
@@ -1379,6 +1380,7 @@ function revisarCuenta(id) {
 
 function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false, seccion } = {}) {
   const [id, args] = destinoPermitido(idPedido, argsPedidos);
+  if (id === 'hogar') { cancelarTodo(); return location.assign(`/hogar/${modoMock ? '?mock=1' : ''}`); }
   revisarCuenta(id);
   return ejecutar(async (g) => {
     if (desdeVolver) {
@@ -3652,7 +3654,8 @@ async function flujoLogro(g, guia) {
     }
   }
   const destino = await elegir([
-    { texto: 'Aprender otra cosa', clase: 'btn-p', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
+    { texto: 'Verlo en mi hogar', clase: 'btn-p', icono: 'home', valor: 'hogar', voz: ['hogar', 'mi casa', 'verlo'] },
+    { texto: 'Aprender otra cosa', clase: 'btn-s', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
     { texto: 'Ver mis certificados', clase: 'btn-s', icono: 'award', valor: 'certificados', voz: ['certificado', 'mis certificados'] },
     { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
@@ -3996,10 +3999,10 @@ async function flujoPublicada(g, { guia }) {
     </div>`;
   await hablar(`${$('#e4-titulo').textContent} ${$('#e4-dice').textContent} ¡Gracias por compartir lo que sabe, ${primerNombre(usuario.nombre)}!`);
   const v = await elegir([
-    ...(revision ? [] : [{ texto: 'Ver cómo la ven', clase: 'btn-p', icono: 'next', valor: 'joven', voz: ['ver como', 'ver'] }]),
+    ...(revision ? [] : [{ texto: 'Ver cómo la ven', clase: 'btn-p', icono: 'next', valor: 'joven', voz: ['ver como', 'ver'] }, { texto: 'Verla en mi hogar', clase: 'btn-s', icono: 'home', valor: 'hogar', voz: ['hogar', 'mi casa'] }]),
     { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
-  return v === 'joven' ? abrir('guia-joven', { guia }) : abrir('inicio');
+  return v === 'joven' ? abrir('guia-joven', { guia }) : abrir(v);
 }
 
 /* =========================================================
@@ -4961,6 +4964,13 @@ function init() {
       guia ? abrir('guia-joven', { guia }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' });
     });
     return;
+  }
+  // /?hogar=1 (viene de /hogar sin sesión): se entra y se sigue a la casa
+  if (PARAMS.get('hogar') === '1') {
+    const url = new URL(location.href);
+    url.searchParams.delete('hogar');
+    history.replaceState(history.state, '', url.toString());
+    return abrir('hogar');
   }
   // /?codigo=LAREINA: invitación de una municipalidad, centro o club
   leerInvitacionDelLink();
