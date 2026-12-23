@@ -525,7 +525,7 @@ export function crearTablero(raiz, api) {
     $(".tb-cuenta").textContent = cuantas();
     $(".tb-pie .tb-pp").textContent = `Ver ${cuantas().toLowerCase()}`;
     const seccion = DIBUJOS.get(vista), frase = FRASES.get(vista);
-    $(".tb-frase").innerHTML = D.pocas || !D.ahora.visitas ? "" : `${frase ? frase() : ""}${D.antes ? "" : " <small>Todavía no hay un período anterior completo para comparar.</small>"}`;
+    $(".tb-frase").innerHTML = D.pocas || !D.ahora.visitas ? "" : `${typeof frase === "function" ? frase() : ""}${D.antes ? "" : " <small>Todavía no hay un período anterior completo para comparar.</small>"}`;
     $(".tb-que").hidden = !!D.pocas;
     $(".tb-que dl").innerHTML = [...(QUE_ES[vista] || []), ...QUE_ES.todas].map(([t, x]) => `<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join("");
     $("#tb-vista").innerHTML = D.pocas ? `<div class="tb-vacio"><h2>Muy pocas personas para mostrar</h2><p>Se necesitan al menos ${D.minimo}, para que no se pueda reconocer a nadie. Pruebe con un período más largo o quite un filtro.</p><button type="button" class="tb-pil" data-limpiar-todo>Quitar filtros</button></div>` : typeof seccion === "function" ? seccion() : "";
