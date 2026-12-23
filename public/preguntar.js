@@ -63,7 +63,7 @@ async function verRespuesta(guiaId) {
 /* ---------- En la guía: lo ya contestado y el botón para preguntar ---------- */
 async function pintarPreguntasAlAutor(g, guia) {
   if (guia.leccion || !guia.id) return;
-  const r = await post('/api/preguntas-guia', { guiaId: guia.id }).catch(() => null);
+  const r = await post('/api/preguntas-autor', { guiaId: guia.id }).catch(() => null);
   if (g !== generacion || !Array.isArray(r?.preguntas)) return;
   const pn = nombreAutor(guia.autor);
   if (r.preguntas.length) {
