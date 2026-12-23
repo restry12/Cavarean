@@ -280,8 +280,10 @@ function mostrarSubtitulo(texto) {
 
 // Muestra «Pensando…» mientras espera una respuesta
 // A los 5 segundos se avisa que el servidor está despertando (Render se duerme si nadie lo usa)
-async function pensar(promesa) {
-  setEstado('pensando', 'Un momento, por favor…');
+// enSilencio: la pantalla ya muestra que espera (p. ej. el botón verde apagado), así que la barra de abajo
+// no aparece unos segundos para repetir lo mismo; solo sale si tarda, para avisar que el servidor despierta
+async function pensar(promesa, { enSilencio = false } = {}) {
+  if (!enSilencio) setEstado('pensando', 'Un momento, por favor…');
   const reloj = setTimeout(() => {
     despertando = true;
     setEstado('pensando');
@@ -2376,7 +2378,7 @@ async function flujoWhatsapp(g, a = {}) {
       if (!entrada) {
         $('#wsp-abrir').removeAttribute('href');
         pintarMensaje(a.aviso, error);
-        const d = await pensar(post('/api/pedir-entrada', {}));
+        const d = await pensar(post('/api/pedir-entrada', {}), { enSilencio: true });
         vigente(g);
         // Sin WhatsApp para recibir mensajes: queda el código (y si tampoco, la palabra clave)
         // WhatsApp todavía sin conectar: la pantalla se ve igual y el botón avisa; abajo quedan las otras formas

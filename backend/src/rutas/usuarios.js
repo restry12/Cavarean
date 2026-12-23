@@ -121,6 +121,8 @@ async function palabraOcupada(nombre, clave, otras) {
 // Límites. En un centro todos comparten el mismo WiFi (la misma IP): el límite por IP es amplio
 // y el estricto va por nombre, para que nadie pueda adivinar la palabra clave de otra persona.
 const POR_IP_REGISTRO = { max: 60, minutos: 60 };
+// Crear una cuenta también dice que nadie con ese nombre usa la palabra: desde una conexión, pocas con el mismo primer nombre
+const POR_IP_Y_NOMBRE_REGISTRO = { max: 20, minutos: 120 };
 const POR_IP_ENTRAR = { max: 100, minutos: 10 };
 // Por nombre cuentan solo los fallos (y las palabras repetidas al registrarse): así varias
 // "María" de un mismo centro pueden entrar sin bloquearse entre ellas.
@@ -149,6 +151,7 @@ export async function registro(req, res) {
   if (!clave) throw Object.assign(falla(400, "Me faltó su palabra clave."), { campo: "clave" });
   // Revisar si la palabra está usada también es probar una palabra clave: si ya estaba, cuenta como fallo
   await revisarFallos(claveNombre(nombre), POR_NOMBRE);
+  await revisarFallos(claveNombre(nombre), POR_NOMBRE_LARGO);
   // Si otra persona con el mismo nombre ya usa esa palabra, no se podría saber quién entra
   // (campo: "clave" le permite a la página volver a preguntar solo la palabra clave)
   const otras = await tocayas(nombre);
@@ -161,7 +164,14 @@ export async function registro(req, res) {
     throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor."), { campo: "clave" });
   }
   // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
-  await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
+  // Pasado ese límite no se crea la cuenta, pero la palabra ya se probó: también cuenta como fallo
+  try {
+    await limitar(`registro:${ipDe(req)}:${claveNombre(nombre)}`, POR_IP_Y_NOMBRE_REGISTRO);
+    await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
+  } catch (e) {
+    await anotarFallo(claveNombre(nombre));
+    throw e;
+  }
   const ensenar = textoLimpio(textoCorto(soloLetras(r.ensenar), 120));
   const aprender = textoLimpio(textoCorto(soloLetras(r.aprender), 120));
   // Su prueba gratis (salvo que desde esta conexión ya se crearon varias cuentas)
@@ -537,6 +547,10 @@ export async function cambiarClave(req, res) {
   await limitar(`cambiar-clave:${u.id}`, { max: 10, minutos: 60 });
   const clave = palabraClave(soloLetras(req.body?.clave));
   if (!clave || clave.length < 3) throw Object.assign(falla(400, "La palabra clave debe tener al menos 3 letras."), { campo: "clave" });
+  // Saber si otra persona usa esa palabra es probarla: cuenta como intento con ese nombre
+  await revisarFallos(claveNombre(u.nombre), POR_NOMBRE);
+  await revisarFallos(claveNombre(u.nombre), POR_NOMBRE_LARGO);
+  await anotarFallo(claveNombre(u.nombre));
   const otras = (await tocayas(u.nombre)).filter((o) => o.id !== u.id);
   if (await palabraOcupada(u.nombre, clave, otras)) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
   await q("update public.usuarios set clave_hash = $2 where id = $1", [u.id, await hashClave(clave)]);

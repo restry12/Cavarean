@@ -5,8 +5,9 @@
 html { scroll-behavior: smooth; scroll-padding-top: 104px; scroll-padding-bottom: calc(var(--alto-lectura, 0px) + 24px); }
 /* La página deja abajo el alto de lo que está fijo ahí (subtítulos y, en celular y tablet, las pestañas): nada queda escondido detrás */
 body { --alto-abajo: calc(var(--alto-lectura, 0px) + var(--tabbar, 0px)); margin: 0; background: #F7F3EE; padding-bottom: var(--alto-abajo); }
-.sb {
-  /* Tokens del estándar (estandar/tokens.css y estandar/README.md). Un color nuevo se agrega aquí y allá, nunca suelto. */
+/* Tokens del estándar (estandar/tokens.css y estandar/README.md). Un color nuevo se agrega aquí y allá, nunca suelto.
+   Van también en :root: la intro y «Saltar al contenido» viven fuera de #app y usan los mismos colores. */
+:root, .sb {
   --base: 24px;
   /* Fondos */
   --crema: #F7F3EE;
@@ -75,6 +76,8 @@ body { --alto-abajo: calc(var(--alto-lectura, 0px) + var(--tabbar, 0px)); margin
   --suave: cubic-bezier(.2, .7, .2, 1);
   --barra: 88px;
   --lado: 40px;
+}
+.sb {
   position: relative;
   min-height: calc(100svh - var(--alto-abajo, 0px));
   font-family: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -2115,18 +2118,27 @@ label.aj-fila { cursor: pointer; }
 .sb .cuenta-lista { padding: 0; gap: 12px; background: none !important; box-shadow: none !important; border: 0 !important; backdrop-filter: none !important; border-radius: 0; }
 .sb .cuenta-lista .ceja { padding-left: 0; }
 .sb .cuenta-lista ol { flex-direction: row; gap: 0; }
-.sb .preg-fila { position: relative; flex: 1 1 0; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 0; padding: 0 12px 0 0; border-radius: 0;
-  background: none !important; box-shadow: none !important; font-size: max(16px, calc(15px * var(--escala, 1))); }
+.sb .preg-fila { position: relative; flex: 1 1 0; flex-direction: column; align-items: flex-start; gap: 14px; min-height: 0; padding: 0 16px 0 0; border-radius: 0;
+  background: none !important; box-shadow: none !important; font-size: max(18px, calc(20px * var(--escala, 1))); line-height: 1.3; }
 .sb .preg-fila em { display: none; }
 .sb .preg-fila b { font-weight: 600; color: var(--tinta-3); }
 .sb .preg-fila.ahora b { font-weight: 700; color: var(--tinta); }
 .sb .preg-fila.hecho b { color: var(--tinta-2); }
-.sb .preg-fila .paso-num { width: 34px; height: 34px; position: relative; z-index: 1; background: var(--crema); }
+.sb .preg-fila .paso-num { width: 52px; height: 52px; position: relative; z-index: 1; background: var(--crema); font-size: max(20px, calc(22px * var(--escala, 1))); box-shadow: inset 0 0 0 2px #CFC3B6; }
+.sb .preg-fila .paso-num .ico { width: 26px; height: 26px; }
+.sb .preg-fila.ahora .paso-num { box-shadow: 0 0 0 6px rgba(169, 70, 31, .14); }
+.sb .preg-fila.hecho .paso-num { box-shadow: none; }
 .sb .preg-fila.ahora .paso-num { background: var(--terracota); }
 .sb .preg-fila.hecho .paso-num { background: var(--salvia); }
 /* La línea que une un paso con el siguiente */
-.sb .preg-fila:not(:last-child)::after { content: ""; position: absolute; top: 16px; left: 42px; right: 8px; height: 2px; border-radius: var(--radio-s); background: #DDD2C6; }
+.sb .preg-fila:not(:last-child)::after { content: ""; position: absolute; top: 24px; left: 64px; right: 12px; height: 4px; border-radius: var(--radio-s); background: #DDD2C6; }
 .sb .preg-fila.hecho:not(:last-child)::after { background: var(--salvia); }
 .sb .cuenta-pie { padding: 0; }
 /* Con la línea de pasos a la vista, «Paso 1 de 5» y sus rayitas sobran */
 @media (min-width: 1101px) { .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num { display: none; } }
+/* Celular y tablet: «Paso 1 de 2» arriba y una barra de progreso a todo el ancho, gruesa y fácil de ver */
+@media (max-width: 1100px) {
+  .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num { flex-direction: column; align-items: stretch; gap: 10px; font-size: max(18px, calc(20px * var(--escala, 1))); white-space: normal; }
+  .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num .segmentos { gap: 6px; }
+  .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num .segmentos i { flex: 1 1 0; width: auto; height: 12px; border-radius: var(--radio-pildora); }
+}
