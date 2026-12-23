@@ -1,5 +1,5 @@
 // Maneja un Chrome sin ventana para las pruebas de la página, sin dependencias: habla con él
-// por el protocolo de depuración (CDP). Lo usan probar-flujo.mjs y probar-recorrido.mjs.
+// por el protocolo de depuración (CDP). Lo usan probar-flujo.mjs, probar-medicion.mjs y probar-recorrido.mjs.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';

@@ -75,6 +75,13 @@ async function entrarComoRosa(p) {
 
 const menuPerfil = (p, que) => pasos(() => clic(p, '#btn-perfil'), () => siVe(p, '#menu-perfil'), () => clic(p, `[data-perfil="${que}"]`));
 
+// Las preguntas de aprendizaje se prueban en probar-preguntas.mjs: aquí se saltan con «Ahora no», si las hay
+async function ahoraNo(p, antes = 'true') {
+  await p.hasta(`__t.ve(document.querySelector('.pantalla:not([hidden]) [data-controles] .btn-p')) || !!document.querySelector('.saber')`, 2500);
+  await p.v(antes);
+  if (await p.hasta(`__t.ve(document.querySelector('.saber-no'))`, 1500)) await p.v(`__t.clic('.saber-no')`);
+}
+
 async function irAInicio(p) {
   await p.v(`__t.clic('.nav-app [data-ir="inicio"]') || void abrir('inicio')`);
   if (!await p.hasta(`__t.P() === 'inicio' && !!document.querySelector('#c-escribir').onsubmit`, 4000)) throw new Error('no volvió a Mi inicio');
@@ -234,7 +241,7 @@ grupo('Portada sin sesión', async (p) => {
     return pasos(
       async () => (await p.v(`location.search.includes('recorrido=1')`)) ? true : falla('?recorrido=1', await p.v('location.search')),
       async () => (await p.hasta(`!!document.querySelector('.recorrido')`)) ? true : 'no apareció la tarjeta del recorrido',
-      () => contiene(p, '#rec-cuenta', 'Paso 1 de 10'));
+      () => contiene(p, '#rec-cuenta', 'Paso 1 de 12'));
   });
 });
 
@@ -539,6 +546,7 @@ grupo('Aprender con sesión', async (p) => {
     await p.hasta(`__t.P() === 'aprender' && !!document.querySelector('#sugerencias .gcard')`);
     await p.v(`__t.clic('#sugerencias .gcard')`);
     if (!await p.hasta(`__t.P() === 'guia'`)) throw new Error('no abrió la guía');
+    await ahoraNo(p, `__t.clic('#guia [data-controles] .btn-p')`);   // después de los materiales, «¿Cuánto sabe de esto?»
     for (let i = 0; i < 20 && await p.P() === 'guia'; i++) {
       await p.hasta(`__t.ve(document.querySelector('#guia [data-controles] .btn-p'))`, 2000);
       await p.v(`__t.clic('#guia [data-controles] .btn-p')`);
@@ -546,6 +554,7 @@ grupo('Aprender con sesión', async (p) => {
     }
     if (!await p.hasta(`__t.P() === 'logro'`, 3000)) throw new Error('no llegó a «¡Lo logró!»');
     if (await p.hasta(`__t.hayTexto('No, gracias')`, 2500)) await p.v(`__t.clicTexto('No, gracias')`);
+    await ahoraNo(p);
   };
   await check('28 · Guía hasta «¡Lo logró!»: sin Volver, y Atrás no repite la guía', async () => {
     await terminarGuia();
@@ -662,6 +671,14 @@ grupo('Enseñar con sesión', async (p) => {
     return pasos(() => clicTexto(p, 'Compartir con quienes viven lo mismo'),
       () => clicTexto(p, 'Ver cómo la ven'), () => en(p, 'experiencia'), () => barra(p, 'app'));
   });
+  await check('34b · Una lección también pide permiso la primera vez, y «Ahora no publicar» no la comparte', async () => {
+    await contarLeccion();
+    await p.v('usuario.consentimiento = false');
+    return pasos(() => clicTexto(p, 'Compartir con quienes viven lo mismo'), () => contiene(p, '#leccion', 'su edad y su comuna'),
+      () => clicTexto(p, 'Ahora no publicar'), () => contiene(p, '#leccion', 'no se compartió'),
+      () => clicTexto(p, 'Compartir con quienes viven lo mismo'), () => clicTexto(p, 'Solo mi nombre'),
+      () => clicTexto(p, 'Ver cómo la ven'), () => en(p, 'experiencia'));
+  });
   await check('36b · «Quiero enseñar» de la barra de Explorar con sesión abre Enseñar', async () => {
     await p.v(`document.querySelector('#btn-soy-mayor').click()`);
     return en(p, 'ensenar');
@@ -713,6 +730,19 @@ grupo('Historias', async (p) => {
         return m.w >= 64 && m.svg && m.toca && m.fondo !== 'rgba(0, 0, 0, 0)' ? true : falla('un micrófono de 64 px o más, con ícono, que recibe el toque', J(m));
       },
       () => siVe(p, '#h2-grabar'), () => contiene(p, '#h2-grabar', 'Empezar a grabar'));
+  });
+  await check('54b · Una historia pide permiso la primera vez, sin otros botones que confundan', async () => {
+    // Sin micrófono en la prueba: la grabación es de mentira
+    await p.v(`usuario.consentimiento = false; window.__grabar = grabarHistoria; grabarHistoria = async () => ({ archivo: new Blob(['x']), segundos: 5 }); void abrir('inicio')`);
+    await en(p, 'inicio');
+    await p.v(`void abrir('contar-historia')`);
+    const r = await pasos(async () => (await p.hasta(`__t.ve(document.querySelector('#h2-publicar'))`)) ? true : 'no llegó a «Así quedó su historia»',
+      () => clic(p, '#h2-publicar'), () => contiene(p, '#h2-permiso', 'su nombre y su voz'), () => siVe(p, '#h2-publicar', false),
+      () => clicTexto(p, 'Ahora no publicar'), () => contiene(p, '#h2-aviso2', 'no se publicó'), () => siVe(p, '#h2-publicar'),
+      () => clic(p, '#h2-publicar'), () => clicTexto(p, 'Solo mi nombre'),
+      async () => (await p.hasta(`__t.ve(document.querySelector('#h2-parte-fin'))`)) ? true : 'no llegó a «Historia enviada»');
+    await p.v(`grabarHistoria = window.__grabar; void abrir('contar-historia')`);
+    return r;
   });
   await check('55 · Contar sin desborde a 390 y 1440', () => sinDesborde('contar-historia'));
 }, { ancho: 1440, alto: 900 });
@@ -826,34 +856,45 @@ grupo('WhatsApp con número', async (p) => {
 grupo('Recorrido', async (p) => {
   const SELECTORES = {
     bienvenida: ['.lp-h1', '#bienvenida .lp-botones', '#bienvenida [data-accion="registro"]'],
-    registro: ['#registro [data-dicho]'],
-    perfil: ['#perfil .perfil-card', '#perfil [data-dato="nombre"]', '#perfil .dato-perfil[data-dato="oficio"]', '#perfil .dato-perfil[data-dato="sueno"]', '#perfil .dato-perfil[data-dato="ensenar"]'],
+    entrar: ['#entrar .cuenta-lista', '#wsp-abrir', '#wsp-dice'],
+    inicio: ['#inicio-saludo', '#inicio .grande[data-ir="ensenar"]', '#c-atajo-gracias'],
+    publicada: ['#publicada .logro-texto', '#e4-tarjeta'],
     ensenar: ['#ensenar .grabadora-cabeza', '#e1-mic', '#ensenar .grabadora', '#transcripcion', '#btn-terminar'],
     ordenando: ['#e2-tareas'],
     'guia-creada': ['#guia-creada .e3-cabecera', '#e3-mats', '#e3-pasos', '#e3-pasos li', '#guia-creada .barra-acciones .btn-p'],
     jovenes: ['#j-buscar', '#buscador', '#lista-jovenes .gcard'],
     'guia-joven': ['#j2-autor', '#j2-pasos li:nth-child(1) .steprow', '#j2-pasos li:nth-child(3) .steprow'],
-    'gracias-joven': ['#j3-rapidos', '#j3-rapidos .chip', '#nombre-joven', '#j3-enviar'],
+    'gracias-joven': ['#j3-rapidos', '#j3-rapidos .chip', '#j3-enviar'],
     'mis-guias': ['#mis-guias .pill-oro', '#mg-celular', '#mg-celular .notificacion']
   };
   await p.ir('/?recorrido=1', { listo: false });
-  await check('43 · Los 10 pasos del recorrido muestran su pantalla y lo que iluminan', async () => {
+  await check('43 · Cada paso del recorrido muestra su pantalla real, con la cuenta que corresponde, y la franja no se mueve', async () => {
     await p.hasta(`typeof PASOS_RECORRIDO !== 'undefined'`);
-    const ids = await p.v(`PASOS_RECORRIDO.map(x => x.id)`);
+    const pasosRec = await p.v(`PASOS_RECORRIDO.map(x => ({ id: x.id, quien: x.quien }))`);
     const problemas = [];
-    for (let i = 0; i < ids.length; i++) {
-      if (!await p.hasta(`__t.P() === ${J(ids[i])} && __t.txt('#rec-cuenta').includes(${J(`Paso ${i + 1} de`)})`, 4000)) problemas.push(`paso ${i + 1}: se esperaba «${ids[i]}», quedó en «${await p.P()}»`);
+    let lugar = null;
+    for (let i = 0; i < pasosRec.length; i++) {
+      const { id, quien } = pasosRec[i];
+      if (!await p.hasta(`__t.P() === ${J(id)} && __t.txt('#rec-cuenta').includes(${J(`Paso ${i + 1} de`)})`, 4000)) problemas.push(`paso ${i + 1}: se esperaba «${id}», quedó en «${await p.P()}»`);
       await sleep(1500);
-      const faltan = await p.v(`${J(SELECTORES[ids[i]] || [])}.filter(s => !__t.ve(document.querySelector(s)))`);
-      if (faltan.length) problemas.push(`paso ${i + 1} (${ids[i]}) no se ve: ${faltan.join(', ')}`);
+      const faltan = await p.v(`${J(SELECTORES[id] || [])}.filter(s => !__t.ve(document.querySelector(s)))`);
+      if (faltan.length) problemas.push(`paso ${i + 1} (${id}) no se ve: ${faltan.join(', ')}`);
+      // Rosa antes de crear la cuenta no tiene sesión; después, la de Rosa; Tomás, la suya
+      const nombre = await p.v(`usuario ? usuario.nombre : null`);
+      const esperado = { nadie: null, rosa: 'Rosa', tomas: 'Tomás' }[quien];
+      if (esperado === null ? nombre !== null : !String(nombre || '').startsWith(esperado)) problemas.push(`paso ${i + 1} (${id}): cuenta «${nombre}», se esperaba «${esperado}»`);
+      const r = await p.v(`(() => { const r = document.querySelector('.recorrido').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)].join(','); })()`);
+      // La franja va en el mismo lugar en todas las pantallas de la app (la portada no tiene menú lateral)
+      if (id !== 'bienvenida' && id !== 'entrar') { if (lugar && r !== lugar) problemas.push(`paso ${i + 1}: la franja se movió (${lugar} → ${r})`); lugar = r; }
       await p.v(`__t.clic('#rec-siguiente')`);
     }
     return problemas.length ? problemas.join(' · ') : true;
   });
   await check('44 · Fin del recorrido: «Ver de nuevo» vuelve al paso 1 y el registro parte sin sesión', () => pasos(
     () => contiene(p, '#rec-cuenta', 'Fin del recorrido'),
-    () => clic(p, '#rec-otra'), () => contiene(p, '#rec-cuenta', 'Paso 1 de 10'), () => en(p, 'bienvenida'),
-    () => clic(p, '#rec-siguiente'), () => en(p, 'registro')));
+    () => clic(p, '#rec-otra'), () => contiene(p, '#rec-cuenta', 'Paso 1 de 12'), () => en(p, 'bienvenida'),
+    () => clic(p, '#rec-siguiente'), () => en(p, 'entrar'), () => contiene(p, '#wsp-q', 'Crear su cuenta'),
+    async () => (await p.v(`!usuario`)) ? true : 'quedó una sesión abierta antes de crear la cuenta'));
   await check('44b · «Salir» del recorrido deja la portada limpia', async () => {
     await p.v(`__t.clic('#rec-salir')`);
     await sleep(500);
@@ -863,7 +904,8 @@ grupo('Recorrido', async (p) => {
   await check('45 · El botón final del recorrido explica cómo se empieza', async () => {
     await p.ir('/?recorrido=1', { listo: false });
     await p.hasta(`!!document.querySelector('#rec-siguiente')`);
-    for (let i = 0; i < 10; i++) { await p.v(`__t.clic('#rec-siguiente')`); await sleep(250); }
+    const total = await p.v(`PASOS_RECORRIDO.length`);
+    for (let i = 0; i < total; i++) { await p.v(`__t.clic('#rec-siguiente')`); await sleep(250); }
     if (!await p.hasta(`!!document.querySelector('#rec-probar')`, 3000)) return 'no llegó al final';
     await p.v(`__t.clic('#rec-probar')`);
     await sleep(500);

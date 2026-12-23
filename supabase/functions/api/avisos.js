@@ -135,6 +135,9 @@ export async function avisarAprobada({ telefono, autor, titulo, enlace } = {}) {
   return enviar(telefono, { texto, partes: { nombre, detalle: titulo }, plantilla: null });
 }
 
+// En producción el texto (lleva nombres) no queda en los registros del servidor
+const paraRegistro = (texto) => (env("NODE_ENV") === "production" ? "" : `: ${String(texto).replace(/[\r\n]/g, " ")}`);
+
 async function enviar(telefono, mensaje) {
   const { texto } = mensaje;
   const to = telefono || env("NUMERO_DEMO") || "";
@@ -143,13 +146,13 @@ async function enviar(telefono, mensaje) {
   for (const canal of ["zavu"]) {
     try {
       const id = await CANALES[canal](to, mensaje);
-      console.info(`[aviso] enviado por ${canal}: ${texto}`);
+      console.info(`[aviso] enviado por ${canal}${paraRegistro(texto)}`);
       return { ok: true, enviado: true, canal, texto, id, errores };
     } catch (e) {
       errores.push(`${canal}: ${e.message}`);
       console.warn(`[aviso] falló ${canal}: ${e.message}`);
     }
   }
-  console.info(`[aviso] simulado: ${texto}`);
+  console.info(`[aviso] simulado${paraRegistro(texto)}`);
   return { ok: false, enviado: false, canal: "consola", texto, errores };
 }

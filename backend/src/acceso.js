@@ -4,7 +4,7 @@
 //
 // ACCESO_LIBRE=1 la apaga (desarrollo, demo, pruebas): todas las cuentas entran.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { una } from "./db.js";
+import { pool, una } from "./db.js";
 import { dentroDelLimite, falla } from "./util.js";
 
 export const accesoLibre = () => process.env.ACCESO_LIBRE === "1";
@@ -96,6 +96,29 @@ export async function apartarGuiaDePrueba(usuarioId) {
   };
 }
 
+// Lo que le queda en el plan Gratis, o null si su cuenta no tiene límites. (Web y WhatsApp: son los mismos contadores)
+export const quedanGratis = (u) => enGratis(u) ? {
+  guias: Math.max(0, GRATIS.guias - (u.prueba_guias || 0)),
+  historias: Math.max(0, GRATIS.historias - (u.gratis_historias || 0)),
+} : null;
+const cuantasSon = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
+/** «le quedan 2 guías y 1 historia» · «ya usó sus 2 guías y su historia» */
+export function textoQuedan({ guias, historias }) {
+  const hay = [guias && cuantasSon(guias, "guía", "guías"), historias && cuantasSon(historias, "historia", "historias")].filter(Boolean);
+  if (!hay.length) return `ya usó sus ${GRATIS.guias} guías y su historia`;
+  return `${guias + historias === 1 ? "le queda" : "le quedan"} ${hay.join(" y ")}`;
+}
+export const LIMITE_GRATIS_COMPLETO = `Ya usó sus ${GRATIS.guias} guías y su historia del plan gratis. ${SIGUE}`;
+export const RESUMEN_GRATIS = `Con el plan gratis puede enseñar ${cuantasSon(GRATIS.guias, "guía", "guías")} y contar ${cuantasSon(GRATIS.historias, "historia", "historias")}`;
+
+// Devuelve al plan Gratis una guía que no se alcanzó a guardar, o que pasó a ser historia (CAMBIAR en WhatsApp)
+export const devolverGuiaGratis = async (u, cliente = pool) => {
+  if (enGratis(u)) await cliente.query("update public.usuarios set prueba_guias = greatest(0, prueba_guias - 1) where id = $1", [u.id]);
+};
+export const devolverHistoriaGratis = async (u, cliente = pool) => {
+  if (enGratis(u)) await cliente.query("update public.usuarios set gratis_historias = greatest(0, gratis_historias - 1) where id = $1", [u.id]);
+};
+
 // Historias y lecciones de vida en el plan Gratis: una en total. Se aparta antes de gastar IA.
 export async function apartarHistoriaGratis(u) {
   const nada = { devolver: async () => {} };
@@ -175,8 +198,8 @@ export const datosDeAcceso = (u) => enGratis(u) ? {
   accesoHasta: null,
   gratis: {
     guias: GRATIS.guias, historias: GRATIS.historias,
-    guiasQuedan: Math.max(0, GRATIS.guias - (u.prueba_guias || 0)),
-    historiasQuedan: Math.max(0, GRATIS.historias - (u.gratis_historias || 0)),
+    guiasQuedan: quedanGratis(u).guias,
+    historiasQuedan: quedanGratis(u).historias,
   },
 } : ({
   estadoAcceso: accesoLibre() && accesoActivo(u) ? "activo" : accesoPagado(u) ? "activo" : enPrueba(u) ? "prueba" : estadoSinAcceso(u),

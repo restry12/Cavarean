@@ -3,7 +3,8 @@ import { explicarPaso, responderPregunta } from "../../../supabase/functions/api
 import { filas, transaccion, una } from "../db.js";
 import { COLUMNAS_GUIA, aGuia, guardarGuia, guiasPublicadas } from "../guias.js";
 import { GRATIS, enGratis } from "../acceso.js";
-import { borrarMedia } from "../media.js";
+import { borrarArchivo } from "../borrado.js";
+import { exigirPermiso } from "../permiso.js";
 import { guiaSegura } from "../seguridad.js";
 import { dentroDelLimite, falla, ipDe, limitar, norm, textoCorto } from "../util.js";
 
@@ -47,7 +48,7 @@ export async function buscar(req, res) {
     const p = puntaje(palabras, g);
     if (p > max) { mejor = g; max = p; }
   }
-  res.json(mejor || { error: "Todavía no tengo una guía sobre eso." });
+  res.json(mejor ? guiaParaVer(mejor, { conCuenta: !!req.usuario, propia: !!req.usuario && mejor.autor_id === req.usuario.id }) : { error: "Todavía no tengo una guía sobre eso.", noHay: true }); // noHay: no es una falla (medición)
 }
 
 // ---------- POST /api/ayuda (IA, con respaldo sin IA) ----------
@@ -125,15 +126,9 @@ export async function ensenar(req, res) {
 // edad y comuna solo si lo permite. body.consentimiento = { mostrarDatos: true|false }
 export async function publicar(req, res) {
   const u = req.usuario;
-  const consentimiento = req.body?.consentimiento;
-  if (consentimiento && typeof consentimiento === "object") {
-    await una("update public.usuarios set consentimiento_en = now(), mostrar_datos = $2 where id = $1",
-      [u.id, consentimiento.mostrarDatos === true]);
-  } else if (!u.consentimiento_en) {
-    const mia = await una("select 1 from public.guias where id = $1 and autor_id = $2 and estado = 'borrador'", [String(req.body?.id ?? ""), u.id]);
-    if (!mia) throw falla(404, "No encontré esa guía.");
-    return res.status(409).json({ error: "Antes de publicar necesito su permiso para mostrar su guía.", pedirConsentimiento: true });
-  }
+  const mia = await una("select 1 from public.guias where id = $1 and autor_id = $2 and estado = 'borrador'", [String(req.body?.id ?? ""), u.id]);
+  if (!mia) throw falla(404, "No encontré esa guía.");
+  await exigirPermiso(u, req.body?.consentimiento, "su guía");
   const r = await transaccion(async (c) => {
     const { rows: [g] } = await c.query(
       `update public.guias set estado = case when riesgo = 'alto' or revision is not null then 'en revisión' else 'publicada' end,
@@ -165,6 +160,6 @@ export async function descartar(req, res) {
     if (ajena && ajena.aprendieron > 0) throw falla(409, "Esa guía ya ayudó a alguien a aprender, por eso no se puede borrar.");
     throw falla(404, "No encontré esa guía.");
   }
-  if (g.media?.url) borrarMedia(g.media.url).catch((e) => console.warn("[media] no se borró:", e.message));
+  borrarArchivo(g.media?.url);
   res.json({ ok: true });
 }

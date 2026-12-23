@@ -13,17 +13,23 @@ const sinTildes = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036
 // Solo la tilde (´): la ñ y la ü se quedan
 const sinAgudo = (t) => String(t ?? "").normalize("NFD").replace(/\u0301/g, "").normalize("NFC");
 const clave = (t) => sinTildes(t).toLowerCase().replace(/['’\-.,]/g, " ").replace(/\s+/g, " ").trim();
-const COMUNAS = (() => {
+const { COMUNAS, REGION_DE, REGIONES } = (() => {
   try {
     const ventana = {};
     vm.runInNewContext(readFileSync(new URL("../../public/comunas.js", import.meta.url), "utf8"), { window: ventana });
-    const { lista, otrosNombres } = ventana.COMUNAS_CHILE;
-    return new Map([...lista.map((c) => [clave(c), c]), ...Object.entries(otrosNombres).map(([o, c]) => [clave(o), c])]);
+    const { lista, otrosNombres, porRegion } = ventana.COMUNAS_CHILE;
+    return {
+      COMUNAS: new Map([...lista.map((c) => [clave(c), c]), ...Object.entries(otrosNombres).map(([o, c]) => [clave(o), c])]),
+      REGION_DE: new Map(Object.entries(porRegion).flatMap(([region, comunas]) => [...comunas].map((c) => [c, region]))),
+      REGIONES: Object.keys(porRegion),
+    };
   } catch (e) {
     console.warn("[ortografía] no se cargó la lista de comunas:", e.message);
-    return new Map();
+    return { COMUNAS: new Map(), REGION_DE: new Map(), REGIONES: [] };
   }
 })();
+// Las 16 regiones, de norte a sur
+export { REGIONES };
 
 // ---------- Tildes ----------
 // Palabras que se escriben seguido sin tilde (nombres, apellidos, oficios, saberes)
@@ -106,6 +112,9 @@ export function comunaOficial(texto) {
   const k = clave(t).replace(/^(la comuna de|comuna de|comuna)\s+/, "");
   return COMUNAS.get(k) || nombrePropio(t);
 }
+
+/** Región de una comuna («maipu» → Metropolitana). null si no se conoce */
+export const regionDe = (comuna) => REGION_DE.get(comunaOficial(comuna)) ?? null;
 
 /** Texto corto (oficio, sueño, lo que enseña): «CocinA y REPOSTERIA» → «Cocina y repostería» */
 export function textoLimpio(texto) {

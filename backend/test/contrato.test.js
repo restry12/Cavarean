@@ -152,7 +152,7 @@ test("buscar", async () => {
   // Con IA, la guía de pan que crea "ensenar" (más arriba) también calza: vale cualquiera de pan
   const pan = (await api("POST", "buscar", { token: rosa.token, body: { pregunta: "quiero aprender a hacer pan" } })).datos;
   assert.match(`${pan.titulo} ${(pan.claves || []).join(" ")}`, /\bpan\b|amas/i);
-  assert.deepEqual((await api("POST", "buscar", { token: rosa.token, body: { pregunta: "astronauta" } })).datos, { error: "Todavía no tengo una guía sobre eso." });
+  assert.deepEqual((await api("POST", "buscar", { token: rosa.token, body: { pregunta: "astronauta" } })).datos, { error: "Todavía no tengo una guía sobre eso.", noHay: true });
   // Acceso solo con pago: buscar pide cuenta
   assert.equal((await api("POST", "buscar", { body: { pregunta: "pan" } })).status, 401);
 });

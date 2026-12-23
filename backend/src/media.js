@@ -13,13 +13,15 @@ export const CARPETA_LOCAL = path.resolve(process.env.MEDIA_DIR || "media-local"
 export const hayAlmacenamiento = () => Boolean(supabase() && llave());
 
 // nombre: "g-abc123.mp3" (solo letras, números, guiones y punto)
-export async function guardarMedia(datos, nombre, tipoContenido) {
+// guardarEn: segundos que pueden guardar copia los navegadores y la red de Supabase. Corto para la voz de las
+// personas (si la borran, deja de estar disponible luego); un año para las frases de SABERES.
+export async function guardarMedia(datos, nombre, tipoContenido, { guardarEn = 3600 } = {}) {
   const archivo = String(nombre).replace(/[^\w.-]/g, "");
   if (hayAlmacenamiento()) {
     const r = await fetch(`${supabase()}/storage/v1/object/${bucket()}/${archivo}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${llave()}`, apikey: llave(), "Content-Type": tipoContenido, "x-upsert": "true",
-        "Cache-Control": "max-age=31536000" },
+        "Cache-Control": `max-age=${guardarEn}` },
       body: datos,
       signal: AbortSignal.timeout(30000),
     });
@@ -44,14 +46,18 @@ export async function leerMedia(nombre) {
   return readFile(path.join(CARPETA_LOCAL, archivo)).catch(() => null);
 }
 
+// Lanza un error si el almacenamiento no confirma que se borró (ver borrado.js: se reintenta)
 export async function borrarMedia(url) {
   const publica = `${supabase()}/storage/v1/object/public/${bucket()}/`;
   if (hayAlmacenamiento() && String(url).startsWith(publica)) {
     const archivo = String(url).slice(publica.length);
-    await fetch(`${supabase()}/storage/v1/object/${bucket()}/${archivo}`, {
+    const r = await fetch(`${supabase()}/storage/v1/object/${bucket()}/${archivo}`, {
       method: "DELETE", headers: { Authorization: `Bearer ${llave()}`, apikey: llave() }, signal: AbortSignal.timeout(10000),
     });
-    return;
+    if (r.ok || r.status === 404) return;
+    const motivo = (await r.text().catch(() => "")).slice(0, 200);
+    if (/not.?found/i.test(motivo)) return; // ya no estaba (Supabase a veces responde 400)
+    throw new Error(`Supabase Storage respondió ${r.status} al borrar`);
   }
   const m = /\/media\/([\w.-]+)$/.exec(String(url));
   if (m) await unlink(path.join(CARPETA_LOCAL, m[1])).catch(() => {});

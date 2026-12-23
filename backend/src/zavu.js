@@ -6,14 +6,18 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { MENSAJE_RIESGO_PERSONA, clasificar } from "../../supabase/functions/api/agentes.js";
-import { accesoActivo, accesoLibre, mensajeSinAcceso } from "./acceso.js";
+import {
+  LIMITE_GRATIS_COMPLETO, RESUMEN_GRATIS, accesoActivo, accesoLibre, apartarHistoriaGratis, devolverGuiaGratis, devolverHistoriaGratis,
+  mensajeSinAcceso, modoGratis, quedanGratis, textoQuedan,
+} from "./acceso.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
-import { borrarMedia, guardarMedia } from "./media.js";
+import { borrarArchivo } from "./borrado.js";
+import { guardarMedia } from "./media.js";
 import { MAX_TEXTO, guardarHistoria, historiaSegura } from "./rutas/historias.js";
 import { guiaSegura } from "./seguridad.js";
-import { ErrorAmable, dentroDelLimite, norm, primerNombre, textoCorto } from "./util.js";
+import { ErrorAmable, dentroDelLimite, enUnaLinea, errorSinDatos, norm, primerNombre, telefonoOculto, textoCorto } from "./util.js";
 
 const ZAVU = "https://api.zavu.dev/v1";
 const MAX_BYTES = 60 * 1024 * 1024;
@@ -34,8 +38,9 @@ export function firmaValida(cabecera, cuerpo, secreto, ahora = Date.now() / 1000
   return recibido.length === esperado.length && timingSafeEqual(recibido, esperado);
 }
 
+const produccion = () => env("NODE_ENV") === "production";
 async function responder(to, text) {
-  if (!env("ZAVUDEV_API_KEY")) return console.log(`[zavu → ${to}] ${text}`);
+  if (!env("ZAVUDEV_API_KEY")) return console.log(produccion() ? `[zavu] sin llave: no se mandó un mensaje a ${enUnaLinea(telefonoOculto(to))}` : `[zavu → ${enUnaLinea(to)}] ${enUnaLinea(text)}`);
   try {
     const r = await fetch(`${ZAVU}/messages`, {
       method: "POST", headers: { ...zavuAuth(), "Content-Type": "application/json" },
@@ -126,7 +131,6 @@ async function primeraVez(messageId) {
   return r.rowCount === 1;
 }
 
-const borrarArchivo = (url) => borrarMedia(url).catch((e) => console.warn("[media] no se borró:", e.message));
 const sumarEnsenado = (c, cuentaId, n) => cuentaId && c.query("update public.usuarios set ensenados = greatest(0, ensenados + $2) where id = $1", [cuentaId, n]);
 
 // Por WhatsApp no hay botón «Publicar»: se publica al tiro, o queda en revisión si la tiene que aprobar una persona.
@@ -136,6 +140,7 @@ async function crearGuiaWsp(p, antes) {
     texto: p.texto, titulo: p.titulo, usuarioId: p.cuenta?.id, telefonoOrigen: p.tel, telefono: p.tel, conVideo: p.media?.tipo === "video",
     autor: p.autor, comuna: p.cuenta?.comuna || "", presupuestoMs: 90000, // nadie espera frente a la pantalla
   });
+  // La guía ya se descontó de su plan Gratis (guiaSegura). Si no se alcanza a guardar, se le devuelve
   const guia = await transaccion(async (c) => {
     await antes?.(c);
     const nueva = await guardarGuia({
@@ -143,19 +148,33 @@ async function crearGuiaWsp(p, antes) {
     }, { estado: g.estado, cliente: c });
     await sumarEnsenado(c, p.cuenta?.id, 1);
     return nueva;
+  }).catch(async (e) => {
+    await devolverGuiaGratis(p.cuenta).catch((x) => console.warn("[zavu] no se devolvió la guía:", x.message));
+    throw e;
   });
   const n = guia.pasos?.length || 0, pasos = `${n} ${n === 1 ? "paso" : "pasos"}`;
   const cambiar = " Si no estaba enseñando sino contando una historia, escríbame CAMBIAR.";
-  if (g.estado !== "en revisión") return `✅ ¡Listo! Su guía "${guia.titulo}" quedó con ${pasos} en SABERES. Véala aquí: ${link("guia", guia.id)} 💛${cambiar}`;
+  if (g.estado !== "en revisión") return `✅ ¡Listo! Su guía "${guia.titulo}" quedó con ${pasos} en SABERES. Véala aquí: ${link("guia", guia.id)} 💛${cambiar}${await lineaPlan(p.cuenta)}`;
   // Alguien que puede estar en peligro: solo la ayuda, sin hablarle de guías
   if (g.revision.aviso === MENSAJE_RIESGO_PERSONA) return g.revision.aviso;
   // Sin link: nadie la ve hasta que el equipo la apruebe
-  return g.dudas.length
+  return (g.dudas.length
     ? `Recibí su guía "${guia.titulo}", pero tengo una duda 🤔 ${g.dudas[0]} Si quiere, mándemela otra vez explicándolo. Mientras tanto, una persona del equipo la va a revisar. 💛${cambiar}`
-    : `✅ Recibí su guía "${guia.titulo}", con ${pasos}. ${g.revision.aviso} 💛${cambiar}`;
+    : `✅ Recibí su guía "${guia.titulo}", con ${pasos}. ${g.revision.aviso} 💛${cambiar}`) + await lineaPlan(p.cuenta);
 }
 
+// Plan Gratis: la misma historia única que en la página. Se aparta antes de revisarla con IA y se devuelve si no se guarda
 async function crearHistoriaWsp(p, antes) {
+  const gratis = await apartarHistoriaGratis(p.cuenta);
+  try {
+    return await guardarHistoriaWsp(p, antes);
+  } catch (e) {
+    await gratis.devolver().catch((x) => console.warn("[zavu] no se devolvió la historia:", x.message));
+    throw e;
+  }
+}
+
+async function guardarHistoriaWsp(p, antes) {
   const h = await historiaSegura({
     texto: p.texto, titulo: p.titulo, telefono: p.tel, presupuestoMs: 30000,
     usuario: { id: p.cuenta?.id, nombre: p.autor, comuna: p.cuenta?.comuna || "" },
@@ -170,9 +189,9 @@ async function crearHistoriaWsp(p, antes) {
   });
   if (h.revision?.aviso === MENSAJE_RIESGO_PERSONA) return h.revision.aviso;
   const cambiar = " Si quería enseñar a hacer algo, escríbame CAMBIAR.";
-  return estado === "publicada"
+  return (estado === "publicada"
     ? `✅ ¡Gracias por contarla! Su historia "${fila.titulo}" ya se puede escuchar en SABERES: ${link("historia", fila.id)} 💛${cambiar}`
-    : `✅ Recibí su historia "${fila.titulo}". ${h.revision.aviso} 💛${cambiar}`;
+    : `✅ Recibí su historia "${fila.titulo}". ${h.revision.aviso} 💛${cambiar}`) + await lineaPlan(p.cuenta);
 }
 
 // Si el teléfono es de una cuenta de SABERES, lo que mande queda a su nombre
@@ -181,10 +200,25 @@ const cuentaDe = (tel) => una(
   `select * from public.usuarios
    where telefono = $1 and telefono_verificado order by creado_en limit 1`, [tel]);
 
+// «En su plan gratis le quedan 1 guía y 1 historia.» Vacío si su cuenta no tiene límites. Vuelve a leer la cuenta:
+// los contadores cambian desde la página y desde WhatsApp. Nunca falla: lo que mandó ya quedó guardado
+async function lineaPlan(cuenta) {
+  try {
+    const quedan = cuenta && quedanGratis(await una("select * from public.usuarios where id = $1", [cuenta.id]));
+    return quedan ? `\n\nEn su plan gratis ${textoQuedan(quedan)}.` : "";
+  } catch (e) {
+    console.warn("[zavu] no se pudo leer el plan:", e.message);
+    return "";
+  }
+}
+
 // Acceso solo con pago: enseñar o contar por WhatsApp también pide una cuenta activa
 const sinCuentaActiva = (cuenta) => cuenta
   ? `${mensajeSinAcceso(cuenta)} 💛`
-  : `Para enseñar o contar historias en SABERES necesita una cuenta activa. Créela en ${urlPublica()} y, cuando esté activa, mándeme su audio. 💛`;
+  : modoGratis()
+    ? `Para enseñar o contar historias en SABERES necesita una cuenta. Es gratis: entre a ${urlPublica()} y toque «Entrar con WhatsApp». ${RESUMEN_GRATIS}. `
+      + "Si ya tiene cuenta en la página, entre igual con WhatsApp y con el mismo nombre, para conectar este número. Cuando esté lista, mándeme su audio. 💛"
+    : `Para enseñar o contar historias en SABERES necesita una cuenta activa. Créela en ${urlPublica()} y, cuando esté activa, mándeme su audio. 💛`;
 
 // Lo que mandó por WhatsApp sin una cuenta verificada. Pasa a una cuenta solo si responde SÍ desde ese teléfono:
 // el teléfono del registro no se verifica, el de WhatsApp sí. Al responder SÍ, la cuenta queda verificada.
@@ -324,10 +358,10 @@ async function anularEntrada(tel) {
 async function cambiarUltimo(tel) {
   const u = await una(
     `select * from (
-       select 'guia' as tipo, id, transcripcion as texto, autor, media, 0 as segundos, creado_en from public.guias
+       select 'guia' as tipo, id, autor_id, transcripcion as texto, autor, media, 0 as segundos, creado_en from public.guias
          where origen = 'whatsapp' and telefono = $1 and aprendieron = 0
        union all
-       select 'historia', id, texto, autor, jsonb_build_object('tipo', 'audio', 'url', media_url), segundos, creado_en from public.historias
+       select 'historia', id, autor_id, texto, autor, jsonb_build_object('tipo', 'audio', 'url', media_url), segundos, creado_en from public.historias
          where origen = 'whatsapp' and telefono = $1
      ) x where creado_en > now() - interval '24 hours' order by creado_en desc limit 1`, [tel]);
   if (!u?.texto) return "No encontré nada suyo para cambiar. Mándeme un audio enseñando algo o contando una historia. 💛";
@@ -339,13 +373,27 @@ async function cambiarUltimo(tel) {
     const { rowCount } = await c.query(`delete from public.${u.tipo === "guia" ? "guias" : "historias"} where id = $1`, [u.id]);
     if (!rowCount) throw new Error("ya se había cambiado");
     if (u.tipo === "guia") await sumarEnsenado(c, cuenta?.id, -1);
+    // Plan Gratis: es un cambio, no una más. Se descuenta la nueva y se devuelve la anterior, todo junto
+    if (cuenta && u.autor_id === cuenta.id) await (u.tipo === "guia" ? devolverGuiaGratis : devolverHistoriaGratis)(cuenta, c);
   };
-  return u.tipo === "guia" ? crearHistoriaWsp(p, quitar) : crearGuiaWsp(p, quitar);
+  try {
+    return await (u.tipo === "guia" ? crearHistoriaWsp(p, quitar) : crearGuiaWsp(p, quitar));
+  } catch (e) {
+    if (e.datos?.limiteGratis) e.message += ` ${u.tipo === "guia" ? "Su guía" : "Su historia"} quedó como estaba.`;
+    throw e;
+  }
 }
 
-export const textoSaludo = (nombreCompleto) => {
+const hola = (nombreCompleto) => {
   const nombre = primerNombre(nombreCompleto);
-  return `¡Hola${nombre ? ", " + nombre : ""}! 👋 Mándeme un audio enseñando algo que sepa hacer, o contando una historia. Hable tranquilo, yo me encargo del resto. 💛`;
+  return `¡Hola${nombre ? ", " + nombre : ""}! 👋`;
+};
+/** quedan: lo que le queda en el plan Gratis (quedanGratis), o null si no tiene límites */
+export const textoSaludo = (nombreCompleto, quedan = null) => {
+  if (quedan && !quedan.guias && !quedan.historias) return `${hola(nombreCompleto)} ${LIMITE_GRATIS_COMPLETO} 💛`;
+  const que = quedan && !quedan.historias ? "enseñando algo que sepa hacer" : quedan && !quedan.guias ? "contando una historia"
+    : "enseñando algo que sepa hacer, o contando una historia";
+  return `${hola(nombreCompleto)} Mándeme un audio ${que}. Hable tranquilo, yo me encargo del resto. 💛${quedan ? `\n\nEn su plan gratis ${textoQuedan(quedan)}.` : ""}`;
 };
 
 async function procesar(evento) {
@@ -355,8 +403,11 @@ async function procesar(evento) {
   const decir = (t) => responder(tel, t);
   // Con cuenta verificada, su nombre de SABERES; si no, el de su perfil de WhatsApp
   const saludo = async () => {
-    const cuenta = await cuentaDe(tel).catch(() => null);
-    return textoSaludo(cuenta?.nombre || d.profileName);
+    let cuenta;
+    try { cuenta = await cuentaDe(tel); } catch { return textoSaludo(d.profileName); }
+    // Sin cuenta, o con la cuenta suspendida o vencida: se le dice al tiro, antes de que grabe un audio
+    if (!accesoActivo(cuenta)) return `${hola(cuenta?.nombre || d.profileName)} ${sinCuentaActiva(cuenta)}`;
+    return textoSaludo(cuenta.nombre, quedanGratis(cuenta));
   };
   // Cada audio y cada cambio gasta IA
   const puede = () => dentroDelLimite(`zavu:${tel}`, { max: 10, minutos: 60 });
@@ -399,10 +450,13 @@ async function procesar(evento) {
     // Sin cuenta activa no se escucha ni se transcribe (cada audio gasta IA)
     const activa = await cuentaDe(tel);
     if (!activa || !accesoActivo(activa)) return decir(sinCuentaActiva(activa));
+    // Plan Gratis sin nada disponible: no se baja ni se transcribe el audio
+    const quedan = quedanGratis(activa);
+    if (quedan && !quedan.guias && !quedan.historias) return decir(`${LIMITE_GRATIS_COMPLETO} 💛`);
     if (!(await puede())) return decir(descanso);
     await decir("🎧 ¡Recibido! Lo estoy escuchando… ⏳");
     const pendiente = await una("select titulo, autor from public.zavu_pendientes where telefono = $1", [tel]);
-    const cuenta = await cuentaDe(tel);
+    const cuenta = activa;
 
     const { datos, mime } = await bajarArchivo(d.messageId);
     const { texto, media, segundos, voz, iaCaida } = await procesarArchivo({
@@ -422,7 +476,7 @@ async function procesar(evento) {
       if (que.tipo === "guia") { await decir(await crearGuiaWsp(p, olvidarEscrito)); return preguntar(); }
       // De una historia en video se publica solo la voz
       if (!media || media.tipo === "video") {
-        p.media = { tipo: "audio", url: await guardarMedia(voz, `c-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}.mp3`, "audio/mpeg") };
+        p.media = { tipo: "audio", url: await guardarMedia(voz, `c-${randomBytes(16).toString("hex")}.mp3`, "audio/mpeg") };
         archivos.push(p.media.url);
       }
       const respuesta = await crearHistoriaWsp(p, olvidarEscrito);
@@ -434,7 +488,8 @@ async function procesar(evento) {
       throw e;
     }
   } catch (e) {
-    if (e instanceof ErrorAmable) return decir(e.message);
+    // Se le acabó una de las dos cosas del plan Gratis: se le dice también lo que le queda
+    if (e instanceof ErrorAmable) return decir(e.message + (e.datos?.limiteGratis ? await lineaPlan(await cuentaDe(tel).catch(() => null)) : ""));
     console.error("[zavu] error con el mensaje:", e);
     return decir("Tuve un problema con su mensaje. ¿Lo intentamos de nuevo? 🙏");
   }
@@ -457,6 +512,6 @@ export function montarZavu(app) {
     // Zavu exige 2xx en menos de 30 s: se responde al tiro y se procesa en segundo plano
     res.status(200).json({ ok: true });
     if (evento.type !== "message.inbound" || evento.data?.channel !== "whatsapp") return;
-    setImmediate(() => procesar(evento).catch((e) => console.error("[zavu]", e)));
+    setImmediate(() => procesar(evento).catch((e) => console.error("[zavu]", errorSinDatos(e))));
   });
 }

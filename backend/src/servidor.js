@@ -10,9 +10,12 @@ import { pool } from "./db.js";
 import { CARPETA_LOCAL, hayAlmacenamiento } from "./media.js";
 import * as admin from "./rutas/admin.js";
 import * as aprendizaje from "./rutas/aprendizaje.js";
+import * as bienestar from "./rutas/bienestar.js";
 import * as guias from "./rutas/guias.js";
 import * as historias from "./rutas/historias.js";
 import * as lecciones from "./rutas/lecciones.js";
+import { medicion, medir } from "./rutas/medicion.js";
+import { preguntasGuia, responderGuia, seguimiento } from "./rutas/preguntas.js";
 import * as tarjeta from "./rutas/tarjeta.js";
 import { cobrosDelMes } from "./tarjeta.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
@@ -21,7 +24,9 @@ import {
 } from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
 import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
-import { ErrorAmable } from "./util.js";
+import { ErrorAmable, enUnaLinea, errorSinDatos } from "./util.js";
+import { borrarPendientes, limpiarGuias } from "./borrado.js";
+import { misDatos } from "./rutas/datos.js";
 import { montarZavu } from "./zavu.js";
 import { alUsarIA, siHayPresupuesto } from "../../supabase/functions/api/ia.js";
 import { modoGratis } from "./acceso.js";
@@ -56,7 +61,10 @@ const PORT = Number(process.env.PORT) || 8787;
 const app = express();
 app.disable("x-powered-by");
 app.use((_req, res, next) => {
-  res.set({ "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  res.set({ "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    // Aquí no hay páginas: si alguien logra que una respuesta se abra como tal, no puede cargar ni ejecutar nada
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" });
   next();
 });
 
@@ -92,6 +100,8 @@ api.post("/activar-codigo", cualquierSesion, r(activarCodigo));
 // Cuenta: salir (aunque el pago haya vencido), datos frescos, perfil, palabra clave y borrar la cuenta
 api.post("/salir", cualquierSesion, r(salir));
 api.get("/cuenta", conSesion, r(cuenta));
+// Copia de todos sus datos (acceso y portabilidad)
+api.get("/mis-datos", conSesion, r(misDatos));
 api.get("/mi-plan", conSesion, r(miPlan));
 api.get("/planes", r(planes));
 // Pago con tarjeta (Webpay Oneclick): inscribir la tarjeta, la vuelta desde Transbank, el resultado y dejar el cobro
@@ -125,12 +135,23 @@ api.post("/borrar-historia", conSesion, r(historias.borrar));
 api.post("/me-gusta", conSesion, r(historias.meGusta));
 // Frases ya guardadas: para todos. Generar una frase nueva (cuesta): solo con sesión
 api.post("/voz", sesionOpcional, r(voz));
+// Uso y aprendizaje. /medir reconoce a la persona por su cuenta: medir no renueva la sesión ni responde 401/403
+api.post("/medir", r(medir));
+api.post("/medicion", conSesion, r(medicion));
+api.post("/preguntas-guia", conSesion, r(preguntasGuia));
+api.post("/responder-guia", conSesion, r(responderGuia));
+api.get("/seguimiento", conSesion, r(seguimiento));
+// Soledad: con un permiso aparte. Al equipo solo le llegan cifras de grupos de 10 o más
+api.get("/bienestar", conSesion, r(bienestar.estado));
+api.post("/bienestar", conSesion, r(bienestar.responder));
+api.post("/bienestar-permiso", conSesion, r(bienestar.permiso));
 // Panel del equipo (public/admin.html): solo con ADMIN_CLAVE
 api.get("/admin", admin.soloEquipo, r(admin.panel));
 api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
 api.post("/admin-cuentas", admin.soloEquipo, r(admin.cuentas));
 api.post("/admin-pago", admin.soloEquipo, r(admin.registrarPago));
 api.post("/admin-cuenta", admin.soloEquipo, r(admin.estadoCuenta));
+api.get("/admin-bienestar", admin.soloEquipo, r(bienestar.resumenEquipo));
 app.use("/api", api);
 
 app.use((_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
@@ -141,12 +162,16 @@ app.use((e, req, res, _next) => {
   if (e.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "Ese archivo es muy grande. Mándelo por WhatsApp, o grabe uno más corto." });
   if (e.type === "entity.parse.failed") return res.status(400).json({ error: "No entendí lo que me mandó." });
   if (e.status >= 400 && e.status < 500) return res.status(e.status).json({ error: "No pude hacer eso. ¿Lo intentamos de nuevo?" });
-  console.error(`[${req.method} ${req.path}]`, e);
+  console.error("[%s %s]", req.method, enUnaLinea(req.path), errorSinDatos(e));
   res.status(500).json({ error: "Algo falló en el servidor." });
 });
 
-// Limpieza cada hora: borradores de más de 24 h, sesiones vencidas, intentos viejos
-const limpiar = () => Promise.all([pool.query("select public.limpiar_saberes()"), historias.limpiarBorradores()])
+// Limpieza cada hora: borradores de más de 24 h, sesiones vencidas, intentos viejos, mediciones y respuestas de más de 13 meses
+const limpiar = () => Promise.all([
+  pool.query("select public.limpiar_saberes()"), pool.query("select public.limpiar_medicion()"), pool.query("select public.limpiar_bienestar()"),
+  historias.limpiarBorradores(), limpiarGuias(),
+])
+  .then(() => borrarPendientes())
   .catch((e) => console.warn("[limpieza]", e.message));
 setInterval(limpiar, 60 * 60 * 1000).unref();
 limpiar();
@@ -156,13 +181,27 @@ const cobrarMes = () => cobrosDelMes().catch((e) => console.warn("[tarjeta] cobr
 setInterval(cobrarMes, 30 * 60 * 1000).unref();
 setTimeout(cobrarMes, 60 * 1000).unref();
 
-app.listen(PORT, (error) => {
+const servidor = app.listen(PORT, (error) => {
   if (error) {
     console.error(`No pude iniciar el backend: ${error.message}`);
     process.exit(1);
   }
-  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA", "SABERES_PROXY_KEY", "ADMIN_CLAVE"].filter((k) => !process.env[k]);
+  const faltan = ["OPENROUTER_API_KEY", "ZAVUDEV_API_KEY", "ZAVU_WEBHOOK_SECRET", "URL_PUBLICA", "SABERES_PROXY_KEY"].filter((k) => !process.env[k]);
+  if (!admin.llavesDelEquipo().length) faltan.push("ADMIN_CLAVES");
   console.log(`SABERES backend en http://localhost:${PORT}`
     + (faltan.length ? ` · sin ${faltan.join(", ")} (funciona con respaldos)` : "")
     + (hayAlmacenamiento() ? "" : " · media en carpeta local (solo desarrollo)"));
 });
+// Nadie necesita más de 2 minutos para mandar un pedido: corta las conexiones que se quedan abiertas a propósito
+servidor.requestTimeout = 120 * 1000;
+
+// Render avisa con SIGTERM antes de reemplazar el servidor: se termina lo que está en curso y se cierra
+let cerrando = false;
+for (const senal of ["SIGTERM", "SIGINT"]) process.on(senal, () => {
+  if (cerrando) return;
+  cerrando = true;
+  setTimeout(() => process.exit(0), 25 * 1000).unref();
+  servidor.close(() => pool.end().catch(() => {}).finally(() => process.exit(0)));
+  servidor.closeIdleConnections();
+});
+process.on("unhandledRejection", (e) => console.error("[servidor] error sin atender:", errorSinDatos(e)));

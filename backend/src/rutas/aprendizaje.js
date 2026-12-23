@@ -31,8 +31,8 @@ const guiaConAutor = (id) => una(
 async function guardarGracia(g, { nombre, mensaje, usuario }) {
   if (!g.autor_id) return;
   await q(
-    `insert into public.gracias (autor_id, guia_id, guia, nombre, edad, comuna, mensaje) values ($1,$2,$3,$4,$5,$6,$7)`,
-    [g.autor_id, g.id, g.titulo, nombre, usuario?.edad ?? null, usuario?.comuna || "", mensaje || GRACIAS]);
+    `insert into public.gracias (autor_id, guia_id, guia, nombre, edad, comuna, mensaje, de_usuario_id) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [g.autor_id, g.id, g.titulo, nombre, usuario?.edad ?? null, usuario?.comuna || "", mensaje || GRACIAS, usuario?.id ?? null]);
 }
 
 // WhatsApp al autor sin esperar: responder no depende de Zavu
@@ -116,8 +116,11 @@ export async function certificados(req, res) {
 // ---------- GET /api/gracias (sesión obligatoria) ----------
 export async function gracias(req, res) {
   const rows = await filas(
-    `select nombre, edad, comuna, guia, mensaje, creado_en from public.gracias
-     where autor_id = $1 order by creado_en desc limit 100`, [req.usuario.id]);
+    // La edad y la comuna de quien agradece, solo si esa persona lo permite
+    `select g.nombre, case when u.mostrar_datos then g.edad end as edad, case when u.mostrar_datos then g.comuna else '' end as comuna,
+            g.guia, g.mensaje, g.creado_en
+     from public.gracias g left join public.usuarios u on u.id = g.de_usuario_id
+     where g.autor_id = $1 order by g.creado_en desc limit 100`, [req.usuario.id]);
   res.json(rows.map((x) => ({
     nombre: x.nombre, edad: x.edad, comuna: x.comuna, guia: x.guia, mensaje: x.mensaje, cuando: x.creado_en,
   })));

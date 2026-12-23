@@ -1217,19 +1217,22 @@ html[data-intro="vista"] .intro { display: none; }
 }
 
 /* ---------- Recorrido automático («Ver cómo funciona», replay.js): una tarjeta clara que flota ---------- */
-.recorrido { position: fixed; z-index: 95; right: 20px; top: calc(var(--alto-barra, 150px) + 16px); width: min(440px, calc(100vw - 40px)); padding: 16px 24px 24px; border-radius: var(--radio-xl); background: var(--papel); color: var(--tinta); box-shadow: 0 0 0 1px rgba(43, 29, 20, .08), 0 40px 80px -36px rgba(43, 29, 20, .6); font-size: calc(18px * var(--escala, 1)); transition: top .35s, bottom .35s, left .35s, right .35s; }
-.recorrido.fin { box-shadow: inset 0 0 0 2px var(--terracota), 0 40px 80px -36px rgba(43, 29, 20, .6); }
-.recorrido.abajo { top: auto; right: auto; left: calc(var(--izq, 0px) + 20px); bottom: calc(var(--alto-abajo, 0px) + 20px); }
-.recorrido-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.recorrido-cuenta { font-family: var(--mono); font-size: max(18px, .75em); letter-spacing: .04em; color: var(--tinta-2); }
-.sb .recorrido-x { min-height: 44px; padding: 0 16px; border-radius: var(--radio-pildora); background: var(--crema-2); font-size: max(18px, .85em); font-weight: 700; }
+.recorrido { position: fixed; z-index: 95; left: calc(var(--izq, 0px) + 24px); right: 24px; top: auto; bottom: calc(var(--tabbar, 0px) + 16px); max-width: 1080px; margin: 0 auto; padding: 0; border: 0; overflow: hidden;
+  border-radius: var(--radio-l); background: var(--papel); color: var(--tinta); box-shadow: 0 0 0 1px rgba(43, 29, 20, .08), 0 30px 60px -30px rgba(43, 29, 20, .65); font-size: calc(18px * var(--escala, 1)); }
+.recorrido.fin { box-shadow: inset 0 0 0 3px var(--terracota), 0 30px 60px -30px rgba(43, 29, 20, .65); }
+/* La franja: arriba el avance, a la izquierda qué pasa, a la derecha los botones. No se mueve nunca */
+.recorrido-barra { height: 6px; background: var(--crema-3); }
+.recorrido-barra i { display: block; height: 100%; width: 0; background: var(--terracota); }
+.recorrido-cuerpo { display: flex; align-items: center; gap: 24px; padding: 16px 16px 16px 28px; }
+.recorrido-textos { flex: 1 1 auto; min-width: 0; }
+.recorrido-cuenta { font-family: var(--mono); font-size: max(18px, .8em); letter-spacing: .04em; color: var(--terracota-osc); font-weight: 700; }
+.recorrido-titulo { margin-top: 2px; font-size: 1.3em; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+.recorrido-texto { margin-top: 4px; line-height: 1.4; color: var(--tinta-2); }
+.recorrido-acciones { display: flex; align-items: center; gap: 12px; flex: none; }
+.recorrido-botones { display: flex; gap: 12px; }
+.sb .recorrido-botones .btn { width: auto; min-width: 128px; min-height: 52px; padding: 0 24px; }
+.sb .recorrido-x { min-height: 52px; padding: 0 20px; border-radius: var(--radio-pildora); background: var(--crema-2); font-size: max(18px, .9em); font-weight: 700; }
 .sb .recorrido-x:hover { background: var(--crema-3); }
-.recorrido-barra { height: 6px; margin: .7em 0 .8em; border-radius: var(--radio-pildora); background: var(--crema-3); overflow: hidden; }
-.recorrido-barra i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--terracota); }
-.recorrido-titulo { font-size: 1.3em; line-height: 1.2; letter-spacing: -.01em; }
-.recorrido-texto { margin-top: .3em; line-height: 1.4; color: var(--tinta-2); }
-.recorrido-botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: .9em; }
-.sb .recorrido-botones .btn { flex: 1 1 0; width: auto; min-width: 0; min-height: 48px; }
 .rec-foco { position: fixed; z-index: 90; pointer-events: none; border-radius: var(--radio-l); border: 4px solid var(--oro); box-shadow: 0 0 0 200vmax rgba(43, 29, 20, .42); }
 .rec-foco::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 4px solid var(--oro); animation: rec-latido 1.6s ease-out infinite; }
 .rec-foco-llega { animation: rec-llega .45s ease-out; }
@@ -1248,31 +1251,29 @@ html[data-intro="vista"] .intro { display: none; }
   .rec-dedo, .recorrido { transition: none; }
 }
 
-/* La tarjeta del recorrido ya explica cada paso: los subtítulos sobran y tapaban media pantalla */
-body.en-recorrido .lectura { display: none !important; }
-body.en-recorrido { --alto-lectura: 0px; }
-body.en-recorrido #app { padding-bottom: var(--alto-recorrido, 0px); }
+/* La franja del recorrido ya explica cada paso: los subtítulos sobran y tapaban media pantalla.
+   La página deja abajo el alto de la franja: lo de abajo sube por encima y las barras pegadas abajo quedan sobre ella */
+body.en-recorrido .lectura, body.en-recorrido .demo-fab { display: none !important; }
+body.en-recorrido { --alto-lectura: 0px; --alto-abajo: calc(var(--tabbar, 0px) + var(--alto-recorrido, 0px)); }
+/* El aviso «Así se empieza» se ve como ventana normal (no modal) para que el dedo y la franja queden encima */
+body.en-recorrido .sb .antes[open]:not(:modal) { position: fixed; inset: 0 0 var(--alto-recorrido, 0px); z-index: 89; height: fit-content; max-height: calc(100dvh - var(--alto-recorrido, 0px) - 32px); box-shadow: 0 40px 80px -30px rgba(43, 29, 20, .6); }
+/* Celular y tablet: la franja a todo el ancho, con los botones debajo del texto */
+@media (max-width: 1100px) {
+  .recorrido { left: 12px; right: 12px; bottom: calc(var(--tabbar, 0px) + 12px); }
+  .recorrido-cuerpo { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 16px 16px; }
+  .recorrido-acciones { gap: 8px; }
+  .recorrido-botones { flex: 1 1 auto; gap: 8px; }
+  .sb .recorrido-botones .btn { flex: 1 1 0; min-width: 0; padding: 0 12px; }
+}
 @media (max-width: 700px) {
-  .recorrido, .recorrido.abajo { top: auto; right: 10px; left: 10px; width: auto; bottom: calc(var(--alto-abajo, 0px) + 10px); padding: 12px 12px 12px; border-radius: var(--radio-l); font-size: max(18px, calc(15px * var(--escala, 1))); }
-  .recorrido.arriba-movil { top: 10px; bottom: auto; }
+  .recorrido { left: 8px; right: 8px; bottom: calc(var(--tabbar, 0px) + 8px); font-size: max(18px, calc(15px * var(--escala, 1))); }
+  .sb .recorrido-botones .btn, .sb .recorrido-x { min-height: 48px; }
 }
-/* Pantallas bajas (celular de lado): la tarjeta pasa a ser una franja abajo, sin la descripción */
+/* Pantallas bajas (celular de lado): la franja sin la descripción, con los botones al lado */
 @media (max-height: 560px) {
-  .recorrido, .recorrido.abajo { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; padding: 8px 12px 12px; border-radius: var(--radio-m); font-size: max(18px, calc(14px * var(--escala, 1))); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cabeza botones" "textos botones" "barra barra"; column-gap: 12px; align-items: center; }
-  .recorrido.arriba-movil { top: 8px; bottom: auto; }
-  .recorrido-cabeza { grid-area: cabeza; }
-  .recorrido-textos { grid-area: textos; }
-  .recorrido-barra { grid-area: barra; margin: 8px 0 0; }
-  .recorrido-botones { grid-area: botones; margin: 0; flex-wrap: nowrap; }
+  .recorrido-cuerpo { flex-direction: row; align-items: center; padding: 8px 12px; }
   .recorrido-texto { display: none; }
-  .sb .recorrido-x { min-height: 36px; padding: 0 12px; }
-  .sb .recorrido-botones .btn { flex: none; min-height: 44px; padding: 0 16px; }
-}
-
-/* Tablet vertical: la tarjeta del recorrido abajo y centrada (en una esquina tapaba el buscador y los botones anchos) */
-@media (min-width: 701px) and (max-width: 1100px) and (orientation: portrait) and (min-height: 561px) {
-  .recorrido, .recorrido.abajo { top: auto; left: 0; right: 0; margin: 0 auto; width: min(560px, calc(100% - 32px)); bottom: calc(var(--alto-abajo, 0px) + 16px); }
-  .recorrido.arriba-movil { top: 16px; bottom: auto; }
+  .sb .recorrido-botones .btn, .sb .recorrido-x { min-height: 44px; }
 }
 
 /* Efectos al entrar en pantalla (efectos.js): una subida suave por bloque; con «reducir movimiento» no corre */
@@ -2106,6 +2107,32 @@ label.aj-fila { cursor: pointer; }
 .sb button.prueba-aviso--boton:hover { border-color: #E0B865; background: #FFEFD2; }
 .sb .plan-dudas .enlace { display: inline; min-height: 0; padding: 0; font-size: inherit; }
 
+/* ---------- Compañía (compania.js): tarjeta en Inicio, preguntas de a una, cierre y su opción en Configuración ---------- */
+.compania { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px 32px; }
+.compania-botones { display: flex; flex-wrap: wrap; gap: 12px; }
+.sb :is(.compania, .compania-paso) .btn { white-space: normal; }
+.compania-paso { display: flex; flex-direction: column; align-items: stretch; gap: 24px; width: 100%; max-width: 880px; margin: 0 auto; padding-bottom: 32px; }
+.compania-paso .lead { max-width: 60ch; }
+.compania-opciones { display: flex; flex-direction: column; gap: 12px; }
+.sb .compania-opciones .btn { width: 100%; }
+.compania-pie { align-items: center; }
+.compania-bloques { display: flex; flex-direction: column; gap: 16px; }
+.compania-bloque { display: flex; flex-direction: column; gap: 16px; padding: 24px 32px; }
+.compania-fono { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.compania-estado { font-size: max(18px, .8em); font-weight: 600; color: var(--tinta-2); }
+.compania-estado:empty { display: none; }
+.aj-compania .compania-estado { padding-left: 4px; }
+.aj-compania .aj-interruptor:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 760px) {
+  .compania, .compania-bloque { padding: 16px; }
+  .compania-botones, .compania-fono { flex-direction: column; align-items: stretch; width: 100%; }
+  /* «Escuchar» y «Ahora no» juntos: que «Ahora no» se vea sin bajar */
+  .compania-paso { gap: 16px; }
+  .compania-pie { flex-flow: row wrap; }
+  .sb .compania-pie .btn { flex: 1 1 auto; padding: 0 12px; }
+  .sb .compania-pie .btn-p { flex-basis: 100%; }
+}
+
 /* Mi plan: el resultado del pago con tarjeta, arriba */
 .sb .plan-aviso { margin: 0 0 16px; padding: 16px 16px; border-radius: var(--radio-m); background: #EAF3E4; border: 1px solid #BFD8B0; color: #2F4A22; font-weight: 600; line-height: 1.45; }
 .sb .plan-aviso--mal { background: #FBEAE8; border-color: #EBC1BC; color: #8C1F18; }
@@ -2155,4 +2182,26 @@ label.aj-fila { cursor: pointer; }
   .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num { flex-direction: column; align-items: stretch; gap: 10px; font-size: max(18px, calc(20px * var(--escala, 1))); white-space: normal; }
   .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num .segmentos { gap: 6px; }
   .sb :is(#entrar, #entrar-clave, #registro, #sin-acceso) .pregunta-num .segmentos i { flex: 1 1 0; width: auto; height: 12px; border-radius: var(--radio-pildora); }
+}
+
+/* ---------- Preguntas de aprendizaje (preguntas.js): en la guía, al terminar y en Inicio ---------- */
+.saber { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; width: 100%; padding: 24px 32px; text-align: left; scroll-margin: 96px 0 calc(var(--alto-lectura, 0px) + 16px); }
+.saber--guia { flex: 1; justify-content: center; padding: 40px 48px; }
+.saber--guia .t3 { font-size: 1.6em; font-weight: 400; }
+.saber-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 0; list-style: none; }
+/* Una opción puede ser un paso entero: baja de línea y deja de ser píldora */
+.sb .saber-opciones .btn { width: 100%; padding: 12px 24px; border-radius: var(--radio-l); justify-content: flex-start; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.saber-aviso:empty { display: none; }
+.saber-aviso { font-size: max(18px, .8em); font-weight: 700; color: var(--terracota-osc); }
+.sb .saber-no { min-height: 48px; padding: 0 12px; font-size: max(18px, .8em); }
+/* Dentro de la tarjeta «Enviado»: sin otra sombra encima, y sus botones caben con A++ */
+.j3-card .saber { background: var(--crema-2); box-shadow: none; }
+.sb #j3-enviado > .controles .btn { white-space: normal; }
+.saber-detalle { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.saber-detalle .ico { display: inline-block; vertical-align: -.15em; margin-right: 8px; color: var(--salvia); }
+@media (max-width: 760px) {
+  .saber { padding: 16px; }
+  .saber--guia { justify-content: flex-start; }
+  .saber--guia .t3 { font-size: 1.3em; }
+  .saber-opciones { flex-direction: column; align-items: stretch; gap: 8px; }
 }

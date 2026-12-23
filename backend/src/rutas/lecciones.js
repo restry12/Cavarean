@@ -2,6 +2,7 @@
 import { ETIQUETAS_LECCION, ordenarLeccion } from "../../../supabase/functions/api/ia.js";
 import { filas, una } from "../db.js";
 import { apartarHistoriaGratis } from "../acceso.js";
+import { datosVisibles, exigirPermiso } from "../permiso.js";
 import { revisarRelato } from "../seguridad.js";
 import { falla, limitar, mayus, norm } from "../util.js";
 
@@ -65,6 +66,9 @@ async function crearLeccion(u, relato) {
 
 // ---------- POST /api/publicar-leccion (sesión obligatoria) ----------
 export async function publicar(req, res) {
+  const mia = await una("select 1 from public.lecciones where id = $1 and autor_id = $2 and estado = 'borrador'", [String(req.body?.id ?? ""), req.usuario.id]);
+  if (!mia) throw falla(404, "No encontré esa lección.");
+  await exigirPermiso(req.usuario, req.body?.consentimiento, "su lección de vida");
   const l = await una(
     `update public.lecciones set estado = case when revision is null then 'publicada' else 'en revisión' end,
        publicada_en = case when revision is null then now() end
@@ -74,15 +78,15 @@ export async function publicar(req, res) {
 }
 
 // ---------- GET /api/lecciones ----------
-export async function listar(_req, res) {
+export async function listar(req, res) {
   const rows = await filas(
-    `select *, publicada_en > now() - interval '7 days' as nueva from public.lecciones
+    `select *, (select u.mostrar_datos from public.usuarios u where u.id = lecciones.autor_id) as mostrar_datos, publicada_en > now() - interval '7 days' as nueva from public.lecciones
      where estado = 'publicada' order by publicada_en desc limit 200`);
   res.json(rows.map((l) => {
     // Escucharla completa: ~150 palabras por minuto en voz alta
     const palabras = [l.titulo, l.situacion, l.hice, l.aprendi, l.consejo].join(" ").split(/\s+/).length;
     return {
-      id: l.id, autor: l.autor, edad: l.edad, comuna: l.comuna, titulo: l.titulo,
+      id: l.id, autor: l.autor, ...datosVisibles(l, req.usuario), titulo: l.titulo,
       etiqueta: l.etiquetas?.[0] || "Cambié de rumbo", resumen: l.situacion, consejo: l.consejo,
       hice: l.hice, aprendi: l.aprendi,
       minutos: `${Math.max(1, Math.round(palabras / 150))} min`, nueva: !!l.nueva,
