@@ -335,7 +335,8 @@ Para *Tu hogar*: lo que la persona ha enseñado, aprendido y contado, de lo más
 { "nombre": "Rosa Pérez", "cosas": [
   { "id": "guia:g-…", "modo": "enseñó", "titulo": "Pan amasado", "categoria": "cocina", "cuando": "2026-12-02T15:00:00.000Z",
     "con": null, "gente": 34, "nota": "Me quedó igual al de mi abuela.", "guiaId": "g-…", "historiaId": null,
-    "aviso": { "nombre": "Tomás", "cuando": "2026-12-05T18:20:00.000Z" } }] }
+    "aviso": { "nombre": "Tomás", "cuando": "2026-12-05T18:20:00.000Z" },
+    "casas": [{ "nombre": "Tomás", "comuna": "Maipú", "nota": "Me quedó igual al de mi abuela.", "ensena": 2 }] }] }
 ```
 | `modo` | `id` | `categoria` | `con` | `gente` | `nota` | `aviso` |
 |---|---|---|---|---|---|---|
@@ -344,6 +345,7 @@ Para *Tu hogar*: lo que la persona ha enseñado, aprendido y contado, de lo más
 | `contó` | `historia:<id>` | `historias` | `null` | cuántos me gusta | cómo empieza, con sus palabras | `null` |
 - Solo lo publicado y solo lo propio. `nota` es siempre una cita de verdad o `null`: el saludo que pone SABERES cuando un gracias no pasa el filtro no cuenta.
 - `guiaId` de algo aprendido es `null` si la guía se borró o ya no está publicada: el certificado queda, pero no hay guía que abrir.
+- `casas` (solo en `enseñó`; en lo demás, `[]`): hasta 8 personas que aprendieron la guía **y dieron las gracias**, la más reciente primero. Quien no dio las gracias cuenta en `gente`, pero no se dice quién es. `comuna` va vacía si esa persona no comparte sus datos. `ensena`: cuántas personas aprendieron de las guías que ella publicó después.
 - Qué cosas ya miró la persona lo recuerda la página en el aparato, con el `id`.
 - Con `URL_PUBLICA`, los WhatsApp del gracias y de guía o historia publicada llevan el link `URL_PUBLICA/hogar`.
 
