@@ -4959,15 +4959,15 @@ function init() {
     history.replaceState(history.state, '', url.toString());
     return volverDelPago(pago);
   }
-  // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
+  // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo. Con sesión, «atrás» sigue de largo a donde estaba (su hogar) sin pasar por la portada
   const idHistoria = PARAMS.get('historia');   // /?historia=<id> abre esa historia
-  if (idHistoria) return abrir('historias', { id: idHistoria }, { desdeVolver: true });
+  if (idHistoria) return abrir('historias', { id: idHistoria }, { desdeVolver: !!usuario });
   const idGuia = PARAMS.get('guia');
   if (idGuia) {
     traerGuias().then(guias => {
       const guia = guias.find(x => x.id === idGuia);
       // Un enlace viejo o mal copiado: se explica y se muestran las demás guías (antes caía en la portada sin decir nada)
-      guia ? abrir('guia-joven', { guia }, { desdeVolver: true }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' }, { desdeVolver: true });
+      guia ? abrir('guia-joven', { guia }, { desdeVolver: !!usuario }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' }, { desdeVolver: !!usuario });
     });
     return;
   }
