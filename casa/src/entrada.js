@@ -2,7 +2,8 @@
 import { deEjemplo, recibir } from './memoria.js';
 const Q = new URLSearchParams(location.search), espera = document.querySelector('#espera'), aparato = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, borra(k) { try { localStorage.removeItem(k); } catch { /* nada que borrar */ } } };
 const sesion = () => { try { return JSON.parse(aparato.get('saberes-sesion')); } catch { return null; } }, pausa = (ms) => new Promise((r) => setTimeout(r, ms));
-const entrar = () => { location.replace('/?hogar=1'); return new Promise(() => {}); };
+const guarda = () => { try { localStorage.setItem('saberes-prueba', '1'); localStorage.removeItem('saberes-prueba'); return true; } catch { return false; } };
+const entrar = () => { if (!guarda()) throw Object.assign(new Error('sin almacenamiento'), { dice: 'Este navegador no guarda tu sesión. Abre el link en Chrome o Safari.' }); location.replace('/?hogar=1'); return new Promise(() => {}); };
 // El servidor puede estar dormido y tardar cerca de un minuto en despertar: se insiste sin asustar a nadie
 async function traer(token) {
   for (const hasta = Date.now() + 75e3; ;) {
@@ -19,6 +20,6 @@ async function abrir() {
   if (Q.get('mock') === '1') { deEjemplo(); document.querySelector('#nota').hidden = false; document.querySelectorAll('a[href="/"]').forEach((a) => { a.href = '/?mock=1'; }); } else { const s = sesion(); if (!s?.token) return entrar(); recibir(await traer(s.token), s.id || s.nombre); }
   if (!location.hash.startsWith('#hogar')) history.replaceState(history.state, '', '#hogar');
   const lista = () => import('./lista.js').then((m) => m.crearLista(`${Q.has('lista') ? `<a class="p" href="/hogar/${Q.get('mock') === '1' ? '?mock=1' : ''}">Ver mi casa</a>` : ''}<a class="p" href="/">Ir a SABERES</a>`));
-  if (!puede()) return lista(); return import('./main.js').catch((e) => { console.error('No se pudo dibujar la casa; se muestra la lista.', e); return lista(); });
+  if (!puede()) return lista(); return import('./main.js').then((m) => m.listo).catch((e) => { console.error('No se pudo dibujar la casa; se muestra la lista.', e); return lista(); });
 }
-abrir().catch((e) => { console.error(e); espera.innerHTML = '<span>No pude abrir tu casa. Revisa tu internet y prueba de nuevo.</span><button class="p" id="otra">Probar de nuevo</button>'; document.querySelector('#otra').onclick = () => location.reload(); });
+abrir().catch((e) => { console.error(e); espera.innerHTML = `<span>${e.dice || 'No pude abrir tu casa. Revisa tu internet y prueba de nuevo.'}</span><button class="p" id="otra">Probar de nuevo</button><a id="sale" href="/">Ir a SABERES</a>`; document.querySelector('#otra').onclick = () => location.reload(); });

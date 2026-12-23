@@ -10,15 +10,15 @@ export function vista(c) { c.nuevo = false; vistos[c.id] = c.marca; guardar(); }
 export const preparar = (modo, texto) => elegir(modo, texto), sumar = (c) => { const n = { ...c, id: `prueba:${todas.length}`, nuevo: true, abre: null }; todas.push(n); return n; };
 
 // «Cómo hacer una videollamada» → «a hacer una videollamada» · «Pan amasado» → «a hacer pan amasado» · lo que no calza se dice tal cual, entre comillas
-const NO_ES_VERBO = /^(telar|collar|taller|hogar|az[uú]car|lugar|altar|alfiler|ajuar|celular|mujer|placer|mar|bar|manjar|familiar|popular|escolar|par|solar)$/i, NO_SE_HACE = /^(el|la|los|las|lo|mi|mis|mil|tu|sus?|de|del|en|para|por|con|qu[eé]|cu[aá]ndo|c[oó]mo|d[oó]nde|recetas?|secretos?|trucos?|tips|consejos?|gu[ií]a|clase|curso|cocina|todo|\d+)$/i;
+const NO_ES_VERBO = /^(telar|collar|taller|hogar|az[uú]car|lugar|altar|alfiler|ajuar|celular|mujer|placer|mar|bar|manjar|familiar|popular|escolar|militar|par|pilar|bazar|solar|calamar|caviar|paladar|primer|tercer|ayer|alquiler|cualquier|souvenir|charlas?|perlas?|carl[ao]s?)$/i, ACENTO_ANTES = /[áéíóú].*[aei]r$/i, NO_SE_HACE = /^(el|la|los|las|lo|mi|mis|mil|tu|sus?|de|del|en|para|por|con|qu[eé]|cu[aá]ndo|c[oó]mo|d[oó]nde|recetas?|secretos?|trucos?|tips|consejos?|gu[ií]a|clase|curso|cocina|todo|\d+)$/i;
 export function comoSeDice(titulo, categoria) {
-  const t = titulo.trim().replace(/^[¡¿]+|[.!?]+$/g, ''), s = t.replace(/^c[oó]mo\s+(se\s+)?(?=\S+[aeií]r(se|l[oae]s?|me)?\s)/i, ''), [p] = s.split(/\s/), baja = p.slice(1) === p.slice(1).toLowerCase() ? s[0].toLowerCase() + s.slice(1) : s;
-  if (/([aei]r|ír)(se|l[oae]s?|me)?$/i.test(p) && p.length > 2 && !NO_ES_VERBO.test(p)) return `a ${baja}`;
+  const t = titulo.trim().replace(/^[¡¿\s]+|[.!?…\s]+$/g, ''); if (!t) return `«${titulo.trim()}»`; const s = t.replace(/^c[oó]mo\s+(se\s+)?(?=\S+[aeií]r(se|l[oae]s?|me)?\s)/i, ''), p = s.split(/\s/)[0].replace(/[,;:.]+$/, ''), baja = p.slice(1) === p.slice(1).toLowerCase() ? s[0].toLowerCase() + s.slice(1) : s;
+  if (/([aei]r|ír)(se|l[oae]s?|me)?$/i.test(p) && p.length > 2 && !NO_ES_VERBO.test(p) && !ACENTO_ANTES.test(p)) return `a ${baja}`;
   return categoria === 'cocina' && !NO_SE_HACE.test(p) ? `a hacer ${baja.replace(/^(una?|unos|unas)\s+/i, '')}` : `«${t}»`;
 }
 const MES = new Intl.DateTimeFormat('es-CL', { month: 'long' }), DIA = (d) => new Date(d).setHours(0, 0, 0, 0);
 export function cuandoFue(f, hoy = new Date()) { const d = new Date(f), dias = Math.round((DIA(hoy) - DIA(d)) / 864e5), mes = MES.format(d); return dias <= 0 ? 'Hoy' : dias === 1 ? 'Ayer' : dias < 7 ? `Hace ${dias} días` : (mes[0].toUpperCase() + mes.slice(1)) + (d.getFullYear() === hoy.getFullYear() ? '' : ` de ${d.getFullYear()}`); }
-const primero = (n) => (/^equipo\b/i.test(n) ? `el ${n}` : /^(don|doña|señora?)\s/i.test(n) ? n : n.trim().split(/\s+/)[0]);
+const primero = (n) => (/^una persona\b/i.test(n) ? n[0].toLowerCase() + n.slice(1) : /^equipo\b/i.test(n) ? `el ${n}` : /^(don|doña|señora?)\s/i.test(n) ? n : n.trim().split(/\s+/)[0]);
 
 export function convertir(x) {
   const que = x.modo === 'contó' ? x.titulo : comoSeDice(x.titulo, x.categoria), c = elegir(x.modo, x.titulo, x.categoria || undefined);

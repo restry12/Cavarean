@@ -76,7 +76,7 @@ export const PIEZAS = {
   foto:      { va: { living: ['muro_fondo', 'muro_izq', ...EST] }, color: 'cafe', dicen: ['matrimonio', 'nos casamos', 'mi mama', 'mi papa', 'mi abuela', 'mi abuelo', 'mi familia', 'mis hijos', 'mi hermano', 'retrato', 'foto'] },
   red:       { va: { living: ['muro_izq', 'muro_fondo'] }, color: 'turquesa', dicen: ['red de pesca', 'pescador', 'pescar', 'caleta', 'el mar'] },
   // Lo que todavía no sabemos hacer: una cajita con su nombre. Cabe en cualquier habitación
-  recuerdo:  { va: { cocina: [...REP, ...MESA, 'mueble'], living: [...EST, 'mesita_2', 'mesita_1', 'arrimo'], costura: [...REP, 'mesa_2', 'mesa_1'], taller: [...REP, 'banco_1', 'banco_3', 'banco_2'], huerto: ['suelo_2', 'suelo_3', 'suelo_1'] }, color: 'cafe' }
+  recuerdo:  { va: { cocina: [...REP, ...MESA, 'mueble'], living: [...EST, 'mesita_2', 'mesita_1', 'arrimo'], costura: [...REP, 'mesa_2', 'mesa_1', 'suelo_izq', 'suelo_der'], taller: [...REP, 'banco_1', 'banco_3', 'banco_2'], huerto: ['suelo_2', 'suelo_3', 'suelo_1', ...CAMAS] }, color: 'cafe' }
 };
 // Lo que la casa tiene desde el primer día, sin circulito: para que nunca se vea vacía
 export const DE_LA_CASA = [['cocina', 'cocina_lena', 'negro'], ['cocina', 'tetera', 'azul'], ['cocina', 'canario', 'amarillo'], ['cocina', 'gato', 'naranjo'], ['living', 'reloj', 'cafe']];
@@ -102,5 +102,5 @@ export const frase = (c) => `Acá ${YO[c.modo]} ${c.modo === 'contó' ? `«${c.q
 export const gracias = (c) => {
   if (c.modo === 'contó') return `Contaste tu historia: «${c.que}»`;
   if (c.modo === 'enseñó') return c.aviso ? `¡${c.aviso} aprendió de ti ${c.que}!` : `¡Enseñaste ${c.que}!`;
-  return c.con ? `¡Gracias a ${c.con.split(',')[0]} aprendiste ${c.que}!` : `¡Aprendiste ${c.que}!`;
+  return c.con ? `¡Gracias ${`a ${c.con.split(',')[0]}`.replace(/^a el /, 'al ')} aprendiste ${c.que}!` : `¡Aprendiste ${c.que}!`;
 };

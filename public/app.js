@@ -1380,7 +1380,12 @@ function revisarCuenta(id) {
 
 function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false, seccion } = {}) {
   const [id, args] = destinoPermitido(idPedido, argsPedidos);
-  if (id === 'hogar') { cancelarTodo(); return location.assign(`/hogar/${modoMock ? '?mock=1' : ''}`); }
+  if (id === 'hogar') {
+    cancelarTodo();
+    anotarNavegador('inicio', {}, false);   // al volver de la casa se llega a Mi inicio, no a una pantalla a medias
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }, { once: true });
+    return location.assign(`/hogar/${modoMock ? '?mock=1' : ''}`);
+  }
   revisarCuenta(id);
   return ejecutar(async (g) => {
     if (desdeVolver) {
@@ -2319,7 +2324,7 @@ function otroCaminoEnlace(antes) {
   b.type = 'button';
   b.className = 'enlace';
   b.textContent = crearCuenta ? 'Iniciar sesión' : 'Crear una cuenta';
-  b.addEventListener('click', () => { if (antes) antes(); abrir('entrar', { crear: !crearCuenta }); });
+  b.addEventListener('click', () => { const { despues } = pantallaActual?.args || {}; if (antes) antes(); abrir('entrar', { crear: !crearCuenta, despues }); });
   p.append(b);
   return p;
 }
@@ -4983,7 +4988,7 @@ function init() {
     return quieroEmpezar();
   }
   const alRecargar = previo && PANTALLAS[previo.saberes]?.recarga ? previo.saberes : null;
-  if (alRecargar && alRecargar !== 'bienvenida') return abrir(alRecargar, {}, { desdeVolver: true });
+  if (alRecargar && alRecargar !== 'bienvenida') return abrir(alRecargar, alRecargar === 'entrar' ? { despues: previo.args?.despues } : {}, { desdeVolver: true });
   if (usuario && !enRecorrido && !previo) return abrir('inicio', {}, { desdeVolver: true });
   return ejecutar(flujoBienvenida);
 }
