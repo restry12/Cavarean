@@ -83,6 +83,12 @@ prueba("palabra clave: creando cuentas o cambiando la propia tampoco se adivina 
   for (let i = 0; i < 20; i++) assert.equal((await probar(`mala${letras(i)}${sufijo}`)).status, 429);
   assert.equal((await probar(u.clave)).status, 429, "después de 20 palabras ya no dice si es la de otra persona");
 
+  // Una cuenta creada también descarta una palabra: hay tope por conexión y primer nombre, y no afecta a otros nombres
+  const crear = (quien, i) => api("POST", "registro", { desde: "10.252.0.10", body: { respuestas: { nombre: `${quien}${sufijo} Vera`, clave: `propia${letras(i)}${sufijo}`, telefono: "ninguno" } } });
+  for (let i = 0; i < 20; i++) assert.equal((await crear("Olga", i)).status, 200);
+  assert.equal((await crear("Olga", 20)).status, 429);
+  assert.equal((await crear("Irma", 20)).status, 200);
+
   const [a, b] = [await persona(), await persona()];
   await sql("update public.usuarios set nombre = $2, nombre_busqueda = $3 where id = any($1)", [[a.id, b.id], `${a.nombre.split(" ")[0]} Vera`, `${a.nombre.split(" ")[0].toLowerCase()} vera`]);
   for (let i = 0; i < 20; i++) assert.equal((await api("POST", "cambiar-clave", { token: (i < 10 ? a : b).token, body: { clave: `otra${letras(i)}${sufijo}` } })).status, 200);
