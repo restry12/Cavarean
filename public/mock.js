@@ -446,7 +446,8 @@
       return mismoNombre && k && (c === k || c.split(' ').includes(k));
     });
     if (u && SIN_PAGO && !USUARIOS_BASE.includes(u)) return sinPagoDe(u);
-    return u ? sinClave(u) : { error: 'No encontré una cuenta con ese nombre y esa palabra clave.' };
+    const ayuda = n.split(' ').length < 3 ? ' Pruebe con su nombre y sus apellidos.' : '';
+    return u ? sinClave(u) : { error: 'No encontré una cuenta con ese nombre y esa palabra clave.' + ayuda };
   }
 
   // Entrar con WhatsApp: mismas respuestas que el backend (docs/API.md). El código siempre es 123456
