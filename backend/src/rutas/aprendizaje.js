@@ -72,6 +72,8 @@ export async function completar(req, res) {
         u ? [g.id, propietario, aprendiz, u.id] : [g.id, propietario]);
       return { certificado: existente, total: g.aprendieron, sumado: false, yaEmitido: true };
     }
+    // Terminar la guía propia da su certificado, pero nadie aprende de sí mismo
+    if (u && u.id === g.autor_id) return { certificado: nuevo, total: g.aprendieron, sumado: false, yaEmitido: false };
     // Máximo 1 vez por IP y guía cada 10 min (con bloqueo: dos toques a la vez no cuentan doble)
     const { rows: [a] } = await c.query("select total, sumado from public.contar_aprendizaje($1, $2)",
       [g.id, ipDe(req) || propietario]);

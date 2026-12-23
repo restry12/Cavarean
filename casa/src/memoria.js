@@ -22,7 +22,7 @@ const primero = (n) => (/^una persona\b/i.test(n) ? n[0].toLowerCase() + n.slice
 
 export function convertir(x) {
   const que = x.modo === 'contó' ? x.titulo : comoSeDice(x.titulo, x.categoria), c = elegir(x.modo, x.titulo, x.categoria || undefined);
-  return { ...c, que, categoria: x.categoria || c.categoria, id: x.id, cuando: cuandoFue(x.cuando), con: x.con ? primero(x.con) : null, gente: x.gente || 0, gusta: x.modo === 'contó', nota: x.nota, aviso: x.aviso ? primero(x.aviso.nombre) : null, casas: (x.casas || []).map((v) => { const n = primero(v.nombre); return { ...v, nombre: n[0].toUpperCase() + n.slice(1) }; }),
+  return { ...c, que, categoria: x.categoria || c.categoria, id: x.id, cuando: cuandoFue(x.cuando), con: x.con ? primero(x.con) : null, gente: x.gente || 0, gusta: x.modo === 'contó', nota: x.nota, aviso: x.aviso ? primero(x.aviso.nombre) : null, casas: (x.casas || []).map((v) => { const n = primero(v.nombre?.trim() || 'Alguien'); return { ...v, nombre: n[0].toUpperCase() + n.slice(1) }; }),
     marca: x.aviso?.cuando || x.cuando, abre: x.guiaId ? `/?guia=${encodeURIComponent(x.guiaId)}` : x.historiaId ? `/?historia=${encodeURIComponent(x.historiaId)}` : null };
 }
 // La primera vez en este aparato solo brilla lo de las últimas dos semanas; después, todo lo que no se ha visto

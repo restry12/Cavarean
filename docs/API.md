@@ -340,7 +340,7 @@ Para *Tu hogar*: lo que la persona ha enseñado, aprendido y contado, de lo más
 ```
 | `modo` | `id` | `categoria` | `con` | `gente` | `nota` | `aviso` |
 |---|---|---|---|---|---|---|
-| `enseñó` | `guia:<id>` | la de la guía | `null` | cuántas personas aprendieron | el último gracias | quién lo mandó y cuándo, o `null` |
+| `enseñó` | `guia:<id>` | la de la guía | `null` | cuántas personas aprendieron (al menos, cada cuenta con su certificado; ella misma no cuenta) | el último gracias | quién lo mandó y cuándo, o `null` |
 | `aprendió` | `certificado:<id>` | la de la guía (`null` si se borró) | quien la enseñó | `null` | `null` | `null` |
 | `contó` | `historia:<id>` | `historias` | `null` | cuántos me gusta | cómo empieza, con sus palabras | `null` |
 - Solo lo publicado y solo lo propio. `nota` es siempre una cita de verdad o `null`: el saludo que pone SABERES cuando un gracias no pasa el filtro no cuenta.

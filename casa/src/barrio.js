@@ -35,22 +35,23 @@ export function crearBarrio(S, ve) {
   const u = { t: { value: 0 }, va: { value: new Float32Array(TOPE) } };
   const mHilo = new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: `attribute float k, quien, vez; uniform float va[${TOPE}]; varying float K, P, W; void main(){ K = k; P = va[int(quien + .5)]; W = vez; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: 'varying float K, P, W; uniform float t; void main(){ if (K > P) discard; float punta = smoothstep(P - .16, P, K) * step(P, .999), viaja = pow(.5 + .5 * sin((K * 3. - t * .55) * 6.283), 14.); vec3 c = mix(vec3(1., .62, .26), vec3(.72, .95, .5), W); gl_FragColor = vec4(c * (.42 + punta * 3.2 + viaja * 1.1), 1.); }' });
-  let hilos = null, viajes = [], reloj = 0, avisa = null, fin = null;
+  let quieta = false, hilos = null, viajes = [], reloj = 0, avisa = null, fin = null;
   const hilo = (a, b, i, vez) => { const d = a.distanceTo(b), m = a.clone().lerp(b, .5); m.y += 3.5 + d * .24; const q = new T.TubeGeometry(new T.QuadraticBezierCurve3(a, m, b), 44, PARADO ? .11 : .085, 5).toNonIndexed(), n = q.attributes.position.count, uv = q.attributes.uv, K = new Float32Array(n); for (let j = 0; j < n; j++) K[j] = uv.getX(j); q.setAttribute('k', new T.BufferAttribute(K, 1)); q.setAttribute('quien', new T.BufferAttribute(new Float32Array(n).fill(i), 1)); q.setAttribute('vez', new T.BufferAttribute(new Float32Array(n).fill(vez), 1)); return q; };
   const alto = (i) => sitios[i].clone().add(V3(0, 3.6 * tallas[i], 0)), apaga = () => { for (let i = 0; i < TOPE; i++) { vidrios.setColorAt(i, oscura); charcos.setColorAt(i, C.setScalar(0)); } vidrios.instanceColor.needsUpdate = charcos.instanceColor.needsUpdate = true; u.va.value.fill(0); };
   return {
     g, u, sitios, get cuantas() { return viajes.filter((v) => v.luz >= 1).length; },
     // directas: a cuántas casas llegó de su mano · ramas: casas a las que llegó lo que ahora enseña una de ellas (de cuál sale cada una)
-    partir(directas, ramas, aviso, termina, ya = false) {
+    partir(directas, ramas, aviso, termina, sereno = false) {
       const n = Math.min(directas, sitios.length - ramas.length); apaga(); reloj = 0; avisa = aviso; fin = termina; let t = .9; viajes = [];
       for (let i = 0; i < n; i++) { viajes.push({ i, de: -1, t, luz: 0, vez: 0 }); t += i < 5 ? 1.9 : Math.max(.16, .62 - i * .04); }
       t += 1.6; const libres = sitios.map((_, i) => i).slice(n); for (const de of ramas) { libres.sort((a, b) => sitios[a].distanceTo(sitios[de]) - sitios[b].distanceTo(sitios[de])); viajes.push({ i: libres.shift(), de, t, luz: 0, vez: 1 }); t += 1.5; }
-      if (hilos) { g.remove(hilos); hilos.geometry.dispose(); } hilos = new T.Mesh(une(viajes.map((v) => hilo(v.de < 0 ? PUERTA : alto(v.de), alto(v.i), v.i, v.vez)), [['position', 3], ['k', 1], ['quien', 1], ['vez', 1]]), mHilo); hilos.frustumCulled = false; g.add(hilos); g.visible = true; if (ya) reloj = t + 5;
+      if (hilos) { g.remove(hilos); hilos.geometry.dispose(); } hilos = new T.Mesh(une(viajes.map((v) => hilo(v.de < 0 ? PUERTA : alto(v.de), alto(v.i), v.i, v.vez)), [['position', 3], ['k', 1], ['quien', 1], ['vez', 1]]), mHilo); hilos.frustumCulled = false; g.add(hilos); g.visible = true; quieta = sereno;
     },
     cerrar() { g.visible = false; avisa = fin = null; },
     tick(dt) {
-      if (!g.visible) return; reloj += dt; u.t.value += dt; let cambia = false;
-      for (const v of viajes) { const p = Math.min(1, Math.max(0, (reloj - v.t) / 1.15)); u.va.value[v.i] = suave(0, 1, p); if (p < 1 || v.luz >= 1) continue; const antes = v.luz; v.luz = Math.min(1, v.luz + dt * 2.6 + (reloj > v.t + 4 ? 1 : 0)); const k = v.luz + Math.sin(v.luz * Math.PI) * .9; vidrios.setColorAt(v.i, C.copy(oscura).lerp(prendida, k)); charcos.setColorAt(v.i, C.set(v.vez ? '#a9c46a' : '#ff9d4a').multiplyScalar(.42 * v.luz)); cambia = true; if (!antes) avisa?.(v, viajes.indexOf(v)); }
+      if (!g.visible) return; reloj += dt; if (!quieta) u.t.value += dt; let cambia = false;
+      for (const v of viajes) { const p = quieta ? +(reloj > v.t + 1.15) : Math.min(1, Math.max(0, (reloj - v.t) / 1.15));   // sin movimiento: el hilo aparece ya puesto
+        u.va.value[v.i] = suave(0, 1, p); if (p < 1 || v.luz >= 1) continue; const antes = v.luz; v.luz = Math.min(1, v.luz + dt * 2.6 + (reloj > v.t + 4 ? 1 : 0)); const k = v.luz + Math.sin(v.luz * Math.PI) * .9; vidrios.setColorAt(v.i, C.copy(oscura).lerp(prendida, k)); charcos.setColorAt(v.i, C.set(v.vez ? '#a9c46a' : '#ff9d4a').multiplyScalar(.42 * v.luz)); cambia = true; if (!antes) avisa?.(v, viajes.indexOf(v)); }
       if (cambia) vidrios.instanceColor.needsUpdate = charcos.instanceColor.needsUpdate = true; if (fin && viajes.every((v) => v.luz >= 1) && reloj > viajes.at(-1).t + 2.6) { const f = fin; fin = null; f(); }
     }
   };

@@ -40,8 +40,9 @@ test('con muchas cosas la casa muestra 6 por habitación, sin dejar fuera lo nue
 test('el barrio: solo personas de verdad, y nadie que no haya dejado su nombre', async () => {
   const { relato } = await import('./src/relato.js'), v = (nombre, ensena = 0) => ({ nombre, comuna: '', nota: null, ensena }), c = convertir(x({ gente: 3, casas: [v('Tomás Soto', 2), v('Una persona de SABERES')] }));
   assert.deepEqual(c.casas.map((q) => q.nombre), ['Tomás', 'Una persona de SABERES']); assert.deepEqual(convertir(x({ gente: 3 })).casas, [], 'sin datos no aparece ningún vecino de ejemplo');
-  const r = relato(c.que, c.gente, c.casas); assert.deepEqual(r.ramas, [0, 0]); assert.equal(r.sujeto, 'Tu pan amasado'); assert.equal(r.final, 'Y Tomás ahora también enseña.');
+  const r = relato(c.que, c.gente, c.casas); assert.deepEqual(r.ramas, [0, 0]); assert.equal(r.sujeto, 'Tu pan amasado'); assert.equal(r.final, 'Y Tomás ahora también enseña.'); assert.equal(relato(c.que, 1, [{ ...v('Una persona de SABERES'), ensena: 1 }]).final, 'Y una persona de SABERES ahora también enseña.');
+  assert.equal(convertir(x({ gente: 1, casas: [v('')] })).casas[0].nombre, 'Alguien', 'un nombre en blanco no puede impedir que abra la casa');
   assert.deepEqual(relato(c.que, 1, [v('Ana'), v('Luis')]).casas.length, 1, 'nunca más nombres que personas'); assert.equal(relato(c.que, 9, []).final, 'Todo salió de tu casa.');
   assert.equal(relato('a hacer', 20, Array.from({ length: 8 }, () => v('Ana', 50))).ramas.length, 8);
-  for (const [que, sujeto, vive] of [['a hacer porotos granados', 'Tus porotos granados', 'viven'], ['a hacer una videollamada', 'Tu videollamada', 'vive'], ['a hacer crecer plantas', 'Lo que enseñaste', 'vive'], ['a tejer', 'Lo que enseñaste', 'vive']]) { const s = relato(que, 1, []); assert.deepEqual([s.sujeto, s.vive], [sujeto, vive]); }
+  for (const [que, sujeto, vive] of [['a hacer porotos granados', 'Tus porotos granados', 'viven'], ['a hacer una videollamada', 'Tu videollamada', 'vive'], ['a hacer crecer plantas', 'Lo que enseñaste', 'vive'], ['a tejer', 'Lo que enseñaste', 'vive'], ['a hacer 3 postres fáciles', 'Lo que enseñaste', 'vive'], ['a hacer cuatro panes', 'Lo que enseñaste', 'vive'], ['a hacer bien un asado', 'Lo que enseñaste', 'vive']]) { const s = relato(que, 1, []); assert.deepEqual([s.sujeto, s.vive], [sujeto, vive]); }
 });

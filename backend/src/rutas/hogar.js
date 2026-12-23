@@ -19,10 +19,10 @@ const VECINOS = `
   select json_agg(json_build_object('nombre', v.nombre, 'comuna', v.comuna_visible, 'nota', nullif(v.mensaje, $2), 'ensena', v.ensena) order by v.creado_en desc) as casas
     from (select p.*, case when u.mostrar_datos then p.comuna else '' end as comuna_visible,
                  coalesce((select sum(s.aprendieron)::int from public.guias s
-                            where s.autor_id = p.de_usuario_id and s.estado = 'publicada' and s.publicada_en > p.desde), 0) as ensena
+                            where s.autor_id = p.de_usuario_id and s.estado = 'publicada' and s.creado_en > p.desde), 0) as ensena
             from (select distinct on (coalesce(r.de_usuario_id, r.id)) r.nombre, r.comuna, r.mensaje, r.creado_en, r.de_usuario_id,
                          min(r.creado_en) over (partition by coalesce(r.de_usuario_id, r.id)) as desde
-                    from public.gracias r where r.autor_id = $1 and r.guia_id = g.id
+                    from public.gracias r where r.autor_id = $1 and r.guia_id = g.id and r.de_usuario_id is distinct from $1
                    order by coalesce(r.de_usuario_id, r.id), r.creado_en desc) p
             left join public.usuarios u on u.id = p.de_usuario_id
            order by p.creado_en desc limit ${MAX_VECINOS}) v`;
@@ -31,8 +31,9 @@ const VECINOS = `
 // Un certificado sigue aunque la guía se haya borrado u ocultado, pero ya sin guía que abrir.
 const COSAS = `
   select * from (
-    select 'guia:' || g.id as id, 'enseñó' as modo, g.titulo, g.categoria, coalesce(g.publicada_en, g.creado_en) as cuando,
-           null as con, g.aprendieron as gente, nullif(x.mensaje, $2) as nota, g.id as guia_id, null as historia_id,
+    select 'guia:' || g.id as id, 'enseñó' as modo, g.titulo, g.categoria, coalesce(g.publicada_en, g.creado_en) as cuando, null as con,
+           -- «aprendieron» sube una vez por conexión cada 10 minutos: en un taller con un solo WiFi se queda corto
+           greatest(g.aprendieron, (select count(*)::int from public.certificados c where c.guia_id = g.id and c.usuario_id <> $1)) as gente, nullif(x.mensaje, $2) as nota, g.id as guia_id, null as historia_id,
            x.nombre as aviso_nombre, x.creado_en as aviso_cuando, b.casas
       from public.guias g
       left join lateral (select nombre, mensaje, creado_en from public.gracias

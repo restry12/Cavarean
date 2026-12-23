@@ -160,7 +160,7 @@ test("el barrio: solo quienes dieron las gracias, sin repetir, con su comuna si 
   await gracias(tomas, pan, "La primera.", "2026-02-01T12:00:00Z");
   await gracias(tomas, pan, "Otra vez, gracias.", "2026-04-01T12:00:00Z");
   await aprender(callada, pan); // aprendió sin dar las gracias: Rosa no sabe quién es
-  await guia(tomas, "De antes", { publicada_en: "2026-01-15T12:00:00Z", aprendieron: 50 });
+  await guia(tomas, "De antes", { creado_en: "2026-01-15T12:00:00Z", publicada_en: "2026-05-15T12:00:00Z", aprendieron: 50 }); // la volvieron a aprobar después: sigue siendo de antes
   await guia(tomas, "Mi pan", { publicada_en: "2026-03-01T12:00:00Z", aprendieron: 2 });
   await guia(tomas, "Sin publicar", { estado: "en revisión", publicada_en: "2026-03-02T12:00:00Z", aprendieron: 9 });
   await bd.query("update public.usuarios set mostrar_datos = false where id = $1", [tomas.id]);
@@ -169,9 +169,22 @@ test("el barrio: solo quienes dieron las gracias, sin repetir, con su comuna si 
   assert.deepEqual(await ver(), [suya]);
   await bd.query("update public.usuarios set mostrar_datos = true where id = $1", [tomas.id]);
   assert.deepEqual(await ver(), [{ ...suya, comuna: "Maipú" }]);
-  assert.deepEqual((await hogar(rosa)).find((c) => c.guiaId === otra).casas, []);
+  await aprender(rosa, otra, { agradecer: true, mensaje: "Me agradezco." });
+  const propia = (await hogar(rosa)).find((c) => c.guiaId === otra);
+  assert.deepEqual([propia.casas, propia.gente], [[], 0], "su propia guía no prende una casa para ella misma");
   for (let i = 0; i < 12; i++) await insertar("gracias", { autor_id: rosa.id, guia_id: otra, guia: "x", nombre: "Ana", mensaje: "¡Gracias!" });
   assert.equal((await hogar(rosa)).find((c) => c.guiaId === otra).casas.length, 8);
+});
+
+test("un taller con un solo WiFi: se cuenta a cada persona con cuenta, no solo a la primera", { skip }, async () => {
+  const rosa = await persona("Rosa"), pan = await guia(rosa, "Pan"), wifi = `10.251.${Math.floor(Math.random() * 250)}.9`;
+  for (const n of ["Ana", "Luis", "Eva"]) {
+    const p = await persona(n);
+    const r = await fetch(`http://localhost:${puerto}/api/completar`, { method: "POST", body: JSON.stringify({ guiaId: pan, propietarioClave: `usuario:${p.id}` }),
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": wifi, Authorization: `Bearer ${p.token}` } });
+    assert.equal(r.status, 200);
+  }
+  assert.equal((await hogar(rosa))[0].gente, 3);
 });
 
 test("guía borrada u ocultada: quien aprendió conserva lo suyo, sin guía que abrir", { skip }, async () => {

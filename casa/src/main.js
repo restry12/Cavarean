@@ -137,6 +137,7 @@ const vistas = new Set(), pendiente = (c) => { c.nuevo = todas.find((x) => x.id 
 /* ---------- El barrio: en cuántas casas vive lo que enseñó ---------- */
 let barrio = null, bruma = 0, salio = null; const casasQue = (n) => sonLas(n, 'casa', 'casas'), delBarrio = () => modo === 'barrio' && salio;
 function irAlBarrio(c) {
+  terminarPelicula();
   salio = c.p.h; cerrarFicha(); barrio ||= crearBarrio(S, enPantalla(vista('barrio'))); LEJOS.luces.visible = false; modo = 'barrio'; sala = null; document.body.dataset.modo = modo; historia(true); encabezar(); pintarPanel(); bruma ||= S.fog.density; anima(2.6, (k) => { if (modo === 'barrio') S.fog.density = bruma * (1 - .72 * k); }); for (const q of Object.values(luz.salas)) q.meta = 1; volar(vista('barrio'), 3.2);
   const { sujeto, vive, casas, ramas, final } = relato(c.que, c.gente, c.casas || EJEMPLO), van = (n) => `${sujeto} ${vive} en ${casasQue(n)}`; let ya = 0; const contadas = new Set();
   $('#titulo').textContent = 'Tu barrio'; $('#donde').hidden = false; $('#donde').textContent = `${sujeto} ${vive === 'viven' ? 'salen' : 'sale'} de tu casa…`; $('#cuenta').hidden = true; enfoca(() => modo === 'barrio' && $('#panel button'));
@@ -175,7 +176,7 @@ addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (modo ==
 
 /* ---------- Cuadro a cuadro: 60 por segundo si algo se mueve, 20 si solo respiran el humo, el fuego y el gato, ninguno con la pestaña oculta ---------- */
 const cuadros = [], medir = () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); luz.tamano(innerWidth, innerHeight, calidad.densidad()); medirPagina(); }, calidad = crearCalidad(R, luz, { pr: Q.has('pr') ? Number(Q.get('pr')) : null, nivel: Q.get('nivel') });
-const volteado = () => innerWidth / innerHeight < .9 !== PARADO; addEventListener('resize', () => { if (tapada) { medidaPendiente = true; return; } if (volteado() && !Q.has('quieto')) return location.reload(); medir(); cosas.forEach((c) => { c.t = null; c.lado = null; }); Object.values(rotulos).forEach((b) => { b.k = b.t = null; }); fijar(vista(modo === 'cosa' ? abierta.p : sala || 'casa')); });
+const volteado = () => innerWidth / innerHeight < .9 !== PARADO; addEventListener('resize', () => { if (tapada) { medidaPendiente = true; return; } if (volteado() && !Q.has('quieto')) return location.reload(); medir(); cosas.forEach((c) => { c.t = null; c.lado = null; }); Object.values(rotulos).forEach((b) => { b.k = b.t = null; }); fijar(vista(modo === 'cosa' ? abierta.p : modo === 'barrio' ? modo : sala || 'casa')); });
 new ResizeObserver(medirPagina).observe($('#panel')); new ResizeObserver(medirPagina).observe($('#arriba')); document.fonts?.ready.then(() => { cosas.forEach((c) => { c.t = null; }); Object.values(rotulos).forEach((b) => { b.t = b.k = null; }); medirPagina(); });
 let pedido = 0, avisado = 0, despierto = 0, vivoAntes = true, vuelta = 0, perdido = false; const fallas = new Set(), pedir = () => { cancelAnimationFrame(pedido); pedido = requestAnimationFrame(cuadro); };
 function despertar(n = 20) { despierto = Math.max(despierto, n); }   // cuántos cuadros seguidos van a 60 aunque la cámara no se mueva
