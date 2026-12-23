@@ -9,7 +9,9 @@ const TOPE_MS = 12 * 60 * 60 * 1000; // por visita
 const MARGEN_MS = 60 * 1000;         // sobre el tiempo real desde que empezó la visita
 const MAX = { pantallas: 40, guias: 30, historias: 30, eventos: 30, pasos: 60, ayudas: 999 };
 const APARATOS = new Set(["celular", "tablet", "computador"]);
-const EVENTOS = new Set(["registro_empezado", "registro_terminado", "ensenar_empezado", "ensenar_publicado", "busqueda_sin_resultado"]);
+const EVENTOS = new Set(["registro_empezado", "registro_terminado", "ensenar_empezado", "ensenar_publicado", "busqueda_sin_resultado",
+  "busqueda_con_resultado", "limite_gratis", "microfono_fallo", "sin_conexion", "certificado_descargado"]);
+const ORIGENES = new Set(["directo", "buscador", "redes", "whatsapp", "convenio", "compartido", "campana", "otro"]);
 
 // ---------- Revisar lo que llega ----------
 const esObjeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -53,6 +55,8 @@ export function leerMedicion(b) {
     visita: {
       id, ms: entero(v.activoMs, TOPE_MS), aparato: APARATOS.has(v.aparato) ? v.aparato : null,
       letra: entero(v.letra, 2), voz: siNo(v.voz), vozLenta: siNo(v.vozLenta),
+      origen: ORIGENES.has(v.origen) ? v.origen : null,
+      campana: typeof v.campana === "string" && /^[a-z0-9_-]{1,40}$/.test(v.campana) ? v.campana : null,
     },
     pantallas: (esObjeto(b.pantallas) ? Object.entries(b.pantallas) : [])
       .filter(([pantalla, ms]) => /^[a-z-]{1,40}$/.test(pantalla) && entero(ms, TOPE_MS) > 0)
@@ -101,10 +105,11 @@ const TOPE = `least(${TOPE_MS}, floor(extract(epoch from now() - v.inicio) * 100
 // Con dueño, solo escribe su dueño (si no, no devuelve nada). Sin dueño y con sesión, se adopta.
 // Aparato y ajustes: los del envío más nuevo (el de más tiempo).
 const VISITA = `with previa as (select usuario_id from public.visitas where id = $1)
-  insert into public.visitas as v (id, usuario_id, activo_ms, aparato, letra, voz, voz_lenta)
-  values ($1, $2, least($3::int, ${MARGEN_MS}), $4, $5, $6, $7)
+  insert into public.visitas as v (id, usuario_id, activo_ms, aparato, letra, voz, voz_lenta, origen, campana)
+  values ($1, $2, least($3::int, ${MARGEN_MS}), $4, $5, $6, $7, $8, $9)
   on conflict (id) do update set
     usuario_id = coalesce(v.usuario_id, excluded.usuario_id),
+    origen = coalesce(v.origen, excluded.origen), campana = coalesce(v.campana, excluded.campana),
     ultimo = case when least($3::int, ${TOPE}) > v.activo_ms then now() else v.ultimo end,
     activo_ms = greatest(v.activo_ms, least($3::int, ${TOPE})),
     aparato = case when $3::int >= v.activo_ms then coalesce(excluded.aparato, v.aparato) else v.aparato end,
@@ -182,7 +187,7 @@ export async function medir(req, res) {
     if (token && !u?.medicion) return;
     if (!u) m.pasos.length = Math.min(m.pasos.length, PASOS_SIN_SESION);
     const quien = u?.id ?? null;
-    const { rows: [fila] } = await c.query(VISITA, [v.id, quien, v.ms, v.aparato, v.letra, v.voz, v.vozLenta]);
+    const { rows: [fila] } = await c.query(VISITA, [v.id, quien, v.ms, v.aparato, v.letra, v.voz, v.vozLenta, v.origen, v.campana]);
     if (!fila) return; // la visita es de otra persona
     if (fila.adoptar) await c.query(ADOPTAR, [v.id, quien]);
     if (m.pantallas.length) await c.query(PANTALLAS, [v.id, JSON.stringify(m.pantallas), fila.tope]);
@@ -207,6 +212,7 @@ export async function medicion(req, res) {
     await c.query("delete from public.visitas where usuario_id = $1", [id]);
     await c.query("delete from public.respuestas_aprendizaje where usuario_id = $1", [id]);
     await c.query("delete from public.seguimiento_saltado where usuario_id = $1", [id]);
+    await c.query("delete from public.mensajes_whatsapp where usuario_id = $1", [id]);
   });
   res.json({ ok: true, medicion: activa });
 }

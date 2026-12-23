@@ -35,6 +35,8 @@ jobs:
         run: npm run probar-libro
       - name: Medición de uso (con una API de mentira)
         run: npm run probar-medicion
+      - name: Indicadores del equipo (con datos de ejemplo)
+        run: npm ci --prefix backend && npm run probar-indicadores
       - name: Tu hogar (casa/) y que public/hogar esté armado con lo último
         working-directory: casa
         run: npm ci && npm test && npm run armar && git diff --exit-code ../public/hogar && test -z "$(git status --porcelain ../public/hogar)"
@@ -80,6 +82,8 @@ jobs:
       DATABASE_URL: postgres://postgres:prueba@localhost:5432/saberes
       PRUEBA_DATABASE_URL: postgres://postgres:prueba@localhost:5432/saberes
       ADMIN_CLAVE: clave-de-prueba-del-panel-local-123
+      INDICADORES_CLAVES: municipio:clave-que-solo-mira-de-prueba-456
+      INDICADORES_CLAVE: clave-que-solo-mira-de-prueba-456
       BASE: http://localhost:8787
       IA: OPENROUTER_API_KEY=prueba OPENROUTER_URL=http://localhost:8799/v1
     defaults:
@@ -102,7 +106,7 @@ jobs:
       - name: Migraciones y datos de ejemplo
         run: node scripts/migrar.js --semilla
       - name: Pruebas unitarias
-        run: node --test $(ls test/*.test.js | grep -v -e contrato -e acceso -e entrada -e medicion -e bienestar -e privacidad)
+        run: node --test $(ls test/*.test.js | grep -v -e contrato -e acceso -e entrada -e medicion -e bienestar -e privacidad -e tablero)
       - name: IA de mentira
         run: node test/ia-falsa.js 8799 &
       - name: Contrato de la API, medición, soledad y datos personales (acceso libre)
@@ -113,6 +117,7 @@ jobs:
           node --test test/medicion.test.js
           node --test test/bienestar.test.js
           node --test test/privacidad.test.js
+          node --test test/tablero.test.js
           kill $!
       - name: Acceso solo con pago
         run: |

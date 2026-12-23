@@ -17,7 +17,8 @@
     "probar-preguntas": "node scripts/probar-preguntas.mjs",
     "probar-medicion": "node scripts/probar-medicion.mjs",
     "probar-libro": "node scripts/probar-libro.mjs",
-    "probar-recorrido": "node scripts/probar-recorrido.mjs"
+    "probar-recorrido": "node scripts/probar-recorrido.mjs",
+    "probar-indicadores": "node scripts/probar-indicadores.mjs"
   },
   "repository": {
     "type": "git",

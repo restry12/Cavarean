@@ -8,6 +8,8 @@
   <meta name="theme-color" content="#1F1A17">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 4C12.4 4 4 11.6 4 21.5c0 5.3 2.5 10 6.6 13.2L9 43l9.2-4.9c1.8.4 3.8.7 5.8.7 11.6 0 20-7.6 20-17.3S35.6 4 24 4z' fill='%23C4552D'/%3E%3Cpath d='M24 32V21' stroke='%23FFF8EE' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24 22c0-4.5-3-7.5-8-7.5 0 4.5 3 7.5 8 7.5zM24 25c0-4 2.6-7 7.5-7 0 4-2.6 7-7.5 7z' fill='%23FFF8EE'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/fuentes/admin.css">
+  <link rel="stylesheet" href="/fuentes/app.css">
+  <link rel="stylesheet" href="admin-tablero.css">
   <style>
     :root {
       --fondo: #F6F4F1; --superficie: #FFFFFF; --borde: #E7E2DB; --borde-suave: #F0ECE6;
@@ -62,6 +64,10 @@
     .top .logo { margin-right: 6px; font-size: 15px; }
     .etiqueta-equipo { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,.1); color: #EDE7E1; }
     .top .espacio { flex: 1; }
+    .vistas { display: flex; gap: 4px; margin-left: 8px; }
+    .vistas button { height: 34px; padding: 0 12px; border-radius: 8px; font-weight: 600; color: #EDE7E1; }
+    .vistas button:hover { background: rgba(255,255,255,.08); }
+    .vistas button[aria-current="page"] { background: #fff; color: var(--texto); }
     .hora { color: #A89F97; font-size: 12px; margin-right: 6px; }
 
     .pagina { max-width: 1320px; margin: 0 auto; padding: 20px; }
@@ -179,6 +185,10 @@
       .volver { display: inline-flex; }
       .detalle-cuerpo, .acciones { padding-left: 18px; padding-right: 18px; }
       .lista-pie, .hora { display: none; }
+      .etiqueta-equipo { display: none; }
+      .vistas { margin-left: 0; }
+      .vistas button { padding: 0 9px; font-size: 13px; }
+      .top .logo { font-size: 0; gap: 0; }
       .btn-fantasma { font-size: 0; gap: 0; padding: 0 9px; }
       .top { padding: 0 12px; }
       .pagina { padding: 12px; }
@@ -208,13 +218,19 @@
     <header class="top">
       <span class="logo" data-logo>SABERES</span>
       <span class="etiqueta-equipo">Equipo</span>
+      <nav class="vistas" aria-label="Partes del panel">
+        <button type="button" data-vista="bandeja" aria-current="page">Bandeja</button>
+        <button type="button" data-vista="indicadores">Indicadores</button>
+      </nav>
       <span class="espacio"></span>
       <span class="hora" id="hora"></span>
       <button class="btn-fantasma" id="actualizar" type="button" title="Actualizar (U)" data-ico="actualizar">Actualizar</button>
       <button class="btn-fantasma" id="salir" type="button" data-ico="salir">Salir</button>
     </header>
 
-    <div class="pagina">
+    <div class="tb" id="tablero" hidden></div>
+
+    <div class="pagina" id="pagina-bandeja">
       <p id="error-panel" class="aviso-error" role="alert" hidden></p>
       <p id="alerta-revision" class="aviso-error" role="alert" hidden></p>
       <section class="kpis" id="kpis" aria-label="Resumen"></section>
@@ -249,6 +265,7 @@
   </div>
 
   <div id="toast" role="status" hidden></div>
+  <script src="comunas.js"></script>
   <script type="module" src="admin.js"></script>
 </body>
 </html>

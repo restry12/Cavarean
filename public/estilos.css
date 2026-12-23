@@ -290,8 +290,11 @@ body[data-barra="landing"].barra-sobre #barra-mayor { background: rgba(247, 243,
 .sb .voz-mic:hover { background: var(--terracota-osc); }
 .sb .voz-mic:focus-visible { outline-offset: 4px; border-radius: 50%; }
 .voz-mic > .ico { width: 36px; height: 36px; }
-.voz-stop, .voz-puntos, .voz-pausa, .voz[data-estado="escuchando"] .voz-mic > .ico, .voz[data-estado="pensando"] .voz-mic > .ico { display: none; }
+.voz-stop, .voz-puntos, .voz-pausa, .voz[data-estado="escuchando"] .voz-mic > .ico, .voz[data-estado="pensando"] .voz-mic > .ico,
+.voz-pill[data-estado="escuchando"] .voz-mic > .ico { display: none; }
+.voz-pill[data-estado="escuchando"] .voz-mic,
 .voz[data-estado="escuchando"] .voz-mic { background: var(--terracota-osc); box-shadow: 0 0 0 8px rgba(196, 85, 45, .22); }
+.voz-pill[data-estado="escuchando"] .voz-stop,
 .voz[data-estado="escuchando"] .voz-stop { display: block; width: 26px; height: 26px; border-radius: var(--radio-s); background: var(--leche); }
 .sb .voz[data-estado="pensando"] .voz-mic { background: var(--pensando); box-shadow: none; cursor: progress; }
 .voz[data-estado="pensando"] .voz-puntos { display: flex; gap: 8px; }
@@ -402,6 +405,10 @@ textarea.voz-campo { resize: none; line-height: 1.4; padding-top: 8px; }
 /* Escribir junto a los botones: la misma píldora de la zona de voz, sin micrófono */
 .escribir-chico { flex: 1 1 100%; margin-top: 4px; font-size: max(18px, .85em); min-height: 80px; padding: 8px 8px 8px 32px; --voz-fondo: linear-gradient(180deg, var(--blanco), #F7F2EC); --voz-borde: rgba(43, 29, 20, .08); --voz-texto: var(--tinta-2); }
 .sb .escribir-chico .voz-listo { min-height: 64px; padding: 0 24px; }
+/* La barra de la guía con micrófono: el micrófono a la izquierda, del alto de la barra */
+.escribir-chico.con-mic { padding-left: 8px; }
+.sb .escribir-chico .voz-mic { width: 64px; height: 64px; }
+.escribir-chico .voz-mic > .ico { width: 30px; height: 30px; }
 .aviso-letras { margin: 4px 0 0; font-size: max(18px, .7em); font-weight: 700; color: var(--terracota-osc); }
 
 /* ---------- Inicio ---------- */
@@ -469,9 +476,13 @@ body:has(#subtitulos:not([hidden])) .caja { padding-bottom: 12px; }   /* con sub
 body:has(#subtitulos:not([hidden])) .paso-card { padding: 24px 40px; }
 body:has(#subtitulos:not([hidden])) .paso-celular { width: 150px; height: 300px; }
 body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5); }
-.guia-botones { display: grid; grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); gap: 12px; }
-.sb .guia-botones .btn { padding: 0 16px; font-size: max(18px, .8em); }
-.guia-botones > form { grid-column: 1 / -1; }
+/* Los botones de la guía (y la pregunta «¿Seguir en el paso…?») se reparten la fila según su texto: con 2, 4 o 5
+   botones nada se encima ni se sale. Si no caben, el que sobra pasa a la fila de abajo y la llena */
+.guia-botones { display: flex; flex-wrap: wrap; gap: 12px; }
+.guia-botones > .btn { flex: 1 1 auto; max-width: 100%; }
+.guia-botones > .btn-p { flex-grow: 2; }
+.sb .guia-botones .btn { padding: 0 24px; font-size: max(18px, .8em); white-space: normal; }
+.guia-botones > form { flex: 1 1 100%; }
 .guia-lista { display: flex; flex-direction: column; gap: 16px; padding: 24px 16px 16px; min-height: 0; overflow: auto; }
 :is(.guia-lista, .cuenta-lista) .ceja { padding-left: 12px; }
 :is(.guia-lista, .cuenta-lista) ol { display: flex; flex-direction: column; gap: 4px; }
@@ -509,6 +520,8 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 @media (max-width: 760px) {
   .caja { padding: 8px var(--lado) 16px; gap: 16px; }
   .escribir-chico { min-height: 72px; padding-left: 16px; }
+  .escribir-chico.con-mic { padding-left: 8px; }
+  .sb .escribir-chico .voz-mic { width: 56px; height: 56px; }
   .sb .escribir-chico .voz-listo { min-height: 56px; padding: 0 16px; }
   /* Inicio: dos tarjetas en fila, cuatro atajos en una lista y la voz abajo */
   .inicio-cabeza { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -552,9 +565,11 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
   .segmentos i { width: 28px; }
   .paso-card { grid-template-columns: minmax(0, 1fr); padding: 24px; gap: 12px; border-radius: var(--radio-l); }
   .paso-t { font-size: 1.5em; }
-  .guia-botones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .guia-botones .btn-p { grid-column: 1 / -1; }
-  .sb .guia-botones .btn-s { min-height: 60px; padding: 0 8px; font-size: max(18px, calc(16px * var(--escala, 1))); gap: 4px; flex-direction: column; line-height: 1.1; }
+  /* Celular: el principal a todo el ancho y los demás de a tres (el que queda solo, a todo el ancho) */
+  .guia-botones { gap: 8px; }
+  .guia-botones > .btn-p { flex-basis: 100%; }
+  .guia-botones > .btn-s { flex: 1 1 calc((100% - 16px) / 3); min-width: 0; }
+  .sb .guia-botones .btn-s { min-height: 60px; padding: 4px 8px; font-size: max(18px, calc(16px * var(--escala, 1))); gap: 4px; flex-direction: column; line-height: 1.1; }
   /* ¡Lo logró! */
   .logro { align-content: start; gap: 16px; }
   .logro-cert { order: -1; gap: 12px; }
@@ -1668,8 +1683,7 @@ img[data-mosaico].en-mosaico { visibility: hidden; }
    Los botones de la guía van en dos filas, y los de la grabadora de Enseñar, uno sobre otro. */
 @media (min-width: 1101px) and (max-width: 1399px) {
   .guia-cuerpo { grid-template-columns: minmax(0, 1fr) 320px; }
-  .guia-botones { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .guia-botones .btn-p { grid-column: 1 / -1; min-height: 64px; }
+  .guia-botones .btn-p { min-height: 64px; }
   .sb .guia-botones .btn-s { min-height: 56px; }
   .voz--grabar .fila-botones { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1727,7 +1741,7 @@ body:has(#subtitulos:not([hidden])) #app { padding-bottom: 160px; }
 .pc-enlaces a { display: inline-flex; align-items: center; min-height: 48px; }
 .perfil-cuenta .compartido { min-height: 48px; }
 /* Celular: el campo para escribir una duda va debajo de los botones de la guía (sin él, quien no puede hablar no puede preguntar) */
-@media (max-width: 760px) { .guia-botones > form { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .guia-botones > form { flex-basis: 100%; } }
 /* A++ en el celular: el botón de letra no crece (su etiqueta ya dice el tamaño) y el nombre no se corta a media palabra */
 @media (max-width: 760px) {
   .sb .letra-ciclo { font-size: 18px; padding: 0 12px; }
@@ -1932,7 +1946,7 @@ label.aj-fila { cursor: pointer; }
 .aj-fila--form { flex-direction: column; align-items: stretch; }
 .aj-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .aj-t { display: block; font-weight: 700; font-size: max(18px, .85em); }
-.aj-x { display: block; color: var(--tinta-2); font-size: max(18px, .75em); line-height: 1.45; }
+.aj-x { display: block; color: var(--tinta-2); font-size: max(17px, .75em); line-height: 1.45; }
 .aj-controles { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .aj-segmento { display: inline-flex; padding: 4px; border-radius: var(--radio-m); background: var(--crema-2); }
 .sb .aj-segmento button { min-height: 48px; padding: 0 16px; border-radius: var(--radio-s); font-weight: 600; color: var(--tinta-2); }
@@ -2145,7 +2159,6 @@ label.aj-fila { cursor: pointer; }
 .compania-fono { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .compania-estado { font-size: max(18px, .8em); font-weight: 600; color: var(--tinta-2); }
 .compania-estado:empty { display: none; }
-.aj-compania .aj-x { font-size: max(18px, .75em); }
 .aj-compania .compania-estado { padding-left: 4px; }
 .aj-compania .aj-interruptor:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 760px) {

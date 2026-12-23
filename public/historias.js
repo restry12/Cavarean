@@ -270,7 +270,7 @@ async function flujoHistorias(g, { id } = {}) {
     } else if (!otras.length) lista.append(el(`<div class="vacio hist-vacio"><p>${propias.length ? 'Todavía no hay historias de otras personas.' : 'Todavía no hay historias. ¿Se anima a contar la primera?'}</p></div>`));
   };
   buscador.oninput = pintar;
-  buscador.onchange = () => { if (normal(buscador.value) && !lista.querySelector('.hist-card')) window.MEDICION?.evento('busqueda_sin_resultado'); };
+  buscador.onchange = () => { if (normal(buscador.value)) window.MEDICION?.evento(lista.querySelector('.hist-card') ? 'busqueda_con_resultado' : 'busqueda_sin_resultado'); };
   $('#hist-buscar').onsubmit = (e) => { e.preventDefault(); pintar(); anunciar($('#hist-cuenta').textContent); };
   pintar();
   if (!id) return;
@@ -353,6 +353,7 @@ function grabarHistoria(g) {
     } catch (e) {
       console.warn('[SABERES] grabar historia:', e.name);
       window.VIGIA?.mic(e.name);
+      window.MEDICION?.evento('microfono_fallo');
       rec = null;
       apagar();
       pintar();

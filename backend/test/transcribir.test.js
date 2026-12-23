@@ -1,7 +1,7 @@
 // transcribirAudio: solo vale lo que dos escuchas oyen igual (sin llamar a la red)
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { PALABRAS_CHILENAS, parecido, transcribirAudio } from "../../supabase/functions/api/ia.js";
+import { PALABRAS_CHILENAS, alUsarIA, parecido, sintetizarVoz, transcribirAudio } from "../../supabase/functions/api/ia.js";
 
 const original = globalThis.fetch;
 const llave = process.env.OPENROUTER_API_KEY, eleven = process.env.ELEVENLABS_API_KEY;
@@ -110,6 +110,22 @@ test("Scribe caído, sin créditos o con una respuesta rara: transcribe Gemini",
     assert.equal(await transcribirAudio("eA=="), "Amase bien la masa");
     assert.deepEqual(vistos.map((v) => v.quien), ["scribe", "gemini", "gemini"]);
   }
+});
+
+test("queda anotado cuánto se usan la transcripción y la voz, sin lo que se dijo y sin costo inventado", async () => {
+  const usos = [];
+  alUsarIA((u) => usos.push(u));
+  try {
+    conScribe(() => Response.json({ text: "Junte los digüeñes.", words: [{ ...palabra("Junte", 0.99), end: 1.2 }, { ...palabra("digüeñes", 0.95), end: 4.6 }] }));
+    await transcribirAudio("eA==");
+    conScribe(() => new Response("sin créditos", { status: 401 }));
+    await assert.rejects(sintetizarVoz("Hola"));
+    globalThis.fetch = async () => new Response(new Uint8Array([0xff, 0xfb, 9]), { headers: { "Content-Type": "audio/mpeg" } });
+    await sintetizarVoz("Hola, Rosa.");
+    assert.deepEqual(usos.map((u) => [u.servicio, u.unidades, u.ok]), [["transcripcion", 4.6, true], ["voz", undefined, false], ["voz", 11, true]]);
+    assert.ok(usos.every((u) => u.costo === undefined && u.ms >= 0));
+    assert.doesNotMatch(JSON.stringify(usos), /Junte|Rosa/);
+  } finally { alUsarIA(null); }
 });
 
 test("Scribe inseguro: decide Gemini", async () => {

@@ -49,11 +49,26 @@ window.MEDICION = (() => {
     return Math.min(screen.width, screen.height) < 600 ? 'celular' : 'tablet';
   }
 
+  // Por dónde llegó: el enlace que tocó o la página de donde viene. De esa página se guarda solo el tipo, no la dirección
+  const deDonde = () => {
+    const fuente = (params.get('utm_source') || '').toLowerCase();
+    const campana = (params.get('utm_campaign') || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').slice(0, 40) || null;
+    let sitio = '';
+    try { sitio = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ''; } catch (e) { /* sin página anterior */ }
+    const tipo = (x) => (/whatsapp|^wa\.me$/.test(x) ? 'whatsapp'
+      : /(^|\.)(facebook|instagram|tiktok|youtube|linkedin|twitter|threads)(\.|$)|^(t\.co|x\.com|fb|ig)$/.test(x) ? 'redes'
+        : /(^|\.)(google|bing|duckduckgo|yahoo|ecosia)(\.|$)/.test(x) ? 'buscador' : '');
+    const origen = params.has('codigo') ? 'convenio' : fuente ? tipo(fuente) || 'campana'
+      : params.has('guia') || params.has('historia') ? 'compartido'
+        : !sitio || sitio === location.hostname || /(^|\.)transbank\.cl$/.test(sitio) ? 'directo' : tipo(sitio) || 'otro';
+    return { origen, campana };
+  };
+
   /* ---------- Estado ---------- */
   // Dónde está la persona: sigue valiendo aunque empiece otra visita
   let enPantalla = '', enGuia = null, enPaso = 0;   // enGuia: { id, total, sesion }
   // version sube con cada cambio; ok = hasta qué versión recibió el servidor (cada guía, paso, etc. lleva la suya)
-  let visita = visitaNueva(null, null);
+  let visita = Object.assign(visitaNueva(null, null), leer(deDonde));
   let apagada = false;
   let epoca = 0;                          // sube al cambiar de persona: un audio de la anterior no se le anota a la nueva
   let reloj = null, visible = !document.hidden;
@@ -64,7 +79,7 @@ window.MEDICION = (() => {
   let ultimoEnvio = marca, noAntes = 0, fallas = 0;
 
   function visitaNueva(dueno, token) {
-    return { id: uuid(), dueno, token, aparato: aparato(), voz: false, activoMs: 0, pantallas: {},
+    return { id: uuid(), dueno, token, aparato: aparato(), origen: 'directo', campana: null, voz: false, activoMs: 0, pantallas: {},
       guias: [], historias: [], eventos: [], version: 0, ok: 0, enviando: 0, enviandoDesde: 0 };
   }
   const empezarVisita = (dueno, token) => { visita = visitaNueva(dueno, token); ultimoEnvio = ahora(); };
@@ -248,8 +263,8 @@ window.MEDICION = (() => {
     medir();
     if (detenida() || visita.eventos.length >= MAX_LISTA) return;
     const hubo = (t) => visita.eventos.some((e) => e.tipo === t);
-    // El registro, una vez por visita; empezar a enseñar, una vez hasta que publique
-    if (/^registro_/.test(tipo) && hubo(tipo)) return;
+    // El registro y los tropiezos, una vez por visita; empezar a enseñar, una vez hasta que publique
+    if (/^(registro_|limite_gratis|microfono_fallo|sin_conexion)/.test(tipo) && hubo(tipo)) return;
     if (tipo === 'ensenar_empezado' && visita.eventos.filter((e) => /^ensenar_/.test(e.tipo)).pop()?.tipo === tipo) return;
     const e = { id: uuid(), tipo, v: 0, ok: 0 };
     visita.eventos.push(e);
@@ -304,7 +319,7 @@ window.MEDICION = (() => {
     const pantallas = {};
     Object.entries(v.pantallas).forEach(([k, ms]) => { if (entero(ms)) pantallas[k] = entero(ms); });
     const texto = () => JSON.stringify({
-      visita: { id: v.id, aparato: v.aparato, letra: Number(document.body.dataset.letra) || 0, voz: v.voz,
+      visita: { id: v.id, aparato: v.aparato, origen: v.origen, campana: v.campana, letra: Number(document.body.dataset.letra) || 0, voz: v.voz,
         vozLenta: !!leer(() => velocidadVoz < VOZ_NORMAL), activoMs: entero(v.activoMs) },
       pantallas,
       guias: guias.map((s) => ({ id: s.id, guiaId: s.guiaId, activoMs: entero(s.activoMs), pasosTotal: s.pasosTotal, pasoMax: s.pasoMax,

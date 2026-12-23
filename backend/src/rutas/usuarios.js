@@ -11,6 +11,7 @@ import { adivinable } from "../palabras.js";
 import { comunaOficial, nombrePropio, textoLimpio } from "../ortografia.js";
 import { datosDeTarjeta, quitarTarjeta, tarjetaDe } from "../tarjeta.js";
 import { avisarTraspaso, mandarCodigo, numeroEntradas, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
+import { anotarBorrada, anotarConvenio } from "../movimientos.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
 
@@ -465,7 +466,10 @@ export async function activarCodigo(req, res) {
     // Ya usó este mismo código antes (por ejemplo, el convenio se renovó): no gasta otro cupo
     const yaLoUso = u.codigo_acceso === codigo;
     if (!yaLoUso && org.usados >= org.cupos) return { error: `Los cupos de ${org.organizacion} ya se ocuparon. Pregúnteles si pueden sumar más.` };
-    if (!yaLoUso) await c.query("update public.codigos_acceso set usados = usados + 1 where codigo = $1", [codigo]);
+    if (!yaLoUso) {
+      await c.query("update public.codigos_acceso set usados = usados + 1 where codigo = $1", [codigo]);
+      await anotarConvenio(id, codigo, c);
+    }
     const activa = (await c.query(
       `update public.usuarios set estado_acceso = 'activo', codigo_acceso = $2,
          acceso_hasta = greatest(coalesce(acceso_hasta, now()), $3)
@@ -622,6 +626,7 @@ export async function borrarCuenta(req, res) {
     if (tel) for (const tabla of ["zavu_pendientes", "zavu_traspasos", "codigos_whatsapp", "entradas_whatsapp"]) {
       await c.query(`delete from public.${tabla} where telefono = $1`, [tel]);
     }
+    await anotarBorrada(u.id, c);
     // Lo demás se va con la cuenta (on delete cascade): sesiones, lecciones, pagos, tarjeta, uso, respuestas y compañía
     await c.query("delete from public.usuarios where id = $1", [u.id]);
   });

@@ -505,8 +505,7 @@ function escucharAhora({ onParcial = null, continuo = false } = {}) {
     };
     r.onerror = (e) => {
       fallo = e.error;
-      window.VIGIA?.mic(e.error);
-      if (ERRORES_MIC.includes(e.error)) micOk = false;
+      if (ERRORES_MIC.includes(e.error)) { micOk = false; window.VIGIA?.mic(e.error); window.MEDICION?.evento('microfono_fallo'); }
     };
     r.onend = () => {
       if (reconActual === r) { reconActual = null; setEstado(null); }
@@ -568,7 +567,8 @@ function micEstado(boton, estado, etiqueta) {
   boton.classList.remove('idle', 'listening', 'processing', 'done', 'rec');
   boton.classList.add(estado);
   boton.setAttribute('aria-label', MIC_ARIA[estado] || MIC_ARIA.idle);
-  const z = boton.closest('.voz');
+  // La zona de voz de cada pantalla, o la barra chica con micrófono de la guía
+  const z = boton.closest('.voz') || boton.closest('.voz-pill');
   if (z) z.dataset.estado = ESTADO_VOZ[estado] || 'reposo';
   const linea = z && z.querySelector('[data-mic-etiqueta]');
   if (linea && etiqueta) linea.textContent = etiqueta;
@@ -736,9 +736,11 @@ function ponerControles(...nodos) {
 
 // Campo chico para responder escribiendo junto a los botones
 let numCampo = 0;
-function formularioRespuesta(etiqueta, textoBoton, alEnviar, alEscribir) {
+// conMic: suma el micrófono a la izquierda (la guía: «Diga “listo”» solo sirve si hay algo que tocar para hablar)
+function formularioRespuesta(etiqueta, textoBoton, alEnviar, alEscribir, { conMic = false } = {}) {
   const id = 'resp-' + (++numCampo);
-  const f = el(`<form class="escribir-chico voz-pill"><div class="voz-centro"><label class="voz-estado" for="${id}">${esc(etiqueta)}</label><input id="${id}" class="voz-campo" type="text" autocomplete="off" placeholder="Escriba aquí"></div><button type="submit" class="btn btn-s voz-listo">${esc(textoBoton)}</button></form>`);
+  const mic = conMic ? `<button type="button" class="voz-mic mic idle" data-mic aria-label="${MIC_ARIA.idle}">${MIC_INTERIOR}</button>` : '';
+  const f = el(`<form class="escribir-chico voz-pill${conMic ? ' con-mic' : ''}" data-estado="reposo">${mic}<div class="voz-centro"><label class="voz-estado" for="${id}"><span data-mic-etiqueta>${esc(etiqueta)}</span></label><input id="${id}" class="voz-campo" type="text" autocomplete="off" placeholder="Escriba aquí"></div><button type="submit" class="btn btn-s voz-listo">${esc(textoBoton)}</button></form>`);
   const campo = f.querySelector('input');
   campo.addEventListener('focus', alEscribir);
   campo.addEventListener('input', alEscribir);
@@ -878,10 +880,16 @@ function esperarOrden({ anterior = false } = {}) {
     caja.innerHTML = '';
     // «Más lento» o «Velocidad normal», según cómo esté sonando ahora
     ORDENES.filter(o => o.tipo !== (velocidadVoz < VOZ_NORMAL ? 'lento' : 'normal') && (anterior || o.tipo !== 'anterior')).forEach(o => caja.append(boton(o.texto, o.clase, () => fin({ tipo: o.tipo, texto: o.tipo === 'duda' ? 'No entendí' : '' }), o.icono)));
-    // Siempre se puede escribir: «listo», «repita» o una duda
-    caja.append(formularioRespuesta('Diga «listo» o escriba su duda', 'Enviar',
+    // Siempre se puede escribir: «listo», «repita» o una duda. Con micrófono, también decirlo (tocándolo primero)
+    const ETIQUETA_REPOSO = micOk ? (VOZ_AUTO ? 'Le escucho · o escriba su duda' : 'Toque el micrófono y diga «listo»') : 'Escriba «listo» o su duda';
+    const form = formularioRespuesta(ETIQUETA_REPOSO, 'Enviar',
       (t) => fin({ tipo: clasificarOrden(t), texto: t }),
-      () => { escribiendo = true; detenerEscucha(); }));
+      () => { escribiendo = true; detenerEscucha(); if (mic) micEstado(mic, 'idle', ETIQUETA_REPOSO); },
+      { conMic: micOk });
+    caja.append(form);
+    const mic = form.querySelector('[data-mic]');
+    // Al tocarlo se nota que escucha (el clic mismo lo atiende esperarToqueMic)
+    if (mic) mic.addEventListener('click', () => { if (!hecho) { escribiendo = false; micEstado(mic, 'listening', 'Le escucho…'); } });
     mostrarControles(caja);
     cuidarFoco(caja.querySelector('button'));
 
@@ -889,10 +897,16 @@ function esperarOrden({ anterior = false } = {}) {
       while (!hecho && g === generacion && micOk) {
         if (escribiendo) { await pausa(400); continue; }
         try {
-          const t = await escuchar();
+          const t = await escuchar({ onParcial: (x) => { if (mic && !hecho) micEstado(mic, 'listening', x); } });
           if (!hecho && g === generacion) fin({ tipo: clasificarOrden(t), texto: t });
-        } catch (e) { await pausa(300); }
+        } catch (e) {
+          // No se oyó nada (o se cortó): vuelve a esperar un toque, sin dejar el micrófono aparentando escuchar
+          if (mic && !hecho) micEstado(mic, 'idle', ['no-speech', 'sin-voz'].includes(e?.message) ? 'No le escuché. Toque el micrófono otra vez' : ETIQUETA_REPOSO);
+          await pausa(300);
+        }
       }
+      // Sin permiso para el micrófono: se saca, y queda escribir y los botones
+      if (mic && !micOk && !hecho) { mic.remove(); form.classList.remove('con-mic'); form.querySelector('[data-mic-etiqueta]').textContent = 'Escriba «listo» o su duda'; }
     })();
   });
 }
@@ -955,8 +969,7 @@ function grabarHastaQueToque() {
         pintar(parcial);
       };
       r.onerror = (e) => {
-        window.VIGIA?.mic(e.error);
-        if (ERRORES_MIC.includes(e.error)) { micOk = false; pausar(); $('#ensenar-aviso-mic').hidden = false; }
+        if (ERRORES_MIC.includes(e.error)) { micOk = false; window.VIGIA?.mic(e.error); window.MEDICION?.evento('microfono_fallo'); pausar(); $('#ensenar-aviso-mic').hidden = false; }
       };
       // Chrome corta la grabación cada cierto rato: se reanuda sola
       r.onend = () => {
@@ -1057,7 +1070,7 @@ async function pedirApi(metodo, url, body) {
   for (let intento = 0; ; intento++) {
     const r = await pedirApiUnaVez(metodo, url, body);
     if (!r?.reintentable || intento >= 3 || navigator.onLine === false) {
-      if (r?.reintentable) { window.VIGIA?.api(url, r.estado); SIN_CONEXION = textoSinConexion(); avisoConexion(true); return { error: SIN_CONEXION, sinConexion: true }; }
+      if (r?.reintentable) { SIN_CONEXION = textoSinConexion(); avisoConexion(true); window.VIGIA?.api(url, r.estado); window.MEDICION?.evento('sin_conexion'); return { error: SIN_CONEXION, sinConexion: true }; }
       return r;
     }
     avisoConexion(true, DESPERTANDO);
@@ -1120,6 +1133,7 @@ async function pedirApiUnaVez(metodo, url, body) {
     window.VIGIA?.api(url, estado);
     SIN_CONEXION = textoSinConexion();
     avisoConexion(true);
+    window.MEDICION?.evento('sin_conexion');
     return { error: SIN_CONEXION, sinConexion: true };
   } finally {
     clearTimeout(reloj);
@@ -1379,7 +1393,7 @@ const ENTRADAS = {
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
 // entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
 const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
-// El recorrido «Ver cómo funciona» (replay.js) usa la página de verdad: mientras corre no se pregunta ni se mide (preguntas.js, compania.js)
+// ¿Está corriendo el recorrido automático (?recorrido=1)? Lo usan otras partes para no interrumpirlo
 const recorridoActivo = () => typeof recorrido !== 'undefined' && recorrido.activo;
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
@@ -1695,6 +1709,7 @@ async function hayCupoGratis(g, tipo) {
   return false;
 }
 function avisoSinCupo(tipo, gr = usuario?.gratis || PLANES.gratis) {
+  window.MEDICION?.evento('limite_gratis');
   const titulo = tipo === 'guias' ? `Ya enseñó sus ${cuantas(gr.guias, 'guía', 'guías')} gratis` : 'Ya contó su historia gratis';
   const texto = `Puede seguir aprendiendo todas las guías que quiera. Muy pronto podrá ${tipo === 'guias' ? 'enseñar' : 'contar'} más con el plan Persona, o ahora mismo sin límites con el código de su municipalidad, centro o club.`;
   abrir('inicio');
@@ -2014,6 +2029,7 @@ function confirmarSalir() {
    ========================================================= */
 function descargarCertificado(certificado) {
   if (!certificado || !window.SABERES_CERTIFICADOS) return;
+  window.MEDICION?.evento('certificado_descargado');
   return window.SABERES_CERTIFICADOS.descargarCertificado(certificado);
 }
 
@@ -3551,6 +3567,7 @@ async function flujoAprender(g, args = {}) {
       await hablar(dice.textContent);
       continue;
     }
+    window.MEDICION?.evento('busqueda_con_resultado');
     dice.textContent = `Encontré «${guia.titulo}», de ${guia.autor}. ¿Empezamos?`;
     await hablar(dice.textContent);
     if (await confirmar({ si: 'Sí, empecemos', no: 'No, otra cosa', iconoSi: 'next', iconoNo: 'x', vozSi: ['empec', 'empez'], vozNo: ['otra cosa'] })) {
@@ -3837,7 +3854,7 @@ let grabadoraArchivo = null;
 async function alternarGrabacionArchivo(pintar, sinMic) {
   if (grabadoraArchivo) { grabadoraArchivo.stop(); return; }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { window.VIGIA?.mic(e.name); sinMic(); return; }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { window.VIGIA?.mic(e.name); window.MEDICION?.evento('microfono_fallo'); sinMic(); return; }
   callar();
   const partes = [];
   const mr = new MediaRecorder(stream);
@@ -5084,7 +5101,7 @@ function init() {
   document.querySelectorAll('[data-letra-ciclo]').forEach(b => b.addEventListener('click', () => ponerTamano((tamanoLetra + 1) % ESCALAS.length)));
   $('#j-buscar').addEventListener('submit', (e) => { e.preventDefault(); pintarListaJovenes(); });
   $('#buscador').addEventListener('input', pintarListaJovenes);
-  $('#buscador').addEventListener('change', () => { if (normal($('#buscador').value) && !$('#lista-jovenes .gcard')) window.MEDICION?.evento('busqueda_sin_resultado'); });
+  $('#buscador').addEventListener('change', () => { if (normal($('#buscador').value)) window.MEDICION?.evento($('#lista-jovenes .gcard') ? 'busqueda_con_resultado' : 'busqueda_sin_resultado'); });
   $('#j-temas').addEventListener('change', (e) => { filtroCategoria = e.target.value || 'todas'; pintarListaJovenes(); });
   $('#demo-fab').hidden = !MODO_DEMO;
   $('#demo-fab').addEventListener('click', alternarDemo);
