@@ -254,6 +254,29 @@ test("plan Gratis: la página y WhatsApp comparten cuenta y límites", { skip, t
     assert.match(await s.texto(tel, "Hola"), /le quedan 1 guía y 1 historia/);
   });
 
+  await t.test("indicadores: queda en qué terminó cada mensaje, sin lo que dice ni el número; y nada de quien no quiso", async () => {
+    const tel = nuevoCelular();
+    const { rows: [{ antes }] } = await bd.query("select now() as antes");
+    await s.texto(tel, "Hola");
+    await crear(tel, "Mida Mensajes");
+    await s.audio(tel, GUIA("medida"));
+    await s.audio(tel, HISTORIA);
+    await s.audio(tel, HISTORIA);
+    await new Promise((r) => setTimeout(r, 300));
+    const [u] = await cuentaBD(tel);
+    const suyos = (await bd.query("select * from public.mensajes_whatsapp where usuario_id = $1 order by creado_en", [u.id])).rows;
+    assert.deepEqual(suyos.map((m) => [m.tipo, m.resultado]).slice(-3), [["audio", "guia"], ["audio", "historia"], ["audio", "limite"]]);
+    const sinCuenta = (await bd.query("select * from public.mensajes_whatsapp where usuario_id is null and creado_en >= $1", [antes])).rows;
+    assert.ok(sinCuenta.some((m) => m.tipo === "texto" && m.resultado === "sin_cuenta"));
+    const todo = JSON.stringify([...suyos, ...sinCuenta]);
+    assert.ok(!todo.includes(tel.slice(-8)) && !/masa|abuela|Hola/.test(todo));
+    await bd.query("update public.usuarios set medicion = false where id = $1", [u.id]);
+    await s.texto(tel, "Hola");
+    await new Promise((r) => setTimeout(r, 300));
+    const { rows: [{ n }] } = await bd.query("select count(*)::int n from public.mensajes_whatsapp where usuario_id = $1", [u.id]);
+    assert.equal(n, suyos.length);
+  });
+
   await t.test("convenio o pago al día: sin límites ni avisos del plan. Suspendida: no puede enseñar", async () => {
     const tel = nuevoCelular();
     await crear(tel, "Nora Convenio");

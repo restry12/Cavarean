@@ -27,7 +27,7 @@ test("leerMedicion: valores raros no pasan, y lo bueno se queda", () => {
     "historias": { "0": 1 },
     "eventos": [{ "id": "${e}", "tipo": "ensenar_empezado" }, { "id": "${e}", "tipo": "ensenar_publicado" }, { "id": "${randomUUID()}", "tipo": "toString" }]
   }`));
-  assert.deepEqual(m.visita, { id, ms: 0, aparato: null, letra: 2, voz: null, vozLenta: true });
+  assert.deepEqual(m.visita, { id, ms: 0, aparato: null, letra: 2, voz: null, vozLenta: true, origen: null, campana: null });
   assert.deepEqual(m.pantallas, [{ pantalla: "inicio", ms: 5000 }, { pantalla: "constructor", ms: 7 }, { pantalla: "mucho", ms: 43200000 }]);
   assert.deepEqual(m.guias, [{ id: g, guia: "g-1", ms: 10, total: 3, paso_max: 3, ayudas: 999, terminada: false }]);
   assert.deepEqual(m.pasos, [{ sesion: g, guia: "g-1", paso: 1, ms: 8, ayudas: 2 }]);
