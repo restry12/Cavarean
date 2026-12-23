@@ -64,6 +64,18 @@ test("registro: errores", async () => {
   assert.equal(ultimo.datos.campo, "clave", "las palabras repetidas no cuentan para la IP");
   for (let i = 0; i < 61; i++) ultimo = await api("POST", "registro", { ipFija: ipx, body: { respuestas: respuestas({ nombre: `P${letras(i)}x${sufijo}` }) } });
   assert.equal(ultimo.status, 429);
+  // Desde esa conexión tampoco se puede averiguar la palabra de otra persona: cada palabra cuenta como intento
+  const otra = (nombre, clave, mas) => api("POST", "registro", { ...mas, body: { respuestas: respuestas({ nombre, clave }) } });
+  assert.equal((await otra(`Nieves${sufijo} Soto`, `petirrojo${sufijo}`)).status, 200);
+  for (let i = 0; i < 20; i++) await otra(`Nieves${sufijo} Rivas`, `mala${letras(i)}${sufijo}`, { ipFija: ipx });
+  assert.equal((await otra(`Nieves${sufijo} Rivas`, `petirrojo${sufijo}`, { ipFija: ipx })).status, 429, "no dice si acertó");
+});
+
+test("cambiar-clave: probar palabras de otra persona cuenta como intento con ese nombre", async () => {
+  const cuentas = [];
+  for (const x of ["Vera", "Lagos", "Pinto"]) cuentas.push((await api("POST", "registro", { body: { respuestas: respuestas({ nombre: `Ines${sufijo} ${x}`, clave: `aromo${x}${sufijo}` }) } })).datos.token);
+  for (let i = 0; i < 20; i++) assert.equal((await api("POST", "cambiar-clave", { token: cuentas[i < 10 ? 0 : 1], body: { clave: `nueva${letras(i)}${sufijo}` } })).status, 200);
+  assert.equal((await api("POST", "cambiar-clave", { token: cuentas[2], body: { clave: `aromoVera${sufijo}` } })).status, 429);
 });
 
 test("entrar: tolerante (primer nombre, tildes, frase) y con límite", async () => {

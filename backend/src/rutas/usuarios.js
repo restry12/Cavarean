@@ -98,7 +98,8 @@ export async function registro(req, res) {
     throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor."), { campo: "clave" });
   }
   // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
-  await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
+  // Pasado ese límite no se crea la cuenta, pero la palabra ya se probó: también cuenta como fallo
+  await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO).catch(async (e) => { await anotarFallo(claveNombre(nombre)); throw e; });
   const ensenar = textoLimpio(textoCorto(soloLetras(r.ensenar), 120));
   const aprender = textoLimpio(textoCorto(soloLetras(r.aprender), 120));
   // Su prueba gratis (salvo que desde esta conexión ya se crearon varias cuentas)
@@ -472,6 +473,9 @@ export async function cambiarClave(req, res) {
   await limitar(`cambiar-clave:${u.id}`, { max: 10, minutos: 60 });
   const clave = palabraClave(soloLetras(req.body?.clave));
   if (!clave || clave.length < 3) throw Object.assign(falla(400, "La palabra clave debe tener al menos 3 letras."), { campo: "clave" });
+  // Saber si otra persona usa esa palabra es probarla: cuenta como intento con ese nombre
+  await revisarFallos(claveNombre(u.nombre), POR_NOMBRE);
+  await anotarFallo(claveNombre(u.nombre));
   const otra = await buscarCuenta(u.nombre, clave);
   if (otra && otra.id !== u.id) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
   await q("update public.usuarios set clave_hash = $2 where id = $1", [u.id, await hashClave(clave)]);
