@@ -2509,14 +2509,15 @@ function pintarPasoEntrar(i, nombre = '') {
 // Olvidó su palabra clave: nunca un callejón sin salida. Con WhatsApp entra sin palabra clave;
 // si no, el equipo (o su centro) le ayuda
 async function olvideMiClave(g) {
+  const { despues } = pantallaActual?.args || {};   // a dónde quería ir: no se pierde por olvidar la clave
   const dice = $('#entrar-dice');
   const contacto = CONTACTO_PAGO ? ` o escríbanos a ${CONTACTO_PAGO}` : '';
   $('#entrar-q').textContent = '¿Olvidó su palabra clave?';
   dice.textContent = `No se preocupe. Si tiene WhatsApp, entre con WhatsApp: así no necesita palabra clave. Si no, pídale ayuda a su centro${contacto}.`;
   limpiarZona(zonaActiva());
   ponerControles(
-    boton('Entrar con WhatsApp', 'btn-p', () => abrir('entrar', { crear: false }), 'chat'),
-    boton('Intentar de nuevo', 'btn-s', () => abrir('entrar-clave'), 'repeat')
+    boton('Entrar con WhatsApp', 'btn-p', () => abrir('entrar', { crear: false, despues }), 'chat'),
+    boton('Intentar de nuevo', 'btn-s', () => abrir('entrar-clave', { despues }), 'repeat')
   );
   // Aquí no se responde nada: solo los dos botones
   modoAyudaClave(true);
@@ -4960,13 +4961,13 @@ function init() {
   }
   // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
   const idHistoria = PARAMS.get('historia');   // /?historia=<id> abre esa historia
-  if (idHistoria) return abrir('historias', { id: idHistoria });
+  if (idHistoria) return abrir('historias', { id: idHistoria }, { desdeVolver: true });
   const idGuia = PARAMS.get('guia');
   if (idGuia) {
     traerGuias().then(guias => {
       const guia = guias.find(x => x.id === idGuia);
       // Un enlace viejo o mal copiado: se explica y se muestran las demás guías (antes caía en la portada sin decir nada)
-      guia ? abrir('guia-joven', { guia }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' });
+      guia ? abrir('guia-joven', { guia }, { desdeVolver: true }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' }, { desdeVolver: true });
     });
     return;
   }

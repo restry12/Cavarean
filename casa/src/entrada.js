@@ -16,8 +16,13 @@ async function traer(token) {
   }
 }
 const puede = () => { if (Q.has('lista')) return false; try { const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return false; gl.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; } };
+// Si alguien cierra la sesión (en otra pestaña, o antes de volver «atrás» a esta), esta casa ya no se muestra
+function cuidar(token) {
+  const revisa = () => { if (sesion()?.token === token) return; document.documentElement.style.visibility = 'hidden'; location.reload(); };
+  addEventListener('pageshow', (e) => { if (e.persisted) revisa(); }); addEventListener('storage', revisa);
+}
 async function abrir() {
-  if (Q.get('mock') === '1') { deEjemplo(); document.querySelector('#nota').hidden = false; document.querySelectorAll('a[href="/"]').forEach((a) => { a.href = '/?mock=1'; }); } else { const s = sesion(); if (!s?.token) return entrar(); recibir(await traer(s.token), s.id || s.nombre); }
+  if (Q.get('mock') === '1') { deEjemplo(); document.querySelector('#nota').hidden = false; document.querySelectorAll('a[href="/"]').forEach((a) => { a.href = '/?mock=1'; }); } else { const s = sesion(); if (!s?.token) return entrar(); cuidar(s.token); recibir(await traer(s.token), s.id || s.nombre); }
   if (!location.hash.startsWith('#hogar')) history.replaceState(history.state, '', '#hogar');
   const lista = () => import('./lista.js').then((m) => m.crearLista(`${Q.has('lista') ? `<a class="p" href="/hogar/${Q.get('mock') === '1' ? '?mock=1' : ''}">Ver mi casa</a>` : ''}<a class="p" href="/">Ir a SABERES</a>`));
   if (!puede()) return lista(); return import('./main.js').then((m) => m.listo).catch((e) => { console.error('No se pudo dibujar la casa; se muestra la lista.', e); return lista(); });
