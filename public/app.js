@@ -1205,7 +1205,7 @@ const PANTALLAS = {
   experiencia: { barra: 'joven', joven: 'experiencia', volver: false, sesion: 'si', conSesion: CON_APP('inicio', { hereda: true }), reemplaza: 'leccion', recarga: true },
   historias: { barra: 'joven', joven: 'historias', volver: false, sesion: 'si', conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
   'contar-historia': { barra: 'app', seccion: 'historias', padre: 'historias', angosta: true, sesion: 'si' },
-  // Preguntarle al autor (preguntas.js)
+  // Preguntarle al autor (preguntar.js)
   'preguntar-autor': { barra: 'app', seccion: 'aprender', hereda: true, sesion: 'si', sinHistorial: true },
   contestar: { barra: 'app', seccion: 'inicio', padre: 'inicio', sesion: 'si', recarga: true }
 };

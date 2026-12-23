@@ -1,6 +1,6 @@
 // Preguntarle al autor: quién puede contestar, estafas en los dos sentidos, límites, borrar la cuenta e IA caída.
 // Lo de arriba corre siempre (sin red ni base). Lo de abajo levanta dos backends contra una base LOCAL ya migrada:
-//   PRUEBA_DATABASE_URL=postgres://postgres@localhost:5432/saberes_prueba node --test test/preguntas.test.js
+//   PRUEBA_DATABASE_URL=postgres://postgres@localhost:5432/saberes_prueba node --test test/preguntar.test.js
 // uno con la IA de mentira (ia-falsa.js) y otro con la IA caída.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -109,7 +109,7 @@ test("ida y vuelta: pregunta, contesta solo la autora, queda en la guía y la ve
   const [p] = await porResponder(rosa);
   assert.equal(p.de, "Tomás", "solo el primer nombre");
   assert.ok(!JSON.stringify(p).includes(tomas.id) && !JSON.stringify(p).includes(tomas.nombre));
-  assert.deepEqual((await conIA("preguntas-guia", { de: elena, body: { guiaId } })).datos, { puedePreguntar: true, preguntas: [], mia: null }, "sin contestar no se ve");
+  assert.deepEqual((await conIA("preguntas-autor", { de: elena, body: { guiaId } })).datos, { puedePreguntar: true, preguntas: [], mia: null }, "sin contestar no se ve");
 
   // Ni otra persona ni quien preguntó pueden contestar, ni decir «prefiero no contestar»
   for (const de of [elena, tomas]) for (const body of [{ id: p.id, texto: "Sí, sirve" }, { id: p.id, noContesta: true }]) {
@@ -120,10 +120,10 @@ test("ida y vuelta: pregunta, contesta solo la autora, queda en la guía y la ve
   assert.equal((await conIA("responder", { de: rosa, body: { id: p.id, texto: "Otra" } })).status, 404, "se contesta una sola vez");
 
   assert.equal((await conIA("mis-preguntas", { de: tomas })).datos.respuestasNuevas[0].respuesta, "Sirve, con más agua.");
-  const { preguntas } = (await conIA("preguntas-guia", { de: elena, body: { guiaId } })).datos;
+  const { preguntas } = (await conIA("preguntas-autor", { de: elena, body: { guiaId } })).datos;
   assert.deepEqual([preguntas[0].de, preguntas[0].pregunta, preguntas[0].respuesta, preguntas[0].autor], ["Tomás", "¿Sirve la harina integral?", "Sirve, con más agua.", rosa.nombre]);
   assert.equal((await conIA("mis-preguntas", { de: tomas })).datos.respuestasNuevas.length, 1, "que la vea Elena no la marca como vista");
-  await conIA("preguntas-guia", { de: tomas, body: { guiaId } });
+  await conIA("preguntas-autor", { de: tomas, body: { guiaId } });
   assert.equal((await conIA("mis-preguntas", { de: tomas })).datos.respuestasNuevas.length, 0);
 });
 
@@ -132,12 +132,12 @@ test("a quién no se le puede preguntar: uno mismo, el Equipo SABERES, sin cuent
   const equipo = await guiaDe({ id: "u-equipo", nombre: "Equipo SABERES" });
   const sinCuenta = await guiaDe({ id: null, nombre: "Doña Marta" });
   for (const [de, id] of [[rosa, propia], [tomas, equipo], [tomas, sinCuenta]]) {
-    assert.equal((await conIA("preguntas-guia", { de, body: { guiaId: id } })).datos.puedePreguntar, false);
+    assert.equal((await conIA("preguntas-autor", { de, body: { guiaId: id } })).datos.puedePreguntar, false);
     assert.equal((await preguntar(de, id)).status, 400);
   }
   await bd.query("update public.guias set estado = 'borrador' where id = $1", [propia]);
   assert.equal((await preguntar(tomas, propia)).status, 404);
-  assert.equal((await conIA("preguntas-guia", { body: { guiaId: equipo } })).status, 404, "sin cuenta, solo la guía de muestra");
+  assert.equal((await conIA("preguntas-autor", { body: { guiaId: equipo } })).status, 404, "sin cuenta, solo la guía de muestra");
 });
 
 test("estafas: no pasan en ningún sentido, ni con la IA caída, y no se guarda nada", { skip }, async () => {
@@ -176,7 +176,7 @@ test("lo dudoso y la IA caída esperan a una persona del equipo, en los dos sent
   assert.equal((await porResponder(rosa)).filter((p) => p.guiaId === guiaId).length, 0, "no le llegó a la autora");
   const { id } = (await enBase(guiaId))[0];
   assert.equal((await conIA("responder", { de: rosa, body: { id, texto: "Sí" } })).status, 404);
-  assert.equal((await conIA("preguntas-guia", { de: tomas, body: { guiaId } })).datos.mia.ocultaPor, "revision");
+  assert.equal((await conIA("preguntas-autor", { de: tomas, body: { guiaId } })).datos.mia.ocultaPor, "revision");
 
   const panel = await conIA("admin", { admin: true });
   assert.ok(panel.datos.preguntas.some((p) => p.id === id && p.estado === "oculta"));
@@ -187,7 +187,7 @@ test("lo dudoso y la IA caída esperan a una persona del equipo, en los dos sent
 
   // La respuesta dudosa («enchufe», ver ia-falsa.js) tampoco se publica sola
   assert.equal((await conIA("responder", { de: rosa, body: { id, texto: "Sirve. Cuidado con el enchufe del horno." } })).datos.ocultaPor, "revision");
-  const enGuia = async () => (await conIA("preguntas-guia", { de: elena, body: { guiaId } })).datos.preguntas.length;
+  const enGuia = async () => (await conIA("preguntas-autor", { de: elena, body: { guiaId } })).datos.preguntas.length;
   assert.equal(await enGuia(), 0);
   assert.equal((await decidir("aprobar")).datos.estado, "respondida");
   assert.equal(await enGuia(), 1);
@@ -202,8 +202,8 @@ test("prefiero no contestar: nadie más la ve y se puede preguntar otra cosa", {
   await preguntar(tomas, guiaId);
   const { id } = (await enBase(guiaId))[0];
   assert.deepEqual((await conIA("responder", { de: rosa, body: { id, noContesta: true } })).datos, { ok: true, estado: "oculta", ocultaPor: "autor" });
-  assert.deepEqual((await conIA("preguntas-guia", { de: tomas, body: { guiaId } })).datos.mia, { pregunta: "¿Sirve la harina integral?", estado: "oculta", ocultaPor: "autor", conRespuesta: false });
-  assert.deepEqual((await conIA("preguntas-guia", { de: elena, body: { guiaId } })).datos.preguntas, []);
+  assert.deepEqual((await conIA("preguntas-autor", { de: tomas, body: { guiaId } })).datos.mia, { pregunta: "¿Sirve la harina integral?", estado: "oculta", ocultaPor: "autor", conRespuesta: false });
+  assert.deepEqual((await conIA("preguntas-autor", { de: elena, body: { guiaId } })).datos.preguntas, []);
   assert.equal((await preguntar(tomas, guiaId, "¿Cuánto rinde la receta?")).status, 200);
 });
 
@@ -233,11 +233,11 @@ test("borrar la cuenta: queda solo lo contestado, sin el nombre; con la guía se
 
   assert.equal((await conIA("borrar-cuenta", { de: luis, body: { confirmo: true } })).status, 200);
   assert.deepEqual((await enBase(queda)).map((p) => [p.pregunta, p.de_id]), [["¿Sirve la harina integral?", null], ["¿Cuánto rinde?", marta.id]]);
-  assert.equal((await conIA("preguntas-guia", { de: elena, body: { guiaId: queda } })).datos.preguntas[0].de, "Una persona de SABERES");
+  assert.equal((await conIA("preguntas-autor", { de: elena, body: { guiaId: queda } })).datos.preguntas[0].de, "Una persona de SABERES");
 
   assert.equal((await conIA("borrar-cuenta", { de: autora, body: { confirmo: true } })).status, 200);
   assert.equal((await enBase(seVa)).length, 0);
   assert.deepEqual((await enBase(queda)).map((p) => p.estado), ["respondida"]);
-  const { preguntas, puedePreguntar } = (await conIA("preguntas-guia", { de: elena, body: { guiaId: queda } })).datos;
+  const { preguntas, puedePreguntar } = (await conIA("preguntas-autor", { de: elena, body: { guiaId: queda } })).datos;
   assert.deepEqual([preguntas[0].autor, puedePreguntar], ["Una persona de SABERES", false]);
 });

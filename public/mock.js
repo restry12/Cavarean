@@ -764,7 +764,7 @@
       h.leGusta = gusta;
       return { ok: true, meGusta: h.meGusta, leGusta: gusta };
     },
-    'POST /api/preguntas-guia': ({ guiaId }, sesion) => {
+    'POST /api/preguntas-autor': ({ guiaId }, sesion) => {
       const suyas = PREGUNTAS.filter(p => p.guiaId === guiaId);
       const mia = sesion && suyas.find(p => p.deId === sesion.id);
       if (mia) mia.vista = mia.estado === 'respondida';

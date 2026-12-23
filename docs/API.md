@@ -113,7 +113,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/publicar-historia` | **obligatoria** | solo si cambia el título |
 | `POST /api/borrar-historia` | **obligatoria** | no |
 | `POST /api/me-gusta` | opcional | no (WhatsApp) |
-| `POST /api/preguntas-guia` | opcional | no |
+| `POST /api/preguntas-autor` | opcional | no |
 | `POST /api/preguntar` | **obligatoria** | **sí** |
 | `GET /api/mis-preguntas` | **obligatoria** | no |
 | `POST /api/responder` | **obligatoria** | **sí** |
@@ -372,7 +372,7 @@ La base no deja guardar combinaciones imposibles (una `respondida` sin respuesta
 ```
 `de` es **solo el primer nombre**. Nunca sale el id, el teléfono, la edad ni la comuna de quien preguntó.
 
-- **`POST /api/preguntas-guia`** `{ "guiaId" }` (sesión opcional, igual que `/api/ayuda`: sin cuenta solo la guía de muestra) → `{ "puedePreguntar": true, "preguntas": Pregunta[], "mia": { "pregunta", "estado", "ocultaPor", "conRespuesta" } | null }`.
+- **`POST /api/preguntas-autor`** `{ "guiaId" }` (sesión opcional, igual que `/api/ayuda`: sin cuenta solo la guía de muestra) → `{ "puedePreguntar": true, "preguntas": Pregunta[], "mia": { "pregunta", "estado", "ocultaPor", "conRespuesta" } | null }`.
   - `preguntas`: las `respondida`, más nuevas primero (máx. 50).
   - `puedePreguntar`: `false` en las guías del Equipo SABERES, en las de alguien sin cuenta para entrar (o suspendida) y en las propias.
   - `mia`: la última pregunta de esta persona en esta guía, si todavía no está publicada.
