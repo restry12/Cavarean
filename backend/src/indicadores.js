@@ -1,6 +1,6 @@
 // SABERES · Indicadores: de lo medido a las cifras del dashboard (sin base ni red: ver rutas/indicadores.js)
 // Reales y de ejemplo pasan por este mismo cálculo. De aquí nunca sale quién es una persona: solo cifras
-// de grupos, y un grupo de 1 a 4 personas se avisa como «pocas» sin decir cuántas ni cómo les va.
+// de grupos. Un grupo de 1 a 4 personas viene en null, y ninguna cifra de aprendizaje sale de menos de 5.
 export const MINIMO = 5;
 export const DIA = 24 * 60 * 60 * 1000;
 export const PERIODOS = [7, 30, 90, 365];
@@ -60,6 +60,28 @@ function aperturas(sesiones) {
 }
 const indiceDe = (resp, ap) => indice(resp, ap.length, ap.filter((a) => a.ok).length);
 
+// ---------- Que no se reconozca a nadie ----------
+const pocos = (n) => n > 0 && n < MINIMO;
+const reservar = (n) => (pocos(n) ? null : n);
+const cuantas = (xs) => distintos(xs, (x) => x.u) + xs.filter((x) => x.u == null).length; // sin cuenta: una por visita
+const PARTE = { comprension: "comprension", practica: "practica", recuerdo7: "recuerdo", recuerdo30: "recuerdo" };
+// El índice de un grupo: la parte que respondieron menos de 5 personas no cuenta ni se muestra
+function indiceGrupo(resp, ap) {
+  const partes = [...agrupar(resp, (r) => PARTE[r.m]).values()];
+  return indiceDe(partes.filter((rs) => !pocos(cuantas(rs))).flat(), pocos(cuantas(ap)) ? [] : ap);
+}
+// Qué grupos se reservan: los de 1 a 4, y si entre todos los reservados suman menos de 5, también el siguiente
+// más chico (si no, bastaría restar los visibles al total para saber cuántas personas son)
+function reservados(tamanos) {
+  const orden = [...tamanos].filter(([, n]) => n).sort((a, b) => a[1] - b[1]), fuera = new Set();
+  let total = 0;
+  for (const [nombre, n] of orden) {
+    if (n >= MINIMO && !pocos(total)) break;
+    fuera.add(nombre); total += n;
+  }
+  return fuera;
+}
+
 /**
  * Las cifras de un período, con sus filtros.
  * @param d datos: { desde, personas, visitas, pantallas, guias, sesiones, pasos, historias, escuchas, meGusta,
@@ -95,7 +117,7 @@ export function calcular(d, f, ahora = Date.now()) {
   const A = tramo(f.dias, 0);
   // Solo se compara con un período que se midió entero
   const previo = d.desde != null && d.desde <= ahora - 2 * f.dias * DIA ? tramo(2 * f.dias, f.dias) : null;
-  const filtrado = porPersona || f.aparato;
+  const filtrado = porPersona || f.aparato || f.tema;
   const B = previo && (!filtrado || previo.activos.size >= MINIMO) ? previo : null;
 
   const base = { dias: f.dias, desde: d.desde, minimo: MINIMO, comparable: !!B };
@@ -113,7 +135,7 @@ export function calcular(d, f, ahora = Date.now()) {
   };
 
   const medir = (T, corrido) => {
-    const conCuenta = T.visitas.filter((v) => v.u), ms = suma(T.visitas.map((v) => v.ms)), I = indiceDe(T.respuestas, T.ap);
+    const conCuenta = T.visitas.filter((v) => v.u), ms = suma(T.visitas.map((v) => v.ms)), I = indiceGrupo(T.respuestas, T.ap);
     return {
       indice: I.total, activas: T.activos.size, visitas: T.visitas.length, sinCuenta: T.visitas.length - conCuenta.length,
       msTotal: ms, msPersona: T.activos.size ? suma(conCuenta.map((v) => v.ms)) / T.activos.size : null, msVisita: prom(T.visitas.map((v) => v.ms)),
@@ -138,7 +160,7 @@ export function calcular(d, f, ahora = Date.now()) {
     dias: tramos.map((t) => Math.ceil(t.a)),
     activas: serie((T) => T.activos.size),
     msVisita: serie((T) => prom(T.visitas.map((v) => v.ms))),
-    indice: serie((T) => indiceDe(T.respuestas, T.ap).total),
+    indice: serie((T) => indiceGrupo(T.respuestas, T.ap).total),
     nuevas: tramos.map((t) => personas.filter((p) => p.t > ahora - t.de * DIA && p.t <= ahora - t.a * DIA).length),
   };
 
@@ -146,20 +168,25 @@ export function calcular(d, f, ahora = Date.now()) {
   const activas = [...A.activos].map((u) => personaDe.get(u)).filter(Boolean);
   const visitasA = agrupar(A.visitas.filter((v) => v.u), (v) => v.u), respA = agrupar(A.respuestas, (r) => r.u), apA = agrupar(A.ap.filter((a) => a.u), (a) => a.u);
   const juntar = (gente, m) => gente.flatMap((p) => m.get(p.id) || []);
-  // null: hay alguien, pero menos de 5
-  const grupo = (nombre, gente, extra = {}) => {
+  // personas null: hay alguien, pero el grupo se reserva
+  const grupo = (nombre, gente, fuera, extra = {}) => {
     if (!gente.length) return { nombre, personas: 0, ...extra };
-    if (gente.length < MINIMO) return { nombre, personas: null, ...extra };
+    if (fuera.has(nombre)) return { nombre, personas: null, ...extra };
     const ap = juntar(gente, apA), vs = juntar(gente, visitasA);
     return { nombre, personas: gente.length, ...extra, msPersona: suma(vs.map((v) => v.ms)) / gente.length, msVisita: prom(vs.map((v) => v.ms)),
-      terminan: pct(ap.filter((a) => a.ok).length, ap.length), indice: indiceDe(juntar(gente, respA), ap).total };
+      terminan: pocos(cuantas(ap)) ? null : pct(ap.filter((a) => a.ok).length, ap.length), indice: indiceGrupo(juntar(gente, respA), ap).total };
   };
-  const cortar = (nombres, de) => { const g = agrupar(activas, de); return nombres.map((x) => grupo(x, g.get(x) || [])); };
-  const porRegion = [...agrupar(activas, (p) => p.region)].map(([x, g]) => grupo(x, g)).sort((a, b) => (b.personas ?? 0) - (a.personas ?? 0));
-  const porComuna = [...agrupar(activas.filter((p) => p.comuna), (p) => p.comuna)].map(([x, g]) => grupo(x, g, { region: g[0].region }))
-    .sort((a, b) => (b.personas ?? 0) - (a.personas ?? 0));
-  const aparatos = APARATOS.map((x) => ({ nombre: x, personas: distintos(A.visitas.filter((v) => v.aparato === x), (v) => v.u) }));
-  const usan = (si) => pct(distintos(A.visitas.filter(si), (v) => v.u), A.activos.size);
+  const cortar = (gente, de, nombres, extra) => {
+    const g = agrupar(gente, de), fuera = reservados([...g].map(([x, y]) => [x, y.length]));
+    return (nombres || [...g.keys()]).map((x) => grupo(x, g.get(x) || [], fuera, extra));
+  };
+  const deMasAMenos = (a, b) => (b.personas ?? 0) - (a.personas ?? 0);
+  const regiones = agrupar(activas, (p) => p.region);
+  const porRegion = cortar(activas, (p) => p.region).sort(deMasAMenos);
+  // Dentro de cada región, porque su total también se ve
+  const porComuna = [...regiones].flatMap(([region, g]) => cortar(g, (p) => p.comuna || SIN_DATO, null, { region })).filter((c) => c.nombre !== SIN_DATO).sort(deMasAMenos);
+  const aparatos = APARATOS.map((x) => ({ nombre: x, personas: reservar(distintos(A.visitas.filter((v) => v.aparato === x), (v) => v.u)) }));
+  const usan = (si) => (pocos(A.activos.size) ? null : pct(distintos(A.visitas.filter(si), (v) => v.u), A.activos.size));
   const indicesPersona = activas.map((p) => indiceDe(respA.get(p.id) || [], apA.get(p.id) || []).total).filter((x) => x != null);
 
   // ---------- De entrar a hacerlo de verdad: cada etapa sale de la anterior ----------
@@ -168,26 +195,26 @@ export function calcular(d, f, ahora = Date.now()) {
     ["Demostraron que entendieron", queSi(A.respuestas, (r) => r.m === "comprension" && r.x >= ENTENDIO)],
     ["Contaron que la hicieron", queSi(A.respuestas, (r) => r.m === "practica" && r.x === 1)]];
   let quedan = A.activos;
-  const embudo = etapas.map(([nombre, s]) => { quedan = new Set([...quedan].filter((u) => s.has(u))); return { nombre, personas: quedan.size }; });
+  const embudo = etapas.map(([nombre, s]) => { quedan = new Set([...quedan].filter((u) => s.has(u))); return { nombre, personas: reservar(quedan.size) }; });
 
   // ---------- Aprendizaje ----------
   // Antes y después: solo quien respondió las dos en la misma guía (los promedios sueltos exageran)
   const pares = [...agrupar(A.respuestas.filter((r) => r.m === "despues"), (r) => `${r.u}|${r.g}`).keys()];
   const antesDe = new Map(d.respuestas.filter((r) => r.m === "antes").map((r) => [`${r.u}|${r.g}`, r.x]));
   const despuesDe = new Map(A.respuestas.filter((r) => r.m === "despues").map((r) => [`${r.u}|${r.g}`, r.x]));
-  const parejas = pares.filter((k) => antesDe.has(k)).map((k) => ({ g: k.slice(k.indexOf("|") + 1), antes: antesDe.get(k), despues: despuesDe.get(k) }));
-  const cambio = (ps) => ({ n: ps.length, antes: prom(ps.map((p) => p.antes)), despues: prom(ps.map((p) => p.despues)) });
-  const de = (m) => A.respuestas.filter((r) => r.m === m).map((r) => r.x);
+  const parejas = pares.filter((k) => antesDe.has(k)).map((k) => ({ u: k.slice(0, k.indexOf("|")), g: k.slice(k.indexOf("|") + 1), antes: antesDe.get(k), despues: despuesDe.get(k) }));
+  const cambio = (ps) => (pocos(cuantas(ps)) ? { n: null, antes: null, despues: null } : { n: ps.length, antes: prom(ps.map((p) => p.antes)), despues: prom(ps.map((p) => p.despues)) });
+  const de = (m) => { const rs = A.respuestas.filter((r) => r.m === m); return pocos(cuantas(rs)) ? null : rs.map((r) => r.x); };
   const comp = de("comprension");
   const aprendizaje = {
-    pesos: PESOS, cambio: cambio(parejas), entendieron: pct(comp.filter((x) => x >= ENTENDIO).length, comp.length),
-    recuerdo: [["Al terminar", comp], ["7 días", de("recuerdo7")], ["30 días", de("recuerdo30")]].map(([nombre, xs]) => ({ nombre, n: xs.length, valor: prom(xs) })),
+    pesos: PESOS, cambio: cambio(parejas), entendieron: comp && pct(comp.filter((x) => x >= ENTENDIO).length, comp.length),
+    recuerdo: [["Al terminar", comp], ["7 días", de("recuerdo7")], ["30 días", de("recuerdo30")]].map(([nombre, xs]) => ({ nombre, n: xs && xs.length, valor: xs && prom(xs) })),
     respuestas: A.respuestas.length, personas: distintos(A.respuestas, (r) => r.u),
     reparto: indicesPersona.length < MINIMO ? null : [0, 20, 40, 60, 80].map((a) => ({ nombre: `${a} a ${a === 80 ? 100 : a + 19}`,
-      personas: indicesPersona.filter((x) => Math.floor(Math.min(x, 99) / 20) * 20 === a).length })),
+      personas: reservar(indicesPersona.filter((x) => Math.floor(Math.min(x, 99) / 20) * 20 === a).length) })),
   };
   const temas = TEMAS.map((t) => {
-    const ap = A.ap.filter((a) => temaDe(a.g) === t), ss = A.sesiones.filter((s) => temaDe(s.g) === t), resp = A.respuestas.filter((r) => temaDe(r.g) === t), I = indiceDe(resp, ap);
+    const ap = A.ap.filter((a) => temaDe(a.g) === t), ss = A.sesiones.filter((s) => temaDe(s.g) === t), resp = A.respuestas.filter((r) => temaDe(r.g) === t), I = indiceGrupo(resp, ap);
     return { tema: t, abiertas: ss.length, ms: prom(ss.map((s) => s.ms)), terminan: I.avance, indice: I.total, practica: I.practica,
       cambio: cambio(parejas.filter((p) => temaDe(p.g) === t)) };
   }).filter((t) => t.abiertas);
@@ -196,10 +223,12 @@ export function calcular(d, f, ahora = Date.now()) {
   const apG = agrupar(A.ap, (a) => a.g), sesionesG = agrupar(A.sesiones, (s) => s.g), respG = agrupar(A.respuestas, (r) => r.g), sesG = new Map(A.sesiones.map((s) => [s.id, s]));
   const pasosG = agrupar(d.pasos.filter((p) => sesG.has(p.s)), (p) => sesG.get(p.s).g), certG = agrupar(A.certificados, (c) => c.g);
   const guias = [...apG].filter(([g]) => guiaDe.has(g)).map(([g, ap]) => {
-    const { titulo, tema, pasos } = guiaDe.get(g), I = indiceDe(respG.get(g) || [], ap), dejaron = ap.filter((a) => !a.ok), ss = sesionesG.get(g);
+    const { titulo, tema, pasos } = guiaDe.get(g), I = indiceGrupo(respG.get(g) || [], ap), dejaron = ap.filter((a) => !a.ok), ss = sesionesG.get(g);
+    // La abrieron menos de 5: solo que existe y cuántas veces
+    if (pocos(cuantas(ap))) return { id: g, titulo, tema, abiertas: ss.length, pocas: true, ms: null, terminan: null, ayudas: null, indice: null, practica: null, comprension: null, aprendieron: null, pasos: [] };
     const porPaso = agrupar(pasosG.get(g) || [], (p) => p.paso);
     return { id: g, titulo, tema, abiertas: ss.length, ms: prom(ss.map((s) => s.ms)), terminan: I.avance, ayudas: prom(ss.map((s) => s.ay)),
-      indice: I.total, practica: I.practica, comprension: I.comprension, aprendieron: distintos(certG.get(g) || [], (c) => c.u),
+      indice: I.total, practica: I.practica, comprension: I.comprension, aprendieron: reservar(distintos(certG.get(g) || [], (c) => c.u)),
       pasos: Array.from({ length: Math.max(pasos, ...porPaso.keys()) }, (_, i) => {
         const x = porPaso.get(i + 1) || [];
         return { paso: i + 1, llegan: pct(ap.filter((a) => a.ok || a.max > i).length, ap.length), dejaron: dejaron.filter((a) => a.max === i + 1).length,
@@ -232,7 +261,7 @@ export function calcular(d, f, ahora = Date.now()) {
   const ensenaron = new Set(d.ensenaron.filter((e) => A.en(e) && A.suyo(e) && (!f.tema || e.tema === f.tema)).map((e) => e.u));
   const pagos = d.pagos.filter((p) => A.en(p) && A.suyo(p)), ia = d.ia.filter(A.en);
   const eventos = (tipo) => d.eventos.filter((e) => e.tipo === tipo && A.ids.has(e.v)).length;
-  const plan = agrupar(personas, (p) => p.plan), planActivo = agrupar(activas, (p) => p.plan);
+  const plan = agrupar(personas, (p) => p.plan);
   const dormidas = personas.filter((p) => { const v = visitasDe.get(p.id) || []; const u = Math.max(0, ...v.map((x) => x.t)); return v.length >= 4 && u < ahora - 21 * DIA && u >= ahora - 60 * DIA; }).length;
 
   return {
@@ -242,10 +271,10 @@ export function calcular(d, f, ahora = Date.now()) {
     secciones: [...porSeccion].map(([nombre, x]) => ({ nombre, ms: suma(x.map((p) => p.ms)) })).sort((a, b) => b.ms - a.ms),
     duracion: DURAN.map(([nombre, a, b]) => ({ nombre, visitas: A.visitas.filter((v) => v.ms >= a * MIN && v.ms < b * MIN).length })),
     oyen: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((q) => pct(A.escuchas.filter((e) => e.pct >= q).length, A.escuchas.length)),
-    porEdad: cortar(EDADES, (p) => p.tramo), porPlan: PLANES.map((x) => ({ ...grupo(x, planActivo.get(x) || []), cuentas: (plan.get(x) || []).length })),
+    porEdad: cortar(activas, (p) => p.tramo, EDADES), porPlan: cortar(activas, (p) => p.plan, PLANES).map((g) => ({ ...g, cuentas: (plan.get(g.nombre) || []).length })),
     porRegion, porComuna: { total: porComuna.length, visibles: porComuna.filter((c) => c.personas != null).slice(0, 40) },
     aparatos, usan: { voz: usan((v) => v.voz), letra: usan((v) => v.letra > 0) },
-    impacto: { aprendieron: aprendieron.size, ensenaron: ensenaron.size, ambos: [...ensenaron].filter((u) => aprendieron.has(u)).length,
+    impacto: { aprendieron: reservar(aprendieron.size), ensenaron: reservar(ensenaron.size), ambos: reservar([...ensenaron].filter((u) => aprendieron.has(u)).length),
       gracias: d.gracias.filter((g) => A.en(g) && A.suyo(g)).length },
     recorrido: { registroEmpezado: eventos("registro_empezado"), registroTerminado: eventos("registro_terminado"), ensenarEmpezado: eventos("ensenar_empezado"),
       ensenarPublicado: eventos("ensenar_publicado"), sinResultado: eventos("busqueda_sin_resultado") },

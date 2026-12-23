@@ -38,7 +38,7 @@ test("lo medido llega a las cifras, sin decir de quién es", opciones, async () 
     await sql("insert into public.visita_pantallas values ($1, 'guia', 120000), ($1, 'inicio', 60000)", [v]);
     await sql("insert into public.guia_sesiones (id, visita_id, usuario_id, guia_id, activo_ms, pasos_total, paso_max, ayudas, terminada_en) values ($1, $2, $3, $4, 120000, 3, $5, 1, $6)", [s, v, u, G, i < 3 ? 3 : 1, i < 3 ? new Date() : null]);
     await sql("insert into public.guia_pasos values ($1, 1, 60000, 1)", [s]);
-    if (i < 3) await sql("insert into public.respuestas_aprendizaje (usuario_id, guia_id, momento, valor) values ($1, $2, 'comprension', 100), ($1, $2, 'antes', 2), ($1, $2, 'despues', 4)", [u, G]);
+    await sql("insert into public.respuestas_aprendizaje (usuario_id, guia_id, momento, valor) values ($1, $2, 'comprension', 100), ($1, $2, 'antes', 2), ($1, $2, 'despues', 4)", [u, G]);
     if (i === 3) {
       const r = await pedir(f);
       assert.equal(r.datos.pocas, true, "con 4 personas no se muestra nada");
@@ -49,7 +49,7 @@ test("lo medido llega a las cifras, sin decir de quién es", opciones, async () 
   assert.equal(status, 200);
   assert.deepEqual([r.ejemplo, r.ahora.activas, r.ahora.msPersona, r.ahora.msGuia, r.ahora.terminan, r.ahora.comprension], [false, 6, 180000, 120000, 50, 100]);
   assert.equal(r.ahora.indice, (100 * 40 + 50 * 10) / 50);
-  assert.deepEqual(r.aprendizaje.cambio, { n: 3, antes: 2, despues: 4 });
+  assert.deepEqual(r.aprendizaje.cambio, { n: 6, antes: 2, despues: 4 });
   assert.deepEqual(r.guias.map((g) => [g.titulo, g.abiertas, g.pasos.map((p) => p.dejaron)]), [["Pan de prueba", 6, [3, 0, 0]]]);
   assert.deepEqual(r.porRegion.map((x) => [x.nombre, x.personas]), [["Los Ríos", 6]]);
   assert.equal(r.calor.flat().reduce((a, b) => a + b), 6);

@@ -397,7 +397,7 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
 
 ### Indicadores del equipo (dashboard de `/admin.html`)
 **`POST /api/admin-indicadores`** (llave del equipo) `{ "dias": 7 | 30 | 90 | 365, "region"?, "comuna"?, "edad"?, "plan"?, "aparato"?, "tema"?, "ejemplo"?: bool }` → las cifras del período, ya resumidas (`backend/src/indicadores.js`). Un filtro que no existe: `400`.
-- **Solo cifras.** Nunca nombres, teléfonos ni ids de personas. Si un filtro deja 1 a 4 personas activas: `{ pocas: true }` y nada más. En las listas, un grupo así viene con `personas: null`.
+- **Solo cifras.** Nunca nombres, teléfonos ni ids de personas. Si un filtro deja 1 a 4 personas activas: `{ pocas: true }` y nada más. En las listas, un grupo así viene con `personas: null`; si entre los reservados suman menos de 5, se reserva también el siguiente más chico (si no, se deduce restando). Ninguna cifra de aprendizaje sale de menos de 5 personas, y una guía que abrieron menos de 5 trae `pocas: true` sin detalle. Límite conocido: quien tiene la llave puede comparar consultas con filtros distintos.
 - **`null` es «sin dato», no cero.** `antes` (el período anterior) viene solo si se medía desde antes de que empezara. «Vuelven» cuenta solo cuentas creadas desde que se mide, y con 5 o más.
 - **Índice de aprendizaje** (0 a 100, propuesta por validar): comprensión 40, práctica 30, recuerdo 20, avance 10. Si falta una parte, las demás se reparten su peso; con menos de la mitad del peso, `null`.
 - «Terminan» es por persona y guía (al segundo intento también vale); el tiempo y las ayudas son por cada vez que se abre.

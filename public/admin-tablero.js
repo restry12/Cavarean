@@ -67,8 +67,8 @@ export function crearTablero(raiz, api) {
     if (!filas.some((x) => x.v || x.pocas)) return nadaAun();
     const m = max || Math.max(...filas.map((x) => x.v || 0), 1e-9);
     return filas.map((x) => {
-      const T = x.a ? "button" : "div", valor = x.pocas ? `Menos de ${D.minimo}` : fmt(x.v);
-      return `<${T} class="tb-b ${x.pocas ? "pocas" : ""}" ${x.a || ""} data-t="${esc(`${x.n}\n${x.t || valor}`)}"><span>${esc(x.n)}</span><span>${x.pocas || !x.v ? "" : `<i style="width:${(x.v / m) * 100}%"></i>`}</span><em>${esc(valor)}</em></${T}>`;
+      const T = x.a ? "button" : "div", valor = x.pocas ? "Reservado" : fmt(x.v);
+      return `<${T} class="tb-b ${x.pocas ? "pocas" : ""}" ${x.a || ""} data-t="${esc(`${x.n}\n${x.pocas ? `Son menos de ${D.minimo} personas, o se podría deducir cuántas son` : x.t || valor}`)}"><span>${esc(x.n)}</span><span>${x.pocas || !x.v ? "" : `<i style="width:${(x.v / m) * 100}%"></i>`}</span><em>${esc(valor)}</em></${T}>`;
     }).join("");
   };
   const grupos = (gs, clave = "personas", fmt = num, max = 0, a) => barras(gs.filter((g) => g.personas !== 0).map((g) => ({ n: g.nombre, v: g[clave], pocas: g.personas === null, a: a?.(g) })), fmt, max);
@@ -89,13 +89,14 @@ export function crearTablero(raiz, api) {
     return `<div class="tb-cal"><span></span>${D.calor[0].map((_, h) => `<span>${h * 2}</span>`).join("")}${["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d, i) => `<span class="d">${d}</span>${
       D.calor[i].map((n, h) => `<i style="background:${tono(n / max)}" data-t="${d}, de ${h * 2} a ${h * 2 + 2} h\n${plural(n, "visita", "visitas")}"></i>`).join("")}`).join("")}</div>`;
   }
+  const gente = (n) => (hay(n) ? num(n) : `Menos de ${D.minimo}`);
   const kIndice = () => k("Índice de aprendizaje", num(D.ahora.indice), hay(D.ahora.indice) ? cambio("indice", "pts") : "Faltan respuestas", "h", "de 100");
 
   // ---------- Vistas ----------
-  const X = {
+  const DIBUJOS = new Map(Object.entries({
     resumen() {
       const a = D.ahora, buenas = D.guias.filter((g) => g.abiertas >= 5);
-      const mejor = buenas.filter((g) => hay(g.indice)).sort((x, y) => y.indice - x.indice)[0], peor = buenas.filter((g) => g.terminan < 60).sort((x, y) => x.terminan - y.terminan)[0];
+      const mejor = buenas.filter((g) => hay(g.indice)).sort((x, y) => y.indice - x.indice)[0], peor = buenas.filter((g) => hay(g.terminan) && g.terminan < 60).sort((x, y) => x.terminan - y.terminan)[0];
       const senales = [
         mejor && `<b>${esc(mejor.titulo)}</b> es la guía con más aprendizaje: índice ${num(mejor.indice)}.`,
         peor && `<b>${esc(peor.titulo)}</b> es la que menos se termina: ${por(peor.terminan)}. Vale la pena revisar en qué paso se quedan.`,
@@ -106,7 +107,7 @@ export function crearTablero(raiz, api) {
         k("Tiempo cada vez que abren una guía", tiempo(a.msGuia), cambio("msGuia", "%", null)), k("Terminan la guía", por(a.terminan), cambio("terminan", "pts")), k("Siguen en la cuarta semana", por(a.semana4), hay(a.semana4) ? cambio("semana4", "pts") : "Se sabe 30 días después"))
         + c(8, "Personas activas", "Personas distintas con cuenta que entraron en cada tramo del período.", linea("Personas activas", D.series.activas, dias()))
         + c(4, "Qué mirar hoy", "Señales que salen de los datos filtrados.", senales.length ? `<ul class="tb-ins">${senales.map((s) => `<li>${s}</li>`).join("")}</ul>` : nadaAun("Con más uso, aquí aparecen las señales importantes."))
-        + c(6, "De entrar a hacerlo de verdad", "Personas que llegan a cada etapa. Cada una sale de la anterior.", barras(D.embudo.map((e) => ({ n: e.nombre, v: e.personas, t: `${plural(e.personas, "persona", "personas")}, ${por(a.activas ? (e.personas / a.activas) * 100 : null)} de quienes entraron` }))))
+        + c(6, "De entrar a hacerlo de verdad", "Personas que llegan a cada etapa. Cada una sale de la anterior.", barras(D.embudo.map((e) => ({ n: e.nombre, v: e.personas, pocas: e.personas === null, t: `${plural(e.personas, "persona", "personas")}, ${por(a.activas ? (e.personas / a.activas) * 100 : null)} de quienes entraron` }))))
         + c(6, "Horas de más uso", "Visitas por día y hora de Chile. Más oscuro es más visitas.", calor())
         + c(6, "Aprendizaje por tema", "Índice de 0 a 100.", temas("indice", num, 100))
         + c(6, "Regiones con más personas", "Toque una región para filtrar todo.", grupos(D.porRegion.slice(0, 7), "personas", num, 0, regionAttr));
@@ -119,11 +120,11 @@ export function crearTablero(raiz, api) {
       const sube = L.cambio.n ? L.cambio.despues - L.cambio.antes : null;
       return ks(kIndice(), k("Se sienten más capaces", hay(sube) ? `${sube >= 0 ? "+" : "−"}${dec(Math.abs(sube))}` : NADA, "puntos de 5, antes y después"), k("Entendieron la guía", por(L.entendieron), "60 puntos o más"),
         k("Lo hicieron en casa", por(a.practica), cambio("practica", "pts")), k("Lo recuerdan a los 30 días", por(L.recuerdo[2].valor), "respuestas correctas"), k("Respuestas recibidas", num(L.respuestas), `de ${plural(L.personas, "persona", "personas")}`))
-        + c(12, "Cómo se calcula el índice", "Cuatro partes con distinto peso. Si una aún no tiene respuestas, las demás se reparten su peso. La fórmula es una propuesta por validar.", `<div class="tb-for">${partes.map(([n, v, p, t]) => `<div><b>${num(v)}</b><div class="tb-m"><i style="width:${v || 0}%"></i></div><p><strong>${n}, pesa ${p}%.</strong> ${t}</p></div>`).join("")}</div>`)
+        + c(12, "Cómo se calcula el índice", "Cuatro partes con distinto peso. Cada cifra sale de 5 personas o más. Si una parte aún no las tiene, las demás se reparten su peso. La fórmula es una propuesta por validar.", `<div class="tb-for">${partes.map(([n, v, p, t]) => `<div><b>${num(v)}</b><div class="tb-m"><i style="width:${v || 0}%"></i></div><p><strong>${n}, pesa ${p}%.</strong> ${t}</p></div>`).join("")}</div>`)
         + c(6, "Cuánto sabían antes y después", "«¿Cuánto sabe de esto?», de 1 a 5. Solo quienes respondieron las dos veces.", pares ? `<div class="tb-ley"><span><i style="background:${AZ}"></i>Antes</span><span><i style="background:${TC}"></i>Después</span></div>${pares}` : nadaAun())
         + c(6, "Cuánto recuerdan con el tiempo", "Porcentaje de respuestas correctas. Respondiendo al azar se acierta cerca de 33%.", barras(L.recuerdo.map((r) => ({ n: r.nombre, v: r.valor, t: hay(r.valor) ? `${por(r.valor)}, ${plural(r.n, "respuesta", "respuestas")}` : NADA })), por, 100))
         + c(6, "Evolución del índice", "En cada tramo del período.", linea("Índice", D.series.indice, dias(), num, { max: 100 }))
-        + c(6, "Cómo se reparten las personas", "Personas según su índice de aprendizaje.", L.reparto ? barras(L.reparto.map((r) => ({ n: r.nombre, v: r.personas }))) : nadaAun(`Se muestra desde ${D.minimo} personas con respuestas.`))
+        + c(6, "Cómo se reparten las personas", "Personas según su índice de aprendizaje.", L.reparto ? barras(L.reparto.map((r) => ({ n: r.nombre, v: r.personas, pocas: r.personas === null }))) : nadaAun(`Se muestra desde ${D.minimo} personas con respuestas.`))
         + c(6, "Lo hicieron en casa, por tema", "Porcentaje de quienes respondieron.", temas("practica", por, 100)) + c(6, "Aprendizaje por edad", "Índice de 0 a 100.", grupos(D.porEdad, "indice", num, 100));
     },
     tiempo() {
@@ -135,7 +136,7 @@ export function crearTablero(raiz, api) {
         + c(6, "Cuándo entran", "Visitas por día y hora de Chile. Más oscuro es más visitas.", calor())
         + c(6, "Cuánto duran las visitas", "Cantidad de visitas.", barras(D.duracion.map((x) => ({ n: x.nombre, v: x.visitas }))))
         + c(6, "Minutos por visita según edad", "Promedio de cada grupo.", grupos(D.porEdad, "msVisita", minutos))
-        + c(6, "Aparato que usan", "Personas activas. Quien usa dos cuenta en ambos.", barras(D.aparatos.map((x) => ({ n: APARATOS[x.nombre], v: x.personas }))));
+        + c(6, "Aparato que usan", "Personas activas. Quien usa dos cuenta en ambos.", barras(D.aparatos.map((x) => ({ n: APARATOS[x.nombre], v: x.personas, pocas: x.personas === null }))));
     },
     personas() {
       const a = D.ahora;
@@ -167,7 +168,7 @@ export function crearTablero(raiz, api) {
     },
     impacto() {
       const i = D.impacto;
-      return ks(k("Personas que aprendieron", num(i.aprendieron), "terminaron una guía"), k("Personas que enseñaron", num(i.ensenaron), "publicaron una guía"), k("Aprendieron y enseñaron", num(i.ambos), "cierran el círculo"),
+      return ks(k("Personas que aprendieron", gente(i.aprendieron), "terminaron una guía"), k("Personas que enseñaron", gente(i.ensenaron), "publicaron una guía"), k("Aprendieron y enseñaron", gente(i.ambos), "cierran el círculo"),
         k("Certificados", num(D.ahora.certificados), cambio("certificados")), k("Mensajes de gracias", num(i.gracias), "a quienes enseñan"))
         + c(6, "Guías que enseñaron a más personas", "Personas distintas que obtuvieron el certificado.", barras([...D.guias].sort((x, y) => y.aprendieron - x.aprendieron).slice(0, 8).filter((g) => g.aprendieron).map((g) => ({ n: g.titulo, v: g.aprendieron }))))
         + c(6, "Se animan a enseñar", "Visitas en que alguien empezó a enseñar, y en que publicó.", barras([{ n: "Empezaron", v: D.recorrido.ensenarEmpezado }, { n: "Publicaron", v: D.recorrido.ensenarPublicado }]))
@@ -188,7 +189,7 @@ export function crearTablero(raiz, api) {
         + c(6, "Cuentas por plan", "Todas las cuentas registradas.", barras(D.porPlan.map((p) => ({ n: p.nombre, v: p.cuentas })))) + c(6, "Uso según plan", "Tiempo activo por persona.", grupos(D.porPlan, "msPersona", minutos))
         + c(12, "Personas nuevas", "Cuentas creadas en cada tramo del período.", linea("Personas nuevas", D.series.nuevas, dias()));
     },
-  };
+  }));
   const regionAttr = (g) => (g.nombre !== "Sin dato" && `data-region="${esc(g.nombre)}"`);
 
   // Soledad: viene de otra ruta, en grupos de 10 o más, y no cambia con los filtros
@@ -205,7 +206,7 @@ export function crearTablero(raiz, api) {
 
   function fichaGuia(g) {
     const d = $("dialog.ficha");
-    d.innerHTML = `<div class="tb-dt"><div><h2>${esc(g.titulo)}</h2><p>${esc(TEMAS[g.tema] || "")}, ${plural(g.pasos.length, "paso", "pasos")}. Con los filtros actuales.</p></div><button type="button" class="tb-pil" data-cerrar>Cerrar</button></div><div class="tb-g">${
+    d.innerHTML = `<div class="tb-dt"><div><h2>${esc(g.titulo)}</h2><p>${esc(TEMAS[g.tema] || "")}${g.pocas ? "" : `, ${plural(g.pasos.length, "paso", "pasos")}`}. Con los filtros actuales.</p></div><button type="button" class="tb-pil" data-cerrar>Cerrar</button></div><div class="tb-g">${g.pocas ? `<div class="tb-vacio"><h2>Muy pocas personas para mostrar</h2><p>La abrieron menos de ${D.minimo}. El detalle aparece desde ${D.minimo}, para que no se pueda reconocer a nadie.</p></div>` :
       ks(k("Índice de aprendizaje", num(g.indice), "", "h"), k("Veces abierta", num(g.abiertas)), k("Se termina", por(g.terminan)), k("La hicieron en casa", por(g.practica)))
       + c(6, "Quiénes llegan a cada paso", "Porcentaje de quienes la abren.", barras(g.pasos.map((p) => ({ n: `Paso ${p.paso}`, v: p.llegan })), por, 100))
       + c(6, "Dónde se quedan", "Personas que dejaron la guía en ese paso.", barras(g.pasos.map((p) => ({ n: `Paso ${p.paso}`, v: p.dejaron }))))
@@ -307,7 +308,8 @@ export function crearTablero(raiz, api) {
     else if (nuevo) av.innerHTML = `<span>${D.desde ? `<b>Se mide desde el ${esc(fecha(D.desde, { day: "numeric", month: "long", year: "numeric" }))}.</b> Lo anterior no se guardó y no se puede recuperar.` : "<b>Todavía no hay ninguna visita medida.</b> Las cifras aparecen solas cuando la gente entre."}</span><button type="button" class="tb-pil" data-ejemplo="1">Ver con datos de ejemplo</button>`;
     $(".tb-cuenta").textContent = cuantas();
     $(".tb-pie .tb-pp").textContent = `Ver ${cuantas().toLowerCase()}`;
-    $("#tb-vista").innerHTML = D.pocas ? `<div class="tb-vacio"><h2>Muy pocas personas para mostrar</h2><p>Se necesitan al menos ${D.minimo}, para que no se pueda reconocer a nadie. Pruebe con un período más largo o quite un filtro.</p><button type="button" class="tb-pil" data-limpiar-todo>Quitar filtros</button></div>` : X[vista]();
+    const seccion = DIBUJOS.get(vista);
+    $("#tb-vista").innerHTML = D.pocas ? `<div class="tb-vacio"><h2>Muy pocas personas para mostrar</h2><p>Se necesitan al menos ${D.minimo}, para que no se pueda reconocer a nadie. Pruebe con un período más largo o quite un filtro.</p><button type="button" class="tb-pil" data-limpiar-todo>Quitar filtros</button></div>` : typeof seccion === "function" ? seccion() : "";
     dibujar();
   }
 

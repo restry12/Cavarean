@@ -31,10 +31,10 @@ test("sin ningún dato no falla ni inventa ceros", () => {
 });
 
 test("tiempo por cada vez que se abre, y terminar al segundo intento cuenta como terminada", () => {
-  const d = vacio(); persona(d, "a");
-  abre(d, "a", visita(d, "a", 5)); abre(d, "a", visita(d, "a", 4), { ok: true, max: 4, ms: 240000 });
+  const d = vacio(); gente(d, 5);
+  for (let i = 0; i < 5; i++) { abre(d, `p${i}`, visita(d, `p${i}`, 5)); abre(d, `p${i}`, visita(d, `p${i}`, 4), { ok: true, max: 4, ms: 240000 }); }
   const r = calcular(d, F, AHORA);
-  assert.deepEqual([r.ahora.abiertas, r.ahora.msGuia, r.ahora.terminan], [2, 180000, 100]);
+  assert.deepEqual([r.ahora.abiertas, r.ahora.msGuia, r.ahora.terminan], [10, 180000, 100]);
   assert.deepEqual(r.guias[0].pasos.map((p) => [p.llegan, p.dejaron]), [[100, 0], [100, 0], [100, 0], [100, 0]]);
 });
 
@@ -65,10 +65,29 @@ test("filtrar hasta menos de 5 personas no muestra nada, tampoco del período an
 });
 
 test("antes y después: solo quien respondió las dos en la misma guía", () => {
-  const d = vacio(); gente(d, 5);
+  const d = vacio(); gente(d, 7);
   const resp = (u, m, x, dias = 2) => d.respuestas.push({ u, g: "g", m, x, t: hace(dias) });
-  resp("p0", "antes", 2, 40); resp("p0", "despues", 4); resp("p1", "antes", 5); resp("p2", "despues", 1);
-  assert.deepEqual(calcular(d, F, AHORA).aprendizaje.cambio, { n: 1, antes: 2, despues: 4 });
+  resp("p5", "antes", 5); resp("p6", "despues", 1);
+  for (let i = 0; i < 4; i++) { resp(`p${i}`, "antes", 2, 40); resp(`p${i}`, "despues", 4); }
+  assert.deepEqual(calcular(d, F, AHORA).aprendizaje.cambio, { n: null, antes: null, despues: null }, "con 4 personas se reserva");
+  resp("p4", "antes", 2, 40); resp("p4", "despues", 4);
+  assert.deepEqual(calcular(d, F, AHORA).aprendizaje.cambio, { n: 5, antes: 2, despues: 4 });
+});
+
+test("lo que respondieron menos de 5 no se muestra, y filtrar por tema también exige 5", () => {
+  const d = vacio(); gente(d, 8);
+  for (let i = 0; i < 4; i++) { abre(d, `p${i}`, visita(d, `p${i}`, 2)); d.respuestas.push({ u: `p${i}`, g: "g", m: "comprension", x: 100, t: hace(1) }); }
+  const r = calcular(d, F, AHORA);
+  assert.deepEqual([r.ahora.comprension, r.ahora.indice, r.aprendizaje.entendieron, r.aprendizaje.recuerdo[0].valor, r.temas[0].indice], [null, null, null, null, null]);
+  assert.deepEqual([r.guias[0].pocas, r.guias[0].terminan, r.guias[0].pasos], [true, null, []]);
+  assert.deepEqual(r.embudo.map((e) => e.personas), [8, null, 0, 0, 0]);
+  assert.equal(calcular(d, { ...F, tema: "cocina" }, AHORA).pocas, true);
+});
+
+test("un grupo reservado no se puede deducir restando", () => {
+  const d = vacio();
+  gente(d, 20, { edad: 65 }, "a"); gente(d, 7, { edad: 72 }, "b"); gente(d, 2, { edad: 85 }, "c");
+  assert.deepEqual(calcular(d, F, AHORA).porEdad.map((g) => g.personas), [0, 20, null, null, 0]);
 });
 
 test("el embudo nunca crece de una etapa a la otra", () => {
