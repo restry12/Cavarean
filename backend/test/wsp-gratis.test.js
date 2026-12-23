@@ -243,7 +243,7 @@ test("plan Gratis: la página y WhatsApp comparten cuenta y límites", { skip, t
 
   await t.test("la cuenta creada en la página se une al entrar con WhatsApp: misma cuenta y mismos contadores", async () => {
     const tel = nuevoCelular();
-    const r = await s.api("POST", "registro", { body: { respuestas: { nombre: "Berta Unida", comuna: "Ñuñoa", oficio: "Modista", sueno: "Viajar", ensenar: "coser", telefono: tel.replace("+56", ""), clave: "clavel" } } });
+    const r = await s.api("POST", "registro", { body: { respuestas: { nombre: "Berta Unida", comuna: "Ñuñoa", oficio: "Modista", sueno: "Viajar", ensenar: "coser", telefono: tel.replace("+56", ""), clave: "petirrojo" } } });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
     assert.equal((await s.api("POST", "ensenar", { token: r.datos.token, body: { relato: GUIA() } })).status, 200);
     // El número todavía no está probado: por WhatsApp no puede usar esa cuenta

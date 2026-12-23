@@ -1378,6 +1378,8 @@ const ENTRADAS = {
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
 // entrar y crear cuenta llevan a Mi inicio. Así ningún botón deja a nadie en una pantalla rota.
 const AVISO_ENTRAR = 'Para ver eso, primero entre a su cuenta.';
+// El recorrido «Ver cómo funciona» (replay.js) usa la página de verdad: mientras corre no se pregunta ni se mide (preguntas.js, compania.js)
+const recorridoActivo = () => typeof recorrido !== 'undefined' && recorrido.activo;
 function destinoPermitido(id, args) {
   const cfg = PANTALLAS[id] || {};
   if (cfg.sesion === 'si' && !usuario) return ['entrar', { aviso: AVISO_ENTRAR, despues: { id, args } }];
