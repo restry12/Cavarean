@@ -26,8 +26,8 @@
   <link rel="stylesheet" href="/fuentes/app.css">
   <link rel="stylesheet" href="estilos.css">
   <link rel="stylesheet" href="libro.css">
-  <!-- La intro sale solo la primera vez en este aparato (o nunca, con movimiento reducido) -->
-  <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||localStorage.getItem('saberes-intro'))document.documentElement.dataset.intro='vista';else{document.documentElement.classList.add('con-intro');localStorage.setItem('saberes-intro','1')}}catch(e){}</script>
+  <!-- La intro sale en cada visita (al abrir SABERES en una pestaña); al recargar o navegar en la misma pestaña no se repite. Nunca con movimiento reducido -->
+  <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('saberes-intro'))document.documentElement.dataset.intro='vista';else{document.documentElement.classList.add('con-intro');sessionStorage.setItem('saberes-intro','1')}}catch(e){}</script>
 </head>
 <body data-barra="landing">
   <div class="intro" id="intro" aria-hidden="true">

@@ -32,7 +32,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-27AjIacyptK6E+6Yw2jI+tdEeeQLqwm/NIy3I58FPhM=' 'sha256-+IBLGFKs8/v7Sedq+2X0drHlxXX5l44BA7FihhXco9Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://webpay3g.transbank.cl https://webpay3gint.transbank.cl; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-a5i9cQ3qgYPaN/w1BtSyBEMxtFZpPny1SP6DLprgpws=' 'sha256-+IBLGFKs8/v7Sedq+2X0drHlxXX5l44BA7FihhXco9Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://webpay3g.transbank.cl https://webpay3gint.transbank.cl; frame-ancestors 'none'"
         },
         {
           "key": "Strict-Transport-Security",
