@@ -226,7 +226,7 @@ export class Pagina {
       if (this.pend.has(m.id)) { this.pend.get(m.id)(m); this.pend.delete(m.id); return; }
       if (m.method === 'Runtime.exceptionThrown') {
         const d = m.params.exceptionDetails;
-        excepciones.push(`[${this.grupo}] ${(d.exception?.description || d.text).split('\n')[0]}`);
+        excepciones.push(`[${this.grupo}] ${(d.exception?.description || d.text).split('\n')[0]}${d.exception?.className === 'Object' ? ` ${JSON.stringify(d.exception.preview?.properties || d.exception)} en ${d.url || '?'}:${d.lineNumber}` : ''}`);
       }
       if (m.method === 'Fetch.requestPaused') this.responder(m.params);
     });
