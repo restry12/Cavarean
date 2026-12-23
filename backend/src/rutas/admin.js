@@ -20,14 +20,18 @@ const resumen = (s) => createHash("sha256").update(String(s)).digest();
 
 // Cada persona del equipo con su propia llave: ADMIN_CLAVES=renata:llave,marcos:llave. Así se sabe quién hizo qué, y
 // cuando alguien deja el equipo se quita solo la suya. ADMIN_CLAVE (una para todos) sigue sirviendo, como «equipo».
+const deLista = (texto) => String(texto || "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+  const i = x.indexOf(":");
+  return i > 0 ? { quien: x.slice(0, i).trim().slice(0, 40), clave: x.slice(i + 1).trim() } : { quien: "", clave: "" };
+});
 export function llavesDelEquipo(entorno = process.env) {
-  const llaves = String(entorno.ADMIN_CLAVES || "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
-    const i = x.indexOf(":");
-    return i > 0 ? { quien: x.slice(0, i).trim().slice(0, 40), clave: x.slice(i + 1).trim() } : { quien: "", clave: "" };
-  });
+  const llaves = deLista(entorno.ADMIN_CLAVES);
   if (entorno.ADMIN_CLAVE) llaves.push({ quien: "equipo", clave: entorno.ADMIN_CLAVE });
   return llaves.filter((l) => l.quien && l.clave.length >= LARGO_MINIMO);
 }
+
+// Solo miran los indicadores: ni la bandeja, ni las cuentas, ni aprueban nada. INDICADORES_CLAVES=nombre:llave,nombre:llave
+export const llavesDeIndicadores = (entorno = process.env) => deLista(entorno.INDICADORES_CLAVES).filter((l) => l.quien && l.clave.length >= LARGO_MINIMO);
 
 /** De quién es la llave que trae la cabecera (null si no es de nadie). Compara todas, en tiempo constante. */
 export function quienEsDelEquipo(cabecera, llaves = llavesDelEquipo()) {
@@ -41,23 +45,28 @@ export function quienEsDelEquipo(cabecera, llaves = llavesDelEquipo()) {
 export const llaveAdminValida = (cabecera, clave = process.env.ADMIN_CLAVE) =>
   !!quienEsDelEquipo(cabecera, llavesDelEquipo({ ADMIN_CLAVE: clave }));
 
-export async function soloEquipo(req, _res, next) {
+const puerta = (tambienMiran) => async (req, _res, next) => {
   try {
-    const llaves = llavesDelEquipo();
-    if (!llaves.length) {
+    const llaves = llavesDelEquipo(), miran = llavesDeIndicadores();
+    if (!llaves.length && !(tambienMiran && miran.length)) {
       if (process.env.ADMIN_CLAVE || process.env.ADMIN_CLAVES) console.error(`[admin] ninguna llave sirve (mínimo ${LARGO_MINIMO} caracteres): el panel está apagado`);
       throw falla(503, "El panel del equipo está apagado: falta configurar ADMIN_CLAVE en el servidor.");
     }
     const intento = `admin:${ipDe(req)}`;
     await revisarFallos(intento, MUCHOS_FALLOS);
     req.quien = quienEsDelEquipo(req.get("authorization"), llaves);
+    const mira = !req.quien && quienEsDelEquipo(req.get("authorization"), miran);
+    // La llave es buena, pero no para esto: la página muestra solo los indicadores
+    if (mira && !tambienMiran) throw Object.assign(falla(403, "Con su llave puede ver los indicadores, no la bandeja."), { datos: { soloIndicadores: true } });
+    if (mira) req.quien = `${mira} (solo mira)`;
     if (!req.quien) {
       await anotarFallo(intento);
       throw falla(401, "Esa llave no es la del equipo.");
     }
     next();
   } catch (e) { next(e); }
-}
+};
+export const soloEquipo = puerta(false), quienMira = puerta(true);
 
 // Mirar datos de personas también queda anotado, a lo más una vez por hora por persona del equipo
 const mirando = new Map();
@@ -90,7 +99,7 @@ export async function panel(req, res) {
       (select min(creado_en) from public.guias where estado = 'en revisión') revision_mas_antigua,
       (select coalesce(sum(costo_usd), 0)::float from public.uso_ia where creado_en > date_trunc('day', now() at time zone 'America/Santiago') at time zone 'America/Santiago') ia_hoy_usd,
       (select coalesce(sum(costo_usd), 0)::float from public.uso_ia where creado_en > now() - interval '7 days') ia_7d_usd,
-      (select count(*)::int from public.uso_ia where creado_en > now() - interval '7 days' and not ok) ia_7d_fallas,
+      (select count(*)::int from public.uso_ia where creado_en > now() - interval '7 days' and not ok and servicio = 'texto') ia_7d_fallas,
       (select count(*)::int from public.guias where creado_en > now() - interval '7 days') guias_creadas_7d`),
     filas(`select ${COLUMNAS_GUIA} from public.guias where estado = 'en revisión' order by creado_en limit 100`),
     filas(`select id, autor, edad, comuna, titulo, situacion, hice, aprendi, consejo, etiquetas, relato, revision, creado_en

@@ -10,7 +10,7 @@ import { aUsuario } from "./usuarios.js";
 const COMPLETAS = {
   certificados: { quitar: ["propietario_clave"] },
   respuestas_aprendizaje: {}, seguimiento_saltado: {}, bienestar: {},
-  visitas: {}, guia_sesiones: {}, historia_sesiones: {}, eventos_uso: {},
+  visitas: {}, guia_sesiones: {}, historia_sesiones: {}, eventos_uso: {}, mensajes_whatsapp: {}, movimientos_cuenta: {},
   pagos: { quitar: ["registrado_por"] }, cobros: {},
   tarjetas: { quitar: ["tbk_user"] },
   sesiones: { quitar: ["token_hash"] },

@@ -62,6 +62,7 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `src/rutas/usuarios.js` | `registro`, `entrar` (tolerante: primer nombre, sin tildes, clave dentro de una frase), `pedir-codigo` y `verificar-codigo` (entrar con WhatsApp). |
 | `src/rutas/guias.js` | `guias`, `buscar`, `ayuda`, `ensenar`, `publicar`, `descartar`. |
 | `src/rutas/aprendizaje.js` | `completar`, `agradecer`, `certificados`, `gracias`, `aprendi` (compatibilidad). |
+| `src/movimientos.js` | Anota los cambios de las cuentas (convenio, pago a medias, tarjeta quitada, cuenta borrada) para los indicadores. |
 | `src/rutas/medicion.js` | `medir` (uso: visitas, tiempo activo, guías, historias, eventos) y `medicion` (participar o no). |
 | `src/rutas/preguntas.js` | `preguntas-guia`, `responder-guia`, `seguimiento`: cuánto aprendió, sin IA. |
 | `src/rutas/bienestar.js` | `bienestar`, `bienestar-permiso` y `admin-bienestar`: soledad, con permiso aparte. Los errores salen sin datos de la persona. |
@@ -97,6 +98,8 @@ Cómo deciden los agentes, las alarmas y las consultas para revisar: [`docs/AGEN
 
 Se hace en el **panel del equipo**: `https://<la página>/admin.html`, con la llave propia de cada persona (`ADMIN_CLAVES=nombre:llave,nombre:llave` en Render; generar cada una con `openssl rand -hex 24`). Lo que hace cada una queda en la tabla `auditoria`. Ahí se aprueban o rechazan las guías y lecciones en revisión (con el audio o video, la transcripción y por qué quedaron en espera), se atienden las alarmas y se puede ocultar una guía ya publicada. Rutas: `GET /api/admin` y `POST /api/admin-accion` (ver `docs/API.md`, *Moderación*).
 
+Para que alguien de afuera vea solo los indicadores (una municipalidad, un socio), agregue su llave en `INDICADORES_CLAVES=nombre:llave`. Ve todas las secciones, también ingresos y convenios, y no puede cambiar nada. En `CUENTAS_EQUIPO` van los teléfonos del equipo, para que sus pruebas no cuenten como uso.
+
 ## Limpieza automática (cada hora)
 
-`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp. `limpiar_medicion()` borra las visitas, respuestas y preguntas saltadas de más de 13 meses, y `limpiar_bienestar()`, las respuestas sobre soledad.
+`limpiar_saberes()` borra: borradores de guías y lecciones de más de 24 h, sesiones vencidas, intentos viejos, códigos para entrar vencidos y el estado viejo de WhatsApp. `limpiar_medicion()` borra las visitas, lo anotado de WhatsApp, las respuestas y las preguntas saltadas de más de 13 meses, y `limpiar_bienestar()`, las respuestas sobre soledad.
