@@ -11,7 +11,7 @@ async function traer(token) {
   for (const hasta = Date.now() + 75e3; ;) {
     const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), 55e3); let r = null;
     try { r = await fetch('/api/hogar', { headers: { Authorization: `Bearer ${token}` }, signal: corte.signal }); if (r.ok) return await r.json(); } catch { /* sin conexión o dormido */ } finally { clearTimeout(reloj); }
-    if (r?.status === 401) { aparato.borra('saberes-sesion'); return entrar(); }
+    if (r?.status === 401) { if (aparato.get('saberes-aparato-compartido') === '1') aparato.borra(`saberes-libro:${sesion()?.id}`); aparato.borra('saberes-sesion'); return entrar(); }   // en un aparato de varias personas no queda la dedicatoria de «Mi libro»
     if (r?.status === 403) { location.replace('/'); return new Promise(() => {}); }   // sin acceso al día: la página explica cómo activarlo
     if ((r && r.status < 500) || Date.now() > hasta) throw new Error(`/api/hogar respondió ${r?.status || 'nada'}`);
     espera.textContent = 'La casa está despertando. Puede tardar un minuto…'; await pausa(4000);
