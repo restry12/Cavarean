@@ -78,6 +78,8 @@ async function buscarCuenta(nombre, clave) {
 // Límites. En un centro todos comparten el mismo WiFi (la misma IP): el límite por IP es amplio
 // y el estricto va por nombre, para que nadie pueda adivinar la palabra clave de otra persona.
 const POR_IP_REGISTRO = { max: 60, minutos: 60 };
+// Crear una cuenta también dice que nadie con ese nombre usa la palabra: desde una conexión, pocas con el mismo primer nombre
+const POR_IP_Y_NOMBRE_REGISTRO = { max: 20, minutos: 24 * 60 };
 const POR_IP_ENTRAR = { max: 100, minutos: 10 };
 // Por nombre cuentan solo los fallos (y las palabras repetidas al registrarse): así varias
 // "María" de un mismo centro pueden entrar sin bloquearse entre ellas.
@@ -122,6 +124,7 @@ export async function registro(req, res) {
   }
   // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas. Va antes de devolver el intento:
   // quien ya lo pasó también gasta intentos, o podría probar palabras de otra persona sin tope
+  await limitar(`registro:${ipDe(req)}:${claveNombre(nombre)}`, POR_IP_Y_NOMBRE_REGISTRO);
   await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
   await noEraIntento();
   const ensenar = textoLimpio(textoCorto(soloLetras(r.ensenar), 120));
