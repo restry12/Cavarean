@@ -8,6 +8,7 @@
    - Nunca guarda lo que la persona dice, escribe o busca.
    - Apagada con ?mock, ?demo y ?recorrido, y si la persona no quiere participar.
    Se carga antes que app.js: lee su estado (audioActual, reconActual…) recién al medir.
+   También la usa la casa (/hogar), que es otra página: ir y volver es la misma visita.
    ========================================================= */
 'use strict';
 
@@ -23,6 +24,7 @@ window.MEDICION = (() => {
   const TOPE_CUERPO = 60000;              // fetch con keepalive admite 64 KB
   const TOPE_MS = 12 * 60 * 60 * 1000;
   const MAX_PANTALLAS = 40, MAX_LISTA = 30, MAX_PASOS = 60;
+  const DE_PASO = 'saberes-visita';       // en esta pestaña: la visita, al pasar entre la página y la casa
   const NO_PARTICIPA = 'saberes-medicion';   // «no»: en este aparato alguien la apagó; vale también sin sesión
 
   const params = new URLSearchParams(location.search);
@@ -295,6 +297,27 @@ window.MEDICION = (() => {
     apagar(u ? u.medicion === false : leer(() => localStorage.getItem(NO_PARTICIPA)) === 'no');
   }
 
+  /* ---------- Ir a la casa y volver ---------- */
+  // /hogar es otra página. La visita la acompaña en la pestaña, sin el token, para que siga siendo una sola
+  const EN_CASA = /^\/hogar(\/|$)/.test(location.pathname);
+  function dejarVisita() {
+    sessionStorage.removeItem(DE_PASO);
+    if (detenida() || !visita.version) return;
+    sessionStorage.setItem(DE_PASO, JSON.stringify({ casa: EN_CASA, sin: Date.now() - actividadFecha, dejada: Date.now(),
+      visita: { ...visita, token: null, enviando: 0 } }));
+  }
+  // alVolver: el navegador mostró esta misma página como estaba; solo sirve si es la misma visita de antes
+  function tomarVisita(alVolver, intentos = 0) {
+    const d = leer(() => JSON.parse(sessionStorage.getItem(DE_PASO)));
+    // Al volver con «atrás», lo que dejó la casa puede llegar a esta página un momento después de mostrarse
+    if (!d) { if (intentos) setTimeout(seguro(() => tomarVisita(alVolver, intentos - 1)), 150); return; }
+    sessionStorage.removeItem(DE_PASO);
+    const sin = d.sin + Math.max(0, Date.now() - d.dejada);
+    if (!(d.casa || EN_CASA) || !(sin <= VISITA_NUEVA)) return;
+    if (alVolver && (d.visita.id !== visita.id || d.visita.dueno !== visita.dueno)) return;
+    visita = { ...d.visita, token: alVolver ? visita.token : null };
+  }
+
   function apagar(si) {
     if (apagada === si) return;
     apagada = si;
@@ -391,8 +414,9 @@ window.MEDICION = (() => {
     oir(document, ['visibilitychange'], seguro(() => mostrar(!document.hidden)));
     // La apagó en la página de privacidad, en otra pestaña
     window.addEventListener('storage', seguro((e) => { if (e.key === NO_PARTICIPA && !visita.dueno) { medir(); apagar(e.newValue === 'no'); } }));
-    window.addEventListener('pagehide', seguro(() => { mostrar(false); enviar(); }));
-    window.addEventListener('pageshow', seguro(() => mostrar(!document.hidden)));   // volvió con Atrás, sin recargar
+    window.addEventListener('pagehide', seguro(() => { mostrar(false); enviar(); dejarVisita(); }));
+    window.addEventListener('pageshow', seguro((e) => { if (e.persisted) tomarVisita(true, 6); mostrar(!document.hidden); }));   // volvió con Atrás, sin recargar
+    leer(() => tomarVisita(false));
     andar();
   }
 

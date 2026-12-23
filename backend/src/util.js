@@ -18,7 +18,7 @@ export const norm = (s) => String(s ?? "").toLowerCase().normalize("NFD").replac
   .replace(/[^a-z0-9ñ\s]/g, " ").replace(/\s+/g, " ").trim();
 export const mayus = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 // La página «Tu hogar», para los WhatsApp. Vacío si no se sabe la dirección del sitio
-export const enlaceHogar = () => (process.env.URL_PUBLICA ? `${process.env.URL_PUBLICA.replace(/\/+$/, "")}/hogar` : "");
+export const enlaceHogar = () => (process.env.URL_PUBLICA ? `${process.env.URL_PUBLICA.replace(/\/+$/, "")}/hogar?utm_source=whatsapp` : "");
 export const primerNombre = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 // Pasa a "usted" lo que la persona dijo de sí misma, para que SABERES se lo diga a ella:
 // "tener mi propio restaurante" → "tener su propio restaurante"; "dedicarme a pintar" → "dedicarse a pintar".

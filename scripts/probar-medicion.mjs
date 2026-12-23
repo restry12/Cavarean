@@ -568,6 +568,67 @@ grupo('Si la medición falla', async (p, s) => {
   }
 });
 
+grupo('Mi hogar es otra página', async (p, s) => {
+  const aLaCasa = async () => { await p.v(`location.assign('/hogar/index.html?lista'); true`); await p.hasta(`location.pathname.startsWith('/hogar') && document.readyState === 'complete' && !!window.MEDICION`); };
+  await entrarComo(p, ANA);
+  await en(p, 'inicio');
+  await p.v(`tocar(); avanzar(10)`);
+  const antes = await mandar(p, s);
+  await check('Ir a la casa sigue la misma visita, con su cuenta, y suma su propio tiempo', async () => {
+    await aLaCasa();
+    await p.v(`tocar(); avanzar(12)`);
+    const m = await mandar(p, s);
+    return pasos(() => m.visita.id === antes.visita.id && m.quien === 'u-ana' ? true : falla('la misma visita de Ana', J([antes.visita.id, m.visita.id, m.quien])),
+      () => cerca('hogar-casa', m.pantallas['hogar-casa'], 12), () => (m.pantallas.inicio >= antes.pantallas.inicio ? true : falla('que no se pierda Inicio', J(m.pantallas))));
+  });
+  await check('Mirar una cosa y el barrio se anotan aparte, sin decir cuál cosa', async () => {
+    await p.v(`document.body.dataset.modo = 'cosa'; true`); await p.v(`tocar(); avanzar(5)`);
+    await p.v(`document.body.dataset.modo = 'barrio'; true`); await p.v(`tocar(); avanzar(6)`);
+    const m = await mandar(p, s);
+    return pasos(() => cerca('hogar-cosa', m.pantallas['hogar-cosa'], 5), () => cerca('hogar-barrio', m.pantallas['hogar-barrio'], 6),
+      () => Object.keys(m.pantallas).every((k) => ['bienvenida', 'inicio', 'hogar-casa', 'hogar-cosa', 'hogar-barrio'].includes(k)) ? true : falla('solo esas pantallas', J(m.pantallas)));
+  });
+  await check('Volver con «atrás» también es la misma visita, y no queda el token en la pestaña', async () => {
+    const enCasa = ultima(s);
+    await p.v(`history.back(); true`);
+    await p.hasta(`location.pathname === '/' && document.readyState === 'complete' && !!window.MEDICION`);
+    await en(p, 'inicio');
+    await sleep(500);   // como una persona: nadie toca antes de medio segundo
+    await p.v(`tocar(); avanzar(5)`);
+    const m = await mandar(p, s), guardado = await p.v(`sessionStorage.getItem('saberes-visita')`);
+    return pasos(() => m.visita.id === antes.visita.id ? true : falla('la misma visita', J([antes.visita.id, m.visita.id])),
+      () => m.visita.activoMs > enCasa.visita.activoMs && m.pantallas['hogar-barrio'] ? true : falla('que siga sumando desde la casa', J(m)),
+      () => guardado === null ? true : falla('nada guardado', guardado));
+  });
+  await check('Más de 30 minutos después, la casa es otra visita', async () => {
+    const id = ultima(s).visita.id;
+    await p.v(`sessionStorage.setItem('saberes-visita', JSON.stringify({ casa: true, sin: 31 * 60 * 1000, dejada: Date.now(), visita: { id: 'vieja' } })); true`);
+    await p.v(`window.addEventListener('pagehide', () => { const d = JSON.parse(sessionStorage.getItem('saberes-visita')); d.dejada -= 31 * 60 * 1000; sessionStorage.setItem('saberes-visita', JSON.stringify(d)); }); true`);
+    await aLaCasa();
+    await p.v(`tocar(); avanzar(5)`);
+    const m = await mandar(p, s);
+    return m.visita.id !== id && !m.pantallas.inicio ? true : falla('otra visita', J(m));
+  });
+  await check('Si otra persona entra en ese aparato, no hereda la visita', async () => {
+    const id = ultima(s).visita.id;
+    await p.v(`localStorage.setItem('saberes-sesion', ${J(J({ ...ANA, id: 'u-beto', token: 'u-beto', nombre: 'Beto Rojas' }))}); true`);
+    await p.v(`location.assign('/'); true`);
+    await p.hasta(`location.pathname === '/' && document.readyState === 'complete' && !!window.MEDICION`);
+    await p.v(`tocar(); avanzar(5)`);
+    const m = await mandar(p, s);
+    return m.quien === 'u-beto' && m.visita.id !== id && !m.pantallas['hogar-casa'] ? true : falla('una visita nueva de Beto', J(m));
+  });
+  await check('Con la medición apagada, la casa no manda nada', async () => {
+    await p.v(`localStorage.setItem('saberes-sesion', ${J(J({ ...ANA, medicion: false }))}); true`);
+    await aLaCasa();
+    await sleep(150);
+    const n = s.medidas.length;
+    await p.v(`tocar(); avanzar(40); MEDICION.enviar(); true`);
+    await sleep(200);
+    return s.medidas.length === n ? true : falla('0 envíos', J(ultima(s)));
+  });
+});
+
 grupo('Navegador antiguo y visitas enormes', async (p, s) => {
   await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) {
     Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });

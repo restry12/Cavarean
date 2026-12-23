@@ -212,3 +212,17 @@ test("negocio: con un filtro, de 1 a 4 personas que pagan no se muestran ni se d
   const todo = calcular(d, F, AHORA);
   assert.deepEqual([todo.negocio.pagan, todo.negocio.ingresos], [9, 9 * 9990]);
 });
+
+test("¿ven su hogar?: personas distintas, volver es en otra visita, y no se deduce a nadie restando", () => {
+  const d = vacio(); gente(d, 20);
+  const casa = (i, dias, ...que) => { const v = visita(d, `p${i}`, dias); for (const p of ["casa", ...que]) d.pantallas.push({ v, p: `hogar-${p}`, ms: 30000 }); };
+  for (let i = 0; i < 12; i++) casa(i, 5, ...(i < 6 ? ["cosa"] : []), ...(i < 9 ? ["barrio"] : []));
+  for (let i = 0; i < 5; i++) casa(i, 2);
+  const r = calcular(d, F, AHORA);
+  assert.deepEqual(r.hogar, { abrieron: 12, volvieron: 5, miraron: 6, barrio: null }, "9 de 12 dejaría ver que 3 no lo abrieron");
+  assert.ok(r.secciones.some((s) => s.nombre === "Mi hogar"));
+  const pocas = vacio(); gente(pocas, 9);
+  for (let i = 0; i < 4; i++) pocas.pantallas.push({ v: visita(pocas, `p${i}`, 5), p: "hogar-casa", ms: 30000 });
+  assert.deepEqual(calcular(pocas, F, AHORA).hogar, { abrieron: null, volvieron: null, miraron: null, barrio: null });
+  assert.deepEqual(calcular(vacio(), F, AHORA).hogar, { abrieron: 0, volvieron: 0, miraron: 0, barrio: 0 });
+});

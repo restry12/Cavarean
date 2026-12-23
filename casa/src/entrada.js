@@ -23,7 +23,13 @@ function cuidar(token) {
   const revisa = () => { if (sesion()?.token === token) return; document.documentElement.style.visibility = 'hidden'; location.reload(); };
   addEventListener('pageshow', (e) => { if (e.persisted) revisa(); }); addEventListener('storage', revisa);
 }
+// Cuánto se usa la casa, con el mismo contador y el mismo permiso de la página (public/medicion.js). Nunca qué cosa miró.
+function medir() {
+  const m = window.MEDICION; if (!m) return; const mira = () => m.pantalla({ cosa: 'hogar-cosa', barrio: 'hogar-barrio' }[document.body.dataset.modo] || 'hogar-casa');
+  document.body.dataset.letra = aparato.get('saberes-letra') || '0'; m.identidad(sesion()); mira(); new MutationObserver(mira).observe(document.body, { attributeFilter: ['data-modo'] });
+}
 async function abrir() {
+  medir();
   if (Q.get('mock') === '1') { deEjemplo(); document.querySelector('#nota').hidden = false; document.querySelectorAll('a[href="/"]').forEach((a) => { a.href = '/?mock=1'; }); } else { const s = sesion(); if (!s?.token) return entrar(); cuidar(s.token); recibir(await traer(s.token), s.id || s.nombre); }
   if (!location.hash.startsWith('#hogar')) history.replaceState(history.state, '', '#hogar');
   const lista = () => import('./lista.js').then((m) => m.crearLista(`${Q.has('lista') ? `<a class="p" href="/hogar/${Q.get('mock') === '1' ? '?mock=1' : ''}">Ver mi casa</a>` : ''}<a class="p" href="/">Ir a SABERES</a>`));

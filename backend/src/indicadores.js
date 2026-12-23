@@ -38,10 +38,24 @@ const SECCIONES = [
   ["Guías paso a paso", /^(guia|logro|guia-joven|gracias-joven)$/],
   ["Historias", /^(historias|contar-historia)$/],
   ["Explorar guías", /^(aprender|jovenes)$/],
+  ["Mi hogar", /^hogar-(casa|cosa|barrio)$/],
   ["Enseñar", /^(ensenar|ordenando|guia-creada|publicada|leccion)$/],
   ["Portada, entrar y crear cuenta", /^(bienvenida|entrar.*|registro.*|sin-acceso|transicion)$/],
 ];
 const seccionDe = (p) => SECCIONES.find(([, r]) => r.test(p))?.[0] ?? "Inicio y Mi espacio";
+
+// ¿Ven su casa? Personas que la abrieron y, de ellas, cuántas volvieron, miraron algo de cerca o vieron su barrio.
+// Si a quienes no lo hicieron se les puede contar con los dedos (restando), esa cifra tampoco se da.
+function verHogar(pantallas, visitas) {
+  const quien = new Map(visitas.map((v) => [v.id, v.u]));
+  const en = (r) => new Set(pantallas.filter((p) => r.test(p.p) && quien.get(p.v) != null).map((p) => p.v));
+  const personas = (ids) => new Set([...ids].map((v) => quien.get(v)));
+  const abiertas = en(/^hogar-/), abrieron = personas(abiertas).size;
+  const veces = [...agrupar([...abiertas], (v) => quien.get(v)).values()];
+  const parte = (n) => (pocos(abrieron) || pocos(n) || pocos(abrieron - n) ? null : n);
+  return { abrieron: reservar(abrieron), volvieron: parte(veces.filter((x) => x.length > 1).length),
+    miraron: parte(personas(en(/^hogar-cosa$/)).size), barrio: parte(personas(en(/^hogar-barrio$/)).size) };
+}
 
 // ---------- Índice de aprendizaje ----------
 // Cuatro partes con distinto peso. Si una no tiene respuestas, las demás se reparten su peso; con menos de la
@@ -379,6 +393,7 @@ export function calcular(datos, f, ahora = Date.now()) {
     aparatos, usan: { voz: usan((v) => v.voz), letra: usan((v) => v.letra > 0) },
     impacto: { aprendieron: reservar(aprendieron.size), ensenaron: reservar(ensenaron.size), ambos: reservar([...ensenaron].filter((u) => aprendieron.has(u)).length),
       gracias: d.gracias.filter((g) => A.en(g) && A.suyo(g)).length },
+    hogar: verHogar(d.pantallas.filter((p) => A.ids.has(p.v)), A.visitas),
     recorrido: { registroEmpezado: enVisitas("registro_empezado").size, registroTerminado: crearon.size, ensenarEmpezado: enVisitas("ensenar_empezado").size,
       ensenarPublicado: enVisitas("ensenar_publicado").size, sinResultado: veces("busqueda_sin_resultado"), conResultado: veces("busqueda_con_resultado"), descargas: veces("certificado_descargado") },
     negocio: { cuentas: personas.length, pagan: cuentasDe("Persona"), ingresos: pagosReservados ? null : ingresosEn(A), ingresosAntes: B ? ingresosEn(B) : null, pagos: pagosReservados ? null : pagos.length, ingresosMes,
