@@ -4,6 +4,8 @@ const Q = new URLSearchParams(location.search), espera = document.querySelector(
 const sesion = () => { try { return JSON.parse(aparato.get('saberes-sesion')); } catch { return null; } }, pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const guarda = () => { try { localStorage.setItem('saberes-prueba', '1'); localStorage.removeItem('saberes-prueba'); return true; } catch { return false; } };
 const entrar = () => { if (!guarda()) throw Object.assign(new Error('sin almacenamiento'), { dice: 'Este navegador no guarda tu sesión. Abre el link en Chrome o Safari.' }); location.replace('/?hogar=1'); return new Promise(() => {}); };
+// La letra que eligió en SABERES (A, A+, A++) vale también en su casa: las mismas escalas de app.js
+const letra = [1, 1.11, 1.22][aparato.get('saberes-letra')] || 1; document.documentElement.style.setProperty('--l', letra); document.documentElement.toggleAttribute('data-grande', letra > 1);
 // El servidor puede estar dormido y tardar cerca de un minuto en despertar: se insiste sin asustar a nadie
 async function traer(token) {
   for (const hasta = Date.now() + 75e3; ;) {
