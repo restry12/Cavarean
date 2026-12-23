@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import pg from "pg";
 import { SIN_ENTREGAR, TABLAS_ENTREGADAS } from "../src/rutas/datos.js";
+import { hashToken } from "../src/util.js";
 
 const BASE = (process.env.BASE || "http://localhost:8787").replace(/\/+$/, "");
 const BD = process.env.PRUEBA_DATABASE_URL;
@@ -72,6 +73,22 @@ prueba("palabra clave: muchos intentos a la vez no se saltan el tope, y acertar 
   const r = await Promise.all(Array.from({ length: 60 }, (_, i) => probar(`mala${letras(i)}${sufijo}`)));
   assert.equal(r.filter((x) => x.status === 404).length, 20, "solo se prueban 20 palabras");
   assert.equal(r.filter((x) => x.status === 429).length, 40);
+});
+
+prueba("palabra clave: creando cuentas o cambiando la propia tampoco se adivina la de otra persona", async () => {
+  const u = await persona(), desde = "10.252.0.9", nombre = `${u.nombre.split(" ")[0]} Rivas`;
+  // Una conexión que ya creó todas las cuentas que puede
+  await sql("insert into public.limites (clave, guardar_hasta) select $1, now() + interval '1 hour' from generate_series(1, 60)", [hashToken(`registro:${desde}`)]);
+  const probar = (clave) => api("POST", "registro", { desde, body: { respuestas: { nombre, clave, telefono: "ninguno" } } });
+  for (let i = 0; i < 20; i++) assert.equal((await probar(`mala${letras(i)}${sufijo}`)).status, 429);
+  assert.equal((await probar(u.clave)).status, 429, "después de 20 palabras ya no dice si es la de otra persona");
+
+  const [a, b] = [await persona(), await persona()];
+  await sql("update public.usuarios set nombre = $2, nombre_busqueda = $3 where id = any($1)", [[a.id, b.id], `${a.nombre.split(" ")[0]} Vera`, `${a.nombre.split(" ")[0].toLowerCase()} vera`]);
+  for (let i = 0; i < 20; i++) assert.equal((await api("POST", "cambiar-clave", { token: (i < 10 ? a : b).token, body: { clave: `otra${letras(i)}${sufijo}` } })).status, 200);
+  const c = await persona();
+  await sql("update public.usuarios set nombre = $2 where id = $1", [c.id, `${a.nombre.split(" ")[0]} Soto`]);
+  assert.equal((await api("POST", "cambiar-clave", { token: c.token, body: { clave: `otra${letras(3)}${sufijo}z` } })).status, 429, "20 cambios entre varias cuentas con ese nombre");
 });
 
 prueba("buscar: la edad y la comuna de quien enseña, solo si lo permite", async () => {
