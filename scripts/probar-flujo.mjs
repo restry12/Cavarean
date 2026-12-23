@@ -442,6 +442,10 @@ grupo('Inicio con sesión', async (p) => {
     return pasos(() => clic(p, '#inicio .atajo[data-ir="mi-historia"]'), () => en(p, 'mis-cursos'), () => siVe(p, '#mc-camino'),
       async () => (await p.v(`document.querySelector('.nav-app [data-ir="mis-cursos"]').getAttribute('aria-current')`)) === 'page' ? true : 'Mi espacio no queda marcada');
   });
+  await check('14d · «quiero ver mi hogar» abre la casa; «aprender a ordenar mi casa» busca una guía', async () => {
+    const r = await p.v(`[interpretarMenu('Quiero ver mi hogar.')?.id, interpretarMenu('mi casa')?.id, interpretarMenu('quiero aprender a ordenar mi casa')?.id].join()`);
+    return r === 'hogar,hogar,aprender' ? true : falla('hogar,hogar,aprender', r);
+  });
   const decir = async (frase) => {
     await irAInicio(p);
     await p.v(`__t.escribir('#c-in', ${J(frase)}); __t.enviar('#c-escribir')`);

@@ -3310,6 +3310,7 @@ function calcularHitos(mias) {
 
 function interpretarMenu(t) {
   const n = normal(t);
+  if (/^((quiero|quisiera|ver|ir|entrar|abrir|abra|muestreme|lleveme|vamos|a) )*(mi|la) (hogar|casa)$/.test(n)) return { id: 'hogar' };   // «ordenar mi casa» es algo que aprender
   if (/ensen/.test(n)) return { id: 'ensenar' };
   if (/certific|diploma/.test(n)) return { id: 'certificados' };
   if (/(mi espacio|mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
@@ -3378,6 +3379,28 @@ function escucharBarraInicio({ aviso = '' } = {}) {
   });
 }
 
+// Cuántas cosas brillarán al abrir su casa. La misma cuenta que hace la casa (recibir, en casa/src/memoria.js):
+// lo que no ha visto en este aparato; si nunca la abrió, lo de las últimas dos semanas; y a lo más 5.
+async function pintarMiHogar() {
+  const dice = $('#c-hogar'), circulo = $('#c-hogar-nuevo'), quien = usuario.id;
+  const pintar = (n) => {
+    dice.textContent = n ? `Hay ${n === 1 ? 'algo nuevo' : `${n} cosas nuevas`} en su casa.` : 'La casa que se llena con lo suyo.';
+    circulo.textContent = n || '';
+    circulo.hidden = !n;
+  };
+  pintar(0);
+  if (modoMock) return;
+  const r = await get('/api/hogar');
+  if (!Array.isArray(r?.cosas) || usuario?.id !== quien) return;
+  let vistos = null;
+  try { vistos = JSON.parse(localStorage.getItem(`saberes-hogar:${quien}`)); } catch (e) { /* como si fuera la primera vez */ }
+  const nuevas = r.cosas.filter(c => {
+    const marca = c.aviso?.cuando || c.cuando;
+    return vistos ? !(vistos[c.id] >= marca) : Date.now() - new Date(marca) < 14 * 864e5;
+  });
+  pintar(Math.min(nuevas.length, 5));
+}
+
 async function flujoInicio(g) {
   if (!requiereUsuario()) return;
   pintarBarraUsuario();
@@ -3387,6 +3410,8 @@ async function flujoInicio(g) {
   // Prueba gratis: cuánto le queda (datos frescos: cada guía ordenada descuenta una)
   pintarPrueba();
   if (usuario.token && !modoMock) get('/api/cuenta').then((d) => { if (d && !d.error && usuario) { actualizarUsuario(d); pintarPrueba(); } }).catch(() => {});
+
+  pintarMiHogar().catch(() => {});
 
   const guias = await traerGuias();
   vigente(g);
@@ -3407,7 +3432,7 @@ async function flujoInicio(g) {
   $('#c-gracias-nuevo').hidden = !nuevoGracias;
   if (nuevoGracias) $('#c-logro').textContent = `${ultimo.nombre} le dio las gracias`;
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias, mi espacio o mi hogar.`);
   let aviso = '';
   while (true) {
     const t = await escucharBarraInicio({ aviso });
@@ -3417,7 +3442,7 @@ async function flujoInicio(g) {
     aviso = `No le entendí «${t}» · pruebe otra vez`;
     $('#c-voz-linea').textContent = aviso;
     $('#c-voz-linea').classList.add('voz-aviso');
-    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, historias o mi espacio. También puede tocar una opción.');
+    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, historias, mi espacio o mi hogar. También puede tocar una opción.');
   }
 }
 
