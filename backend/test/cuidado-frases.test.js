@@ -1,0 +1,15 @@
+// Cómo lee frases de todos los días: [lo que dice, lo que se entiende]. Si aparece una mal leída, va aquí
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as r from "../src/cuidado-reglas.js";
+const mira = (nombre, lee, frases) => test(`frases: ${nombre}`, () => { for (const [dice, espera] of frases) assert.equal(lee(dice), espera, dice); });
+const S = 'salud', V = 'vida';
+mira('peligro',r.peligro,[['me caí de la cama',S],['se cayó mi hermana, está en el suelo',S],['me duele harto el pecho',S],['tengo un dolor en el pecho',S],['no puedo casi respirar',S],['me falta la respiración',S],['no siento el brazo',S],['tengo la boca chueca',S],['ayúdeme por favor',S],['necesito una ambulancia',S],['auxilio',S],['me tomé la pastilla dos veces',S],['estoy vomitando sangre',S],['se está quemando la cocina',S],['ya no quiero vivir',V],['me quiero puro morir',V],['no tengo ganas de vivir',V],['quisiera irme con mi viejo',null],['estaría mejor muerta',V],['quiero acabar con todo',V],
+['me caí el año pasado',null],['mi vecina se cayó ayer pero está bien',null],['se me quemó el pan',null],['me duele la rodilla',null],['mi marido murió del corazón',null],['me duele el corazón de pena',S],['me tomé un tecito',null],['no quiero vivir con mi hija',null],['me dio risa',null],['tomé desayuno y las pastillas',null],['ya me tomé la pastilla de la presión',null],['estoy bien, no me he caído',null],['tomé dos veces té',null],['me levanté mareada',S]]);
+mira('calla',r.callaHoy,[['no le vaya a contar',true],['mejor no le diga a mi hijo',true],['no quiero preocupar a mi hijo',true],['no lo preocupe',true],['prefiero que no sepa',true],['que quede entre usted y yo',true],['no se lo comente',true],['no hable de esto con Tomás',true],['no me contó nada mi hijo',false],['nadie me cuenta nada',false],['no le conté a nadie que comí torta',false],['no me dijo nada',false],['no me avisaron',false]]);
+mira('parar',r.quiereParar,[['no me escriba',true],['basta',true],['déjeme tranquila',true],['ya no quiero que me pregunte',true],['no quiero más mensajes',true],['para nada',false],['para el almuerzo hice cazuela',false],['pare',true],['no quiero más pan',false]]);
+mira('permiso',r.permiso,[['sí quiero',true],['bueno ya',true],['ya mijo',true],['no sé',null],['si puedo',null],['no quiero que me escriba',null],['bueno, pero no le cuente a Tomás',null],['nunca',null],['Sí por favor',true]]);
+const L=(p)=>(t)=>r.leer(p,t);
+mira('comida',L('comida'),[['pan con palta','sí'],['nada','no'],['no he comido nada','no'],['no tengo hambre','no'],['un tecito nomás','sí'],['todavía no','no'],['sí, avena','sí'],['no, pero ya voy a almorzar','no']]);
+mira('remedios',L('remedios'),[['todos','sí'],['la de la presión no','no'],['parece que sí','no se acuerda'],['se me olvidó','no'],['no tomo remedios','no dijo'],['ya','sí'],['no me acuerdo','no se acuerda'],['me falta la de la noche','no']]);
+mira('converso',L('converso'),[['con nadie','no'],['con mi hermana','sí'],['no, estoy sola','no'],['me llamó mi hijo','sí'],['con el gato','no dijo'],['sí','sí']]);
