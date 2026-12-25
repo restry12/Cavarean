@@ -124,6 +124,7 @@ async function bajarArchivo(messageId) {
 const urlPublica = () => (env("URL_PUBLICA") || "http://localhost:3000").replace(/\/+$/, "");
 // utm_source: así se sabe que la visita llegó desde WhatsApp (public/medicion.js)
 const link = (tipo, id) => `${urlPublica()}/?${tipo}=${encodeURIComponent(id)}&utm_source=whatsapp`;
+const lineaHogar = () => `\nVéala en su hogar: ${urlPublica()}/hogar`;
 
 // Atender cada messageId una sola vez (aunque Zavu reintente)
 async function primeraVez(messageId) {
@@ -155,7 +156,7 @@ async function crearGuiaWsp(p, antes) {
   });
   const n = guia.pasos?.length || 0, pasos = `${n} ${n === 1 ? "paso" : "pasos"}`;
   const cambiar = " Si no estaba enseñando sino contando una historia, escríbame CAMBIAR.";
-  if (g.estado !== "en revisión") return `✅ ¡Listo! Su guía "${guia.titulo}" quedó con ${pasos} en SABERES. Véala aquí: ${link("guia", guia.id)} 💛${cambiar}${await lineaPlan(p.cuenta)}`;
+  if (g.estado !== "en revisión") return `✅ ¡Listo! Su guía "${guia.titulo}" quedó con ${pasos} en SABERES. Véala aquí: ${link("guia", guia.id)} 💛${cambiar}${lineaHogar()}${await lineaPlan(p.cuenta)}`;
   // Alguien que puede estar en peligro: solo la ayuda, sin hablarle de guías
   if (g.revision.aviso === MENSAJE_RIESGO_PERSONA) return g.revision.aviso;
   // Sin link: nadie la ve hasta que el equipo la apruebe
@@ -191,7 +192,7 @@ async function guardarHistoriaWsp(p, antes) {
   if (h.revision?.aviso === MENSAJE_RIESGO_PERSONA) return h.revision.aviso;
   const cambiar = " Si quería enseñar a hacer algo, escríbame CAMBIAR.";
   return (estado === "publicada"
-    ? `✅ ¡Gracias por contarla! Su historia "${fila.titulo}" ya se puede escuchar en SABERES: ${link("historia", fila.id)} 💛${cambiar}`
+    ? `✅ ¡Gracias por contarla! Su historia "${fila.titulo}" ya se puede escuchar en SABERES: ${link("historia", fila.id)} 💛${cambiar}${lineaHogar()}`
     : `✅ Recibí su historia "${fila.titulo}". ${h.revision.aviso} 💛${cambiar}`) + await lineaPlan(p.cuenta);
 }
 
@@ -508,7 +509,7 @@ async function atender(d, tel, nota) {
   } catch (e) {
     // Se le acabó una de las dos cosas del plan Gratis: se le dice también lo que le queda
     if (e instanceof ErrorAmable) return fin(e.datos?.limiteGratis ? "limite" : e.politica ? "no_permitido" : "error", e.message + (e.datos?.limiteGratis ? await lineaPlan(await cuentaDe(tel).catch(() => null)) : ""));
-    console.error("[zavu] error con el mensaje:", e);
+    console.error("[zavu] error con el mensaje:", errorSinDatos(e));
     return fin("error", "Tuve un problema con su mensaje. ¿Lo intentamos de nuevo? 🙏");
   }
 }

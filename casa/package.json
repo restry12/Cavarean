@@ -1,0 +1,8 @@
+{
+  "name": "saberes-casa",
+  "private": true,
+  "type": "module",
+  "description": "Tu hogar: la casa 3D de cada persona. Se arma a public/hogar/",
+  "scripts": { "armar": "node armar.mjs", "test": "node --test pruebas.mjs" },
+  "devDependencies": { "esbuild": "^0.28.2", "three": "^0.188.0" }
+}

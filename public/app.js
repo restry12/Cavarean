@@ -505,7 +505,7 @@ function escucharAhora({ onParcial = null, continuo = false } = {}) {
     };
     r.onerror = (e) => {
       fallo = e.error;
-      if (ERRORES_MIC.includes(e.error)) { micOk = false; window.MEDICION?.evento('microfono_fallo'); }
+      if (ERRORES_MIC.includes(e.error)) { micOk = false; window.VIGIA?.mic(e.error); window.MEDICION?.evento('microfono_fallo'); }
     };
     r.onend = () => {
       if (reconActual === r) { reconActual = null; setEstado(null); }
@@ -969,7 +969,7 @@ function grabarHastaQueToque() {
         pintar(parcial);
       };
       r.onerror = (e) => {
-        if (ERRORES_MIC.includes(e.error)) { micOk = false; window.MEDICION?.evento('microfono_fallo'); pausar(); $('#ensenar-aviso-mic').hidden = false; }
+        if (ERRORES_MIC.includes(e.error)) { micOk = false; window.VIGIA?.mic(e.error); window.MEDICION?.evento('microfono_fallo'); pausar(); $('#ensenar-aviso-mic').hidden = false; }
       };
       // Chrome corta la grabación cada cierto rato: se reanuda sola
       r.onend = () => {
@@ -1070,7 +1070,7 @@ async function pedirApi(metodo, url, body) {
   for (let intento = 0; ; intento++) {
     const r = await pedirApiUnaVez(metodo, url, body);
     if (!r?.reintentable || intento >= 3 || navigator.onLine === false) {
-      if (r?.reintentable) { SIN_CONEXION = textoSinConexion(); avisoConexion(true); window.MEDICION?.evento('sin_conexion'); return { error: SIN_CONEXION, sinConexion: true }; }
+      if (r?.reintentable) { SIN_CONEXION = textoSinConexion(); avisoConexion(true); window.VIGIA?.api(url, r.estado); window.MEDICION?.evento('sin_conexion'); return { error: SIN_CONEXION, sinConexion: true }; }
       return r;
     }
     avisoConexion(true, DESPERTANDO);
@@ -1123,12 +1123,14 @@ async function pedirApiUnaVez(metodo, url, body) {
     // Error «normal» (p. ej. clave equivocada), o WhatsApp sin configurar: la página ofrece otra forma de entrar
     if (datos && datos.error && (res.status < 500 || datos.sinWhatsapp)) return datos;
     // 502-504: el proxy no alcanzó al backend (dormido o reiniciándose): la petición no llegó, se puede repetir
-    if ([502, 503, 504].includes(res.status)) return { reintentable: true };
-    throw new Error('Respuesta ' + res.status);
+    if ([502, 503, 504].includes(res.status)) return { reintentable: true, estado: res.status };
+    throw Object.assign(new Error('Respuesta ' + res.status), { estado: res.status });
   } catch (e) {
     console.warn('[SABERES] El backend no respondió:', e.message);
     // Sin respuesta (red caída o servidor dormido): un GET se puede repetir; un POST no (pudo haber llegado)
-    if (metodo === 'GET' && (e.name === 'TypeError' || e.name === 'AbortError')) return { reintentable: true };
+    const estado = e.estado || (e.name === 'AbortError' ? 'tiempo' : 'red');
+    if (metodo === 'GET' && (e.name === 'TypeError' || e.name === 'AbortError')) return { reintentable: true, estado };
+    window.VIGIA?.api(url, estado);
     SIN_CONEXION = textoSinConexion();
     avisoConexion(true);
     window.MEDICION?.evento('sin_conexion');
@@ -1141,7 +1143,12 @@ async function pedirApiUnaVez(metodo, url, body) {
 const post = (url, body) => pedirApi('POST', url, body);
 // ¿Este aparato lo usan otras personas? (la casilla de las pantallas de entrar) → sesión que se cierra sola
 const aparatoCompartido = () => [...document.querySelectorAll('[data-compartido]')].some(c => c.checked);
-const conAparato = (body) => Object.assign({}, body, { compartido: !!usuario?.compartido || aparatoCompartido() });
+const CLAVE_COMPARTIDO = 'saberes-aparato-compartido';   // se anota al entrar: al salir se borra lo que quedó en el aparato
+const conAparato = (body) => {
+  const compartido = !!usuario?.compartido || aparatoCompartido();
+  guardarLocal(CLAVE_COMPARTIDO, compartido ? '1' : '');
+  return Object.assign({}, body, { compartido });
+};
 const get = (url) => pedirApi('GET', url);
 
 // Gracias que recibió la persona con sesión (GET /api/gracias). «cuando» llega como
@@ -1193,6 +1200,7 @@ const PANTALLAS = {
   'sin-acceso': { barra: 'simple', angosta: true, volver: false, sinHistorial: true },
   perfil: { barra: 'simple', volver: false, conSesion: CON_APP('mis-cursos', { padre: 'mis-cursos' }), recarga: true },
   transicion: { barra: 'ninguna', volver: false, sinHistorial: true, sesion: 'si' },
+  hogar: { sesion: 'si' },   // la casa 3D es otra página (/hogar): ver abrir()
   // Menú de la cuenta: Mi plan y Configuración (lo de la cuenta, aparte del perfil)
   // padre: la pantalla de la que cuelga. Arriba se ven las migas («Mi espacio › Mi plan») en vez de «Volver»,
   // y llevan siempre al mismo lugar, se haya llegado desde donde se haya llegado (Atrás del celular sí sigue el historial)
@@ -1210,6 +1218,7 @@ const PANTALLAS = {
   'mi-historia': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', sinHistorial: true },
   leccion: { barra: 'app', seccion: 'mis-cursos', padre: 'mis-cursos', sesion: 'si', recarga: true },
   'mis-guias': { barra: 'app', seccion: 'mis-cursos', padre: 'mis-cursos', sesion: 'si', recarga: true },
+  'mi-libro': { barra: 'app', seccion: 'mis-cursos', padre: 'mis-cursos', sesion: 'si', recarga: true },
   'mis-cursos': { barra: 'app', seccion: 'mis-cursos', volver: false, sesion: 'si', recarga: true },
   certificados: { barra: 'joven', joven: 'certificados', volver: false, sesion: 'si', conSesion: CON_APP('mis-cursos', { padre: 'mis-cursos' }), recarga: true },
   jovenes: { barra: 'joven', joven: 'explorar', volver: false, conSesion: CON_APP('aprender', { padre: 'aprender' }), recarga: true },
@@ -1217,11 +1226,14 @@ const PANTALLAS = {
   'gracias-joven': { barra: 'joven', joven: 'explorar', sesion: 'si', conSesion: CON_APP('aprender', { hereda: true }) },
   experiencia: { barra: 'joven', joven: 'experiencia', volver: false, sesion: 'si', conSesion: CON_APP('inicio', { hereda: true }), reemplaza: 'leccion', recarga: true },
   historias: { barra: 'joven', joven: 'historias', volver: false, sesion: 'si', conSesion: { barra: 'app', seccion: 'historias', joven: null }, recarga: true },
-  'contar-historia': { barra: 'app', seccion: 'historias', padre: 'historias', angosta: true, sesion: 'si' }
+  'contar-historia': { barra: 'app', seccion: 'historias', padre: 'historias', angosta: true, sesion: 'si' },
+  // Preguntarle al autor (preguntar.js)
+  'preguntar-autor': { barra: 'app', seccion: 'aprender', hereda: true, sesion: 'si', sinHistorial: true },
+  contestar: { barra: 'app', seccion: 'inicio', padre: 'inicio', sesion: 'si', recarga: true }
 };
 const NOMBRE_PANTALLA = {
   'mis-cursos': 'Mi espacio', perfil: 'Mi perfil', plan: 'Mi plan', ajustes: 'Configuración', certificados: 'Mis certificados',
-  'mis-guias': 'Mis guías y gracias', aprender: 'Aprender', jovenes: 'Explorar guías', leccion: 'Lección de vida', historias: 'Historias', 'contar-historia': 'Contar una historia'
+  'mi-libro': 'Mi libro', 'mis-guias': 'Mis guías y gracias', aprender: 'Aprender', jovenes: 'Explorar guías', leccion: 'Lección de vida', historias: 'Historias', 'contar-historia': 'Contar una historia', contestar: 'Contestar'
 };
 
 // La configuración que vale ahora (con o sin sesión)
@@ -1365,6 +1377,7 @@ const ENTRADAS = {
   'mi-historia': (g) => flujoMiHistoria(g),
   leccion: async (g) => (await hayCupoGratis(g, 'historias')) && flujoLeccion(g),
   'mis-guias': (g) => flujoMisGuias(g),
+  'mi-libro': (g) => flujoMiLibro(g),
   certificados: (g) => flujoCertificados(g),
   'mis-cursos': (g, a) => flujoMisCursos(g, a),
   jovenes: (g, a) => flujoJovenes(g, a),
@@ -1372,7 +1385,9 @@ const ENTRADAS = {
   'gracias-joven': (g, a) => flujoGraciasJoven(g, a),
   experiencia: (g) => flujoExperiencia(g),
   historias: (g, a) => flujoHistorias(g, a),
-  'contar-historia': async (g) => (await hayCupoGratis(g, 'historias')) && flujoContarHistoria(g)
+  'contar-historia': async (g) => (await hayCupoGratis(g, 'historias')) && flujoContarHistoria(g),
+  'preguntar-autor': (g, a) => flujoPreguntarAutor(g, a),
+  contestar: (g) => flujoContestar(g)
 };
 
 // Sin sesión, las pantallas de la cuenta piden entrar (y después siguen ahí); con sesión,
@@ -1398,6 +1413,12 @@ function revisarCuenta(id) {
 
 function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = false, seccion } = {}) {
   const [id, args] = destinoPermitido(idPedido, argsPedidos);
+  if (id === 'hogar') {
+    cancelarTodo();
+    anotarNavegador('inicio', {}, false);   // al volver de la casa se llega a Mi inicio, no a una pantalla a medias
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }, { once: true });
+    return location.assign(`/hogar/${modoMock ? '?mock=1' : ''}`);
+  }
   revisarCuenta(id);
   return ejecutar(async (g) => {
     if (desdeVolver) {
@@ -1533,6 +1554,8 @@ function tengoCodigo() {
 
 // Solo «Salir» (o una sesión vencida) cierra la sesión
 function cerrarSesion() {
+  // En un aparato que usan otras personas no queda la dedicatoria de «Mi libro»
+  try { if (usuario && (usuario.compartido || localStorage.getItem(CLAVE_COMPARTIDO) === '1')) localStorage.removeItem(claveLibro()); } catch (e) { /* sin almacenamiento */ }
   usuario = null;
   estadoRegistro = { paso: 0, respuestas: {} };
   historial = [];
@@ -1667,14 +1690,22 @@ function quieroEmpezar() {
    ========================================================= */
 async function hayCupoGratis(g, tipo) {
   if (usuario?.estadoAcceso !== 'gratis' || modoMock) return true;
+  const leQueda = () => {
+    const gr = usuario?.gratis;
+    return usuario?.estadoAcceso !== 'gratis' || !gr || (tipo === 'guias' ? gr.guiasQuedan : gr.historiasQuedan) > 0;
+  };
   // Datos frescos: cada guía u historia descuenta una
-  const d = await get('/api/cuenta').catch(() => null);
-  if (d && !d.error && usuario) actualizarUsuario(d);
+  const alDia = get('/api/cuenta').catch(() => null).then(d => { if (d && !d.error && usuario) actualizarUsuario(d); });
+  if (leQueda()) {
+    // Se parte al tiro: esperando al servidor, «Empezar a grabar» quedaba a la vista y no hacía nada
+    const { id } = pantallaActual;
+    alDia.then(() => { if (g === generacion && pantallaActual.id === id && !leQueda()) avisoSinCupo(tipo); });
+    return true;
+  }
+  await pensar(alDia);
   if (g !== generacion) return false;
-  const gr = usuario?.gratis;
-  if (usuario?.estadoAcceso !== 'gratis' || !gr) return true;
-  if ((tipo === 'guias' ? gr.guiasQuedan : gr.historiasQuedan) > 0) return true;
-  avisoSinCupo(tipo, gr);
+  if (leQueda()) return true;
+  avisoSinCupo(tipo);
   return false;
 }
 function avisoSinCupo(tipo, gr = usuario?.gratis || PLANES.gratis) {
@@ -1873,6 +1904,7 @@ function volverA(destino) {
 
 function manejarError(e) {
   console.error('[SABERES]', e);
+  window.VIGIA?.codigo(e);
   setEstado(null);
   const aviso = el('<div class="aviso-error" role="alert"><p>Disculpe, algo no funcionó. No es su culpa.</p></div>');
   const destino = pantallaInicio();
@@ -2342,7 +2374,7 @@ function otroCaminoEnlace(antes) {
   b.type = 'button';
   b.className = 'enlace';
   b.textContent = crearCuenta ? 'Iniciar sesión' : 'Crear una cuenta';
-  b.addEventListener('click', () => { if (antes) antes(); abrir('entrar', { crear: !crearCuenta }); });
+  b.addEventListener('click', () => { const { despues } = pantallaActual?.args || {}; if (antes) antes(); abrir('entrar', { crear: !crearCuenta, despues }); });
   p.append(b);
   return p;
 }
@@ -2529,14 +2561,15 @@ function pintarPasoEntrar(i, nombre = '') {
 // Olvidó su palabra clave: nunca un callejón sin salida. Con WhatsApp entra sin palabra clave;
 // si no, el equipo (o su centro) le ayuda
 async function olvideMiClave(g) {
+  const { despues } = pantallaActual?.args || {};   // a dónde quería ir: no se pierde por olvidar la clave
   const dice = $('#entrar-dice');
   const contacto = CONTACTO_PAGO ? ` o escríbanos a ${CONTACTO_PAGO}` : '';
   $('#entrar-q').textContent = '¿Olvidó su palabra clave?';
   dice.textContent = `No se preocupe. Si tiene WhatsApp, entre con WhatsApp: así no necesita palabra clave. Si no, pídale ayuda a su centro${contacto}.`;
   limpiarZona(zonaActiva());
   ponerControles(
-    boton('Entrar con WhatsApp', 'btn-p', () => abrir('entrar', { crear: false }), 'chat'),
-    boton('Intentar de nuevo', 'btn-s', () => abrir('entrar-clave'), 'repeat')
+    boton('Entrar con WhatsApp', 'btn-p', () => abrir('entrar', { crear: false, despues }), 'chat'),
+    boton('Intentar de nuevo', 'btn-s', () => abrir('entrar-clave', { despues }), 'repeat')
   );
   // Aquí no se responde nada: solo los dos botones
   modoAyudaClave(true);
@@ -2771,11 +2804,13 @@ function pintarPregunta(i) {
 }
 
 // Hace una pregunta del registro hasta tener una respuesta (confirmada, si la pregunta lo pide)
-async function preguntarRegistro(i, intro = '') {
+// aviso: por qué se vuelve a preguntar. Se lee y además queda escrito, para quien no tiene sonido
+async function preguntarRegistro(i, intro = '', aviso = '') {
   estadoRegistro.paso = i;
   const p = PREGUNTAS_REGISTRO[i];
   window.MEDICION?.pantalla('registro-' + p.clave);
   pintarPregunta(i);
+  if (aviso) $('#reg-ayuda').textContent = aviso;
   limpiarZona(zonaActiva());
   // En la comuna, al escribir aparece la lista de comunas de Chile
   const campoZona = zonaActiva()?.querySelector('[data-campo]');
@@ -3173,6 +3208,7 @@ function pintarAjustes() {
     const guias = document.querySelector('input[name="pc-guias"]:checked')?.value || 'borrar';
     const r = await pensar(post('/api/borrar-cuenta', { confirmo: true, guias }));
     if (!r || r.error) return dice(r?.error || 'No pude borrar su cuenta. Intente de nuevo.');
+    try { localStorage.removeItem(`saberes-hogar:${usuario.id}`); localStorage.removeItem(claveLibro()); } catch (e) { /* sin almacenamiento */ }   // lo que ya vio en Mi hogar, y el título y la dedicatoria de «Mi libro», viven en este aparato
     cerrarSesion();
     abrir('bienvenida');
     hablar('Su cuenta fue borrada. Gracias por haber sido parte de SABERES.').catch(() => {});
@@ -3248,7 +3284,7 @@ async function flujoPerfil(g) {
     if (i >= 0) {
       delete r[campoMalo];
       irAPantalla('registro');
-      await preguntarRegistro(i, `${datos.error} `);
+      await preguntarRegistro(i, `${datos.error} `, datos.error);
       vigente(g);
       irAPantalla('perfil');
       pintarPerfil(r);
@@ -3360,12 +3396,14 @@ function calcularHitos(mias) {
 
 function interpretarMenu(t) {
   const n = normal(t);
+  if (/^(por favor )?((quiero|quisiera|ver|ir|entrar|abre|abrir|abra|muestrame|muestreme|llevame|lleveme|vamos|a) )*(mi|la) (hogar|casa)( por favor)?$/.test(n)) return { id: 'hogar' };   // «ordenar mi casa» es algo que aprender
   if (/ensen/.test(n)) return { id: 'ensenar' };
   if (/certific|diploma/.test(n)) return { id: 'certificados' };
   if (/(mi espacio|mis cursos|cursos que|que (complete|termine|subi))/.test(n)) return { id: 'mis-cursos' };
   if (/(contar|grabar).*(histori|anecdot|recuerdo)/.test(n)) return { id: 'contar-historia' };
   if (/(histori|anecdot|podcast)/.test(n) && !/mi historia/.test(n)) return { id: 'historias' };
   if (/(suen|histori|leccion|camino)/.test(n)) return { id: 'mi-historia' };
+  if (/\b(ver|contestar|responder|leer) (la|las|mis|una) preguntas?\b|^(mis preguntas|contestar|responder)$/.test(n)) return { id: 'contestar' };
   if (/(gracias|mis guias)/.test(n)) return { id: 'mis-guias' };
   if (/(explor|todas las guias|ver (las )?guias)/.test(n)) return { id: 'jovenes' };
   if (/(aprend|como se|quiero (ver|hacer|saber|usar|pagar))/.test(n)) {
@@ -3428,6 +3466,29 @@ function escucharBarraInicio({ aviso = '' } = {}) {
   });
 }
 
+// Cuántas cosas brillarán al abrir su casa. La misma cuenta que hace la casa (recibir, en casa/src/memoria.js):
+// lo que no ha visto en este aparato; si nunca la abrió, lo de las últimas dos semanas; y a lo más 5.
+async function pintarMiHogar() {
+  const dice = $('#c-hogar'), circulo = $('#c-hogar-nuevo'), quien = usuario.id;
+  const pintar = (n) => {
+    dice.textContent = n ? `Hay ${n === 1 ? 'algo nuevo' : `${n} cosas nuevas`} en su casa.` : 'La casa que se llena con lo suyo.';
+    circulo.textContent = n || '';
+    circulo.hidden = !n;
+    dice.classList.toggle('hay', !!n);
+  };
+  pintar(0);
+  if (modoMock) return;
+  const r = await get('/api/hogar');
+  if (!Array.isArray(r?.cosas) || usuario?.id !== quien) return;
+  let vistos = null;
+  try { vistos = JSON.parse(localStorage.getItem(`saberes-hogar:${quien}`)); } catch (e) { /* como si fuera la primera vez */ }
+  const nuevas = r.cosas.filter(c => {
+    const marca = c.aviso?.cuando || c.cuando;
+    return vistos ? !(vistos[c.id] >= marca) : Date.now() - new Date(marca) < 14 * 864e5;
+  });
+  pintar(Math.min(nuevas.length, 5));
+}
+
 async function flujoInicio(g) {
   if (!requiereUsuario()) return;
   pintarBarraUsuario();
@@ -3439,6 +3500,7 @@ async function flujoInicio(g) {
   if (usuario.token && !modoMock) get('/api/cuenta').then((d) => { if (d && !d.error && usuario) { actualizarUsuario(d); pintarPrueba(); } }).catch(() => {});
 
   const otraTarjeta = window.PREGUNTAS?.seguimiento(g);   // no se espera: si hay una pregunta, aparece como tarjeta
+  pintarMiHogar().catch(() => {});
 
   const guias = await traerGuias();
   vigente(g);
@@ -3459,8 +3521,10 @@ async function flujoInicio(g) {
   $('#c-gracias-nuevo').hidden = !nuevoGracias;
   if (nuevoGracias) $('#c-logro').textContent = `${ultimo.nombre} le dio las gracias`;
   window.COMPANIA?.tarjeta(g, otraTarjeta);   // no se espera; solo si no salió la otra
+  const preguntas = await avisosDePreguntas($('#inicio-preguntas'));
+  vigente(g);
 
-  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias o mi espacio.${window.PREGUNTAS?.dicho() || ''}`);
+  await hablar(`${saludoDelDia()}, ${pn}. ${nuevoGracias ? `${ultimo.nombre} le dio las gracias. ` : ''}${total ? `${total} ${total === 1 ? 'persona aprendió' : 'personas aprendieron'} de usted. ` : ''}${preguntas}¿Qué quiere hacer hoy? Puede decir: aprender, enseñar, historias, mi espacio o mi hogar.${window.PREGUNTAS?.dicho() || ''}`);
   let aviso = '';
   while (true) {
     const t = await escucharBarraInicio({ aviso });
@@ -3471,7 +3535,7 @@ async function flujoInicio(g) {
     aviso = `No le entendí «${t}» · pruebe otra vez`;
     $('#c-voz-linea').textContent = aviso;
     $('#c-voz-linea').classList.add('voz-aviso');
-    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, historias o mi espacio. También puede tocar una opción.');
+    await hablar('Disculpe, no le entendí. Puede decir: aprender, enseñar, historias, mi espacio o mi hogar. También puede tocar una opción.');
   }
 }
 
@@ -3649,6 +3713,7 @@ async function correrGuia(g, guia) {
   const pasos = guia.pasos || [];
   // Una sola guía, dos formas de verla (auditoría #8): todos los pasos juntos, para leerlos o marcarlos
   $('#g-todos').onclick = () => abrir('guia-joven', { guia });
+  pintarBotonPreguntar(guia);
   $('#g-titulo').textContent = guia.titulo;
   $('#g-autor').textContent = `Una guía de ${guia.autor}${guia.edad ? ', ' + guia.edad : ''}${guia.comuna ? ' · ' + guia.comuna : ''} · ${textoAprendieron(guia.aprendieron)}`;
   pintarMateriales(guia);
@@ -3726,7 +3791,8 @@ async function flujoLogro(g, guia) {
   }
   await window.PREGUNTAS?.despues(g, guia);   // al final: primero la celebración, el certificado y las gracias
   const destino = await elegir([
-    { texto: 'Aprender otra cosa', clase: 'btn-p', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
+    { texto: 'Verlo en mi hogar', clase: 'btn-p', icono: 'home', valor: 'hogar', voz: ['hogar', 'mi casa', 'verlo'] },
+    { texto: 'Aprender otra cosa', clase: 'btn-s', valor: 'aprender', voz: ['aprender', 'otra cosa'] },
     { texto: 'Ver mis certificados', clase: 'btn-s', icono: 'award', valor: 'certificados', voz: ['certificado', 'mis certificados'] },
     { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
@@ -3773,8 +3839,11 @@ function enviarArchivo(datos, alTerminarSubida, url = '/api/subir-curso') {
     x.open('POST', url);
     if (usuario?.token) x.setRequestHeader('Authorization', `Bearer ${usuario.token}`);
     x.upload.onload = alTerminarSubida;
-    x.onload = () => { try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error('Respuesta ' + x.status)); } };
-    x.onerror = () => rej(new Error('Sin conexión'));
+    x.onload = () => {
+      if (x.status >= 500) window.VIGIA?.api(url, x.status);
+      try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error('Respuesta ' + x.status)); }
+    };
+    x.onerror = () => { window.VIGIA?.api(url, 'red'); rej(new Error('Sin conexión')); };
     x.send(datos);
   });
 }
@@ -3785,7 +3854,7 @@ let grabadoraArchivo = null;
 async function alternarGrabacionArchivo(pintar, sinMic) {
   if (grabadoraArchivo) { grabadoraArchivo.stop(); return; }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { window.MEDICION?.evento('microfono_fallo'); sinMic(); return; }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { window.VIGIA?.mic(e.name); window.MEDICION?.evento('microfono_fallo'); sinMic(); return; }
   callar();
   const partes = [];
   const mr = new MediaRecorder(stream);
@@ -4082,10 +4151,10 @@ async function flujoPublicada(g, { guia }) {
     </div>`;
   await hablar(`${$('#e4-titulo').textContent} ${$('#e4-dice').textContent} ¡Gracias por compartir lo que sabe, ${primerNombre(usuario.nombre)}!`);
   const v = await elegir([
-    ...(revision ? [] : [{ texto: 'Ver cómo la ven', clase: 'btn-p', icono: 'next', valor: 'joven', voz: ['ver como', 'ver'] }]),
+    ...(revision ? [] : [{ texto: 'Ver cómo la ven', clase: 'btn-p', icono: 'next', valor: 'joven', voz: ['ver como', 'ver'] }, { texto: 'Verla en mi hogar', clase: 'btn-s', icono: 'home', valor: 'hogar', voz: ['hogar', 'mi casa'] }]),
     { texto: volverA('inicio'), clase: 'btn-s', icono: 'home', valor: 'inicio', voz: ['inicio', 'volver'] }
   ]);
-  return v === 'joven' ? abrir('guia-joven', { guia }) : abrir('inicio');
+  return v === 'joven' ? abrir('guia-joven', { guia }) : abrir(v);
 }
 
 /* =========================================================
@@ -4279,8 +4348,10 @@ async function flujoMisGuias(g) {
     </article>`).join('') : '<p class="curso curso-vacio curso-x">Cuando alguien aprenda de usted, sus gracias aparecerán aquí.</p>';
   $('#mg-escuchar').onclick = () => hablar(gracias.length ? textoGracias(gracias) : 'Todavía no hay gracias. Cuando alguien aprenda de usted, le avisaremos.', { forzar: true }).catch(() => {});
   pintarCelular(gracias);
+  const preguntas = await avisosDePreguntas($('#mg-preguntas'));
+  vigente(g);
 
-  await hablar(`${total} ${frase}. ¡Gracias por compartir lo que sabe!` + (gracias[0] ? ` ${gracias[0].nombre} aprendió su ${gracias[0].guia} gracias a usted.` : ''));
+  await hablar(`${preguntas}${total} ${frase}. ¡Gracias por compartir lo que sabe!` + (gracias[0] ? ` ${gracias[0].nombre} aprendió su ${gracias[0].guia} gracias a usted.` : ''));
 }
 
 /* =========================================================
@@ -4506,6 +4577,15 @@ function pintarGuiaBloqueada(guia) {
 
 async function flujoGuiaJoven(g, { guia }) {
   pintarJovenUsuario();
+  // La vio antes de entrar a su cuenta (en la lista vieja o con Atrás): esa copia viene sin los pasos
+  if (guia?.bloqueada && usuario) {
+    $('#j2-titulo').textContent = guia.titulo;
+    $('#j2-pills').innerHTML = $('#j2-cuenta').innerHTML = $('#j2-cuerpo').innerHTML = $('#j2-autor').innerHTML = '';
+    const deAhora = (await pensar(traerGuias())).find(x => x.id === guia.id);
+    vigente(g);
+    if (!deAhora || deAhora.bloqueada) return abrir('jovenes', { aviso: 'No pude abrir esa guía. Tóquela de nuevo, por favor.' });
+    guia = deAhora;
+  }
   // Con cuenta: la misma guía, paso a paso y con voz (el modo guiado de Aprender)
   $('#j2-voz').hidden = !usuario || !!guia?.leccion || !(guia?.pasos || []).length;
   $('#j2-voz').onclick = () => abrir('guia', { guia });
@@ -4609,7 +4689,8 @@ async function flujoGuiaJoven(g, { guia }) {
     barra.style.width = '0';
   });
   pintarPreguntas(guia);
-  window.PREGUNTAS?.antes(g, guia);
+  await pintarPreguntasAlAutor(g, guia);
+  window.PREGUNTAS?.antes(g, guia).catch(() => {});   // nadie la espera: si la persona ya cambió de pantalla, no pasa nada
 }
 
 // Bloque «Preguntas» bajo la ficha de la guía: la persona escribe o dice su duda
@@ -4621,8 +4702,8 @@ function pintarPreguntas(guia) {
   const ejemplo = EJEMPLO_PREGUNTA[guia.categoria] || 'no entendí uno de los pasos';
   $('#j2-autor').insertAdjacentHTML('beforeend', `
     <form id="j2-preguntas" class="preguntas" novalidate>
-      <h2 class="ceja">Preguntas</h2>
-      <p class="chico">¿Tiene una duda sobre esta guía? Escríbala o dígala con el micrófono.</p>
+      <h2 class="t3">Una respuesta al tiro</h2>
+      <p class="chico">Escriba su duda o dígala con el micrófono. Contesta SABERES, con lo que dice la guía.</p>
       <textarea id="j2-pregunta" rows="3" aria-label="Escriba su pregunta" placeholder="Por ejemplo: ${esc(ejemplo)}"></textarea>
       <div class="preguntas-botones">
         <button type="button" class="btn btn-s btn-sm" id="j2-hablar" data-hablar>${icono('mic', 22)}<span>Hablar</span></button>
@@ -4896,7 +4977,7 @@ async function irDemo(id) {
   const video = guias.find(x => x.id === 'g-videollamada') || guias[0];
   const args = {
     guia: { guia: video }, logro: { guia: video }, ordenando: { relato: RELATO_DEMO },
-    'guia-creada': { guia: pan }, publicada: { guia: pan }, 'guia-joven': { guia: pan }, 'gracias-joven': { guia: pan }
+    'guia-creada': { guia: pan }, publicada: { guia: pan }, 'guia-joven': { guia: pan }, 'gracias-joven': { guia: pan }, 'preguntar-autor': { guia: video }
   }[id] || {};
   abrir(id, args);
 }
@@ -5053,17 +5134,24 @@ function init() {
     history.replaceState(history.state, '', url.toString());
     return volverDelPago(pago);
   }
-  // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo
+  // /?guia=<id> (el link que llega por WhatsApp) abre esa guía directo. Con sesión, «atrás» sigue de largo a donde estaba (su hogar) sin pasar por la portada
   const idHistoria = PARAMS.get('historia');   // /?historia=<id> abre esa historia
-  if (idHistoria) return abrir('historias', { id: idHistoria });
+  if (idHistoria) return abrir('historias', { id: idHistoria }, { desdeVolver: !!usuario });
   const idGuia = PARAMS.get('guia');
   if (idGuia) {
     traerGuias().then(guias => {
       const guia = guias.find(x => x.id === idGuia);
       // Un enlace viejo o mal copiado: se explica y se muestran las demás guías (antes caía en la portada sin decir nada)
-      guia ? abrir('guia-joven', { guia }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' });
+      guia ? abrir('guia-joven', { guia }, { desdeVolver: !!usuario }) : abrir('jovenes', { aviso: 'Esa guía ya no está. Le muestro las otras guías.' }, { desdeVolver: !!usuario });
     });
     return;
+  }
+  // /?hogar=1 (viene de /hogar sin sesión): se entra y se sigue a la casa
+  if (PARAMS.get('hogar') === '1') {
+    const url = new URL(location.href);
+    url.searchParams.delete('hogar');
+    history.replaceState(history.state, '', url.toString());
+    return abrir('hogar');
   }
   // /?codigo=LAREINA: invitación de una municipalidad, centro o club
   leerInvitacionDelLink();
@@ -5076,7 +5164,7 @@ function init() {
     return quieroEmpezar();
   }
   const alRecargar = previo && PANTALLAS[previo.saberes]?.recarga ? previo.saberes : null;
-  if (alRecargar && alRecargar !== 'bienvenida') return abrir(alRecargar, {}, { desdeVolver: true });
+  if (alRecargar && alRecargar !== 'bienvenida') return abrir(alRecargar, alRecargar === 'entrar' ? { despues: previo.args?.despues } : {}, { desdeVolver: true });
   if (usuario && !enRecorrido && !previo) return abrir('inicio', {}, { desdeVolver: true });
   return ejecutar(flujoBienvenida);
 }

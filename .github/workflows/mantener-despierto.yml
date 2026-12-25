@@ -1,5 +1,6 @@
-# Render (plan gratis) duerme el backend tras 15 min sin visitas y tarda ~50 s en despertar.
-# Esto lo visita cada 10 min para que no se duerma. GitHub puede atrasar el cron unos minutos.
+# Render (plan gratis) duerme el backend tras 15 min sin visitas y puede tardar cerca de un minuto en despertar.
+# OJO: esto NO lo mantiene despierto. Se pide cada 10 min, pero GitHub lo corre cada 3 a 9 horas
+# (24 visitas entre el 17 y el 22 de diciembre de 2026). Lo que sí sirve: backend/README.md → «Que no se duerma».
 name: Mantener despierto el backend
 
 on:

@@ -14,6 +14,7 @@ Navegador ──► Vercel (public/ + api/[ruta].js)  ──► SABERES_API + /a
 2. Se pone la URL del backend en **`SABERES_API`** (sin `/api` al final), por ejemplo `https://api-saberes.onrender.com`:
    - **Producción (Vercel):** Vercel → proyecto → *Settings → Environment Variables* → `SABERES_API`, y luego *Redeploy*. No hay que tocar código.
    - **Local:** en `.env`, y `npm start` (`GET /salud` dice si hay backend configurado).
+   - `GET /api/version` → `{ version }`: el commit que corre la página. Lo contesta el proxy, sin llamar al backend. El backend dice el suyo en `GET /salud` → `{ ok, version }`.
 
 Los dos usan el mismo código de reenvío (`lib/reenviar.js`): en Vercel lo llama `api/[ruta].js`; en local, `server.js`.
 
@@ -103,6 +104,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/agradecer` | — | no (WhatsApp) |
 | `POST /api/certificados` | opcional | no |
 | `GET /api/gracias` | **obligatoria** | no |
+| `GET /api/hogar` | **obligatoria** | no |
 | `GET /api/lecciones` | — | no |
 | `POST /api/lecciones` | **obligatoria** | **sí** |
 | `POST /api/publicar-leccion` | **obligatoria** | no |
@@ -112,6 +114,10 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/publicar-historia` | **obligatoria** | solo si cambia el título |
 | `POST /api/borrar-historia` | **obligatoria** | no |
 | `POST /api/me-gusta` | opcional | no (WhatsApp) |
+| `POST /api/preguntas-autor` | opcional | no |
+| `POST /api/preguntar` | **obligatoria** | **sí** |
+| `GET /api/mis-preguntas` | **obligatoria** | no |
+| `POST /api/responder` | **obligatoria** | **sí** |
 | `POST /api/voz` | — | opcional |
 | `POST /api/salir` | **obligatoria** | no |
 | `GET /api/cuenta` | **obligatoria** | no |
@@ -127,6 +133,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `GET /api/bienestar` | **obligatoria** | no |
 | `POST /api/bienestar` | **obligatoria** | no |
 | `POST /api/bienestar-permiso` | **obligatoria** | no |
+| `POST /api/error` | — | no |
 | `GET /api/admin` | **llave del equipo** | no |
 | `POST /api/admin-accion` | **llave del equipo** | no |
 | `POST /api/admin-cuentas` | **llave del equipo** | no |
@@ -148,7 +155,7 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
 - `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 4 letras y no de las fáciles de adivinar (`backend/src/palabras.js`): `400` con `campo: "clave"`. Cierra la sesión en los demás aparatos.
 - `GET /api/mis-datos` → todo lo que se guarda de la persona, en un JSON descargable (derecho de acceso y portabilidad). Sin hashes, tokens ni datos de otras personas. Máximo 10 por hora. **Si se agrega una tabla con `usuario_id`, va también en `backend/src/rutas/datos.js`** (lo exige `test/privacidad.test.js`).
-- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, solo con los pasos: sin nombre, voz, video ni relato. Los audios y videos se borran del almacenamiento; si falla, quedan en `media_por_borrar` y se reintenta cada hora.
+- `POST /api/borrar-cuenta` `{ confirmo: true, guias: "borrar" | "anonimas" }` → `{ ok }`. Borra la cuenta, sus sesiones, pagos y certificados. Las guías con las que alguien ya aprendió quedan siempre, solo con los pasos: sin nombre, voz, video ni relato. Sus preguntas a otros autores: las contestadas quedan sin su nombre; las demás se borran. Los audios y videos se borran del almacenamiento; si falla, quedan en `media_por_borrar` y se reintenta cada hora.
 
 ### `POST /api/registro`
 ```json
@@ -159,16 +166,18 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - Nombre, comuna, oficio, sueño, lo que enseña y palabra clave: **solo letras** (se quitan números y símbolos). Un nombre con menos de 2 letras → `400 { error, campo: "nombre" }`.
 - `nombre` obligatorio (`400 { error: "Me faltó su nombre." }`). Nombre y comuna con mayúscula inicial ("de", "la", "y" en minúscula).
 - `telefono`: `"ninguno"` = no dejó número → guardar vacío. Aceptar `9XXXXXXXX`, `569…`, `+569…` y normalizar a `+569XXXXXXXX`.
-- `clave`: una palabra, minúsculas, sin puntuación. Guardar **solo el hash**.
+- `clave`: una palabra, minúsculas, sin puntuación. Guardar **solo el hash**. Si ya la usa alguien con quien se podría confundir por el nombre → `400 { error: "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor.", campo: "clave" }`.
+- Si 8 o más personas ya se podrían llamar como lo que dijo ("María" a secas, "María González"), no se podría reconocer a la persona al entrar → `400 { error: "Para reconocerle cuando entre, dígame su nombre con su apellido, por favor.", campo: "nombre" }` (o `con sus dos apellidos`, si ya dijo uno). Con tres palabras o más en el nombre ya no se pide.
 - `bienvenida` (se lee en voz alta): `"Así quedó su perfil: Rosa Pérez, de Maipú. Se dedicó a costurera y soñaba con ser profesora. Puede enseñar pan amasado. ¿Está todo bien?"`
-- Límite: ~5 registros por IP por hora.
+- Límite: ~60 registros por IP por hora (en un centro todos comparten el mismo WiFi).
 
 ### `POST /api/entrar`
 ```json
 { "nombre": "Rosa", "clave": "clavel" }
 ```
-→ Usuario + `token`, o `404 { error: "No encontré una cuenta con ese nombre y esa palabra clave." }`.
-- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre ("Rosa" = "Rosa Pérez"), y la clave puede venir dentro de una frase ("es clavel" → se quita el relleno y se prueban a lo más 4 palabras; **cada una cuenta como un intento**).
+→ Usuario + `token`, o `404 { error: "No encontré una cuenta con ese nombre y esa palabra clave." }`. Si dijo menos de tres palabras en el nombre, el mensaje agrega `Pruebe con su nombre y sus apellidos.` (depende solo de lo que dijo: no revela si el nombre existe).
+- **Muchas personas con el mismo nombre:** el nombre tal como se registró siempre sirve, sean cuantas sean. Solo el primer nombre ("Rosa" por "Rosa Pérez") sirve mientras haya hasta 8 cuentas que calcen; con más, se responde el mismo `404` y hay que decir los apellidos (no cuenta como intento fallido, porque no se probó ninguna palabra). Si lo que dijo calza con dos cuentas que tienen la misma palabra clave, no se entra a ninguna: tiene que decir el nombre tal como se registró. Un apellido escrito un poco distinto ("Gonzales") también sirve.
+- La comparación es tolerante porque viene de la voz: sin tildes ni mayúsculas, vale solo el primer nombre (con el límite de arriba), y la clave puede venir dentro de una frase ("es clavel" → se quita el relleno y se prueban a lo más 4 palabras; **cada una cuenta como un intento**).
 - Si su palabra es de las fáciles de adivinar, entra igual y la respuesta trae `claveDebil: true`: la página le propone cambiarla.
 - **Límite de intentos:** estricto **por nombre** (~20 fallos cada 10 min; los aciertos no cuentan, para que nadie adivine la palabra clave de otra persona) y amplio **por IP** (~100 cada 10 min: en un centro todos comparten el mismo WiFi) (`429 { error: "Hubo muchos intentos. Espere unos minutos y vuelva a probar." }`).
 - Además, 60 intentos por nombre al día desde una misma conexión.
@@ -320,6 +329,26 @@ Los agradecimientos que recibió la persona (se muestran en *Inicio* y en *Mis g
 - `mensaje` con el mismo filtro que el WhatsApp: máx. 200 caracteres, sin links ni teléfonos.
 - `cuando` en ISO; el frontend lo muestra como "Hoy", "Ayer", "Lunes"…
 
+### `GET /api/hogar` (sesión obligatoria)
+Para *Tu hogar*: lo que la persona ha enseñado, aprendido y contado, de lo más antiguo a lo más nuevo (las 200 cosas más nuevas).
+```json
+{ "nombre": "Rosa Pérez", "cosas": [
+  { "id": "guia:g-…", "modo": "enseñó", "titulo": "Pan amasado", "categoria": "cocina", "cuando": "2026-12-02T15:00:00.000Z",
+    "con": null, "gente": 34, "nota": "Me quedó igual al de mi abuela.", "guiaId": "g-…", "historiaId": null,
+    "aviso": { "nombre": "Tomás", "cuando": "2026-12-05T18:20:00.000Z" },
+    "casas": [{ "nombre": "Tomás", "comuna": "Maipú", "nota": "Me quedó igual al de mi abuela.", "ensena": 2 }] }] }
+```
+| `modo` | `id` | `categoria` | `con` | `gente` | `nota` | `aviso` |
+|---|---|---|---|---|---|---|
+| `enseñó` | `guia:<id>` | la de la guía | `null` | cuántas personas aprendieron (al menos, cada cuenta con su certificado; ella misma no cuenta) | el último gracias | quién lo mandó y cuándo, o `null` |
+| `aprendió` | `certificado:<id>` | la de la guía (`null` si se borró) | quien la enseñó | `null` | `null` | `null` |
+| `contó` | `historia:<id>` | `historias` | `null` | cuántos me gusta | cómo empieza, con sus palabras | `null` |
+- Solo lo publicado y solo lo propio. `nota` es siempre una cita de verdad o `null`: el saludo que pone SABERES cuando un gracias no pasa el filtro no cuenta.
+- `guiaId` de algo aprendido es `null` si la guía se borró o ya no está publicada: el certificado queda, pero no hay guía que abrir.
+- `casas` (solo en `enseñó`; en lo demás, `[]`): hasta 8 personas que aprendieron la guía **y dieron las gracias**, la más reciente primero. Quien no dio las gracias cuenta en `gente`, pero no se dice quién es. `comuna` va vacía si esa persona no comparte sus datos. `ensena`: cuántas personas aprendieron de las guías que ella publicó después.
+- Qué cosas ya miró la persona lo recuerda la página en el aparato, con el `id`.
+- Con `URL_PUBLICA`, los WhatsApp del gracias y de guía o historia publicada llevan el link `URL_PUBLICA/hogar`.
+
 ### Lecciones de vida
 Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena en 4 partes y, si ella quiere, se comparte en *Por experiencia*.
 
@@ -335,10 +364,10 @@ Una persona mayor cuenta un momento difícil y qué aprendió; la IA lo ordena e
 
 **`GET /api/lecciones`** → lecciones publicadas, más nuevas primero:
 ```json
-[{ "id": "l-…", "autor": "Héctor", "edad": 75, "comuna": "Temuco", "titulo": "Empecé de cero a los 50",
+[{ "id": "l-…", "autor": "Héctor", "autorId": "u-…", "edad": 75, "comuna": "Temuco", "titulo": "Empecé de cero a los 50",
    "etiqueta": "Cambié de rumbo", "resumen": "(= situacion)", "consejo": "…", "minutos": "3 min", "nueva": true }]
 ```
-`nueva: true` en las de los últimos 7 días.
+`nueva: true` en las de los últimos 7 días. Trae también `hice` y `aprendi`. *Mi libro* usa `autorId` para poner solo las lecciones de su dueña (dos personas pueden llamarse igual).
 
 ### Historias (audios libres, como un podcast)
 No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. La IA solo transcribe, revisa que se pueda publicar y propone un título y una frase.
@@ -401,6 +430,47 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
 - **`POST /api/bienestar`** `{ "faltaCompania": 1–3, "dejadoDeLado": 1–3, "lejos": 1–3, "acompana"?: 1–3 }` → `{ ok: true, apoyoPrimero: bool }` (`true` con 6 o más: los teléfonos van primero). O `{ "saltar": true }` → `{ ok: true }`: no se pregunta por 30 días.
   - `403` sin permiso (también al saltar; sin `sinPago`) · `409` antes de 28 días desde la última · `400` respuesta inválida o incompleta. `acompana` en la primera respuesta se ignora.
 
+### Preguntarle al autor
+La ayuda con IA (`/api/ayuda`) contesta al tiro. Esto es otra cosa: **contesta la persona que hizo la guía**, cuando pueda, y su respuesta queda en la guía para todos.
+
+Tabla `preguntas`. Cada pregunta está en **un solo estado**:
+
+| `estado` | `oculta_por` | Quién la ve | Pasa a |
+|---|---|---|---|
+| `esperando` | — | el autor de la guía y quien preguntó | `respondida` · `oculta` |
+| `respondida` | — | todos los que pueden abrir la guía | `oculta` (la oculta el equipo) |
+| `oculta` | `revision` | el equipo (la pregunta o la respuesta es dudosa, o falló la IA) | `esperando` o `respondida` si la aprueban · `equipo` si la rechazan |
+| `oculta` | `autor` | nadie: el autor prefirió no contestar | final |
+| `oculta` | `equipo` | nadie: el equipo la rechazó | final |
+
+La base no deja guardar combinaciones imposibles (una `respondida` sin respuesta, una `oculta` sin motivo). No se guarda quién es el autor: es siempre el de la guía (`guias.autor_id`).
+
+```json
+{ "id": "q-1a2b3c", "guiaId": "g-…", "guia": "Pan amasado", "de": "Tomás", "pregunta": "¿Sirve la harina integral?",
+  "respuesta": "Sirve, pero échele un poquito más de agua.", "autor": "Rosa Pérez",
+  "creadaEn": "2026-12-22T15:00:00Z", "respondidaEn": "2026-12-22T18:00:00Z" }
+```
+`de` es **solo el primer nombre**. Nunca sale el id, el teléfono, la edad ni la comuna de quien preguntó.
+
+- **`POST /api/preguntas-autor`** `{ "guiaId" }` (sesión opcional, igual que `/api/ayuda`: sin cuenta solo la guía de muestra) → `{ "puedePreguntar": true, "preguntas": Pregunta[], "mia": { "pregunta", "estado", "ocultaPor", "conRespuesta" } | null }`.
+  - `preguntas`: las `respondida`, más nuevas primero (máx. 50).
+  - `puedePreguntar`: `false` en las guías del Equipo SABERES, en las de alguien sin cuenta para entrar (o suspendida) y en las propias.
+  - `mia`: la última pregunta de esta persona en esta guía, si todavía no está publicada.
+  - Al pedirla, quien preguntó ya vio las respuestas: dejan de salir en `respuestasNuevas`.
+- **`POST /api/preguntar`** (sesión obligatoria, IA) `{ "guiaId", "texto" }` → `{ "ok": true, "estado": "esperando" | "oculta", "ocultaPor": null | "revision", "aviso"? }`. Hasta 300 letras.
+  - Una pregunta sin contestar por persona y guía (`409`) y **5 en 24 horas** por persona (`429`).
+- **`GET /api/mis-preguntas`** (sesión obligatoria) → `{ "porResponder": Pregunta[], "respuestasNuevas": Pregunta[] }`. `porResponder`: las que esperan a esta persona, la más antigua primero. `respuestasNuevas`: le contestaron y todavía no las ve.
+- **`POST /api/responder`** (sesión obligatoria, IA) `{ "id", "texto" }` → `{ "ok": true, "estado", "ocultaPor", "aviso"? }`, o `{ "id", "noContesta": true }` → queda `oculta` por `autor`. Hasta 800 letras. Solo el autor de la guía: para cualquier otra persona es `404`.
+
+**Seguridad** (`revisarEntrePersonas` en `backend/src/seguridad.js`, igual para la pregunta y la respuesta):
+1. **Filtro fijo, sin IA** (`senales(texto, { entrePersonas: true })` en `agentes.js`): teléfonos (también dictados: «nueve ochenta y siete…»), links, correos («arroba»), direcciones, plata, bancos y claves → `422 { error }`, con la explicación para quien escribió. No se guarda y nunca llega a la otra persona. Si pedía plata o claves queda además una alarma para el equipo.
+2. **Los dos detectores de IA.** Prohibido → `422 { error, politica: true }` y alarma. Dudoso → `oculta` por `revision` hasta que lo mire una persona del equipo.
+3. **Sin IA** el filtro fijo sigue igual, y todo lo demás queda `oculta` por `revision`: nada se muestra sin revisar.
+
+**Al borrar:** si se borra la guía, se van sus preguntas. Si quien preguntó borra su cuenta, lo ya contestado queda en la guía sin su nombre («Una persona de SABERES») y lo demás se borra. Si borra su cuenta el autor, lo contestado sigue la suerte de la guía (se borra con ella, o queda sin su nombre) y lo pendiente se borra.
+
+**Próximo paso, sin hacer:** avisar por WhatsApp («Tomás le hizo una pregunta sobre su pan amasado»). Necesita plantillas nuevas aprobadas por Meta (ver [`WHATSAPP.md`](WHATSAPP.md)). Hoy las preguntas se ven solo en la página.
+
 ### Indicadores del equipo (dashboard de `/admin.html`)
 **`POST /api/admin-indicadores`** (llave del equipo, o una que solo mira) `{ "dias": 7 | 30 | 90 | 365, "region"?, "comuna"?, "edad"?, "plan"?, "aparato"?, "tema"?, "convenio"?: "<organización>", "ejemplo"?: bool }` → las cifras del período, ya resumidas (`backend/src/indicadores.js`). Un filtro que no existe: `400`.
 - **Solo cifras.** Nunca nombres, teléfonos ni ids de personas. Si un filtro deja 1 a 4 personas activas: `{ pocas: true }` y nada más. En las listas, un grupo así viene con `personas: null`; si entre los reservados suman menos de 5, se reserva también el siguiente más chico (si no, se deduce restando). Ninguna cifra de aprendizaje sale de menos de 5 personas, y una guía que abrieron menos de 5 trae `pocas: true` sin detalle. Límite conocido: quien tiene la llave puede comparar consultas con filtros distintos.
@@ -416,6 +486,7 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
 - `ejemplo: true`: personas inventadas (`backend/src/ejemplo.js`) por el mismo cálculo, sin tocar la base. La página lo rotula siempre.
 - La soledad viene de `GET /api/admin-bienestar`, en grupos de 10 o más, y no se filtra.
 - Queda anotado en `auditoria` quién los miró. Pruebas: `backend/test/indicadores.test.js`, `backend/test/tablero.test.js` y `npm run probar-indicadores`.
+
 
 ### `POST /api/subir-curso` (sesión obligatoria, IA)
 Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
@@ -483,13 +554,15 @@ Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equi
 - Llaves: `ADMIN_CLAVES=nombre:llave,nombre:llave`, una por persona, o una sola `ADMIN_CLAVE`. Lo que hace cada una queda en la tabla `auditoria` (24 meses; no se puede modificar).
 - `INDICADORES_CLAVES=nombre:llave,nombre:llave`: solo miran los indicadores (`admin-indicadores` y `admin-bienestar`), con todas sus secciones. En el resto del panel reciben `403` con `soloIndicadores: true`, y la página les muestra solo eso.
 - Cabecera: `Authorization: Admin <llave>`. Llave equivocada → `401`; 10 fallos en 15 min desde una IP → `429`.
-- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero) y las 100 guías publicadas más recientes.
+- `GET /api/admin` → `{ cifras, guias, lecciones, alarmas, publicadas, preguntas, errores }`: las guías y lecciones en revisión (con `revision`, `dudas`, `media`, `relato`, `transcripcion` y `telefono`, que solo ve el equipo), las alarmas sin atender («persona en riesgo» primero), las 100 guías publicadas más recientes, las preguntas al autor y los errores abiertos (el último en pasar, primero).
 - `POST /api/admin-accion` `{ accion, tipo, id }`:
   - `aprobar` (`tipo`: `guia` | `leccion`): `en revisión` → `publicada`.
   - `rechazar`: borra la guía o lección en revisión (y su audio o video). Una guía con la que ya aprendió alguien no se borra (`409`): queda oculta.
   - `ocultar`: una guía o lección publicada vuelve a `en revisión` (deja de verse en la página).
   - `atender` (sin `tipo`): marca la alarma `id` como atendida.
+  - `resolver` (sin `tipo`): marca el error `id` como resuelto. Si vuelve a pasar, se abre solo (`reabierto_en`).
   - `muestra` (`tipo`: `guia`): esa guía publicada pasa a ser la única que se ve completa sin cuenta.
+  - `tipo: "pregunta"` (preguntas al autor): `aprobar` y `rechazar` las que esperan revisión, `ocultar` una visible (vuelve a revisión). `GET /api/admin` las trae en `preguntas`, primero las que esperan.
   - Si ya alguien lo decidió → `404`.
   - Al aprobar una guía se le avisa por WhatsApp a quien la escribió (solo a su número verificado).
 - `cifras` también trae: `cuentas_pendientes`, `cuentas_activas`, `vencen_en_7_dias`, `revision_mas_antigua` (el panel alerta pasadas 48 h) y el costo de la IA (`ia_hoy_usd`, `ia_7d_usd`, `ia_7d_fallas`, `guias_creadas_7d`; cada llamada queda en la tabla `uso_ia`).
@@ -510,6 +583,22 @@ Las guías y lecciones `en revisión` no las ve nadie hasta que alguien del equi
   - `participantes`: personas con al menos una respuesta. `conSoledad` (6 o más), `nada`, `unPoco` y `mucho` son porcentajes de 0 a 100. `cambio`: solo quienes respondieron dos veces o más; dice que cambió, no que SABERES lo produjo.
   - Las listas traen siempre los mismos grupos y en el mismo orden: 5 de edad (`Menos de 60`, `60 a 69`, `70 a 79`, `80 o más`, `Sin dato`), las 16 regiones de norte a sur más `Sin dato` (según la comuna del perfil).
   - **`null` = «muy pocas personas»**, de 0 a 9: no se distingue un grupo vacío. También se oculta un grupo de 10 o más si, restándolo del total o de otra cifra visible, se sabría de 1 a 9 personas. Por eso, cuando los ocultos de una lista suman menos de 10, se oculta además el visible más chico; y `cambio` va en `null` si quienes respondieron una sola vez son 1 a 9.
+
+## Errores: `POST /api/error`
+
+La página avisa sola cuando algo le falla a la persona (`public/vigia.js`). No pide sesión.
+
+```json
+{ "tipo": "codigo", "nombre": "TypeError", "mensaje": "guia.pasos is not iterable", "archivo": "app.js", "linea": 2101,
+  "pantalla": "guia", "version": "<commit>", "navegador": "Safari en iPhone o iPad" }
+{ "tipo": "api", "ruta": "ensenar", "estado": "500 a 599 | tiempo | red", "pantalla": "…", "version": "…", "navegador": "…" }
+{ "tipo": "microfono", "codigo": "not-allowed", "pantalla": "…", "version": "…", "navegador": "…" }
+```
+→ `{ ok: true }`. Si no se entiende → `400`; más de 2 KB → `413`; más de 60 por IP en una hora → `429`.
+
+- **Privacidad:** nunca se guarda lo que la persona dijo o escribió, ni nombres, teléfonos, códigos, llaves o la parte «?…» de una dirección. Del texto de un error se guarda solo la parte que calza con un mensaje conocido del navegador, de Node o de Postgres (`backend/src/errores.js`). Si no calza ninguno, queda «sin texto», con el archivo y la línea.
+- **Repetidos:** el mismo mensaje en el mismo lugar es una sola fila de la tabla `errores`, con `veces`, `primera_vez` y `ultima_vez`. La página avisa cada error una vez por visita y a lo más 10 en total, así que `veces` cuenta visitas con problemas, no clics.
+- Los errores `500` del backend quedan en la misma tabla (`origen: "servidor"`), con la ruta en `pantalla`.
 
 ## Implementación
 

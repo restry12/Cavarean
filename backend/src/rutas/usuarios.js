@@ -55,30 +55,90 @@ function claveMala(clave, { nombre, comuna }) {
   return null;
 }
 
-// Personas con ese nombre (completo o solo el primero) que tienen palabra clave.
+// ---------- Personas con el mismo primer nombre ----------
+// Cada palabra clave se revisa con scrypt, lento a propósito: con 50 «María» no se pueden probar todas cada vez.
+// Reglas: quien dice su nombre tal como se registró siempre entra, sean cuantas sean; las demás se prueban solo
+// si son pocas. Si son muchas, a la persona se le piden también sus apellidos.
+const MAX_PARECIDAS = 8;
+// Con nombre y dos apellidos ya no se pide más
+const nombreCorto = (nombre) => norm(nombre).split(" ").length < 3;
+
+// Con su palabra clave y el mismo primer nombre, de la más nueva a la más antigua.
 // Una cuenta con su WhatsApp verificado entra solo con WhatsApp: su palabra clave ya no abre nada.
-async function candidatos(nombre) {
-  const n = norm(nombre);
-  if (!n) return [];
-  return filas(
-    `select * from public.usuarios
-     where clave_hash <> '' and not telefono_verificado
-       and (nombre_busqueda = $1 or split_part(nombre_busqueda, ' ', 1) = $2)
-     order by nombre_busqueda = $1 desc, creado_en desc limit 20`, [n, n.split(" ")[0]]);
+const tocayas = (nombre) => filas(
+  `select * from public.usuarios
+   where clave_hash <> '' and not telefono_verificado and split_part(nombre_busqueda, ' ', 1) = $1
+   order by creado_en desc`, [norm(nombre).split(" ")[0]]);
+
+// «rosa» cabe en «rosa munoz»: la misma persona puede decir su nombre de las dos formas
+const cabeEn = (corto, largo) => corto.split(" ").every((p) => largo.split(" ").includes(p));
+
+// De 0 a 1, según los pares de letras en común: «gonzales» se parece mucho a «gonzalez»
+const pares = (t) => new Set(Array.from(t.slice(1), (letra, i) => t[i] + letra));
+function parecido(a, b) {
+  const x = pares(a), y = pares(b);
+  return (2 * [...x].filter((p) => y.has(p)).length) / (x.size + y.size || 1);
 }
 
+// Devuelve { u } con la cuenta, o { u: null }. sinProbar: eran demasiadas y no se probó ninguna palabra.
+// Solo el nombre exacto abre directo: si no, dos personas pueden calzar con lo dicho y tener la misma palabra,
+// así que se entra solo cuando abre una sola cuenta.
 async function buscarCuenta(nombre, clave) {
+  const n = norm(nombre);
   const palabras = palabrasDe(clave);
-  if (!palabras.length) return null;
-  for (const u of await candidatos(nombre)) {
-    for (const p of palabras) if (await claveCorrecta(p, u.clave_hash)) return u;
-  }
-  return null;
+  if (!n || !palabras.length) return { u: null };
+  const abre = async (u) => {
+    for (const p of palabras) if (await claveCorrecta(p, u.clave_hash)) return true;
+    return false;
+  };
+  const todas = await tocayas(n);
+
+  const lasQueAbren = async (cuentas) => {
+    const abiertas = [];
+    for (const u of cuentas) if (await abre(u)) abiertas.push(u);
+    return abiertas;
+  };
+
+  for (const u of todas.filter((x) => x.nombre_busqueda === n)) if (await abre(u)) return { u };
+
+  // Las que se registraron con menos («Rosa», y dijo «Rosa Muñoz»)
+  const dichas = todas.filter((u) => cabeEn(u.nombre_busqueda, n));
+  const conMenos = await lasQueAbren(dichas.filter((u) => u.nombre_busqueda !== n));
+  if (conMenos.length) return { u: conMenos.length === 1 ? conMenos[0] : null };
+
+  // Las que se registraron con más («Rosa Muñoz», y dijo «Rosa»). Si no se pueden probar todas, no se prueba ninguna
+  const otras = todas.filter((u) => !dichas.includes(u));
+  const conMas = otras.filter((u) => cabeEn(n, u.nombre_busqueda));
+  if (conMas.length > MAX_PARECIDAS) return { u: null, sinProbar: !dichas.length };
+  // Y las de otro apellido, por si se escuchó o se escribió distinto. Si no caben todas, solo las de apellido parecido
+  const apellidos = (nombreCompleto) => nombreCompleto.split(" ").slice(1).join(" ");
+  const parecidas = otras.filter((u) => !conMas.includes(u))
+    .map((u) => ({ u, p: parecido(apellidos(u.nombre_busqueda), apellidos(n)) }))
+    .filter(({ p }) => otras.length <= MAX_PARECIDAS || p >= 0.5)
+    .sort((a, b) => b.p - a.p).map(({ u }) => u);
+  const abiertas = await lasQueAbren([...conMas, ...parecidas].slice(0, MAX_PARECIDAS));
+  return { u: abiertas.length === 1 ? abiertas[0] : null };
+}
+
+// ¿Ya hay tantas personas que se podrían llamar así que no la reconoceríamos al entrar?
+const faltanApellidos = (nombre, otras) =>
+  nombreCorto(nombre) && otras.filter((u) => cabeEn(norm(nombre), u.nombre_busqueda)).length >= MAX_PARECIDAS;
+
+// Dos personas que podrían decir el mismo nombre no pueden tener la misma palabra. Si las tocayas son muchas,
+// se compara solo con las que calzan («Rosa Muñoz» y «Rosa Soto» sí pueden repetirla): buscarCuenta no elige entre dos
+async function palabraOcupada(nombre, clave, otras) {
+  const n = norm(nombre);
+  const confundibles = otras.length <= MAX_PARECIDAS ? otras
+    : otras.filter((u) => cabeEn(n, u.nombre_busqueda) || cabeEn(u.nombre_busqueda, n));
+  for (const u of confundibles) if (await claveCorrecta(clave, u.clave_hash)) return true;
+  return false;
 }
 
 // Límites. En un centro todos comparten el mismo WiFi (la misma IP): el límite por IP es amplio
 // y el estricto va por nombre, para que nadie pueda adivinar la palabra clave de otra persona.
 const POR_IP_REGISTRO = { max: 60, minutos: 60 };
+// Crear una cuenta también dice que nadie con ese nombre usa la palabra: desde una conexión, pocas con el mismo primer nombre
+const POR_IP_Y_NOMBRE_REGISTRO = { max: 20, minutos: 24 * 60 };
 const POR_IP_ENTRAR = { max: 100, minutos: 10 };
 // Por nombre cuentan solo los fallos (y las palabras repetidas al registrarse): así varias
 // "María" de un mismo centro pueden entrar sin bloquearse entre ellas.
@@ -118,12 +178,20 @@ export async function registro(req, res) {
   const noEraIntento = await reservar(req, nombre);
   // Si otra persona con el mismo nombre ya usa esa palabra, no se podría saber quién entra
   // (campo: "clave" le permite a la página volver a preguntar solo la palabra clave)
-  if (await buscarCuenta(nombre, clave)) {
+  const otras = await tocayas(nombre);
+  if (faltanApellidos(nombre, otras)) {
+    const cuales = norm(nombre).includes(" ") ? "sus dos apellidos" : "su apellido";
+    await noEraIntento();   // no se probó ninguna palabra
+    throw Object.assign(falla(400, `Para reconocerle cuando entre, dígame su nombre con ${cuales}, por favor.`), { campo: "nombre" });
+  }
+  if (await palabraOcupada(nombre, clave, otras)) {
     throw Object.assign(falla(400, "Esa palabra clave ya la usa otra persona con su nombre. Diga otra palabra, por favor."), { campo: "clave" });
   }
-  await noEraIntento();
-  // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas
+  // El límite por IP cuenta solo las cuentas creadas, no las palabras repetidas. Va antes de devolver el intento:
+  // quien ya lo pasó también gasta intentos, o podría probar palabras de otra persona sin tope
+  await limitar(`registro:${ipDe(req)}:${claveNombre(nombre)}`, POR_IP_Y_NOMBRE_REGISTRO);
   await limitar(`registro:${ipDe(req)}`, POR_IP_REGISTRO);
+  await noEraIntento();
   const ensenar = textoLimpio(textoCorto(soloLetras(r.ensenar), 120));
   const aprender = textoLimpio(textoCorto(soloLetras(r.aprender), 120));
   // Su prueba gratis (salvo que desde esta conexión ya se crearon varias cuentas)
@@ -155,8 +223,13 @@ export async function entrar(req, res) {
   await limitar(`entrar:${ipDe(req)}`, POR_IP_ENTRAR);
   const nombre = textoCorto(req.body?.nombre, 80), clave = textoCorto(req.body?.clave, 120);
   const acerto = await reservar(req, nombre, Math.max(1, palabrasDe(clave).length));
-  const u = await buscarCuenta(nombre, clave);
-  if (!u) throw falla(404, NO_ENCONTRE);
+  const { u, sinProbar } = await buscarCuenta(nombre, clave);
+  if (!u) {
+    // Si no se probó ninguna palabra, nadie adivinó nada: contarlo bloquearía a todas las personas de ese nombre
+    if (sinProbar) await acerto();
+    // La ayuda depende solo de lo que dijo la persona: no cuenta si ese nombre existe ni cuántas lo tienen
+    throw falla(404, nombreCorto(nombre) ? `${NO_ENCONTRE} Pruebe con su nombre y sus apellidos.` : NO_ENCONTRE);
+  }
   await acerto();
   // Las cuentas de antes pueden tener una palabra fácil de adivinar: entran igual, y la página les propone cambiarla
   const debil = palabrasDe(clave).some((p) => claveMala(p, u));
@@ -501,8 +574,10 @@ export async function cambiarClave(req, res) {
   const clave = palabraClave(soloLetras(req.body?.clave));
   const mala = claveMala(clave, u);
   if (mala) throw Object.assign(falla(400, mala), { campo: "clave" });
-  const otra = await buscarCuenta(u.nombre, clave);
-  if (otra && otra.id !== u.id) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
+  // Saber si otra persona usa esa palabra es probarla: cuenta como intento con ese nombre, y no se devuelve
+  await reservar(req, u.nombre);
+  const otras = (await tocayas(u.nombre)).filter((o) => o.id !== u.id);
+  if (await palabraOcupada(u.nombre, clave, otras)) throw Object.assign(falla(400, "Esa palabra ya la usa otra persona con su nombre. Elija otra, por favor."), { campo: "clave" });
   await q("update public.usuarios set clave_hash = $2 where id = $1", [u.id, await hashClave(clave)]);
   // Si alguien más había entrado con la palabra anterior, queda afuera
   await q("delete from public.sesiones where usuario_id = $1 and token_hash <> $2", [u.id, req.tokenHash]);
@@ -533,6 +608,9 @@ export async function borrarCuenta(req, res) {
     // Los certificados de otras personas dicen quién les enseñó
     await c.query(`update public.certificados set autor = $3 where guia_id in (select id from public.guias where ${suyas})`, [u.id, tel, ANONIMO]);
     const anonimizar = anonimas ? "estado = 'publicada' or aprendieron > 0" : "aprendieron > 0";
+    // Preguntas al autor (las suyas y las de sus guías): solo queda lo ya contestado, sin su nombre
+    await c.query(`delete from public.preguntas where estado <> 'respondida'
+      and (de_id = $1 or guia_id in (select id from public.guias where ${suyas}))`, [u.id, tel]);
     await c.query(`update public.guias set autor = $3, autor_id = null, edad = null, comuna = '', telefono = '', media = null,
         relato = null, transcripcion = null, resumen_voz = '', revision = case when estado = 'publicada' then null else revision end
       where ${suyas} and (${anonimizar})`, [u.id, tel, ANONIMO]);
