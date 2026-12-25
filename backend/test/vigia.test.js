@@ -25,7 +25,7 @@ async function revisar({ minutos = 600, sitio = NUEVO, backend = NUEVO, app = NU
     rutas[`/restry12/Cavarean/${s}/public/index.html`] = () => [200, `<title>SABERES</title>${s}`];
   }
   const servidor = http.createServer((req, res) => {
-    const [estado, cuerpo] = rutas[req.url.split("?")[0]]?.() ?? [404, ""];
+    const ruta = req.url.split("?")[0], [estado, cuerpo] = Object.hasOwn(rutas, ruta) ? rutas[ruta]() : [404, ""];
     res.writeHead(estado).end(typeof cuerpo === "string" ? cuerpo : JSON.stringify(cuerpo));
   });
   await new Promise((r) => servidor.listen(0, r));

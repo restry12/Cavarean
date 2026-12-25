@@ -124,7 +124,7 @@ const ACCIONES = new Set(["aprobar", "rechazar", "ocultar", "atender", "resolver
 
 export async function accion(req, res) {
   const { accion: que, tipo } = req.body || {};
-  const id = String(req.body?.id ?? "").slice(0, 64);
+  const id = String(req.body?.id ?? "").replace(/[\r\n]/g, "").slice(0, 64);   // va al registro: una sola línea
   if (!ACCIONES.has(que) || !id) throw falla(400, "Falta qué hacer o con qué.");
 
   if (que === "atender") {
