@@ -7,7 +7,7 @@ const BD = process.env.PRUEBA_DATABASE_URL;
 process.env.DATABASE_URL = BD || process.env.DATABASE_URL || "postgres://prueba@localhost:1/prueba";
 process.env.CUIDADO = "1";
 process.env.WHATSAPP_NUMERO = "+56922223333";
-const { callaHoy, leer, peligro, pregunta, quiereParar, resumen } = await import("../src/cuidado-reglas.js");
+const { callaHoy, leer, peligro, permiso, pregunta, quiereParar, resumen, soloSaluda } = await import("../src/cuidado-reglas.js");
 const { claveDeCuidado, recibir, vuelta } = await import("../src/cuidado.js");
 const { claveDeEntrada } = await import("../src/zavu.js");
 const { pool, q } = await import("../src/db.js");
@@ -15,20 +15,27 @@ const { pool, q } = await import("../src/db.js");
 test("lee sí, no y las dudas; ante la duda no inventa", () => {
   const casos = [
     ["comida", "Sí, té con pan amasado", "sí"], ["comida", "Todavía no", "no"], ["comida", "no he tenido hambre", "no"], ["comida", "está lindo el día", "no dijo"],
-    ["remedios", "Sí, los de la mañana", "sí"], ["remedios", "No me acuerdo si los tomé", "no se acuerda"], ["remedios", "creo que sí", "no se acuerda"], ["remedios", "Se me olvidó", "no"], ["remedios", "está lloviendo", "no dijo"],
+    ["remedios", "Sí, los de la mañana", "sí"], ["remedios", "No me acuerdo si los tomé", "no se acuerda"], ["remedios", "creo que sí", "no se acuerda"], ["remedios", "Se me olvidó", "no"], ["remedios", "está lloviendo", "no dijo"], ["remedios", "No se preocupe, ya me los tomé", "sí"], ["remedios", "Sí, después de tomar desayuno", "sí"], ["remedios", "Sí, pero me falta uno", "no"], ["remedios", "ya, creo", "no se acuerda"], ["remedios", "no sé", "no se acuerda"],
     ["converso", "Con la vecina, en la puerta", "sí"], ["converso", "Con nadie, usted es la primera", "no"], ["converso", "está lloviendo", "no dijo"],
   ];
   for (const [p, t, r] of casos) assert.equal(leer(p, t), r, t);
 });
 test("un remedio tomado no es una emergencia; una dosis doble sí", () => {
-  for (const t of ["Me tomé los remedios", "Sí, ya los tomé todos", "me duele un poco la rodilla", "quiero vivir en el sur"]) assert.equal(peligro(t), null, t);
-  for (const t of ["Me tomé dos veces la pastilla", "Me duele el pecho", "me caí en el baño", "hay olor a gas"]) assert.equal(peligro(t), "salud", t);
-  assert.equal(peligro("ya no quiero vivir más"), "vida");
+  for (const t of ["Me tomé los remedios", "Sí, ya los tomé todos", "me duele un poco la rodilla", "quiero vivir en el sur", "me cae bien la vecina, me cai bien con ella", "me cai bien con la vecina", "no me duele el pecho", "me voy a morir de la risa", "no me he caído"]) assert.equal(peligro(t), null, t);
+  for (const t of ["Me tomé dos veces la pastilla", "Me duele el pecho", "me caí en el baño", "hay olor a gas", "no me puedo levantar", "tengo el pecho apretado", "me ahogo", "me cuesta respirar", "me desmayé", "me tomé todas las pastillas", "me caí y no me puedo parar", "me caí, menos mal que no me duele el pecho"]) assert.equal(peligro(t), "salud", t);
+  for (const t of ["ya no quiero vivir más", "quiero puro morirme", "para qué seguir, me quiero morir"]) assert.equal(peligro(t), "vida", t);
 });
 test("parar y callar", () => {
-  for (const t of ["PARAR", "pare por favor", "no me escriba más"]) assert.ok(quiereParar(t), t);
+  for (const t of ["PARAR", "pare por favor", "no me escriba más", "no me escribas más", "no quiero que me escriba más", "quiero parar", "ya no quiero seguir"]) assert.ok(quiereParar(t), t);
   for (const t of ["no", "Paró de llover", "paré de tejer", "Salir a caminar me hace bien", "sí"]) assert.ok(!quiereParar(t), t);
-  assert.ok(callaHoy("eso no se lo cuente a Tomás")); assert.ok(!callaHoy("cuéntele que estoy bien"));
+  for (const t of ["eso no se lo cuente a Tomás", "Con pena, no le cuentes a mi hijo", "que no sepa mi hija", "esto queda entre nosotros", "no le diga nada", "no quiero que se entere"]) assert.ok(callaHoy(t), t);
+  for (const t of ["cuéntele que estoy bien", "no he hablado con nadie", "no me acuerdo"]) assert.ok(!callaHoy(t), t);
+});
+test("el permiso: solo un sí claro parte, y solo un no claro lo descarta", () => {
+  for (const t of ["Sí", "sí, bueno", "Ya po", "claro que sí", "Sí, no hay problema", "Sí, me gustaría", "dale, gracias"]) assert.equal(permiso(t), true, t);
+  for (const t of ["No", "no, gracias", "mejor no", "No quiero"].filter((x) => x !== "mejor no")) assert.equal(permiso(t), false, t);
+  for (const t of ["Ya le pregunto a mi hija primero", "Bueno, ¿y qué es esto?", "ok déjeme pensarlo", "no entiendo", "mejor no", "sí pero no sé", "¿sí?", "hola"]) assert.equal(permiso(t), null, t);
+  assert.ok(soloSaluda("Buenos días")); assert.ok(!soloSaluda("Buenos días, amanecí bien"));
 });
 test("con los remedios nunca dice que tome algo", () => {
   for (const r of ["sí", "no", "no se acuerda", "no dijo", ""]) assert.doesNotMatch(pregunta("converso", r), /\b(tómese|tómelos|tome (su|los|la))\b/i);
@@ -73,17 +80,36 @@ test("«no le cuente»: el familiar solo sabe que contestó", { skip }, async ()
   assert.match(f.t, /Prefirió guardarse/); assert.doesNotMatch(f.t, /pena|comió|remedios|nadie/); assert.doesNotMatch((await p.familiar("semana", a(21, 11))).salio[0].t, /comió/);
 });
 test("dice que no, o PARAR: se borra y no se le escribe más", { skip }, async () => {
-  const p = par(), l = await p.familiar("cuidar", a(20, 12), { nombre: "Tomás" }); await p.mayor(decodeURIComponent(l.salio[0].t.split("?text=")[1]), a(20, 12)); assert.match((await p.mayor("mmm puede ser", a(20, 12))).salio[0].t, /SÍ o NO/); await p.mayor("No, gracias", a(20, 12));
+  const p = par(), l = await p.familiar("cuidar", a(20, 12), { nombre: "Tomás" }); await p.mayor(decodeURIComponent(l.salio[0].t.split("?text=")[1]), a(20, 12)); assert.match((await p.mayor("Ya le pregunto a mi hija primero", a(20, 12))).salio[0].t, /SÍ o NO/); await p.mayor("No, gracias", a(20, 12));
   assert.equal((await q("select 1 from public.cuidados where mayor_tel = $1", [p.M])).rowCount, 0);
-  const o = par(); await aceptado(o); const s = (await o.mayor("PARAR", a(20, 13))).salio; assert.deepEqual(s.map((x) => x.a), ["F", "M"]); assert.equal((await q("select 1 from public.cuidados where mayor_tel = $1", [o.M])).rowCount, 0);
+  const o = par(); await aceptado(o); const s = (await o.mayor("no me escribas más", a(20, 13))).salio; assert.deepEqual(s.map((x) => x.a), ["F", "M"]); assert.equal((await q("select 1 from public.cuidados where mayor_tel = $1", [o.M])).rowCount, 0);
 });
 test("no contesta: un solo recordatorio y después se avisa", { skip }, async () => {
   const p = par(); await aceptado(p); await q("update public.cuidados set creado_en = $2, mayor_escribio_en = $3, familiar_escribio_en = $3 where mayor_tel = $1", [p.M, a(20, 12), a(21, 9)]);
   const mios = (l) => l.map((x) => x.a).join(""); assert.equal(mios(await p.vuelta(a(21, 10))), "M"); assert.equal(mios(await p.vuelta(a(21, 11))), ""); assert.equal(mios(await p.vuelta(a(21, 12, 5))), "M"); const f = await p.vuelta(a(21, 14, 10)); assert.equal(mios(f), "F"); assert.match(f[0].t, /no ha contestado/); assert.equal(mios(await p.vuelta(a(21, 16))), "");
 });
-test("una emergencia sale altiro, aunque la ventana del familiar esté cerrada, y no se pierde", { skip }, async () => {
-  const p = par(); await aceptado(p); await q("update public.cuidados set familiar_escribio_en = $2 where mayor_tel = $1", [p.M, a(18, 9)]); const s = (await p.mayor("me caí y no puedo pararme", a(21, 15))).salio; assert.equal(s[0].a, "F"); assert.match(s[0].t, /Llámele ahora/); assert.match(s[1].t, /131/);
-  assert.match((await p.familiar("hola", a(21, 15, 5))).salio[0].t, /no puedo pararme/);
+const listo = async (p, familiar = a(21, 9)) => { await aceptado(p); await q("update public.cuidados set creado_en = $2, mayor_escribio_en = $3, familiar_escribio_en = $4 where mayor_tel = $1", [p.M, a(20, 12), a(21, 9)  , familiar]); };
+test("emergencia: con la ventana abierta sale altiro; cerrada no se dice «le avisé», no se pierde, y con plantilla sí sale", { skip }, async () => {
+  const p = par(); await listo(p); const s = (await p.mayor("me caí y no puedo pararme", a(21, 15))).salio; assert.equal(s[0].a, "F"); assert.match(s[0].t, /Llámele ahora/); assert.match(s[1].t, /131[\s\S]*Ya le avisé a Tomás/);
+  const o = par(); await listo(o, a(18, 9)); const c = (await o.mayor("no me puedo levantar", a(21, 15))).salio; assert.deepEqual(c.map((x) => x.a), ["M"]); assert.match(c[0].t, /131[\s\S]*No pude avisarle/); assert.match((await o.familiar("hola", a(21, 15, 5))).salio[0].t, /no me puedo levantar/); assert.equal((await o.familiar("hola", a(21, 15, 6))).salio.length, 0, "se entrega una vez");
+  process.env.ZAVU_PLANTILLA_CUIDADO_AVISO = "tpl_a"; try { const x = par(); await listo(x, a(18, 9)); const m = (await x.mayor("me ahogo", a(21, 15))).salio; assert.equal(m[0].op.plantilla, "tpl_a"); assert.match(m[1].t, /Ya le avisé/); } finally { delete process.env.ZAVU_PLANTILLA_CUIDADO_AVISO; }
+});
+test("emergencia antes de aceptar: se le ayuda y no se le cuenta a nadie", { skip }, async () => {
+  const p = par(), l = await p.familiar("CUIDAR", a(20, 12), { nombre: "Tomás" }); await p.mayor(decodeURIComponent(l.salio[0].t.split("?text=")[1]), a(20, 12)); const s = (await p.mayor("me caí y no me puedo parar", a(20, 12, 1))).salio; assert.deepEqual(s.map((x) => x.a), ["M"]); assert.match(s[0].t, /131[\s\S]*no le aviso a nadie/);
+});
+test("«no le cuente» después de terminar: lo que esperaba no sale, y si ya salió se le dice la verdad", { skip }, async () => {
+  const p = par(); await listo(p, a(19, 9)); await p.vuelta(a(21, 10)); for (const [i, t] of ["Con pena", "sí", "sí", "con nadie"].entries()) await p.mayor(t, a(21, 10, i + 1)); assert.match((await p.mayor("no le cuentes a Tomás", a(21, 10, 9))).salio[0].t, /No se lo cuento/); assert.equal((await p.familiar("hola", a(21, 11))).salio.length, 0);
+  const o = par(); await listo(o); await o.vuelta(a(21, 10)); for (const [i, t] of ["Con pena", "sí", "sí", "con nadie"].entries()) await o.mayor(t, a(21, 10, i + 1)); assert.match((await o.mayor("que no sepa Tomás", a(21, 10, 9))).salio[0].t, /ya se lo conté/); assert.doesNotMatch((await o.familiar("semana", a(21, 11))).salio[0].t, /comió/);
+});
+test("mensajes en pedazos no corren las respuestas", { skip }, async () => {
+  const p = par(); await listo(p); await p.vuelta(a(21, 10)); assert.match((await p.mayor("Buenos días", a(21, 10, 1))).salio[0].t, /cómo está/); await p.mayor("Amanecí bien", a(21, 10, 2)); assert.equal((await p.mayor("regando las plantas", new Date(+a(21, 10, 2) + 3000))).salio.length, 0);
+  assert.match((await p.mayor("Sí, comí pan", a(21, 10, 3))).salio[0].t, /remedios/); await p.mayor("todavía no", a(21, 10, 4)); const f = (await p.mayor("con nadie", a(21, 10, 5))).salio.find((x) => x.a === "F").t; assert.match(f, /Amanecí bien\. regando[\s\S]*comió: sí[\s\S]*remedios: no \(/);
+});
+test("PARAR con la ventana del familiar cerrada: se borra todo, y él se entera cuando escribe", { skip }, async () => {
+  const p = par(); await listo(p, a(18, 9)); await p.mayor("PARAR", a(21, 12)); const f = (await q("select mayor_tel, mayor_nombre, dichos from public.cuidados where familiar_tel = $1", [p.F])).rows; assert.deepEqual(f, [{ mayor_tel: null, mayor_nombre: "", dichos: {} }]); assert.match((await p.familiar("hola", a(21, 13))).salio[0].t, /prefirió que ya no le escriba/); assert.equal((await q("select 1 from public.cuidados where familiar_tel = $1", [p.F])).rowCount, 0);
+});
+test("con cuenta, un audio tardío no se publica solo; con PUBLICAR sí sigue el camino de las historias", { skip }, async () => {
+  const p = par(); await listo(p); const enviar = async () => true, oye = (texto, cuando) => recibir({ tel: p.M, texto, perfil: "Rosa", cuenta: { nombre: "Rosa" }, audio: true }, enviar, cuando); assert.equal(await oye("Bien, con pena por mi hermana", a(21, 17)), true); await p.mayor("publicar", a(21, 17, 1), { nombre: "Rosa" }); assert.equal(await oye("Les cuento del baile", a(21, 17, 2)), false); assert.equal(await oye("me caí", a(21, 17, 3)), true, "una emergencia va primero"); assert.equal(await oye("Les cuento del baile", a(21, 19)), true);
 });
 test("ventana de 24 h cerrada: sin plantilla se avisa al familiar; con plantilla se le escribe", { skip }, async () => {
   const p = par(); await aceptado(p); const viejo = () => q("update public.cuidados set creado_en = $2, mayor_escribio_en = $2, familiar_escribio_en = $3 where mayor_tel = $1", [p.M, a(20, 9), a(22, 9)]); await viejo(); const s = await p.vuelta(a(21, 10)); assert.equal(s[0].a, "F"); assert.match(s[0].t, /no pude escribirle/);
@@ -102,7 +128,7 @@ test("por el webhook de verdad: con audio, sin guardar el audio, y sin romper lo
   const manda = async (data) => { const c = JSON.stringify({ type: "message.inbound", data: { channel: "whatsapp", from: M, profileName: "Rosa Prueba", messageId: randomUUID(), ...data } }), ts = Math.floor(Date.now() / 1000); assert.equal((await fetch(`http://localhost:${puerto}/webhooks/zavu`, { method: "POST", headers: { "X-Zavu-Signature": `t=${ts},v2=${createHmac("sha256", "s").update(`${ts}.${c}`).digest("hex")}` }, body: c })).status, 200); };
   const clave = Array.from({ length: 6 }, () => "bcdfghjkm"[Math.floor(Math.random() * 9)]).join(""); await q("insert into public.cuidados (clave, familiar_tel, familiar_nombre) values ($1, $2, 'Tomás')", [clave, F]);
   await manda({ messageType: "text", text: `Hola SABERES, quiero compañía ${clave}` }); await espera(/Tomás quiere saber cómo está usted/); const audio = (d) => manda({ messageType: "audio", messageId: `${randomUUID()}~${Buffer.from(d).toString("base64url")}` });
-  await audio("Sí, me gustaría"); await espera(/\[zavu → \+\d+\] Rosa aceptó/); await q("update public.cuidados set paso = 'como', paso_en = now() where mayor_tel = $1", [M]); await audio("Bien, aquí regando las plantas"); await espera(/¿Ya tomó desayuno/);
+  await audio("Sí, me gustaría"); await espera(/\[zavu → \+\d+\] Rosa aceptó/); await q("update public.cuidados set paso = 'como', paso_en = now() where mayor_tel = $1", [M]); await audio("Bien, aquí regando las plantas"); await espera(/¿Ya tomó desayuno/); await manda({ messageType: "text", text: "Hola SABERES, quiero entrar (código 482193)" }); await espera(/Ese código ya no sirve/); assert.doesNotMatch(JSON.stringify((await q("select dichos from public.cuidados where mayor_tel = $1", [M])).rows), /482193/);
   await new Promise((x) => setTimeout(x, 300)); const media = path.join(carpeta, "media"); assert.deepEqual(existsSync(media) ? readdirSync(media) : [], [], "el audio no queda guardado");
   await manda({ from: cel(), messageType: "text", text: "Hola" }); await espera(/necesita una cuenta/);
 });

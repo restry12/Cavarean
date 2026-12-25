@@ -67,6 +67,8 @@ services:
         sync: false
       - key: ZAVU_PLANTILLA_CUIDADO
         sync: false
+      - key: ZAVU_PLANTILLA_CUIDADO_AVISO
+        sync: false
       - key: NUMERO_DEMO
         sync: false
       - key: URL_PUBLICA

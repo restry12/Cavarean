@@ -11,7 +11,7 @@ import {
   mensajeSinAcceso, modoGratis, quedanGratis, textoQuedan,
 } from "./acceso.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
-import { cuidadoPrendido, recibir as recibirCuidado, vinculoDe, vuelta } from "./cuidado.js";
+import { cuidadoPrendido, escribio, recibir as recibirCuidado, vinculoDe, vuelta } from "./cuidado.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
 import { borrarArchivo } from "./borrado.js";
@@ -40,8 +40,12 @@ export function firmaValida(cabecera, cuerpo, secreto, ahora = Date.now() / 1000
 }
 
 const produccion = () => env("NODE_ENV") === "production";
+// true si Zavu recibió el mensaje. Nunca lanza errores
 async function responder(to, text, { plantilla, variables } = {}) {
-  if (!env("ZAVUDEV_API_KEY")) return console.log(produccion() ? `[zavu] sin llave: no se mandó un mensaje a ${enUnaLinea(telefonoOculto(to))}` : `[zavu → ${enUnaLinea(to)}] ${enUnaLinea(text)}`);
+  if (!env("ZAVUDEV_API_KEY")) {
+    console.log(produccion() ? `[zavu] sin llave: no se mandó un mensaje a ${enUnaLinea(telefonoOculto(to))}` : `[zavu → ${enUnaLinea(to)}] ${enUnaLinea(text)}`);
+    return !produccion();
+  }
   try {
     const r = await fetch(`${ZAVU}/messages`, {
       method: "POST", headers: { ...zavuAuth(), "Content-Type": "application/json" },
@@ -49,7 +53,8 @@ async function responder(to, text, { plantilla, variables } = {}) {
       signal: AbortSignal.timeout(10000),
     });
     if (!r.ok) console.error(`[zavu] no se envió (${r.status}):`, (await r.text()).slice(0, 200));
-  } catch (e) { console.error("[zavu] no se envió:", e.message); }
+    return r.ok;
+  } catch (e) { console.error("[zavu] no se envió:", e.message); return false; }
 }
 
 // ---------- Código para entrar con WhatsApp ----------
@@ -418,7 +423,7 @@ async function procesar(evento) {
 // Lo que dice un audio, sin guardar el audio
 async function soloTexto(d) {
   const { datos, mime } = await bajarArchivo(d.messageId);
-  const { texto, media } = await procesarArchivo({ datos, tipo: "audio", mime: d.content?.mimeType || mime, presupuestoMs: 60000, soloVoz: true, maxSegundos: 300 });
+  const { texto, media } = await procesarArchivo({ datos, tipo: d.messageType, mime: d.content?.mimeType || mime, presupuestoMs: 60000, soloVoz: true, maxSegundos: 300 });
   if (media?.url) await borrarArchivo(media.url);
   return texto;
 }
@@ -442,16 +447,19 @@ async function atender(d, tel, nota) {
   const descanso = "Ya me mandó muchos en esta hora. Descanse un ratito y seguimos después. 💛";
 
   try {
-    // Saber cómo está (cuidado.js): si el mensaje es de eso, ahí se contesta
-    if (cuidadoPrendido() && ["text", "audio"].includes(d.messageType)) {
-      const cuenta = await cuentaDe(tel), activa = accesoActivo(cuenta) ? cuenta : null, v = d.messageType === "audio" ? await vinculoDe(tel) : null;
+    // Saber cómo está (cuidado.js): si el mensaje es de eso, ahí se contesta. Entrar a la página, y anular una entrada, van primero
+    if (cuidadoPrendido() && !claveDeEntrada(textoCorto(d.text, 80))) {
+      if (d.messageType === "text" && esNo(d.text)) { const anulada = await anularEntrada(tel); if (anulada) return fin("entrar", anulada); }
+      const v = await vinculoDe(tel), grabado = d.messageType === "audio" || d.messageType === "video", cuenta = await cuentaDe(tel);
       let texto = d.messageType === "text" ? d.text : "";
-      if (v && (v.paso || v.estado === "preguntando" || !activa)) {
+      // A quien acompañamos se le escucha siempre antes de publicar algo: puede estar pidiendo ayuda
+      if (v && grabado) {
         if (!(await puede())) return fin("limite", descanso);
         texto = await soloTexto(d);
         if (!texto) return fin("no_se_entendio", `${NO_ENTENDI} 🙏 Mándeme el audio otra vez, hablando cerquita del celular.`);
       }
-      if (texto && await recibirCuidado({ tel, texto, perfil: d.profileName, cuenta: activa }, responder)) return;
+      if (!texto) await escribio(tel, responder);
+      else if (await recibirCuidado({ tel, texto, perfil: d.profileName, cuenta: accesoActivo(cuenta) ? cuenta : null, audio: grabado }, responder)) return;
     }
     if (d.messageType === "text") {
       const escrito = textoCorto(d.text, 80);

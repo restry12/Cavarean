@@ -10,7 +10,7 @@ create table if not exists public.cuidados (
   familiar_nombre text not null default '',
   mayor_tel text,
   mayor_nombre text not null default '',
-  estado text not null default 'invitado' check (estado in ('invitado', 'preguntando', 'activo')),
+  estado text not null default 'invitado' check (estado in ('invitado', 'preguntando', 'activo', 'terminado')),
   hora smallint not null default 10 check (hora between 8 and 19), -- hora de Chile
   paso text check (paso in ('como', 'comida', 'remedios', 'converso')), -- qué se le preguntó y falta que conteste
   paso_en timestamptz,
@@ -19,7 +19,9 @@ create table if not exists public.cuidados (
   dichos jsonb not null default '{}',             -- lo de hoy, solo hasta que se manda
   mayor_escribio_en timestamptz,                  -- WhatsApp deja texto libre 24 h desde su último mensaje
   familiar_escribio_en timestamptz not null default now(),
-  pendiente text,                                 -- novedad que espera a que el familiar escriba
+  pendiente jsonb not null default '[]',          -- novedades que esperan a que el familiar escriba: [{texto, urgente}]
+  publicar_hasta timestamptz,                     -- hasta cuándo sus audios van a SABERES y no a esto (escribió PUBLICAR)
+  terminado_en timestamptz,
   creado_en timestamptz not null default now(),
   check (mayor_tel is null or mayor_tel <> familiar_tel)
 );

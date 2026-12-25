@@ -35,6 +35,12 @@ export async function misDatos(req, res) {
     ...Object.entries(COMPLETAS).map(([tabla, { quitar = [] }]) => filas(
       `select to_jsonb(t) - $2::text[] as x from public.${tabla} t where usuario_id = $1`, [u.id, ["usuario_id", ...quitar]])),
   ]);
+  // Saber cómo está (cuidado.js): va por teléfono, no por cuenta. A cada uno, solo lo suyo
+  const tel = u.telefono_verificado ? u.telefono : "";
+  const cuidado = tel ? await filas(`select case when mayor_tel = $1 then 'me acompañan' else 'acompaño' end as rol, estado, hora, creado_en,
+      case when mayor_tel = $1 then familiar_nombre else mayor_nombre end as con, case when mayor_tel = $1 then dichos end as dichos,
+      (select coalesce(jsonb_agg(to_jsonb(d) - 'cuidado_id' order by d.dia), '[]') from public.cuidado_dias d where d.cuidado_id = c.id) as dias
+    from public.cuidados c where mayor_tel = $1 or familiar_tel = $1`, [tel]) : [];
   const solo = (rows) => rows.map((r) => r.x);
   res.set("Content-Disposition", 'attachment; filename="mis-datos-saberes.json"').json({
     descargado: new Date().toISOString(),
@@ -46,7 +52,7 @@ export async function misDatos(req, res) {
     },
     guias: solo(guias), historias: solo(historias), lecciones: solo(lecciones),
     graciasRecibidas: recibidas, graciasEnviadas: dadas,
-    pantallas: solo(pantallas), pasosDeGuias: solo(pasos),
+    saberComoEsta: cuidado, pantallas: solo(pantallas), pasosDeGuias: solo(pasos),
     ...Object.fromEntries(TABLAS_ENTREGADAS.map((t, i) => [t, solo(otras[i])])),
   });
 }
