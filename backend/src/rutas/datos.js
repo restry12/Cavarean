@@ -50,9 +50,10 @@ export async function misDatos(req, res) {
       permisoParaPublicar: u.consentimiento_en ? { fecha: u.consentimiento_en, version: u.consentimiento_version || "anterior a 2026-12" } : null,
       permisoPreguntasDeCompania: u.bienestar_desde || null,
     },
+    saberComoEsta: cuidado,
     guias: solo(guias), historias: solo(historias), lecciones: solo(lecciones),
     graciasRecibidas: recibidas, graciasEnviadas: dadas,
-    saberComoEsta: cuidado, pantallas: solo(pantallas), pasosDeGuias: solo(pasos),
+    pantallas: solo(pantallas), pasosDeGuias: solo(pasos),
     ...Object.fromEntries(TABLAS_ENTREGADAS.map((t, i) => [t, solo(otras[i])])),
   });
 }
