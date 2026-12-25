@@ -12,11 +12,12 @@ const PELIGROS = [
     "\\b(duele|aprieta|dolor|apretado|puntada|clavada|opresion)( \\S+){0,4} (pecho|corazon)\\b|\\b(pecho|corazon)( \\S+){0,2} (apretado|duele|aprieta)\\b",
     "\\bno (me )?(puedo|logro)( \\S+)? (respirar|parar|pararme|levantar|levantarme|mover|moverme|hablar)\\b|\\bme (ahogo|estoy ahogando|falta el aire|falta aire)\\b|\\bcuesta (mucho )?respirar\\b",
     "\\bme (acabo de caer|cai|he caido|pegue en la cabeza|golpee la cabeza|desmaye|estoy desmayando|quebre)\\b|\\b(estoy|me siento)( \\S+)? maread[ao]\\b|\\b(estoy|sale|botando)( \\S+){0,2} (sangrando|sangre)\\b",
-    `\\bme equivoque( \\S+){0,5} ${PASTILLAS}\\b|\\b(tome|tomado)( \\S+){0,5} (dos veces|de mas|doble|demasiad[ao]s|junt[ao]s|el frasco|la caja)\\b|\\btome tod[ao]s las pastillas\\b`,
+    `\\bme equivoque( \\S+){0,5} ${PASTILLAS}\\b|\\b(tome|tomado)( \\S+){0,5} (dos veces|de mas|doble|demasiad[ao]s|junt[ao]s|el frasco|la caja)\\b|\\btome tod[ao]s las pastillas(?! (de (la (manana|tarde|noche)|hoy|siempre)|que me toca))\\b`,
     "\\bse me (durmio|paralizo|adormecio) (la cara|la boca|el brazo|medio cuerpo)\\b|\\b(olor|huele|sale) a? ?(gas|humo|quemado)\\b|\\bse (me )?(esta )?quema(ndo)?\\b",
   ].join("|"))],
 ];
-export const peligro = (t) => { const s = llano(t).replace(DICHOS, " "); return PELIGROS.find(([, r]) => r.test(s))?.[0] || null; };
+// Si se le acaba de preguntar por los remedios, «me tomé todas las pastillas» es la respuesta y no una emergencia
+export const peligro = (t, paso) => { const s = llano(t).replace(DICHOS, " ").replace(paso === "remedios" ? /\btome todas las pastillas\b(?! (de la caja|del frasco|junt|de una))/ : /$^/, " "); return PELIGROS.find(([, r]) => r.test(s))?.[0] || null; };
 
 // «No le cuente», «no le cuentes a mi hijo», «que no sepa mi hija», «entre nosotros»: ese día no sale nada
 export const callaHoy = (t) => /\b(no|nunca|ni) (se )?(le |les |lo |la |se lo |se la )?(vaya a |vayas a |quiero que (le |les |se |se lo |lo )?)?(cuent\w+|contar\w*|digas?|digan|decir\w*|avis\w+|coment\w+|sepa|sepan|enter\w+)\b|\bque no (lo |se )?(sepa|sepan|entere|enteren)\b|\bentre nosotr[oa]s\b|\bentre (usted|tu) y yo\b|\b(es|en) secreto\b|\bguardeme(lo)?\b/.test(llano(t));

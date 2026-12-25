@@ -23,6 +23,7 @@ test("lee sí, no y las dudas; ante la duda no inventa", () => {
 test("un remedio tomado no es una emergencia; una dosis doble sí", () => {
   for (const t of ["Me tomé los remedios", "Sí, ya los tomé todos", "me duele un poco la rodilla", "quiero vivir en el sur", "me cae bien la vecina, me cai bien con ella", "me cai bien con la vecina", "no me duele el pecho", "me voy a morir de la risa", "no me he caído"]) assert.equal(peligro(t), null, t);
   for (const t of ["Me tomé dos veces la pastilla", "Me duele el pecho", "me caí en el baño", "hay olor a gas", "no me puedo levantar", "tengo el pecho apretado", "me ahogo", "me cuesta respirar", "me desmayé", "me tomé todas las pastillas", "me caí y no me puedo parar", "me caí, menos mal que no me duele el pecho"]) assert.equal(peligro(t), "salud", t);
+  assert.equal(peligro("Me tomé todas las pastillas de la mañana"), null); assert.equal(peligro("Sí, me tomé todas las pastillas", "remedios"), null); assert.equal(peligro("me tomé todas las pastillas de la caja", "remedios"), "salud");
   for (const t of ["ya no quiero vivir más", "quiero puro morirme", "para qué seguir, me quiero morir"]) assert.equal(peligro(t), "vida", t);
 });
 test("parar y callar", () => {

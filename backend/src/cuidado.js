@@ -84,7 +84,7 @@ export async function recibir({ tel, texto, perfil, cuenta, audio = false }, env
   const c = await suyo(tel);
   if (c) {
     await q("update public.cuidados set mayor_escribio_en = $2 where id = $1", [c.id, ahora]);
-    const riesgo = peligro(t), f = c.familiar_nombre || "su familiar";
+    const riesgo = peligro(t, c.paso), f = c.familiar_nombre || "su familiar";
     // Todavía no aceptó: se le ayuda, y no se le cuenta a nadie
     if (riesgo && c.estado === "preguntando") return decir(AYUDA[riesgo]("Todavía no le aviso a nadie, porque usted no me ha dado permiso."));
     if (riesgo) {
