@@ -427,6 +427,7 @@ async function soloTexto(d) {
   if (media?.url) await borrarArchivo(media.url);
   return texto;
 }
+export const avisarCuidado = (tel, texto) => responder(tel, texto);
 export const vueltaCuidado = () => vuelta(responder).catch((e) => console.warn("[cuidado]", errorSinDatos(e)));
 
 async function atender(d, tel, nota) {

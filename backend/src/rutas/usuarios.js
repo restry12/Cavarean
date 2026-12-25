@@ -7,10 +7,11 @@ import {
   reservarIntentos, revisarFallos, telefonoLimpio, textoCorto,
 } from "../util.js";
 import { anotarPorBorrar, borrarPendientes } from "../borrado.js";
+import { borrarCuidados } from "../cuidado.js";
 import { adivinable } from "../palabras.js";
 import { comunaOficial, nombrePropio, textoLimpio } from "../ortografia.js";
 import { datosDeTarjeta, quitarTarjeta, tarjetaDe } from "../tarjeta.js";
-import { avisarTraspaso, mandarCodigo, numeroEntradas, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
+import { avisarCuidado, avisarTraspaso, mandarCodigo, numeroEntradas, ofrecerTraspaso, pasarSueltas, puedeMandarCodigos } from "../zavu.js";
 import { anotarBorrada, anotarConvenio } from "../movimientos.js";
 
 const NO_ENCONTRE = "No encontré una cuenta con ese nombre y esa palabra clave.";
@@ -524,6 +525,7 @@ export async function borrarCuenta(req, res) {
   // Lo que mandó por WhatsApp antes de tener cuenta también es suyo, si el número está comprobado
   const tel = u.telefono_verificado ? u.telefono : "";
   const suyas = "(autor_id = $1 or ($2 <> '' and autor_id is null and telefono = $2))";
+  let avisos = [];
   await transaccion(async (c) => {
     // Sus audios y videos, los de todas sus guías e historias: se borran aunque la guía quede anónima
     const { rows } = await c.query(
@@ -548,11 +550,12 @@ export async function borrarCuenta(req, res) {
     if (tel) for (const tabla of ["zavu_pendientes", "zavu_traspasos", "codigos_whatsapp", "entradas_whatsapp"]) {
       await c.query(`delete from public.${tabla} where telefono = $1`, [tel]);
     }
-    if (tel) await c.query("delete from public.cuidados where familiar_tel = $1 or mayor_tel = $1", [tel]);
+    if (tel) avisos = await borrarCuidados(tel, c);
     await anotarBorrada(u.id, c);
     // Lo demás se va con la cuenta (on delete cascade): sesiones, lecciones, pagos, tarjeta, uso, respuestas y compañía
     await c.query("delete from public.usuarios where id = $1", [u.id]);
   });
+  for (const a of avisos) avisarCuidado(a.tel, a.texto);
   borrarPendientes();
   console.info(`[cuenta] ${u.id} borrada por la persona (${anonimas ? "guías anónimas" : "guías borradas"})`);
   res.json({ ok: true });

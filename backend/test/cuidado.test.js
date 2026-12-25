@@ -87,7 +87,7 @@ test("dice que no, o PARAR: se borra y no se le escribe más", { skip }, async (
 });
 test("no contesta: un solo recordatorio y después se avisa", { skip }, async () => {
   const p = par(); await aceptado(p); await q("update public.cuidados set creado_en = $2, mayor_escribio_en = $3, familiar_escribio_en = $3 where mayor_tel = $1", [p.M, a(20, 12), a(21, 9)]);
-  const mios = (l) => l.map((x) => x.a).join(""); assert.equal(mios(await p.vuelta(a(21, 10))), "M"); assert.equal(mios(await p.vuelta(a(21, 11))), ""); assert.equal(mios(await p.vuelta(a(21, 12, 5))), "M"); const f = await p.vuelta(a(21, 14, 10)); assert.equal(mios(f), "F"); assert.match(f[0].t, /no ha contestado/); assert.equal(mios(await p.vuelta(a(21, 16))), "");
+  const mios = (l) => l.map((x) => x.a).join(""); assert.equal(mios(await p.vuelta(a(21, 10))), "M"); assert.equal(mios(await p.vuelta(a(21, 11))), ""); assert.equal(mios(await p.vuelta(a(21, 12, 5))), "M"); const f = await p.vuelta(a(21, 14, 10)); assert.equal(mios(f), "F"); assert.match(f[0].t, /no me ha contestado hoy/); assert.equal(mios(await p.vuelta(a(21, 16))), "");
 });
 const listo = async (p, familiar = a(21, 9)) => { await aceptado(p); await q("update public.cuidados set creado_en = $2, mayor_escribio_en = $3, familiar_escribio_en = $4 where mayor_tel = $1", [p.M, a(20, 12), a(21, 9)  , familiar]); };
 test("emergencia: con la ventana abierta sale altiro; cerrada no se dice «le avisé», no se pierde, y con plantilla sí sale", { skip }, async () => {
@@ -99,11 +99,11 @@ test("emergencia antes de aceptar: se le ayuda y no se le cuenta a nadie", { ski
   const p = par(), l = await p.familiar("CUIDAR", a(20, 12), { nombre: "Tomás" }); await p.mayor(decodeURIComponent(l.salio[0].t.split("?text=")[1]), a(20, 12)); const s = (await p.mayor("me caí y no me puedo parar", a(20, 12, 1))).salio; assert.deepEqual(s.map((x) => x.a), ["M"]); assert.match(s[0].t, /131[\s\S]*no le aviso a nadie/);
 });
 test("«no le cuente» después de terminar: lo que esperaba no sale, y si ya salió se le dice la verdad", { skip }, async () => {
-  const p = par(); await listo(p, a(19, 9)); await p.vuelta(a(21, 10)); for (const [i, t] of ["Con pena", "sí", "sí", "con nadie"].entries()) await p.mayor(t, a(21, 10, i + 1)); assert.match((await p.mayor("no le cuentes a Tomás", a(21, 10, 9))).salio[0].t, /No se lo cuento/); assert.equal((await p.familiar("hola", a(21, 11))).salio.length, 0);
+  const p = par(); await listo(p, a(19, 9)); await p.vuelta(a(21, 10)); for (const [i, t] of ["Con pena", "sí", "sí", "con nadie"].entries()) await p.mayor(t, a(21, 10, i + 1)); assert.match((await p.mayor("no le cuentes a Tomás", a(21, 10, 9))).salio[0].t, /no se lo cuento/); assert.equal((await p.familiar("hola", a(21, 11))).salio.length, 0);
   const o = par(); await listo(o); await o.vuelta(a(21, 10)); for (const [i, t] of ["Con pena", "sí", "sí", "con nadie"].entries()) await o.mayor(t, a(21, 10, i + 1)); assert.match((await o.mayor("que no sepa Tomás", a(21, 10, 9))).salio[0].t, /ya se lo conté/); assert.doesNotMatch((await o.familiar("semana", a(21, 11))).salio[0].t, /comió/);
 });
 test("mensajes en pedazos no corren las respuestas", { skip }, async () => {
-  const p = par(); await listo(p); await p.vuelta(a(21, 10)); assert.match((await p.mayor("Buenos días", a(21, 10, 1))).salio[0].t, /cómo está/); await p.mayor("Amanecí bien", a(21, 10, 2)); assert.equal((await p.mayor("regando las plantas", new Date(+a(21, 10, 2) + 3000))).salio.length, 0);
+  const p = par(); await listo(p); await p.vuelta(a(21, 10)); assert.match((await p.mayor("Buenos días", a(21, 10, 1))).salio[0].t, /cómo está/); await p.mayor("Amanecí bien", a(21, 10, 2)); assert.match((await p.mayor("regando las plantas", new Date(+a(21, 10, 2) + 3000))).salio[0].t, /desayuno/, "se le repite la pregunta");
   assert.match((await p.mayor("Sí, comí pan", a(21, 10, 3))).salio[0].t, /remedios/); await p.mayor("todavía no", a(21, 10, 4)); const f = (await p.mayor("con nadie", a(21, 10, 5))).salio.find((x) => x.a === "F").t; assert.match(f, /Amanecí bien\. regando[\s\S]*comió: sí[\s\S]*remedios: no \(/);
 });
 test("PARAR con la ventana del familiar cerrada: se borra todo, y él se entera cuando escribe", { skip }, async () => {
@@ -111,6 +111,41 @@ test("PARAR con la ventana del familiar cerrada: se borra todo, y él se entera 
 });
 test("con cuenta, un audio tardío no se publica solo; con PUBLICAR sí sigue el camino de las historias", { skip }, async () => {
   const p = par(); await listo(p); const enviar = async () => true, oye = (texto, cuando) => recibir({ tel: p.M, texto, perfil: "Rosa", cuenta: { nombre: "Rosa" }, audio: true }, enviar, cuando); assert.equal(await oye("Bien, con pena por mi hermana", a(21, 17)), true); await p.mayor("publicar", a(21, 17, 1), { nombre: "Rosa" }); assert.equal(await oye("Les cuento del baile", a(21, 17, 2)), false); assert.equal(await oye("me caí", a(21, 17, 3)), true, "una emergencia va primero"); assert.equal(await oye("Les cuento del baile", a(21, 19)), true);
+});
+test("«no le cuente» antes del saludo vale para ese día, y solo ese día", { skip }, async () => {
+  const p = par(); await listo(p); await p.mayor("hoy no le cuente nada a Tomás", a(21, 9, 30)); await p.vuelta(a(21, 10)); for (const [i, t] of ["Con pena", "sí", "sí", "con nadie"].entries()) var f = (await p.mayor(t, a(21, 10, i + 1))).salio; assert.match(f.find((x) => x.a === "F").t, /Prefirió guardarse/);
+  await p.familiar("hola", a(22, 9)); await p.vuelta(a(22, 10)); for (const [i, t] of ["Bien", "sí", "sí", "con nadie"].entries()) f = (await p.mayor(t, a(22, 10, i + 1))).salio; assert.match(f.find((x) => x.a === "F").t, /«Bien»/);
+});
+test("dos mensajes a la vez: «no le cuente» no se pierde nunca", { skip, timeout: 60000 }, async () => {
+  for (let i = 0; i < 12; i++) {
+    const p = par(); await listo(p); await p.vuelta(a(21, 10)); await Promise.all([p.mayor("Con pena por mi hijo", a(21, 10, 1)), p.mayor("no le cuente a Tomás", a(21, 10, 1))]); let f;
+    for (let j = 2; j < 7; j++) f ||= (await p.mayor("con nadie, sí", a(21, 10, j))).salio.find((x) => x.a === "F"); assert.match(f.t, /Prefirió guardarse/); assert.doesNotMatch(f.t, /pena/);
+  }
+  for (let i = 0; i < 12; i++) { // en la última pregunta
+    const p = par(); await listo(p); await p.vuelta(a(21, 10)); for (const j of [1, 2, 3]) await p.mayor("sí, todo", a(21, 10, j)); const l = (await Promise.all([p.mayor("con nadie", a(21, 10, 4)), p.mayor("no le cuente a Tomás", a(21, 10, 4))])).flatMap((x) => x.salio), f = [...new Set(l.filter((x) => x.a === "F").map((x) => x.t))]; assert.equal(f.length, 1); const dichoM = l.filter((x) => x.a === "M").map((x) => x.t).join(); if (/todo/.test(f[0])) assert.match(dichoM, /ya se lo conté/, "si alcanzó a salir, se le dice"); else assert.match(f[0], /Prefirió/);
+  }
+});
+test("después de una emergencia, «no le cuente» dice qué sí se avisó", { skip }, async () => {
+  const p = par(); await listo(p); await p.mayor("me caí", a(21, 15)); assert.match((await p.mayor("no le cuente a Tomás", a(21, 15, 1))).salio[0].t, /aviso urgente de hoy sí es para Tomás/);
+});
+test("una novedad atrasada llega con su fecha", { skip }, async () => {
+  const p = par(); await listo(p, a(18, 9)); await p.mayor("me caí", a(21, 15)); assert.match((await p.familiar("hola", a(24, 9))).salio[0].t, /^Del lunes,? 21 de diciembre[\s\S]*No se lo pude mandar antes/);
+});
+test("parte al día siguiente de aceptar, no de la invitación", { skip }, async () => {
+  const p = par(), l = await p.familiar("CUIDAR", a(20, 12), { nombre: "Tomás" }); await p.mayor(decodeURIComponent(l.salio[0].t.split("?text=")[1]), a(21, 15)); await p.mayor("sí", a(21, 15, 1)); assert.equal((await p.vuelta(a(21, 15, 5))).length, 0); assert.equal((await p.vuelta(a(22, 10))).length, 1);
+});
+test("el recordatorio no se manda fuera de las 24 h, y si el saludo falla se dice", { skip }, async () => {
+  const p = par(); await listo(p); await q("update public.cuidados set mayor_escribio_en = $2 where mayor_tel = $1", [p.M, a(20, 10, 5)]); await p.vuelta(a(21, 10)); assert.equal((await p.vuelta(a(21, 12, 5))).length, 0); assert.match((await p.vuelta(a(21, 14, 10)))[0].t, /no me ha contestado hoy/);
+  const o = par(), l = []; await listo(o); await vuelta(async (tel, t) => { if (tel === o.M) return false; if (tel === o.F) l.push(t); return true; }, a(21, 10)); assert.match(l[0], /no recibió el mensaje/);
+});
+test("quien acompaña y es acompañado puede ver la SEMANA y salir de las dos cosas; dos links sirven", { skip }, async () => {
+  const p = par(), otra = cel(); await listo(p); await q("insert into public.cuidados (clave, familiar_tel, mayor_tel, mayor_nombre, estado, aceptado_en) values ($1, $2, $3, 'Elsa', 'activo', now())", [Math.random().toString(36).slice(2), p.M, otra]);
+  assert.match((await p.mayor("SEMANA", a(21, 9))).salio[0].t, /Elsa/); assert.match((await p.mayor("PARAR", a(21, 9))).salio.find((x) => x.a === "M").t, /Elsa, escriba PARAR otra vez/); assert.match((await p.mayor("PARAR", a(21, 9))).salio[0].t, /Elsa/);
+  const o = par(), uno = await o.familiar("CUIDAR", a(20, 12), { nombre: "Tomás" }); await o.familiar("CUIDAR", a(20, 12, 1), { nombre: "Tomás" }); assert.match((await o.mayor(decodeURIComponent(uno.salio[0].t.split("?text=")[1]), a(20, 13))).salio[0].t, /Tomás quiere saber/);
+});
+test("un audio que llega después de terminar no se publica solo, ni si se borró la cuenta", { skip }, async () => {
+  const { borrarCuidados } = await import("../src/cuidado.js"); const enviar = async () => true, p = par(); await listo(p); await p.familiar("PARAR", a(21, 9)); const oye = (cuando) => recibir({ tel: p.M, texto: "Con pena", perfil: "Rosa", cuenta: { nombre: "Rosa" }, audio: true }, enviar, cuando); assert.equal(await oye(a(21, 10)), true); await p.mayor("publicar", a(21, 10), { nombre: "Rosa" }); assert.equal(await oye(a(21, 10, 1)), false);
+  const o = par(); await listo(o); const avisos = await borrarCuidados(o.F, pool, a(21, 9)); assert.equal(avisos[0].tel, o.M); assert.equal(await recibir({ tel: o.M, texto: "Con pena", cuenta: { nombre: "Rosa" }, audio: true }, enviar, a(21, 10)), true);
 });
 test("ventana de 24 h cerrada: sin plantilla se avisa al familiar; con plantilla se le escribe", { skip }, async () => {
   const p = par(); await aceptado(p); const viejo = () => q("update public.cuidados set creado_en = $2, mayor_escribio_en = $2, familiar_escribio_en = $3 where mayor_tel = $1", [p.M, a(20, 9), a(22, 9)]); await viejo(); const s = await p.vuelta(a(21, 10)); assert.equal(s[0].a, "F"); assert.match(s[0].t, /no pude escribirle/);

@@ -111,7 +111,8 @@ Una persona mayor acepta que SABERES le escriba cada mañana y que un familiar s
 4. El familiar recibe lo que ella **dijo**, con sus palabras. Con `SEMANA` ve los últimos siete días.
 
 - **Lo que ella controla:** «no le cuente» deja ese día solo en «me contestó»; si el resumen ya salió, se le dice. `PARAR` termina y borra todo. Si tiene cuenta, sus audios no se publican solos: tiene que escribir `PUBLICAR` antes.
-- **Si no contesta:** un recordatorio a las 2 horas y, 2 horas después, aviso al familiar.
+- **Si no contesta:** un recordatorio a las 2 horas (solo si su ventana de 24 horas sigue abierta) y, 2 horas después, aviso al familiar.
+- **Al terminar:** por 24 horas, un audio suyo no se publica sin que escriba `PUBLICAR`, porque puede ser la respuesta de esa mañana. Si alguien borra su cuenta, se le avisa a la otra persona, siempre que su ventana esté abierta.
 - **Si dice algo urgente:** se le indica el 131 o *4141 y se avisa al familiar en el momento. Si su ventana de 24 horas está cerrada, el aviso sale solo con la plantilla `ZAVU_PLANTILLA_CUIDADO_AVISO`; sin ella espera, y a la persona mayor se le dice que no se pudo avisar. Se detecta con una lista de frases: puede fallar y no reemplaza un servicio de emergencia.
 - **Remedios:** solo se pregunta. Nunca se le dice que tome o deje de tomar algo.
 - **Qué se guarda:** sí, no o no dijo, por 30 días. Sus palabras se borran al mandar el resumen, y el audio, al transcribirlo. Si el familiar no ha escrito en 24 horas, el resumen queda guardado hasta que escriba.
