@@ -99,6 +99,13 @@ export function datosDeEjemplo(ahora) {
         if (azar() < parte * 0.3) d.meGusta.push({ h: `h${h}`, u, t });
         usa.historias = ms;
       }
+      if (otro() < 0.35) {
+        usa["hogar-casa"] = (0.5 + otro() * 1.5) * MIN;
+        if (otro() < 0.8) {
+          usa["hogar-cosa"] = (0.5 + otro() * 2) * MIN;
+          if (otro() < 0.3) usa["hogar-barrio"] = (0.4 + otro()) * MIN;   // al barrio se llega desde una cosa
+        }
+      }
       for (const p in usa) d.pantallas.push({ v, p, ms: usa[p] });
       d.visitas.push({ id: v, u, t, ms: Object.values(usa).reduce((s, x) => s + x, 0), aparato: azar() < 0.93 ? aparato : APARATOS[Math.floor(azar() * 3)], letra, voz,
         origen: !k || otro() < 0.25 ? origen : "directo", campana: origen === "campana" && !k ? (i % 2 ? "feria-otono" : "radio-local") : null,

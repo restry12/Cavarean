@@ -289,6 +289,7 @@ export function crearTablero(raiz, api) {
       return ks(k("Una visita típica dura", tiempo(a.msVisita), cambio("msVisita")), k("Cada persona, en el período", tiempo(a.msPersona), cambio("msPersona")), k("Visitas por persona", dec(a.visitasPersona), cambio("visitasPersona")), k("Entre todas las personas", tiempo(a.msTotal), cambio("msTotal")))
         + c(6, "En qué se va el tiempo", "Parte del tiempo total.", barras(D.secciones.map((s) => ({ n: s.nombre, v: total ? (s.ms / total) * 100 : null, t: tiempo(s.ms) })), por))
         + c(6, "Cuánto duran las visitas", "Cantidad de visitas.", barras(D.duracion.map((x) => ({ n: x.nombre, v: x.visitas }))))
+        + c(12, "¿Ven su hogar?", "La casa que se llena sola con lo que enseñan, aprenden y cuentan. Personas distintas.", barras([["Abrieron su casa", D.hogar.abrieron], ["Volvieron en otra visita", D.hogar.volvieron], ["Miraron algo de cerca", D.hogar.miraron], ["Vieron su barrio", D.hogar.barrio]].map(([n, v]) => ({ n, v, pocas: v === null }))))
         + c(12, "Cuándo entran", `${masUsado()} Hora de Chile. Más oscuro es más visitas.`, calor())
         + c(6, "Visita típica, en minutos", "En cada tramo del período.", linea("Visita típica", D.series.msVisita.map((x) => (hay(x) ? x / 60000 : null)), dias(), (x) => (hay(x) ? `${dec(x)} min` : NADA), { eje: dec }))
         + c(6, "Visita típica según edad", "Minutos.", grupos(D.porEdad, "msVisita", minutos));
