@@ -11,6 +11,7 @@ import {
   mensajeSinAcceso, modoGratis, quedanGratis, textoQuedan,
 } from "./acceso.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
+import { cuidadoPrendido, recibir as recibirCuidado, vinculoDe, vuelta } from "./cuidado.js";
 import { q, transaccion, una } from "./db.js";
 import { guardarGuia } from "./guias.js";
 import { borrarArchivo } from "./borrado.js";
@@ -39,12 +40,12 @@ export function firmaValida(cabecera, cuerpo, secreto, ahora = Date.now() / 1000
 }
 
 const produccion = () => env("NODE_ENV") === "production";
-async function responder(to, text) {
+async function responder(to, text, { plantilla, variables } = {}) {
   if (!env("ZAVUDEV_API_KEY")) return console.log(produccion() ? `[zavu] sin llave: no se mandó un mensaje a ${enUnaLinea(telefonoOculto(to))}` : `[zavu → ${enUnaLinea(to)}] ${enUnaLinea(text)}`);
   try {
     const r = await fetch(`${ZAVU}/messages`, {
       method: "POST", headers: { ...zavuAuth(), "Content-Type": "application/json" },
-      body: JSON.stringify({ to, text, channel: "whatsapp" }),
+      body: JSON.stringify(plantilla ? { to, messageType: "template", content: { templateId: plantilla, templateVariables: variables } } : { to, text, channel: "whatsapp" }),
       signal: AbortSignal.timeout(10000),
     });
     if (!r.ok) console.error(`[zavu] no se envió (${r.status}):`, (await r.text()).slice(0, 200));
@@ -414,6 +415,15 @@ async function procesar(evento) {
   await anotarMensaje(tel, nota);
 }
 
+// Lo que dice un audio, sin guardar el audio
+async function soloTexto(d) {
+  const { datos, mime } = await bajarArchivo(d.messageId);
+  const { texto, media } = await procesarArchivo({ datos, tipo: "audio", mime: d.content?.mimeType || mime, presupuestoMs: 60000, soloVoz: true, maxSegundos: 300 });
+  if (media?.url) await borrarArchivo(media.url);
+  return texto;
+}
+export const vueltaCuidado = () => vuelta(responder).catch((e) => console.warn("[cuidado]", errorSinDatos(e)));
+
 async function atender(d, tel, nota) {
   const decir = (t) => responder(tel, t);
   // La última respuesta: en qué terminó el mensaje
@@ -432,6 +442,17 @@ async function atender(d, tel, nota) {
   const descanso = "Ya me mandó muchos en esta hora. Descanse un ratito y seguimos después. 💛";
 
   try {
+    // Saber cómo está (cuidado.js): si el mensaje es de eso, ahí se contesta
+    if (cuidadoPrendido() && ["text", "audio"].includes(d.messageType)) {
+      const cuenta = await cuentaDe(tel), activa = accesoActivo(cuenta) ? cuenta : null, v = d.messageType === "audio" ? await vinculoDe(tel) : null;
+      let texto = d.messageType === "text" ? d.text : "";
+      if (v && (v.paso || v.estado === "preguntando" || !activa)) {
+        if (!(await puede())) return fin("limite", descanso);
+        texto = await soloTexto(d);
+        if (!texto) return fin("no_se_entendio", `${NO_ENTENDI} 🙏 Mándeme el audio otra vez, hablando cerquita del celular.`);
+      }
+      if (texto && await recibirCuidado({ tel, texto, perfil: d.profileName, cuenta: activa }, responder)) return;
+    }
     if (d.messageType === "text") {
       const escrito = textoCorto(d.text, 80);
       const clave = claveDeEntrada(escrito);

@@ -102,6 +102,23 @@ Lo que recibe Zavu (`POST https://api.zavu.dev/v1/messages`, `mandarCodigo()` en
   "content": { "templateId": "tpl_…", "templateVariables": { "1": "123456" } } }
 ```
 
+## Saber cómo está (`CUIDADO=1`, apagado por defecto)
+Una persona mayor acepta que SABERES le escriba cada mañana y que un familiar se entere. Código en `backend/src/cuidado.js`; cómo se lee cada respuesta, en `backend/src/cuidado-reglas.js`. No usa IA para decidir: la IA solo transcribe los audios.
+
+1. El familiar, con cuenta activa, escribe `CUIDAR` y recibe un link de `wa.me` para reenviar. Vence en 7 días.
+2. La persona mayor toca el link y manda el mensaje. SABERES dice que es un programa, qué pregunta y a quién se lo cuenta. Parte solo si responde SÍ.
+3. Desde el día siguiente, a las 10 de Chile, le pregunta cómo amaneció, si comió, si se tomó los remedios y si habló con alguien. Contesta escribiendo o con un audio.
+4. El familiar recibe lo que ella **dijo**, con sus palabras. Con `SEMANA` ve los últimos siete días.
+
+- **Lo que ella controla:** «no le cuente» deja ese día solo en «me contestó». `PARAR` termina y borra todo.
+- **Si no contesta:** un recordatorio a las 2 horas y, 2 horas después, aviso al familiar.
+- **Si dice algo urgente:** se le indica el 131 o *4141 y se avisa al familiar en el momento. Se detecta con una lista de frases: puede fallar y no reemplaza un servicio de emergencia.
+- **Remedios:** solo se pregunta. Nunca se le dice que tome o deje de tomar algo.
+- **Qué se guarda:** sí, no o no dijo, por 30 días. Sus palabras se borran al mandar el resumen, y el audio, al transcribirlo. Si el familiar no ha escrito en 24 horas, el resumen queda guardado hasta que escriba.
+- **Ventana de 24 horas:** WhatsApp permite texto libre solo hasta 24 h después del último mensaje de cada persona. El saludo de la mañana cae casi siempre en ese borde, así que para usarlo de verdad hace falta una plantilla aprobada por Meta: `ZAVU_PLANTILLA_CUIDADO`, con el nombre en `{{1}}`. Sin ella, se avisa al familiar que no se pudo escribir.
+
+Antes de prenderlo falta: la plantilla aprobada, que alguien que conozca la ley de datos revise el permiso, y probarlo con personas de verdad.
+
 ## Número y accesos
 
 Completar cuando se haga el issue #15.

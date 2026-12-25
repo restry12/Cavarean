@@ -28,7 +28,7 @@ import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
 import { ErrorAmable, enUnaLinea, errorSinDatos } from "./util.js";
 import { borrarPendientes, limpiarGuias } from "./borrado.js";
 import { misDatos } from "./rutas/datos.js";
-import { montarZavu } from "./zavu.js";
+import { montarZavu, vueltaCuidado } from "./zavu.js";
 import { alUsarIA, siHayPresupuesto } from "../../supabase/functions/api/ia.js";
 import { modoGratis } from "./acceso.js";
 
@@ -183,6 +183,9 @@ limpiar();
 const cobrarMes = () => cobrosDelMes().catch((e) => console.warn("[tarjeta] cobros del mes:", e.message));
 setInterval(cobrarMes, 30 * 60 * 1000).unref();
 setTimeout(cobrarMes, 60 * 1000).unref();
+
+// Saber cómo está, por WhatsApp (apagado salvo CUIDADO=1): cada 5 minutos, a quien le toca
+setInterval(vueltaCuidado, 5 * 60 * 1000).unref();
 
 const servidor = app.listen(PORT, (error) => {
   if (error) {

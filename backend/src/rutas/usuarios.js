@@ -548,6 +548,7 @@ export async function borrarCuenta(req, res) {
     if (tel) for (const tabla of ["zavu_pendientes", "zavu_traspasos", "codigos_whatsapp", "entradas_whatsapp"]) {
       await c.query(`delete from public.${tabla} where telefono = $1`, [tel]);
     }
+    if (tel) await c.query("delete from public.cuidados where familiar_tel = $1 or mayor_tel = $1", [tel]);
     await anotarBorrada(u.id, c);
     // Lo demás se va con la cuenta (on delete cascade): sesiones, lecciones, pagos, tarjeta, uso, respuestas y compañía
     await c.query("delete from public.usuarios where id = $1", [u.id]);

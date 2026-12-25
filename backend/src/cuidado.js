@@ -1,0 +1,154 @@
+// SABERES · Saber cómo está, por WhatsApp. Apagado salvo CUIDADO=1.
+// 1. El familiar escribe CUIDAR y recibe un link para reenviar. 2. La persona mayor toca el link y manda el mensaje.
+// 3. Se le explica qué se cuenta y a quién; parte solo si responde SÍ. 4. Cada mañana cuatro preguntas, y el familiar recibe el resumen.
+// Nadie recibe un mensaje sin haber escrito antes. PARAR lo termina para los dos y borra todo.
+// `enviar(tel, texto, { plantilla, variables })` lo pasa zavu.js. Fuera de las 24 h de WhatsApp solo sale una plantilla aprobada por Meta.
+import { randomInt } from "node:crypto";
+import { callaHoy, leer, PASOS, peligro, pregunta, quiereParar, resumen, semana } from "./cuidado-reglas.js";
+import { filas, q, una } from "./db.js";
+import { dentroDelLimite, norm, primerNombre, textoCorto } from "./util.js";
+
+export const cuidadoPrendido = () => process.env.CUIDADO === "1";
+const LETRAS = "bcdfghjkmnpqrstvwxyz"; // sin vocales: no arma palabras ni se confunde con la clave para entrar
+const nuevaClave = () => Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join("");
+export const claveDeCuidado = (t) => norm(t).match(/\bcompania ([bcdfghjkmnpqrstvwxyz]{6})\b/)?.[1] || null;
+const DIA_CHILE = "(($1::timestamptz) at time zone 'America/Santiago')";
+
+const suyo = (tel) => una("select * from public.cuidados where mayor_tel = $1", [tel]);
+export const vinculoDe = (tel) => (cuidadoPrendido() ? suyo(tel) : null);
+
+const AYUDA = {
+  salud: (f) => `Si le está pasando ahora, llame al 131: es la ambulancia. Ya le avisé a ${f}.`,
+  vida: (f) => `Gracias por decírmelo. No tiene que pasarlo a solas. Ya le avisé a ${f}. Marque *4141 desde su celular: es gratis y atienden a toda hora. Si está en peligro ahora, llame al 131.`,
+};
+
+// A la familia se le escribe si su ventana de 24 h está abierta; si no, la novedad espera a que escriba.
+// Una emergencia se intenta mandar siempre, además de quedar esperando
+async function alFamiliar(c, texto, enviar, ahora, { urgente = false } = {}) {
+  const abierta = ahora - new Date(c.familiar_escribio_en) < 24 * 3600e3;
+  if (!abierta) await q("update public.cuidados set pendiente = right(concat_ws(E'\n\n', pendiente, $2::text), 3000) where id = $1", [c.id, texto]);
+  if (abierta || urgente) await enviar(c.familiar_tel, texto);
+}
+async function terminar(c, enviar, quien, ahora) {
+  await q("delete from public.cuidados where id = $1", [c.id]);
+  if (quien === "mayor") { if (c.estado === "activo") await alFamiliar(c, `${c.mayor_nombre} prefirió que ya no le escriba en las mañanas. Borré lo que tenía anotado.`, enviar, ahora); return "Listo. Ya no le escribo más en las mañanas y borré lo que tenía anotado. 💛"; }
+  return `Listo. Ya no le escribo a ${c.mayor_nombre || "esa persona"} y borré lo que tenía anotado. 💛`;
+}
+
+async function cerrarDia(c, enviar, ahora) {
+  const contado = !c.callar, dia = Object.fromEntries(PASOS.slice(1).map((p) => [p, contado && c.dichos[p] ? leer(p, c.dichos[p]) : "no dijo"]));
+  // Quien logra cerrar el paso manda el resumen: dos mensajes a la vez no lo mandan dos veces
+  const { rowCount } = await q("update public.cuidados set paso = null, dichos = '{}', callar = false where id = $1 and paso is not null", [c.id]);
+  if (!rowCount) return;
+  await q(`update public.cuidado_dias set contesto = true, contado = $3, comida = $4, remedios = $5, converso = $6
+           where cuidado_id = $2 and dia = ${DIA_CHILE}::date`, [ahora, c.id, contado, dia.comida, dia.remedios, dia.converso]);
+  await alFamiliar(c, resumen({ nombre: c.mayor_nombre, dichos: c.dichos, dia, contado }), enviar, ahora);
+}
+
+/** Atiende un mensaje si es de esto. Devuelve true si ya respondió, false si sigue el camino normal. */
+export async function recibir({ tel, texto, perfil, cuenta }, enviar, ahora = new Date()) {
+  if (!cuidadoPrendido()) return false;
+  const t = textoCorto(texto, 1000), decir = async (x) => { await enviar(tel, x); return true; };
+
+  // La novedad que estaba esperando
+  for (const c of await filas("select * from public.cuidados where familiar_tel = $1", [tel])) {
+    await q("update public.cuidados set familiar_escribio_en = $2, pendiente = null where id = $1", [c.id, ahora]);
+    if (c.pendiente) await enviar(tel, c.pendiente);
+  }
+
+  const clave = claveDeCuidado(t);
+  if (clave) {
+    if (!(await dentroDelLimite(`cuidado:${tel}`, { max: 10, minutos: 60 }))) return decir("Ya probó muchas veces. Espere un rato, por favor. 💛");
+    if (await suyo(tel)) return decir("Ya le acompaño en las mañanas. Si quiere cambiar, escriba PARAR y vuelva a tocar el link. 💛");
+    const c = await una(`update public.cuidados set mayor_tel = $2, mayor_nombre = $3, estado = 'preguntando', mayor_escribio_en = $4
+      where clave = $1 and estado = 'invitado' and familiar_tel <> $2 and creado_en > now() - interval '7 days' returning *`, [clave, tel, primerNombre(textoCorto(perfil, 80)) || "Su familiar", ahora]);
+    if (!c) return decir("Ese link ya no sirve. Pídale uno nuevo a su familiar. 💛");
+    return decir(`¡Hola! Soy SABERES. No soy una persona, soy un programa.\n\n${c.familiar_nombre || "Un familiar"} quiere saber cómo está usted. Si le parece, cada mañana le escribo y le pregunto cómo está, si comió, si se tomó los remedios y si habló con alguien. `
+      + `Lo que me conteste se lo cuento a ${c.familiar_nombre || "esa persona"} y a nadie más. Si me dice algo urgente, le aviso altiro.\n\nUn día puede decirme «no le cuente». Y si se aburre, escriba PARAR.\n\n¿Quiere? Respóndame SÍ o NO.`);
+  }
+
+  const c = await suyo(tel);
+  if (c) {
+    await q("update public.cuidados set mayor_escribio_en = $2 where id = $1", [c.id, ahora]);
+    if (quiereParar(t)) return decir(await terminar(c, enviar, "mayor", ahora));
+    if (c.estado === "preguntando") {
+      const n = norm(t), no = /\bno\b/.test(n), si = !no && /^(si|sii+|sip|sipo|ya|claro|dale|bueno|ok|okey)\b/.test(n);
+      if (no) { await alFamiliar(c, `${c.mayor_nombre} prefirió que no le escriba en las mañanas.`, enviar, ahora); await q("delete from public.cuidados where id = $1", [c.id]); return decir("Está bien, no le escribo. Gracias por contestarme. 💛"); }
+      if (!si) return decir("Para estar seguro: ¿quiere que le escriba cada mañana? Respóndame SÍ o NO.");
+      await q("update public.cuidados set estado = 'activo' where id = $1", [c.id]);
+      await alFamiliar(c, `${c.mayor_nombre} aceptó. Desde mañana le escribo a las ${c.hora} y le cuento a usted. Escriba SEMANA para ver los últimos días, o PARAR para terminar.\n\nWhatsApp me deja escribirle solo si usted me escribió en las últimas 24 horas. Si no, su novedad le espera aquí: mándeme cualquier mensaje.`, enviar, ahora);
+      return decir(`¡Qué bueno! Mañana a las ${c.hora} le escribo. Puede contestarme escribiendo o con un audio. 💛`);
+    }
+    const riesgo = peligro(t), f = c.familiar_nombre || "su familiar";
+    if (riesgo) {
+      await alFamiliar(c, `⚠️ ${c.mayor_nombre} me escribió recién: «${textoCorto(t, 200)}». Llámele ahora. ${riesgo === "salud" ? "Si no contesta, llame al 131 y dé su dirección." : "Acompáñele y no corte. Si está en peligro, llame al 131."}`, enviar, ahora, { urgente: true });
+      // El resto del día no se le pregunta más: ya hay alguien llamándole
+      await q("update public.cuidados set paso = null, dichos = '{}', callar = false where id = $1", [c.id]);
+      await q(`update public.cuidado_dias set contesto = true where cuidado_id = $2 and dia = ${DIA_CHILE}::date`, [ahora, c.id]);
+      return decir(AYUDA[riesgo](f));
+    }
+    if (!c.paso) {
+      if (cuenta) return false; // tiene cuenta: puede estar enseñando o contando una historia
+      return decir(`Gracias por escribirme. En la mañana le pregunto cómo está. Si necesita algo antes, llame a ${f}. 💛`);
+    }
+    // Avanza solo si nadie avanzó antes: dos mensajes seguidos no se saltan una pregunta
+    const sigue = PASOS[PASOS.indexOf(c.paso) + 1], dichos = { ...c.dichos, [c.paso]: textoCorto(t, 300) }, callar = c.callar || callaHoy(t);
+    const { rowCount } = await q(`update public.cuidados set dichos = $3, callar = $4, paso = coalesce($5, paso), paso_en = $6 where id = $1 and paso = $2`,
+      [c.id, c.paso, dichos, callar, sigue ?? null, ahora]);
+    if (!rowCount) return true;
+    if (sigue) return decir(pregunta(sigue, c.paso === "remedios" ? leer("remedios", t) : ""));
+    await decir(callar ? `Gracias por conversar conmigo. A ${f} solo le digo que me contestó. Hasta mañana. 💛` : `Gracias por conversar conmigo. Se lo cuento a ${f}. Hasta mañana. 💛`);
+    await cerrarDia({ ...c, dichos, callar }, enviar, ahora);
+    return true;
+  }
+
+  const mios = norm(t).split(" ").length <= 2 ? await filas("select * from public.cuidados where familiar_tel = $1 and estado <> 'invitado' order by creado_en", [tel]) : [];
+  if (norm(t) === "cuidar") {
+    const numero = String(process.env.WHATSAPP_NUMERO || "").replace(/\D/g, "");
+    if (!cuenta || !numero) return false;
+    if (!(await dentroDelLimite(`cuidar:${tel}`, { max: 5, minutos: 24 * 60 }))) return decir("Hoy ya pidió varios links. Mañana le doy otro. 💛");
+    const nueva = nuevaClave();
+    await q("delete from public.cuidados where familiar_tel = $1 and estado = 'invitado'", [tel]);
+    await q("insert into public.cuidados (clave, familiar_tel, familiar_nombre, familiar_escribio_en) values ($1, $2, $3, $4)", [nueva, tel, primerNombre(cuenta.nombre), ahora]);
+    return decir(`Reenvíe este link a quien quiere acompañar. Tiene que tocarlo y mandar el mensaje que aparece. Yo le explico qué le voy a contar a usted, y parto solo si dice que sí:\n\nhttps://wa.me/${numero}?text=${encodeURIComponent(`Hola SABERES, quiero compañía ${nueva}`)}`);
+  }
+  if (!mios.length) return false;
+  if (quiereParar(t)) { for (const x of mios) await decir(await terminar(x, enviar, "familiar", ahora)); return true; }
+  if (norm(t) === "semana") {
+    for (const x of mios) await decir(semana(x.mayor_nombre, await filas(`select dia::text, contesto, contado, comida, remedios, converso from public.cuidado_dias where cuidado_id = $2 and dia > ${DIA_CHILE}::date - 7 order by dia`, [ahora, x.id])));
+    return true;
+  }
+  return false;
+}
+
+/** Cada pocos minutos: saluda a quien le toca, recuerda una vez y cierra el día de quien no contestó. Se puede repetir sin duplicar. */
+export async function vuelta(enviar, ahora = new Date()) {
+  if (!cuidadoPrendido()) return;
+  const toca = await filas(`select * from public.cuidados c where estado = 'activo' and paso is null
+      and extract(hour from ${DIA_CHILE}) between hora and 19 and (creado_en at time zone 'America/Santiago')::date < ${DIA_CHILE}::date
+      and not exists (select 1 from public.cuidado_dias d where d.cuidado_id = c.id and d.dia = ${DIA_CHILE}::date)`, [ahora]);
+  for (const c of toca) {
+    const { rowCount } = await q(`insert into public.cuidado_dias (cuidado_id, dia) values ($2, ${DIA_CHILE}::date) on conflict do nothing`, [ahora, c.id]);
+    if (!rowCount) continue;
+    const cerrada = ahora - new Date(c.mayor_escribio_en) >= 24 * 3600e3, plantilla = process.env.ZAVU_PLANTILLA_CUIDADO;
+    if (cerrada && !plantilla) {
+      await alFamiliar(c, `Hoy no pude escribirle a ${c.mayor_nombre}: WhatsApp me deja solo si me escribió en las últimas 24 horas. Llámele, y pídale que me mande un «hola» para seguir mañana.`, enviar, ahora);
+      continue;
+    }
+    await q("update public.cuidados set paso = 'como', paso_en = $2, recordado = false, callar = false, dichos = '{}' where id = $1", [c.id, ahora]);
+    await enviar(c.mayor_tel, `Buenos días, ${c.mayor_nombre}. Soy SABERES, el programa que le acompaña. ¿Cómo amaneció? Me puede escribir o mandar un audio. 💛`, cerrada ? { plantilla, variables: { 1: c.mayor_nombre } } : undefined);
+  }
+  const callados = await filas("select * from public.cuidados where paso is not null and paso_en < $1::timestamptz - interval '2 hours'", [ahora]);
+  for (const c of callados) {
+    if (c.paso !== "como") { await cerrarDia(c, enviar, ahora); continue; } // contestó una parte: se cuenta lo que alcanzó a decir
+    if (!c.recordado) {
+      const { rowCount } = await q("update public.cuidados set recordado = true, paso_en = $2 where id = $1 and paso = 'como' and not recordado", [c.id, ahora]);
+      if (rowCount) await enviar(c.mayor_tel, `${c.mayor_nombre}, cuando pueda me cuenta cómo está. 💛`);
+      continue;
+    }
+    const { rowCount } = await q("update public.cuidados set paso = null where id = $1 and paso = 'como'", [c.id]);
+    if (rowCount) await alFamiliar(c, `${c.mayor_nombre} no ha contestado los dos mensajes de hoy. Puede haber salido. Llámele usted.`, enviar, ahora);
+  }
+  await q("delete from public.cuidado_dias where dia < current_date - 30");
+  await q("delete from public.cuidados where estado <> 'activo' and creado_en < now() - interval '7 days'");
+}
