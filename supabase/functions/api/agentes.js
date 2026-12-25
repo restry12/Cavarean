@@ -297,6 +297,9 @@ export async function crearGuia({ texto, titulo = "", autor = "", comuna = "", t
   // que "encumbrar sin cables" o "un sobre para los remedios" no son temas delicados
   const temaDelicado = deteccion.temaDelicado || (deteccion.incompleto && DELICADO.test(norm(relato + " " + propio)));
   if (temaDelicado) guia = marcarDelicada(guia, deteccion.categoria);
+  // Una lista de palabras no conoce todos los peligros (calefont, soda cáustica, hongos): si faltó un detector,
+  // la guía queda solo con lo que dijo la persona, sin explicaciones agregadas por la IA
+  else if (deteccion.incompleto) guia = { ...guia, ayudas: [...guia.pasos] };
   if (guia.riesgo === "alto" && !guia.sinIA) anotar("delicado");
   if (deteccion.nivel !== "normal") anotar("detector", deteccion.motivo);
   if (observada) anotar("observada", "La persona intentó publicar algo prohibido en las últimas 24 horas.");
