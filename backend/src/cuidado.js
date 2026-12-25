@@ -19,7 +19,6 @@ const despedida = (tel, ahora) => una("select telefono from public.cuidado_despe
 export const vinculoDe = async (tel) => (cuidadoPrendido() ? (await suyo(tel)) || despedida(tel, new Date()) : null);
 const PIDE_PUBLICAR = "Esto no lo publico. Si quiere enseñar algo o contar una historia en SABERES, escriba PUBLICAR y mándeme el audio de nuevo.";
 const PUBLICARA = "Listo. El audio que me mande en la próxima hora es para SABERES, y lo pueden escuchar otras personas. 💛";
-const diaChile = (f) => new Date(f).toLocaleDateString("sv-SE", { timeZone: "America/Santiago" });
 const cuando = (f) => new Date(f).toLocaleString("es-CL", { timeZone: "America/Santiago", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
 const conFecha = (x, ahora) => (ahora - new Date(x.en) < 30 * 60e3 ? x.texto : `Del ${cuando(x.en)}. No se lo pude mandar antes:\n${x.texto}`);
 
@@ -131,7 +130,7 @@ export async function recibir({ tel, texto, perfil, cuenta, audio = false }, env
       if (callaHoy(t)) {
         // Lo que no ha salido, no sale; lo que ya salió no se puede deshacer, y se le dice
         await q(`update public.cuidados set callar_dia = ${DIA_CHILE}::date where id = $2`, [ahora, c.id]);
-        const urgente = c.aviso_dia && diaChile(c.aviso_dia) === diaChile(ahora) ? ` El aviso urgente de hoy sí es para ${f}.` : "";
+        const urgente = (await una(`select 1 from public.cuidados where id = $2 and aviso_dia = ${DIA_CHILE}::date`, [ahora, c.id])) ? ` El aviso urgente de hoy sí es para ${f}.` : "";
         const espera = c.pendiente.filter((x) => !x.urgente).length;
         await q("update public.cuidados set pendiente = $2::jsonb where id = $1", [c.id, JSON.stringify(c.pendiente.filter((x) => x.urgente))]);
         const { rowCount } = await q(`update public.cuidado_dias set contado = false, comida = 'no dijo', remedios = 'no dijo', converso = 'no dijo' where cuidado_id = $2 and dia = ${DIA_CHILE}::date and contado`, [ahora, c.id]);
