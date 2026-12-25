@@ -29,4 +29,4 @@ async function abrir() {
   const lista = () => import('./lista.js').then((m) => m.crearLista(`${Q.has('lista') ? `<a class="p" href="/hogar/${Q.get('mock') === '1' ? '?mock=1' : ''}">Ver mi casa</a>` : ''}<a class="p" href="/">Ir a SABERES</a>`));
   if (!puede()) return lista(); return import('./main.js').then((m) => m.listo).catch((e) => { console.error('No se pudo dibujar la casa; se muestra la lista.', e); return lista(); });
 }
-abrir().catch((e) => { console.error(e); espera.innerHTML = `<span>${e.dice || 'No pude abrir tu casa. Revisa tu internet y prueba de nuevo.'}</span><button class="p" id="otra">Probar de nuevo</button><a id="sale" href="/">Ir a SABERES</a>`; document.querySelector('#otra').onclick = () => location.reload(); });
+abrir().catch((e) => { console.error(e); espera.innerHTML = `<span></span><button class="p" id="otra">Probar de nuevo</button><a id="sale" href="/">Ir a SABERES</a>`; espera.querySelector('span').textContent = e.dice || 'No pude abrir tu casa. Revisa tu internet y prueba de nuevo.'; document.querySelector('#otra').onclick = () => location.reload(); });
