@@ -17,11 +17,15 @@ const PRECIO_MENSUAL = '$9.990';
 const DIAS_PRUEBA = 3, GUIAS_PRUEBA = 2;
 // Plan Gratis (mientras el pago con tarjeta no esté activo: PAGO_TARJETA en el backend). /api/planes lo confirma.
 let PLANES = { pagoActivo: false, gratis: { guias: 2, historias: 1, preguntasDia: 10 } };
+// El paso 1 nombra el botón que se ve: «Ir a pagar» al pagar, «Inscribir mi tarjeta» al cambiarla (pasosDePago)
 const COMO_PAGAR = [
-  'Toque «Pagar con tarjeta». Se abre Webpay, la página segura de Transbank.',
-  'Escriba ahí los datos de su tarjeta de crédito, débito o prepago. SABERES no los ve ni los guarda.',
-  'Vuelve aquí con su cuenta activa. Cada mes se cobra solo, y lo puede dejar cuando quiera en Mi plan.'
+  'Toque «Ir a pagar». Se abre Webpay, la página de Transbank que usan los bancos y las tiendas de Chile.',
+  'Los datos de su tarjeta se escriben solo ahí. SABERES nunca los ve, y nunca se los vamos a pedir por WhatsApp ni por teléfono.',
+  'Vuelve aquí con su cuenta activa. Se cobra una vez al mes, y lo deja cuando quiera en Mi plan.'
 ];
+const pasosDePago = (cambiar) => cambiar
+  ? [COMO_PAGAR[0].replace('«Ir a pagar»', '«Inscribir mi tarjeta»'), COMO_PAGAR[1]]
+  : COMO_PAGAR;
 // Correo para avisar el pago (null: no se muestra). Con WHATSAPP_NUMERO, también se ofrece escribir por WhatsApp.
 const CONTACTO_PAGO = null;
 
@@ -1742,7 +1746,7 @@ async function flujoSinAcceso(g, a = {}) {
     $('#sa-dice').textContent = motivo + (a.estado === 'vencido'
       ? '¿Su municipalidad, centro o club le dio un código? Escríbalo aquí y sigue entrando.'
       : '¿Su municipalidad, centro o club le dio un código? Escríbalo aquí y queda activa al tiro.');
-    $('#sa-pasos').hidden = true;
+    $('#sa-pasos').hidden = true; $('#sa-retracto').hidden = true;
     prepararCodigo(g, a, true);
     ponerControles(boton('No tengo código', 'btn-s', verPago, 'next'), portada());
     $('#sa-codigo-campo').focus();
@@ -1750,24 +1754,25 @@ async function flujoSinAcceso(g, a = {}) {
   };
   const verPago = () => {
     // Cambiar la tarjeta (desde Mi plan, con el mes ya pagado): no se cobra ahora
-    $('#sa-titulo').textContent = a.cambiar ? a.cambiar.titulo : a.estado === 'vencido' ? 'Renueve con su tarjeta' : 'Pague con su tarjeta';
-    $('#sa-dice').textContent = a.cambiar ? a.cambiar.nota : `${motivo}Son ${PRECIO_MENSUAL} al mes. Así se hace:`;
+    $('#sa-titulo').textContent = a.cambiar ? a.cambiar.titulo : nombre ? `${nombre}, siga usando SABERES` : 'Siga usando SABERES';
+    $('#sa-dice').textContent = a.cambiar ? a.cambiar.nota : `${motivo}Son ${PRECIO_MENSUAL} al mes. Lo deja cuando quiera.`;
     prepararCodigo(g, a, false);
-    const pasos = a.cambiar ? COMO_PAGAR.slice(0, 2) : COMO_PAGAR;
+    const pasos = pasosDePago(a.cambiar);
     $('#sa-pasos').replaceChildren(...pasos.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
     $('#sa-pasos').hidden = false;
+    $('#sa-retracto').hidden = !!a.cambiar;
     const error = $('#sa-error');
     error.textContent = a.errorPago || '';
     error.hidden = !a.errorPago;
-    ponerControles(...[boton(a.cambiar ? 'Inscribir mi tarjeta' : `Pagar con tarjeta · ${PRECIO_MENSUAL}`, 'btn-p', () => pagarConTarjeta(g, a), 'tarjeta'),
-      conCodigo && !a.cambiar && boton('Tengo un código', 'btn-s', verCodigo, 'back'), portada()].filter(Boolean));
-    return hablar(`${a.errorPago ? a.errorPago + ' ' : ''}${$('#sa-titulo').textContent}. ${$('#sa-dice').textContent} ${pasos.join(' ')}`).catch(() => {});
+    ponerControles(...[boton(a.cambiar ? 'Inscribir mi tarjeta' : `Ir a pagar · ${PRECIO_MENSUAL}`, 'btn-p', () => pagarConTarjeta(g, a), 'lock'),
+      conCodigo && !a.cambiar && boton('Tengo un código', 'btn-s', verCodigo, 'keyboard'), portada()].filter(Boolean));
+    return hablar(`${a.errorPago ? a.errorPago + ' ' : ''}${$('#sa-titulo').textContent}. ${$('#sa-dice').textContent} ${pasos.join(' ')}${a.cambiar ? '' : ' Una vez pagado, el mes no se devuelve. Puede dejar el cobro cuando quiera.'}`).catch(() => {});
   };
 
   if (a.estado === 'bloqueado') {
     $('#sa-titulo').textContent = nombre ? `${nombre}, su cuenta está suspendida` : 'Su cuenta está suspendida';
     $('#sa-dice').textContent = `Escríbanos para saber qué pasó y cómo volver a activarla${contacto.length ? ' ' + contacto.join(' o ') : ''}.`;
-    $('#sa-pasos').hidden = true;
+    $('#sa-pasos').hidden = true; $('#sa-retracto').hidden = true;
     prepararCodigo(g, a, false);
     ponerControles(...[escribir(), portada()].filter(Boolean));
     await hablar(`${$('#sa-titulo').textContent}. ${$('#sa-dice').textContent}`);

@@ -1754,6 +1754,8 @@ body:has(#subtitulos:not([hidden])) #app { padding-bottom: 160px; }
 .sa-codigo .voz-campo:not(:placeholder-shown) { text-transform: uppercase; }
 .sb .sa-pasos { list-style: decimal; display: grid; gap: 12px; margin: 0; padding-left: 1.4em; font-size: max(19px, .85em); line-height: 1.45; }
 .sb .sa-pasos li { display: list-item; padding-left: 4px; }
+.sb .sa-retracto { margin: 0; font-size: max(18px, .8em); line-height: 1.45; color: var(--tinta-2, #5b4c43); }
+.sb .sa-retracto a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 #sin-acceso .wsp-error { margin-top: 12px; }
 
 /* Iniciar sesión / Crear cuenta: la segunda forma a la vista, separada por «o» */
