@@ -449,9 +449,10 @@ grupo('Registro por voz', async (p) => {
     await responder('margarita');
     return pasos(() => en(p, 'perfil'), () => siVe(p, '#fila-volver', false));
   });
-  await check('Registro · «Todo correcto» crea la cuenta y «Ir a mi inicio» lleva a Mi inicio', () => pasos(
+  await check('Registro · «Todo correcto» crea la cuenta, pide aceptar las condiciones y «Ir a mi inicio» lleva a Mi inicio', () => pasos(
     () => clicTexto(p, 'Todo correcto'), () => en(p, 'transicion'),
-    () => clicTexto(p, 'Ir a mi inicio'), () => en(p, 'inicio'), () => contiene(p, '#inicio-saludo', 'Rosa')));
+    () => clicTexto(p, 'Ir a mi inicio'), () => en(p, 'inicio'),
+    async () => { await aceptarCondiciones(p); return true; }, () => contiene(p, '#inicio-saludo', 'Rosa')));
 });
 
 grupo('Inicio con sesión', async (p) => {

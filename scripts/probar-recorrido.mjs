@@ -93,6 +93,12 @@ async function tocar(p, sel) {
   for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   return true;
 }
+// Cuenta nueva: antes de seguir pide aceptar las condiciones. Se marca la casilla y se toca «Seguir», como una persona
+async function aceptarCondiciones(p) {
+  if (!await p.hasta(`document.querySelector('#dlg-condiciones').open && !!document.querySelector('#dlg-condiciones-form').onsubmit`, 6000)) return 'no pidió aceptar las condiciones';
+  for (const sel of ['#dlg-condiciones-acepto', '#dlg-condiciones-si']) { const r = await tocar(p, sel); if (r !== true) return r; }
+  return (await p.hasta(`!document.querySelector('#dlg-condiciones').open`, 6000)) ? true : `no se cerró al aceptar las condiciones: «${await p.v(`__t.txt('#dlg-condiciones-error') + ' · marcada=' + document.querySelector('#dlg-condiciones-acepto').checked`)}»`;
+}
 async function entrarPorWhatsapp(p, tel) {
   if (!await p.hasta(`__t.P() === 'entrar' && !!${tieneHref}`, 6000)) return `el botón verde no quedó listo (${await p.P()}: «${await p.v(`__t.txt('#wsp-dice')`)}»)`;
   await clic(p, '#wsp-abrir');
@@ -148,7 +154,7 @@ const grupos = [{ nombre: 'Recorrido', opciones: { banderas: ['--use-fake-device
     () => clic(rosa, '.lp-botones [data-accion="registro"]'), () => clicTexto(rosa, 'Crear mi cuenta'), () => en(rosa, 'entrar'),
     () => entrarPorWhatsapp(rosa, ROSA.tel),
     () => llenarWsp(rosa, 'nombre', ROSA.nombre), () => llenarWsp(rosa, 'comuna', 'Maipú'), () => llenarWsp(rosa, 'ensenar', 'Cocinar'),
-    () => en(rosa, 'inicio', 8000), () => contiene(rosa, '#inicio-saludo', 'Rosa'));
+    () => en(rosa, 'inicio', 8000), () => aceptarCondiciones(rosa), () => contiene(rosa, '#inicio-saludo', 'Rosa'));
   await paso('2 · Al recargar sigue adentro', async () => { await rosa.recargar(); return true; },
     () => en(rosa, 'inicio', 6000), () => contiene(rosa, '#inicio-saludo', 'Rosa'));
   await paso('3 · Rosa cuenta una guía, da su permiso y la publica', () => ensenar(rosa, RELATO),
@@ -166,7 +172,7 @@ const grupos = [{ nombre: 'Recorrido', opciones: { banderas: ['--use-fake-device
       () => responderRegistro(tomas, 1, TOMAS.nombre), () => responderRegistro(tomas, 2, 'Ñuñoa'), () => responderRegistro(tomas, 3, 'Andar en bicicleta'),
       () => responderRegistro(tomas, 4, 'no tengo'), () => responderRegistro(tomas, 5, TOMAS.clave),
       () => en(tomas, 'perfil', 6000), () => clicTexto(tomas, 'Todo correcto'), async () => (await tomas.hasta(`__t.P() === 'transicion'`, 8000)) ? true : `no creó la cuenta: «${await tomas.v(`ultimoTexto`)}»`,
-      () => clicTexto(tomas, 'Ir a mi inicio'), () => en(tomas, 'inicio', 6000));
+      () => clicTexto(tomas, 'Ir a mi inicio'), () => en(tomas, 'inicio', 6000), () => aceptarCondiciones(tomas));
     await paso('5b · La guía que vio sin cuenta ahora se abre con sus pasos', async () => { await tomas.v(`void abrir('guia-joven', { guia: __vista })`); return en(tomas, 'guia-joven'); },
       async () => (await tomas.hasta(`document.querySelectorAll('#j2-pasos .steprow').length >= 3`, 6000)) ? true : `se abrió vacía: «${await tomas.v(`__t.txt('#j2-cuerpo').slice(0, 120)`)}»`);
     await paso('6 · Tomás aprende la guía completa y recibe su certificado', () => abrirGuia(tomas, GUIA),

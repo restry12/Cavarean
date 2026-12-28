@@ -3407,6 +3407,8 @@ async function flujoTransicion(g) {
   // Solo el botón (y la voz): escribir aquí no aporta
   await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-s', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }], { sinCampo: true });
   irAPantalla('inicio');
+  // Aquí se llega sin pasar por abrir(): la casilla de las condiciones se pide igual
+  if (faltanCondiciones('inicio')) await pedirCondiciones(g);
   await flujoInicio(g);
 }
 
