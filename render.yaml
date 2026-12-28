@@ -62,6 +62,13 @@ services:
       # 1 = código como texto libre mientras Meta no apruebe la plantilla (solo llega si escribió en 24 h)
       - key: ZAVU_CODIGO_TEXTO_LIBRE
         sync: false
+      # Saber cómo está, por WhatsApp (docs/WHATSAPP.md). 1 = prendido; vacío = apagado
+      - key: CUIDADO
+        sync: false
+      - key: ZAVU_PLANTILLA_CUIDADO
+        sync: false
+      - key: ZAVU_PLANTILLA_CUIDADO_AVISO
+        sync: false
       - key: NUMERO_DEMO
         sync: false
       - key: URL_PUBLICA
