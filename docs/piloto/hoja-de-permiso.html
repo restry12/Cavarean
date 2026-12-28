@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoja de permiso · SABERES</title>
+<style>
+  @font-face { font-family: "Atkinson Hyperlegible Next"; font-weight: 200 800; src: url(../../public/fuentes/atkinson-hyperlegible-next-normal-latin-cbb41f.woff2) format("woff2"); }
+  @font-face { font-family: Fraunces; font-style: italic; font-weight: 300 700; src: url(../../public/fuentes/fraunces-italic-latin-a01093.woff2) format("woff2"); }
+  @page { size: letter; margin: 15mm 17mm 13mm; }
+  :root { --tinta: #2b211c; --tinta-2: #55473e; --acento: #a9461f; --linea: #cdbfb2; }
+  * { box-sizing: border-box; margin: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { color: var(--tinta); background: #fff; font: 13.5pt/1.42 "Atkinson Hyperlegible Next", system-ui, sans-serif; }
+  .cara { max-width: 182mm; margin: 0 auto; }
+  .cara + .cara { break-before: page; }
+  h1 { font: italic 500 32pt/1.05 Fraunces, Georgia, serif; letter-spacing: -.015em; }
+  h2 { font-size: 15pt; line-height: 1.25; margin: 5.5mm 0 1.5mm; }
+  p, li { text-wrap: pretty; }
+  .entrada { font-size: 15pt; margin: 3mm 0 0; color: var(--tinta-2); }
+  ul { padding-left: 5mm; } li { margin: 1.1mm 0; } li::marker { color: var(--acento); }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { border-top: 1px solid var(--linea); padding: 2.3mm 0; vertical-align: middle; text-align: left; }
+  thead th { border: 0; padding: 0 0 1mm; font-size: 12pt; }
+  .op { width: 17mm; text-align: center; }
+  .op i { display: inline-block; width: 8.5mm; height: 8.5mm; border: 1.8px solid var(--tinta); border-radius: 2mm; vertical-align: middle; }
+  small { display: block; font-size: 12pt; line-height: 1.35; color: var(--tinta-2); }
+  .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 8.5mm 8mm; margin-top: 9mm; }
+  .campos div { border-top: 1.4px solid var(--tinta); padding-top: 1.2mm; font-size: 12pt; }
+  .campos .todo { grid-column: 1 / -1; }
+  .equipo { margin-top: 5mm; padding: 4mm 6mm; break-inside: avoid; border-radius: 4mm; background: #f6efe6; font-size: 11.5pt; line-height: 1.35; }
+  .equipo h2 { margin: 0 0 1.5mm; font-size: 13pt; }
+  @media screen { body { padding: 32px 20px; } .cara + .cara { margin-top: 64px; } }
+</style>
+</head>
+<body>
+<section class="cara">
+  <h1>Su permiso para participar</h1>
+  <p class="entrada">SABERES es una página donde las personas mayores enseñan lo que saben. La estamos probando con un grupo pequeño durante 2 semanas. Lea esta hoja con calma, o pida que se la lean.</p>
+
+  <h2>Es voluntario</h2>
+  <p>Puede decir que no, o dejarlo cuando quiera, sin dar razones. Su atención en este centro sigue igual.</p>
+
+  <h2>Qué guardamos</h2>
+  <ul>
+    <li>Su nombre y su comuna. Si nos los da, también su edad y su teléfono.</li>
+    <li>Lo que usted cuenta o graba: guías, historias, audios y videos.</li>
+    <li>Las guías que hace y lo que responde cuando le preguntamos qué aprendió.</li>
+  </ul>
+
+  <h2>Quién lo ve</h2>
+  <ul>
+    <li>Lo que usted publica queda en internet, con su nombre. Las guías y las historias, también con su voz.</li>
+    <li>Su teléfono y su palabra clave nunca se muestran a otras personas.</li>
+    <li>Una inteligencia artificial ordena y revisa lo que cuenta. Para eso usamos servicios de otras empresas, varias fuera de Chile.</li>
+  </ul>
+
+  <h2>Si cambia de opinión</h2>
+  <ul>
+    <li>Puede ver una copia de sus datos, corregirlos o borrar su cuenta en Configuración. Es gratis.</li>
+    <li>Al borrar su cuenta, usted elige si sus guías se borran o quedan sin su nombre ni su voz. Si alguien ya aprendió con una, quedan solo los pasos, sin decir de quién eran.</li>
+  </ul>
+
+  <h2>Cuídese</h2>
+  <p>Nadie de SABERES le va a pedir la clave del banco ni su palabra clave. Si alguien se las pide, no se las dé y avísenos.</p>
+</section>
+
+<section class="cara">
+  <h1>Usted decide</h1>
+  <p class="entrada">Marque sí o no en cada una. Puede decir que no a cualquiera de las últimas cuatro y participar igual.</p>
+  <table style="margin-top:3mm">
+    <thead><tr><th></th><th class="op">Sí</th><th class="op">No</th></tr></thead>
+    <tbody>
+      <tr><td><b>Quiero participar en la prueba</b><small>Me ayudan a crear una cuenta y guardan mis datos.</small></td><td class="op"><i></i></td><td class="op"><i></i></td></tr>
+      <tr><td><b>Pueden publicar lo que yo enseñe</b><small>Con mi nombre y mi voz, y solo cuando yo diga que está listo.</small></td><td class="op"><i></i></td><td class="op"><i></i></td></tr>
+      <tr><td><b>Pueden mostrar mi edad y mi comuna</b><small>Junto a mis guías y mis historias.</small></td><td class="op"><i></i></td><td class="op"><i></i></td></tr>
+      <tr><td><b>Pueden medir cómo uso la página</b><small>Cuánto rato y qué pantallas. Nunca lo que digo ni lo que escribo.</small></td><td class="op"><i></i></td><td class="op"><i></i></td></tr>
+      <tr><td><b>Pueden preguntarme cómo me siento de compañía</b><small>Tres preguntas cortas, una vez al mes. Nadie ve mis respuestas.</small></td><td class="op"><i></i></td><td class="op"><i></i></td></tr>
+    </tbody>
+  </table>
+
+  <div class="campos">
+    <div class="todo">Nombre y apellidos</div>
+    <div>Firma o huella</div><div>Fecha</div>
+    <div>Quién me explicó esta hoja</div><div>Teléfono de SABERES para dudas</div>
+  </div>
+
+  <div class="equipo">
+    <h2>Para quien acompaña</h2>
+    <ul>
+      <li>Firmen dos hojas: una se la lleva la persona. Anote el teléfono antes de entregarla.</li>
+      <li>Si dijo que no a <b>publicar</b>, no toque «Publicar» ni mande sus audios por WhatsApp: esos se publican.</li>
+      <li>Si dijo que no a <b>medir</b>, entre a Configuración → «Privacidad y datos» y apague «Ayudar a mejorar SABERES con mi uso». Viene encendido.</li>
+      <li>La <b>edad y la comuna</b>, y las <b>preguntas de compañía</b>, vienen apagadas. La página pregunta antes de encenderlas.</li>
+      <li>Si la persona no entiende lo que firma, no siga. Hable primero con el centro y su familia.</li>
+    </ul>
+  </div>
+</section>
+</body>
+</html>
