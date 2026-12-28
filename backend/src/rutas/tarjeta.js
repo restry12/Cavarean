@@ -17,7 +17,7 @@ const POR_CUENTA = { max: 10, minutos: 60, mensaje: "Ya lo intentó varias veces
 // Con su sesión (Mi plan, prueba gratis) o con el pase que recibe una cuenta sin pago al entrar
 async function cuentaDe(req) {
   const id = req.usuario?.id || leerPase(req.body?.pase);
-  if (!id) throw Object.assign(falla(400, "Pasó mucho rato. Entre de nuevo y vuelva a tocar «Pagar con tarjeta»."), { datos: { paseVencido: true } });
+  if (!id) throw Object.assign(falla(400, "Pasó mucho rato. Entre de nuevo y vuelva a tocar «Ir a pagar»."), { datos: { paseVencido: true } });
   const u = await una("select * from public.usuarios where id = $1", [id]);
   if (!u) throw falla(404, "No encontré su cuenta. Entre de nuevo, por favor.");
   return u;
