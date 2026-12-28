@@ -1,0 +1,37 @@
+# ¿La página y el backend responden y corren lo último de main? Si no, esta tarea queda en rojo
+# (al lado del commit, y GitHub le manda un correo a quien hizo el cambio). No publica ni avisa en otra parte.
+# A mano: node scripts/vigia-produccion.mjs, o Actions → Vigía de producción → Run workflow.
+name: Vigía de producción
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Lejos de la hora en punto, que es cuando GitHub más atrasa
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Si llega otro cambio mientras espera, se revisa solo el último
+concurrency:
+  group: vigia-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  produccion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dar tiempo a que Vercel y Render publiquen el cambio
+        if: github.event_name == 'push'
+        run: sleep 1860
+      - name: Revisar producción
+        run: node scripts/vigia-produccion.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

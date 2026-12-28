@@ -7,16 +7,20 @@
 import "dotenv/config";
 import express from "express";
 import { pool } from "./db.js";
+import { anotarErrorServidor, borrarErroresViejos, versionServidor } from "./errores.js";
 import { CARPETA_LOCAL, hayAlmacenamiento } from "./media.js";
 import * as admin from "./rutas/admin.js";
 import * as aprendizaje from "./rutas/aprendizaje.js";
 import * as bienestar from "./rutas/bienestar.js";
+import * as errores from "./rutas/errores.js";
 import * as guias from "./rutas/guias.js";
 import { indicadores } from "./rutas/indicadores.js";
 import * as historias from "./rutas/historias.js";
+import { hogar } from "./rutas/hogar.js";
 import * as lecciones from "./rutas/lecciones.js";
 import { medicion, medir } from "./rutas/medicion.js";
 import { preguntasGuia, responderGuia, seguimiento } from "./rutas/preguntas.js";
+import * as preguntas from "./rutas/preguntar.js";
 import * as tarjeta from "./rutas/tarjeta.js";
 import { cobrosDelMes } from "./tarjeta.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
@@ -73,18 +77,21 @@ app.use((_req, res, next) => {
 // Antes de express.json(): la firma de Zavu se calcula sobre el cuerpo crudo
 montarZavu(app);
 
+// «version»: el commit que corre (lo pone Render). La compara con main scripts/vigia-produccion.mjs
 app.get("/salud", async (_req, res) => {
+  const version = versionServidor();
   try {
     await pool.query("select 1");
-    res.json({ ok: true });
+    res.json({ ok: true, version });
   } catch {
-    res.status(503).json({ ok: false });
+    res.status(503).json({ ok: false, version });
   }
 });
 
 // Sin almacenamiento (desarrollo), los audios y videos se sirven desde aquí
 if (!hayAlmacenamiento()) app.use("/media", express.static(CARPETA_LOCAL, { maxAge: "1d", fallthrough: false }));
 
+app.use("/api/error", express.json({ limit: "2kb" }));
 app.use("/api", express.json({ limit: "100kb" }));
 
 // Cada ruta es async: los errores van al manejador de abajo
@@ -126,6 +133,7 @@ api.post("/agradecer", conSesion, r(aprendizaje.agradecer));
 api.post("/certificados", conSesion, r(aprendizaje.certificados));
 api.post("/aprendi", conSesion, r(aprendizaje.aprendi));
 api.get("/gracias", conSesion, r(aprendizaje.gracias));
+api.get("/hogar", conSesion, r(hogar));
 api.get("/lecciones", conSesion, r(lecciones.listar));
 api.post("/lecciones", conSesion, r(lecciones.crear));
 api.post("/publicar-leccion", conSesion, r(lecciones.publicar));
@@ -135,6 +143,10 @@ api.post("/subir-historia", conSesion, r(recibirArchivo), r(historias.subir));
 api.post("/publicar-historia", conSesion, r(historias.publicar));
 api.post("/borrar-historia", conSesion, r(historias.borrar));
 api.post("/me-gusta", conSesion, r(historias.meGusta));
+api.post("/preguntas-autor", sesionOpcional, r(preguntas.deGuia));
+api.post("/preguntar", conSesion, r(preguntas.preguntar));
+api.get("/mis-preguntas", conSesion, r(preguntas.mias));
+api.post("/responder", conSesion, r(preguntas.responder));
 // Frases ya guardadas: para todos. Generar una frase nueva (cuesta): solo con sesión
 api.post("/voz", sesionOpcional, r(voz));
 // Uso y aprendizaje. /medir reconoce a la persona por su cuenta: medir no renueva la sesión ni responde 401/403
@@ -147,6 +159,8 @@ api.get("/seguimiento", conSesion, r(seguimiento));
 api.get("/bienestar", conSesion, r(bienestar.estado));
 api.post("/bienestar", conSesion, r(bienestar.responder));
 api.post("/bienestar-permiso", conSesion, r(bienestar.permiso));
+// La página avisa que algo falló (sin sesión, sin datos de la persona)
+api.post("/error", r(errores.recibir));
 // Panel del equipo (public/admin.html): solo con ADMIN_CLAVE
 api.get("/admin", admin.soloEquipo, r(admin.panel));
 api.post("/admin-accion", admin.soloEquipo, r(admin.accion));
@@ -166,13 +180,14 @@ app.use((e, req, res, _next) => {
   if (e.type === "entity.parse.failed") return res.status(400).json({ error: "No entendí lo que me mandó." });
   if (e.status >= 400 && e.status < 500) return res.status(e.status).json({ error: "No pude hacer eso. ¿Lo intentamos de nuevo?" });
   console.error("[%s %s]", req.method, enUnaLinea(req.path), errorSinDatos(e));
+  anotarErrorServidor(e, req);
   res.status(500).json({ error: "Algo falló en el servidor." });
 });
 
-// Limpieza cada hora: borradores de más de 24 h, sesiones vencidas, intentos viejos, mediciones y respuestas de más de 13 meses
+// Limpieza cada hora: borradores de más de 24 h, sesiones vencidas, intentos y errores viejos, mediciones y respuestas de más de 13 meses
 const limpiar = () => Promise.all([
   pool.query("select public.limpiar_saberes()"), pool.query("select public.limpiar_medicion()"), pool.query("select public.limpiar_bienestar()"),
-  historias.limpiarBorradores(), limpiarGuias(),
+  historias.limpiarBorradores(), limpiarGuias(), borrarErroresViejos(),
 ])
   .then(() => borrarPendientes())
   .catch((e) => console.warn("[limpieza]", e.message));

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import {
-  _olvidarPlantillas, avisarGracias, avisarMeGusta, esHito, textoGracias,
+  _olvidarPlantillas, avisarAprobada, avisarGracias, avisarMeGusta, esHito, textoGracias,
 } from "../../supabase/functions/api/avisos.js";
 
 const original = globalThis.fetch;
@@ -65,6 +65,20 @@ test("si Zavu rechaza la plantilla al enviar, se reintenta como texto libre", as
   assert.equal((await avisarGracias(datos)).enviado, true);
   assert.equal(enviados.length, 1);
   assert.equal(enviados[0].text, textoGracias(datos));
+});
+
+test("link a su hogar: en el gracias (texto libre y plantilla) y en la guía aprobada; sin link, nada", async () => {
+  const hogar = "https://saberes.prueba/hogar";
+  await avisarGracias({ ...datos, hogar });
+  assert.ok(enviados[0].text.includes(`\nVéalo en su hogar: ${hogar} ¡Gracias`), enviados[0].text);
+  process.env.ZAVU_PLANTILLA_GRACIAS = "tpl_gracias";
+  await avisarGracias({ ...datos, hogar });
+  assert.ok(enviados[1].content.templateVariables[2].endsWith(` Véalo en su hogar: ${hogar}`));
+  assert.doesNotMatch(enviados[1].content.templateVariables[2], /\n/);
+  await avisarAprobada({ ...datos, hogar });
+  assert.ok(enviados[2].text.endsWith(`\nVéala en su hogar: ${hogar}`));
+  await avisarAprobada(datos);
+  assert.doesNotMatch(enviados[3].text, /hogar/);
 });
 
 test("me gusta con plantilla propia; sin nombre no queda la variable vacía", async () => {
