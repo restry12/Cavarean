@@ -105,4 +105,4 @@
 
 ## Fuera de alcance (a propósito)
 
-"Preguntarle al autor" y "pedir clase por videollamada" (sección Conecto del plan) no están; queda como "próximo paso". El plan lo respalda: *un flujo completo funcionando perfecto vale más que todas las funciones a medias.*
+"Pedir clase por videollamada" (sección Conecto del plan) no está; queda como "próximo paso". El plan lo respalda: *un flujo completo funcionando perfecto vale más que todas las funciones a medias.*

@@ -27,13 +27,14 @@ const CIERRE_GRACIAS = " ¡Gracias por enseñar en SABERES! 💛";
 const CIERRE_ME_GUSTA = " ¡Gracias por contarla en SABERES! 💛";
 
 // nota: mensaje del aprendiz, ya filtrado (sin links ni teléfonos)
-export function partesGracias({ autor, titulo, aprendiz, aprendieron, nota }) {
+// hogar: link a «Tu hogar», solo si quien enseña tiene cuenta. Va en el detalle para que también salga con la plantilla
+export function partesGracias({ autor, titulo, aprendiz, aprendieron, nota, hogar }) {
   const quien = aprendiz || "Alguien";
   const dice = nota ? ` Le dice: "${nota}"` : "";
   const detalle = aprendieron > 1
     ? `🎉 Ya son ${aprendieron} personas que aprendieron «${titulo}» gracias a usted. La última fue ${quien}.${dice}`
     : `💌 ${quien} es la primera persona que aprendió «${titulo}» gracias a usted.${dice}`;
-  return { nombre: primerNombreDe(autor), detalle };
+  return { nombre: primerNombreDe(autor), detalle: hogar ? `${detalle}\nVéalo en su hogar: ${hogar}` : detalle };
 }
 export const textoGracias = (d) => juntar(partesGracias(d), CIERRE_GRACIAS);
 
@@ -110,12 +111,12 @@ const avisarSiempre = () => env("AVISAR_SIEMPRE") === "1";
 
 // aprendieron: total ya incrementado. Si no viene, se envía igual.
 // Devuelve { ok, enviado, canal?, texto?, id?, motivo?, errores[] }
-export async function avisarGracias({ telefono, autor, titulo, aprendiz, aprendieron, nota } = {}) {
+export async function avisarGracias({ telefono, autor, titulo, aprendiz, aprendieron, nota, hogar } = {}) {
   const n = Number(aprendieron);
   if (Number.isFinite(n) && n > 0 && !esHito(n) && !avisarSiempre()) {
     return { ok: true, enviado: false, motivo: `${n} no es un hito`, errores: [] };
   }
-  const partes = partesGracias({ autor, titulo, aprendiz, aprendieron: n, nota });
+  const partes = partesGracias({ autor, titulo, aprendiz, aprendieron: n, nota, hogar });
   return enviar(telefono, { texto: juntar(partes, CIERRE_GRACIAS), partes, plantilla: env("ZAVU_PLANTILLA_GRACIAS") });
 }
 
@@ -128,10 +129,10 @@ export async function avisarMeGusta({ telefono, autor, titulo, quien, total } = 
 
 // La guía que esperaba revisión ya se publicó (auditoría dic. 2026, #19). Solo a su propio número
 // (nunca al NUMERO_DEMO) y como texto libre: llega si la persona le escribió a SABERES en las últimas 24 h.
-export async function avisarAprobada({ telefono, autor, titulo, enlace } = {}) {
+export async function avisarAprobada({ telefono, autor, titulo, enlace, hogar } = {}) {
   if (!telefono) return { ok: true, enviado: false, motivo: "sin teléfono", errores: [] };
   const nombre = primerNombreDe(autor);
-  const texto = `¡Hola${nombre ? ", " + nombre : ""}! Su guía «${variable(titulo)}» ya está publicada en SABERES.${enlace ? " " + enlace : ""} Gracias por enseñar. 💛`;
+  const texto = `¡Hola${nombre ? ", " + nombre : ""}! Su guía «${variable(titulo)}» ya está publicada en SABERES.${enlace ? " " + enlace : ""} Gracias por enseñar. 💛${hogar ? `\nVéala en su hogar: ${hogar}` : ""}`;
   return enviar(telefono, { texto, partes: { nombre, detalle: titulo }, plantilla: null });
 }
 

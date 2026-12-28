@@ -140,6 +140,7 @@ En este repo, `.env` (copia de `.env.example`) se usa para `SABERES_API` y para 
 ```bash
 npm run probar-ia            # prueba los prompts de la IA contra OpenRouter
 npm run probar-certificado   # genera un PDF de prueba y valida su estructura
+node scripts/vigia-produccion.mjs   # ¿la página y el backend responden y corren lo último de main?
 ```
 
 ---
