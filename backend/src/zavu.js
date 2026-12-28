@@ -124,7 +124,7 @@ async function bajarArchivo(messageId) {
 const urlPublica = () => (env("URL_PUBLICA") || "http://localhost:3000").replace(/\/+$/, "");
 // utm_source: así se sabe que la visita llegó desde WhatsApp (public/medicion.js)
 const link = (tipo, id) => `${urlPublica()}/?${tipo}=${encodeURIComponent(id)}&utm_source=whatsapp`;
-const lineaHogar = () => `\nVéala en su hogar: ${urlPublica()}/hogar`;
+const lineaHogar = () => `\nVéala en su hogar: ${urlPublica()}/hogar?utm_source=whatsapp`;
 
 // Atender cada messageId una sola vez (aunque Zavu reintente)
 async function primeraVez(messageId) {

@@ -68,7 +68,7 @@ test("si Zavu rechaza la plantilla al enviar, se reintenta como texto libre", as
 });
 
 test("link a su hogar: en el gracias (texto libre y plantilla) y en la guía aprobada; sin link, nada", async () => {
-  const hogar = "https://saberes.prueba/hogar";
+  const hogar = "https://saberes.prueba/hogar?utm_source=whatsapp";
   await avisarGracias({ ...datos, hogar });
   assert.ok(enviados[0].text.includes(`\nVéalo en su hogar: ${hogar} ¡Gracias`), enviados[0].text);
   process.env.ZAVU_PLANTILLA_GRACIAS = "tpl_gracias";

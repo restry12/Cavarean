@@ -402,6 +402,7 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
   - `origen`: por dónde llegó la visita; manda el primero. Un enlace con `?utm_source=whatsapp` (o `facebook`, `google`…) y `&utm_campaign=feria-maipu` queda con su origen y su campaña. Un origen o una campaña que no sirven se ignoran.
   - `400` solo si no viene `visita.id` (uuid) o el cuerpo no es JSON; `429` con más de 120 envíos por visita o 3.000 por IP cada 10 min. Un token que no sirve, o sin acceso pagado, **nunca** da 401/403: con el primero se responde igual, pero no se guarda nada (puede ser otra pestaña de una cuenta borrada). También `429` con más de 300 visitas distintas por IP; sin sesión se guardan hasta 200 pasos por envío.
   - **No renueva la sesión**, para no dejar abierta la de un aparato compartido.
+  - La casa (`/hogar`) usa el mismo contador: `hogar-casa`, `hogar-cosa` (miró algo de cerca) y `hogar-barrio`. Nunca dice qué cosa. Ir a la casa y volver es la misma visita.
   - Lo que no sirve (una guía que no existe, un número raro, un id repetido o de otra visita) se ignora y el resto se guarda. Máximos: 40 pantallas (`^[a-z-]{1,40}$`), 30 guías de 60 pasos, 30 historias, 30 eventos.
   - Ningún tiempo pasa de 12 h ni del tiempo real desde el primer envío de la visita (+60 s).
   - Una visita con dueña solo la escribe su dueña (si no, `{ ok: true }` y no se guarda). Sin dueña y con sesión, pasa a su nombre con todo lo suyo. Con la medición apagada no se guarda nada.
@@ -480,6 +481,7 @@ La base no deja guardar combinaciones imposibles (una `respondida` sin respuesta
 - **«Típico» es la mediana** (visitas, guías, pasos, demoras): la mitad está por encima y la mitad por debajo. Una visita larguísima no la mueve.
 - **Recordar** compara a las mismas personas en las mismas guías, al terminar y a los 7 o 30 días. **Activación:** de quienes crearon su cuenta hace 7 días o más, quiénes terminaron una guía en sus primeros 7 días.
 - **Ingresos:** suman también los pagos de cuentas borradas (`movimientos_cuenta`), salvo con filtros. `mensual`: lo vigente hoy, repartido por mes. `renuevan`: de a quienes se les venció lo pagado (con 3 días de margen), quiénes pagaron de nuevo.
+- **¿Ven su hogar?** (`hogar`): personas que abrieron su casa y, de ellas, cuántas volvieron en otra visita, miraron algo de cerca o vieron su barrio. Si son 1 a 4, o se podría deducir restando, viene `null`.
 - **Convenios** (`convenios`, `organizaciones`): por nombre de la organización. El código para entrar nunca sale.
 - El costo de la IA no se anota por persona: no cambia con los filtros. La voz y la transcripción (ElevenLabs) no informan su costo: vienen en `sinPrecio`, o estimadas con `VOZ_USD_MIL_LETRAS` y `AUDIO_USD_HORA`.
 - Las cuentas de la semilla no cuentan, ni las de `CUENTAS_EQUIPO` (teléfonos o ids separados por coma).
