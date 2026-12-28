@@ -1,5 +1,5 @@
 // SABERES · Panel del equipo: una bandeja con lo pendiente (alarmas, guías y lecciones en revisión)
-// y las guías publicadas; a la derecha, el detalle de lo que se elige, con sus acciones.
+// las guías publicadas y los errores que le pasan a la gente; a la derecha, el detalle de lo que se elige, con sus acciones.
 // Habla con /api/admin, /api/admin-accion y, para pagos y cuentas, /api/admin-cuentas, /api/admin-pago y
 // /api/admin-cuenta (backend/src/rutas/admin.js).
 // La llave queda solo en esta pestaña (sessionStorage) y nunca se escribe en la página.
@@ -32,6 +32,7 @@ const ICONOS = {
   reloj: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   pago: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
   estrella: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  error: '<path d="M8 2l1.9 1.9"/><path d="M14.1 3.9 16 2"/><path d="M9 7.1V6a3 3 0 0 1 6 0v1.1"/><path d="M12 20a6 6 0 0 1-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3a6 6 0 0 1-6 6z"/><path d="M12 20v-9"/><path d="M6 13H2"/><path d="M22 13h-4"/><path d="M6.5 9 3 7"/><path d="M17.5 9 21 7"/><path d="M6.5 17 3 19"/><path d="m17.5 17 3.5 2"/>',
   candado: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
 };
 function icono(nombre, clase = "ico") {
@@ -153,6 +154,7 @@ let filtroCuentas = "pendientes";
 const ESTADO = { activo: "Activa", pendiente: "Espera pago", prueba: "En prueba gratis", vencido: "Vencida", bloqueado: "Suspendida" };
 const estadoDe = (c) => (c.estado === "activo" && c.accesoHasta && new Date(c.accesoHasta) < new Date() ? "vencido"
   : c.estado === "pendiente" && c.pruebaHasta && new Date(c.pruebaHasta) > new Date() ? "prueba" : c.estado);
+const veces = (n) => `${n} ${n === 1 ? "vez" : "veces"}`;
 const dia = (f) => (f ? new Date(f).toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" }) : "—");
 
 function itemsDe(d) {
@@ -176,6 +178,13 @@ function itemsDe(d) {
     titulo: g.titulo, sub: `${g.muestra ? "Muestra · " : ""}${g.autor} · ${g.aprendieron} ${g.aprendieron === 1 ? "persona aprendió" : "aprendieron"}`, cuando: g.publicada_en || g.creado_en,
     icono: g.muestra ? "estrella" : "guia", color: "verde",
   }));
+  // Preguntas al autor: las que esperan revisión van con lo pendiente; las visibles, con lo publicado
+  const preguntas = (d.preguntas || []).map((p) => ({
+    clave: `pregunta:${p.id}`, tipo: "pregunta", d: p,
+    titulo: p.pregunta, sub: `${p.respuesta ? "Respuesta" : "Pregunta"} al autor · ${p.titulo}`, cuando: p.creado_en,
+    icono: "duda", color: p.estado === "oculta" ? "naranjo" : "verde",
+  }));
+  const enRevision = preguntas.filter((p) => p.d.estado === "oculta");
   const deCuentas = cuentas.map((c) => {
     const e = estadoDe(c);
     return {
@@ -184,7 +193,13 @@ function itemsDe(d) {
       cuando: c.creadoEn, icono: e === "bloqueado" ? "candado" : "pago", color: e === "activo" ? "verde" : e === "bloqueado" ? "rojo" : "naranjo",
     };
   });
-  return { pendiente: [...alarmas, ...guias, ...lecciones], alarmas, publicadas, cuentas: deCuentas };
+  // Un backend anterior a esta pestaña no manda «errores»
+  const errores = (d.errores || []).map((e) => ({
+    clave: `error:${e.id}`, tipo: "error", d: e,
+    titulo: e.mensaje, sub: `${veces(e.veces)} · ${e.origen === "servidor" ? "Servidor" : "Página"}${e.donde ? ` · ${e.donde.split("/").pop()}` : ""}`, cuando: e.ultima_vez,
+    icono: "error", color: e.reabierto_en ? "rojo" : "naranjo",
+  }));
+  return { pendiente: [...alarmas, ...guias, ...lecciones, ...enRevision], alarmas, publicadas: [...publicadas, ...preguntas.filter((p) => p.d.estado !== "oculta")], cuentas: deCuentas, errores };
 }
 
 function visibles() {
@@ -226,7 +241,7 @@ function pintarLista() {
   const lista = visibles();
   const ul = $("#items");
   if (!lista.length) {
-    const textos = { pendiente: ["Todo al día", "No hay nada esperando revisión."], alarmas: ["Sin alarmas", "No hay alarmas sin atender."], publicadas: ["Nada por aquí", "No hay guías que coincidan."],
+    const textos = { pendiente: ["Todo al día", "No hay nada esperando revisión."], alarmas: ["Sin alarmas", "No hay alarmas sin atender."], publicadas: ["Nada por aquí", "No hay guías que coincidan."], errores: ["Sin errores", "A nadie le ha fallado nada que no esté resuelto."],
       cuentas: { pendientes: ["Nadie espera", "No hay cuentas esperando su pago."], vencen: ["Nada por vencer", "Ninguna cuenta vence en los próximos 7 días."], todas: ["Sin cuentas", "Todavía no hay cuentas."] }[filtroCuentas] };
     const [t, s] = $("#buscar").value.trim() ? ["Sin resultados", "Pruebe con otra palabra."] : textos[filtro];
     ul.replaceChildren(el("li", { class: "lista-vacia" }, icono("listo", "ico-lg"), el("div", { style: "font-weight:600;color:var(--texto)" }, t), el("div", {}, s)));
@@ -356,6 +371,25 @@ function detalleLeccion(l) {
   ];
 }
 
+function detallePregunta(p) {
+  const oculta = p.estado === "oculta";
+  const mandar = (accion, exito) => (b) => hacer(b, { accion, tipo: "pregunta", id: p.id }, exito);
+  return [
+    el("div", { class: "detalle-cuerpo" },
+      el("div", { class: "sobretitulo" }, `Pregunta al autor · ${p.titulo}`),
+      el("h2", {}, p.pregunta),
+      el("div", { class: "meta" }, el("span", {}, icono("persona"), `${p.de || "Una persona de SABERES"} le pregunta a ${p.autor}`), el("span", {}, icono("reloj"), fecha(p.creado_en))),
+      oculta && porQue(p.revision),
+      p.respuesta && [el("div", { class: "bloque-titulo" }, "Lo que contestó"), el("p", { class: "texto-largo" }, p.respuesta)],
+      !oculta && el("p", { class: "nota" }, p.respuesta ? "Se ve en la guía." : "Espera la respuesta del autor. Todavía no se ve en la guía.")),
+    el("div", { class: "acciones" },
+      oculta && botonConfirmar("Rechazar", "¿Rechazar para siempre?", "cruz", mandar("rechazar", "Rechazada: no la verá nadie")),
+      el("span", { class: "espacio" }),
+      oculta ? botonPrincipal(p.respuesta ? "Aprobar y poner en la guía" : "Aprobar y mandar al autor", "ok", mandar("aprobar", "Aprobada"))
+        : botonConfirmar("Ocultar", "¿Ocultarla?", "cruz", mandar("ocultar", "Oculta: vuelve a revisión"))),
+  ];
+}
+
 function detalleAlarma(a) {
   const riesgo = a.nivel === "persona en riesgo";
   return [
@@ -439,6 +473,30 @@ function detalleCuenta(c) {
   ];
 }
 
+const CODIGO = "https://github.com/restry12/Cavarean/blob/";
+function detalleError(e) {
+  const servidor = e.origen === "servidor";
+  const [archivo, linea] = e.donde.split(":");
+  const donde = e.donde && e.version
+    ? el("a", { href: `${CODIGO}${e.version}/${archivo}${linea ? `#L${linea}` : ""}`, target: "_blank", rel: "noopener noreferrer" }, e.donde) : e.donde;
+  const dato = (t, v) => v && [el("dt", {}, t), el("dd", { style: "overflow-wrap:anywhere" }, v)];
+  return [
+    el("div", { class: "detalle-cuerpo" },
+      el("div", { class: "sobretitulo" }, servidor ? "Error en el servidor" : "Error en la página"),
+      el("h2", {}, e.mensaje),
+      e.reabierto_en && el("div", { class: "callout rojo" }, el("h4", {}, icono("alarma"), "Volvió a pasar"),
+        el("p", {}, `Estaba resuelto y se abrió otra vez el ${fecha(e.reabierto_en)}`)),
+      el("dl", { class: "datos" },
+        dato("Última vez", fecha(e.ultima_vez)), dato("Primera vez", fecha(e.primera_vez)), dato("Cuántas veces", String(e.veces)),
+        dato("En el código", donde), dato(servidor ? "Ruta" : "Pantalla", e.pantalla), dato("Navegador", e.navegador),
+        dato("Versión", e.version ? e.version.slice(0, 7) : "No se sabe"))),
+    el("div", { class: "acciones" },
+      el("span", { class: "nota" }, "Si vuelve a pasar, aparece aquí de nuevo."),
+      el("span", { class: "espacio" }),
+      botonPrincipal("Resuelto", "ok", (b) => hacer(b, { accion: "resolver", id: e.id }, "Error resuelto"))),
+  ];
+}
+
 async function cambiarEstado(boton, c, estado) {
   boton.disabled = true;
   try {
@@ -460,7 +518,7 @@ function pintarDetalle() {
     return;
   }
   const volver = el("button", { class: "btn btn-s volver", type: "button", onclick: () => $("#bandeja").classList.remove("viendo") }, icono("atras"), "Volver");
-  const partes = { guia: detalleGuia, leccion: detalleLeccion, alarma: detalleAlarma, publicada: detallePublicada, cuenta: detalleCuenta }[item.tipo](item.d);
+  const partes = { guia: detalleGuia, leccion: detalleLeccion, alarma: detalleAlarma, pregunta: detallePregunta, publicada: detallePublicada, cuenta: detalleCuenta, error: detalleError }[item.tipo](item.d);
   partes[0].prepend(volver);
   det.replaceChildren(...partes);
   acciones = { principal: det.querySelector(".acciones .btn-p, .form-pago .btn-p"), peligro: det.querySelector(".acciones .btn-peligro") };
@@ -472,7 +530,7 @@ for (const b of document.querySelectorAll("[data-filtro]")) {
     filtro = b.dataset.filtro;
     document.querySelectorAll("[data-filtro]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
     $("#filtro-cuentas").hidden = filtro !== "cuentas";
-    $("#buscar").placeholder = filtro === "cuentas" ? "Buscar por nombre o teléfono" : "Buscar por título o autor";
+    $("#buscar").placeholder = filtro === "cuentas" ? "Buscar por nombre o teléfono" : filtro === "errores" ? "Buscar por texto o archivo" : "Buscar por título o autor";
     if (filtro === "cuentas") await cargarCuentas().catch((e) => avisar(e.message));
     pintarLista();
     elegir(visibles()[0]?.clave ?? null);
@@ -548,7 +606,7 @@ async function cargar() {
   $("#vista-panel").hidden = false;
   $("#hora").textContent = `Actualizado ${new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}`;
 
-  const pendientes = d.alarmas.length + d.guias.length + d.lecciones.length;
+  const pendientes = itemsDe(d).pendiente.length;
   const enRiesgo = d.alarmas.some((a) => a.nivel === "persona en riesgo");
   $("#n-pendiente").textContent = pendientes;
   $("#n-pendiente").className = `num${pendientes ? " naranjo" : ""}`;
@@ -558,6 +616,8 @@ async function cargar() {
   pintarCifras(d.cifras);
   $("#n-cuentas").textContent = d.cifras.cuentas_pendientes ?? 0;
   $("#n-cuentas").className = `num${d.cifras.cuentas_pendientes ? " naranjo" : ""}`;
+  $("#n-errores").textContent = d.errores?.length ?? 0;
+  $("#n-errores").className = `num${d.errores?.length ? " naranjo" : ""}`;
   if (filtro === "cuentas") await cargarCuentas().catch(() => {});
   pintarLista();
   if (primeraCarga || !visibles().some((i) => i.clave === elegido)) elegir(visibles()[0]?.clave ?? null);

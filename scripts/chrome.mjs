@@ -11,11 +11,14 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+// Cortada a la fuerza, también cierra sus Chrome y servidores (los cierra el evento «exit»)
+for (const s of ['SIGINT', 'SIGTERM', 'SIGALRM', 'SIGHUP']) process.once(s, () => process.exit(1));
+
 export const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 export const J = JSON.stringify;
 
 /* ---------- El servidor de la página ---------- */
-const puertoLibre = () => new Promise((ok, mal) => {
+export const puertoLibre = () => new Promise((ok, mal) => {
   const s = createServer().once('error', mal).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); });
 });
 
@@ -59,6 +62,101 @@ const AYUDAS = `(() => {
       if (sec && [...sec.querySelectorAll('[data-controles] button')].some(t.ve)) return 'botones';
       return null;
     },
+    // Lo que no se puede leer en la pantalla abierta: textos encimados, cortados, salidos de su caja o tapados
+    // por la barra de abajo. Devuelve una línea por problema; [] si todo se lee.
+    ilegible: () => {
+      const malos = new Set();
+      const ancho = document.documentElement.clientWidth, alto = innerHeight;
+      const nombre = (e) => '«' + (e.innerText || e.getAttribute('aria-label') || e.id || e.className).replace(/\\s+/g, ' ').trim().slice(0, 28) + '»';
+      const capa = (e) => { for (; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) return e; return null; };
+      // La parte de un rectángulo que de verdad se pinta (sin lo que recortan sus padres)
+      const recortar = (r, e) => {
+        let { left: x1, top: y1, right: x2, bottom: y2 } = r;
+        for (; e && e !== document.body; e = e.parentElement) {
+          const s = getComputedStyle(e);
+          if (s.overflowX !== 'visible') { const c = e.getBoundingClientRect(); x1 = Math.max(x1, c.left); x2 = Math.min(x2, c.right); y1 = Math.max(y1, c.top); y2 = Math.min(y2, c.bottom); }
+          if (s.position === 'fixed') break;
+        }
+        return x2 - x1 > 1 && y2 - y1 > 1 ? { x1, y1, x2, y2 } : null;
+      };
+      const seVe = (e) => t.ve(e) && e.checkVisibility() && e.getBoundingClientRect().width > 1 && !e.closest('.sr-only, .saltar, svg, [inert]') && getComputedStyle(e).opacity !== '0';
+      const desliza = (e) => { for (; e && e !== document.body; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return true; return false; };
+      // Recortes a propósito: los dibujos (aria-hidden), las hojas para imprimir y los textos que terminan en «…»
+      const recortado = (e) => { if (e.closest('[aria-hidden="true"], .lb-papel')) return true; for (let i = 0; e && i < 3; e = e.parentElement, i++) { const s = getComputedStyle(e); if (s.textOverflow === 'ellipsis' || s.webkitLineClamp !== 'none') return true; } return false; };
+      scrollTo({ top: 0, behavior: 'instant' });
+
+      // Cada renglón de texto y cada botón o campo, donde quedan al abrir la pantalla
+      const piezas = [];
+      const raiz = document.querySelector('dialog[open]') || document.querySelector('.sb');   // con un aviso abierto, solo se lee el aviso
+      const camina = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+      for (let n; (n = camina.nextNode());) {
+        const e = n.parentElement;
+        if (!n.data.trim() || !seVe(e) || e.closest('select, textarea') || getComputedStyle(e).fontSize === '0px') continue;
+        const rango = document.createRange(); rango.selectNodeContents(n);
+        const mio = capa(e), libre = !desliza(e), letra = parseFloat(getComputedStyle(e).fontSize);
+        for (const r of rango.getClientRects()) {
+          const c = recortar(r, e);
+          if (libre && !recortado(e) && (!c || c.y2 - c.y1 < r.height * .7 || c.x2 - c.x1 < r.width * .8)) malos.add(nombre(e) + ' queda cortado');
+          if (!c) continue;
+          if (libre && (r.right > ancho + 1 || r.left < -1)) malos.add(nombre(e) + ' se sale de la pantalla');
+          // La caja del renglón es más alta que la letra: se le quita el aire de arriba y de abajo
+          const aire = Math.max(0, (r.height - letra * .8) / 2);
+          piezas.push({ e, capa: mio, texto: true, x1: c.x1, x2: c.x2, y1: Math.max(c.y1, r.top + aire), y2: Math.min(c.y2, r.bottom - aire) });
+        }
+      }
+      for (const e of raiz.querySelectorAll('button, a, input, select, textarea')) {
+        if (!seVe(e)) continue;
+        if (!desliza(e) && e.getBoundingClientRect().right > ancho + 1) malos.add(nombre(e) + ' se sale de la pantalla');
+        const c = recortar(e.getBoundingClientRect(), e);
+        if (c) piezas.push({ e, capa: capa(e), ...c });
+      }
+      // Lo que va fijo abajo (pestañas, subtítulos) pasa por encima de lo que se desliza: eso se mira al final de la página
+      const abajo = (c) => !!c && getComputedStyle(c).bottom !== 'auto' && c.getBoundingClientRect().bottom > alto / 2;
+      for (let i = 0; i < piezas.length; i++) for (let j = i + 1; j < piezas.length; j++) {
+        const a = piezas[i], b = piezas[j];
+        if (Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1) < 3 || Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1) < 3) continue;
+        if (a.e === b.e || a.e.contains(b.e) || b.e.contains(a.e)) continue;
+        if (a.capa !== b.capa && (abajo(a.capa) || abajo(b.capa))) continue;
+        malos.add([nombre(a.e), nombre(b.e)].sort().join(' encima de '));
+      }
+
+      // Un texto más ancho que su caja: la columna quedó sin espacio
+      for (const e of new Set(piezas.filter(p => p.texto).map(p => p.e))) {
+        for (let c = e; c && c !== document.body; c = c.parentElement) {
+          if (getComputedStyle(c).display === 'inline') continue;
+          if (c.scrollWidth > c.clientWidth + 2 && getComputedStyle(c).overflowX === 'visible' && !desliza(c)) malos.add(nombre(e) + ' no cabe en su caja de ' + c.clientWidth + ' px');
+          break;
+        }
+      }
+
+      // Las pestañas de abajo: todos los íconos a la misma altura
+      const iconos = [...document.querySelectorAll('.nav-vidrio .nav-ico')].filter(t.ve).map(e => { const r = (e.querySelector('svg') || e).getBoundingClientRect(); return Math.round(r.top + r.height / 2); });
+      if (Math.max(...iconos) - Math.min(...iconos) > 1 && getComputedStyle(document.querySelector('.nav-vidrio')).flexDirection === 'row') malos.add('los íconos de las pestañas quedan a distinta altura');
+
+      // Al final de la página, nada queda detrás de la barra de abajo
+      scrollTo({ top: 1e6, behavior: 'instant' });
+      const fijos = [...document.querySelectorAll('.nav-vidrio, .lectura')].filter(e => t.ve(e) && getComputedStyle(e).position === 'fixed');
+      if (fijos.length && !raiz.open) {
+        const techo = Math.min(...fijos.map(e => e.getBoundingClientRect().top));
+        for (const e of new Set(piezas.filter(p => !p.capa).map(p => p.e))) {
+          const c = recortar(e.getBoundingClientRect(), e);
+          if (c && c.y2 > techo + 2) malos.add(nombre(e) + ' queda detrás de la barra de abajo');
+        }
+      }
+      scrollTo({ top: 0, behavior: 'instant' });
+      return [...malos];
+    },
+    // Espera a que la pantalla deje de cambiar (listas que llegan, el libro que se reparte de nuevo): tantos cuadros iguales
+    quieta: async (cuadros = 4) => {
+      const foto = () => document.documentElement.scrollHeight + ' ' + document.querySelectorAll('.sb *').length;
+      for (let antes = foto(), iguales = 0, i = 0; iguales < cuadros && i < 90; i++) {
+        await new Promise(requestAnimationFrame);
+        const ahora = foto();
+        iguales = ahora === antes ? iguales + 1 : 0;
+        antes = ahora;
+      }
+      return true;
+    },
     // Voz falsa: al tocar el micrófono, «se escucha» la siguiente frase de la cola
     voz: (frases) => {
       window.__voz = frases.slice();
@@ -90,14 +188,15 @@ export const excepciones = [];
 export const violaciones = [];
 
 export class Pagina {
-  static async abrir(grupo, { base, ancho = 1280, alto = 900, alResponder = null } = {}) {
+  static async abrir(grupo, { base, ancho = 1280, alto = 900, alResponder = null, banderas = [] } = {}) {
     const perfil = mkdtempSync(join(tmpdir(), 'probar-flujo-'));
     const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio', '--no-first-run',
       '--no-default-browser-check', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${perfil}`,
-      `--window-size=${ancho},${alto}`, 'about:blank'], { stdio: 'ignore' });
+      `--window-size=${ancho},${alto}`, ...banderas, 'about:blank'], { stdio: 'ignore' });
     process.once('exit', () => proc.kill());   // si la prueba se cae, no queda un Chrome suelto
     let target;
-    for (let i = 0; i < 200 && !target; i++) {
+    // Hasta 60 s: en las máquinas de GitHub varios Chrome juntos, en frío, han tardado más de 20
+    for (const fin = Date.now() + 60000; Date.now() < fin && !target && proc.exitCode === null;) {
       // Chrome elige un puerto libre y lo anota en su perfil: dos corridas a la vez no chocan
       try {
         const port = readFileSync(join(perfil, 'DevToolsActivePort'), 'utf8').split('\n')[0];
@@ -127,7 +226,7 @@ export class Pagina {
       if (this.pend.has(m.id)) { this.pend.get(m.id)(m); this.pend.delete(m.id); return; }
       if (m.method === 'Runtime.exceptionThrown') {
         const d = m.params.exceptionDetails;
-        excepciones.push(`[${this.grupo}] ${(d.exception?.description || d.text).split('\n')[0]}`);
+        excepciones.push(`[${this.grupo}] ${(d.exception?.description || d.text).split('\n')[0]}${d.exception?.className === 'Object' ? ` ${JSON.stringify(d.exception.preview?.properties || d.exception)} en ${d.url || '?'}:${d.lineNumber}` : ''}`);
       }
       if (m.method === 'Fetch.requestPaused') this.responder(m.params);
     });

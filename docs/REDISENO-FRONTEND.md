@@ -90,7 +90,9 @@ Lo principal:
 
 Las reglas de cada pantalla (si necesita sesión, qué barra lleva, si entra al historial) están en un solo lugar: `PANTALLAS`, en `public/app.js`.
 
-`npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Son 103 checks y tardan cerca de un minuto: cada grupo usa su propio Chrome y van varios a la vez. El CI la corre en cada push. Si cambia el diseño de una pantalla, se actualiza su check en el mismo PR.
+`npm run probar-flujo` (`scripts/probar-flujo.mjs`) toca cada botón y enlace con Chrome sin ventana y revisa que lleve a su lugar. Son 116 checks y tardan cerca de un minuto: cada grupo usa su propio Chrome y van varios a la vez. El CI la corre en cada push. Si cambia el diseño de una pantalla, se actualiza su check en el mismo PR.
+
+`npm run probar-recorrido` (`scripts/probar-recorrido.mjs`) hace el recorrido completo de dos personas contra el backend y Postgres de verdad: crear cuenta por WhatsApp y sin WhatsApp, publicar una guía, aprenderla, dar las gracias, contar una historia, la revisión del equipo, una caída del servidor y volver a entrar. Solo la IA y WhatsApp son de mentira. Tarda menos de un minuto y necesita una base local: `PRUEBA_DATABASE_URL=postgres://postgres@localhost:5432/saberes_prueba npm run probar-recorrido`.
 
 ### Etapa 3 · Estilo Cleo en todas las pantallas
 
@@ -143,6 +145,8 @@ Lo principal:
 
 **Historias** (los audios para escuchar como un podcast) ya usan las mismas piezas. La lista tiene la ceja, el título y el botón «Contar una historia», y las historias van en tarjetas de dos columnas en el computador. «Escuchar», «Me gusta» y «Leer la historia» son píldoras grandes. Contar una historia usa la grabadora de Enseñar: primero se graba, después aparece el panel «Estoy escuchando su historia…», luego se revisa el nombre y el audio, y al final se ve la tarjeta publicada. La lista baja porque crece, pero la cabecera y las primeras historias se ven al entrar. Contar cabe en una pantalla en 1440×900, 1100×800 y 390×844. `npm run probar-flujo` revisa las dos pantallas (checks 50 a 55).
 
+**Mi libro** (`mi-libro`, en `public/libro.js` y `public/libro.css`) reúne lo que la persona enseñó y contó en un libro para imprimir o guardar en PDF. Se abre desde Mi espacio y desde Mis guías y gracias. Las mismas piezas se reparten dos veces: en páginas para leer en pantalla, que crecen con A, A+ y A++, y en hojas carta. El hilo de lana sale del ovillo de la portada, cruza el pie de todas las páginas y termina en el ovillo del cierre. Lo único que se sale del estándar es la sombra del lomo, que es un degradado: hace que se vea como un libro. El título y la dedicatoria quedan guardados en el aparato. `npm run probar-libro` revisa las páginas, el PDF y el código QR.
+
 Lo que quedó distinto a la maqueta, y por qué:
 
 - **«Volver» va en la barra**, junto al logo, y no en una fila aparte. Así gana alto la pantalla.
@@ -151,6 +155,8 @@ Lo que quedó distinto a la maqueta, y por qué:
 - **En el celular, la barra de quien aprende tiene dos filas.** Así Explorar, Experiencias y Certificados caben sin esconderse.
 - **Mis cursos:** «Lo que enseñó» muestra un resumen y no la lista completa, porque la lista vive en «Mis guías y gracias».
 - **Cambiar el WhatsApp en Mi perfil** solo se guarda en el navegador. El backend todavía no tiene una ruta para eso.
+- **En el celular, la ruta de arriba muestra solo «← Mi espacio».** El título de la pantalla ya dice dónde está la persona. Los botones largos pasan a dos líneas en vez de salirse.
+- **Las pruebas 6c y 6d abren todas las pantallas a 360 y 390 px con A, A+ y A++.** Fallan si algo queda encimado, cortado, fuera de la pantalla o detrás de la barra de abajo.
 - **Con A++ en el celular** se esconden algunos textos de apoyo para que quepa lo principal.
 
 Las capturas de las 22 pantallas en celular están en `docs/capturas/etapa-3-celular.jpg`.

@@ -70,6 +70,16 @@ Las dos plantillas ya se mandaron a Meta el 17 de diciembre de 2026 (categoría 
 - Mientras Meta no las apruebe (o si las rechaza), el aviso sale como texto libre: el backend pregunta el estado a Zavu (lo recuerda 10 minutos) y, si el envío con plantilla falla, reintenta como texto.
 - Contenido aprobado no se puede editar: para cambiar el texto se crea otra plantilla y se cambia el id en Render.
 
+
+## Preguntas al autor: falta el aviso (próximo paso)
+
+Hoy «Preguntarle al autor» **no manda nada por WhatsApp**: la persona ve las preguntas en Mi inicio y en Mis guías y gracias. Para avisar hacen falta dos plantillas nuevas (Utility, español) aprobadas por Meta. Propuesta:
+
+- Al autor: `¡Hola, {{1}}! {{2}} Puede contestarle con su voz en SABERES, cuando quiera.` ({{2}}: «Tomás le hizo una pregunta sobre su guía «Pan amasado».»)
+- A quien preguntó: `¡Hola, {{1}}! {{2}} La puede leer en SABERES.` ({{2}}: «Rosa contestó su pregunta sobre «Pan amasado».»)
+
+Sin el texto de la pregunta ni de la respuesta, solo a números verificados, y como mucho un aviso al día por persona.
+
 ## Entrar mandando un mensaje (la forma principal)
 
 La página abre WhatsApp con «Hola SABERES, quiero entrar (código 482193)» ya escrito. La persona toca Enviar, el webhook ve el código, anota desde qué número llegó y le responde con texto libre («¡Listo! Ya entró… Si no fue usted, responda NO»); la página, que pregunta cada 3 s, entra sola (`/pedir-entrada` y `/estado-entrada`, ver [`API.md`](API.md)). Funciona con el Zavu de hoy: usa el mismo webhook `message.inbound` y la respuesta va dentro de las 24 h que abre su mensaje, así que no necesita plantilla. Solo falta poner `WHATSAPP_NUMERO` en Render (el número de SABERES, por ejemplo `+18053605329`); sin esa variable la página ofrece directo el código.
@@ -101,6 +111,24 @@ Lo que recibe Zavu (`POST https://api.zavu.dev/v1/messages`, `mandarCodigo()` en
 { "to": "+56912345678", "messageType": "template",
   "content": { "templateId": "tpl_…", "templateVariables": { "1": "123456" } } }
 ```
+
+## Saber cómo está (`CUIDADO=1`, apagado por defecto)
+Una persona mayor acepta que SABERES le escriba cada mañana y que un familiar se entere. Código en `backend/src/cuidado.js`; cómo se lee cada respuesta, en `backend/src/cuidado-reglas.js`. No usa IA para decidir: la IA solo transcribe los audios.
+
+1. El familiar, con cuenta activa, escribe `CUIDAR` y recibe un link de `wa.me` para reenviar. Vence en 7 días.
+2. La persona mayor toca el link y manda el mensaje. SABERES dice que es un programa, qué pregunta y a quién se lo cuenta. Parte solo si responde SÍ.
+3. Desde el día siguiente, a las 10 de Chile, le pregunta cómo amaneció, si comió, si se tomó los remedios y si habló con alguien. Contesta escribiendo o con un audio.
+4. El familiar recibe lo que ella **dijo**, con sus palabras. Con `SEMANA` ve los últimos siete días.
+
+- **Lo que ella controla:** «no le cuente» deja ese día solo en «me contestó»; si el resumen ya salió, se le dice. `PARAR` termina y borra todo. Si tiene cuenta, sus audios no se publican solos: tiene que escribir `PUBLICAR` antes.
+- **Si no contesta:** un recordatorio a las 2 horas (solo si su ventana de 24 horas sigue abierta) y, 2 horas después, aviso al familiar.
+- **Al terminar:** por 24 horas, un audio suyo no se publica sin que escriba `PUBLICAR`, porque puede ser la respuesta de esa mañana. Si alguien borra su cuenta, se le avisa a la otra persona, siempre que su ventana esté abierta.
+- **Si dice algo urgente:** se le indica el 131 o *4141 y se avisa al familiar en el momento. Si su ventana de 24 horas está cerrada, el aviso sale solo con la plantilla `ZAVU_PLANTILLA_CUIDADO_AVISO`; sin ella espera, y a la persona mayor se le dice que no se pudo avisar. Se detecta con una lista de frases: puede fallar y no reemplaza un servicio de emergencia.
+- **Remedios:** solo se pregunta. Nunca se le dice que tome o deje de tomar algo.
+- **Qué se guarda:** sí, no o no dijo, por 30 días. Sus palabras se borran al mandar el resumen, y el audio, al transcribirlo. Si el familiar no ha escrito en 24 horas, el resumen queda guardado hasta que escriba.
+- **Ventana de 24 horas:** WhatsApp permite texto libre solo hasta 24 h después del último mensaje de cada persona. El saludo de la mañana cae casi siempre en ese borde, así que para usarlo de verdad hace falta una plantilla aprobada por Meta: `ZAVU_PLANTILLA_CUIDADO`, con el nombre en `{{1}}`. Sin ella, se avisa al familiar que no se pudo escribir.
+
+Antes de prenderlo falta: las dos plantillas aprobadas, que alguien que conozca la ley de datos revise el permiso, y probarlo con personas de verdad.
 
 ## Número y accesos
 
