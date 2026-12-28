@@ -508,7 +508,7 @@ async function atender(d, tel, nota) {
   } catch (e) {
     // Se le acabó una de las dos cosas del plan Gratis: se le dice también lo que le queda
     if (e instanceof ErrorAmable) return fin(e.datos?.limiteGratis ? "limite" : e.politica ? "no_permitido" : "error", e.message + (e.datos?.limiteGratis ? await lineaPlan(await cuentaDe(tel).catch(() => null)) : ""));
-    console.error("[zavu] error con el mensaje:", e);
+    console.error("[zavu] error con el mensaje:", errorSinDatos(e));
     return fin("error", "Tuve un problema con su mensaje. ¿Lo intentamos de nuevo? 🙏");
   }
 }
