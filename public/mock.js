@@ -329,6 +329,7 @@
     oficio: 'Costurera', sueno: 'Ser profesora',
     intereses: ['hacer videollamadas'], saberes: ['Pan amasado', 'tejer a palillo'],
     palabra_clave: 'copihue', telefono: '+56911111111', ensenados: 2, leccion: true,
+    condiciones: '2026-12',   // ya aceptó las condiciones de uso (las cuentas nuevas las aceptan al entrar)
     bienvenida: 'Qué gusto tenerle de vuelta, Rosa.'
   }];
 
@@ -815,6 +816,13 @@
   // ---------- Enrutador ----------
   const RUTAS = {
     'POST /api/registro': registro,
+    'POST /api/condiciones': ({ version }, sesion) => {
+      if (!sesion) return SIN_SESION;
+      if (version !== '2026-12') return { error: 'Las condiciones cambiaron. Recargue la página y léalas de nuevo.' };
+      const u = cuentaDe(sesion);
+      if (u) { u.condiciones = version; guardarUsuarios(); }
+      return { ok: true, condiciones: version };
+    },
     'POST /api/entrar': entrar,
     'POST /api/pedir-codigo': pedirCodigo,
     'POST /api/verificar-codigo': verificarCodigo,

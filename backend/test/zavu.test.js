@@ -78,3 +78,18 @@ test("saludo: usa el primer nombre que recibe y, sin nombre, saluda igual", () =
   assert.match(textoSaludo(""), /^¡Hola! 👋/);
   assert.match(textoSaludo(undefined), /^¡Hola! 👋/);
 });
+
+test("esAcepto: ACEPTO como lo escriben las personas; no un «no acepto» ni una frase larga", async () => {
+  const { esAcepto } = await import("../src/zavu.js");
+  for (const t of ["Acepto", "ACEPTO", "acepto!", "Sí, acepto", "acepto las condiciones", " Aceptó "]) assert.ok(esAcepto(t), t);
+  for (const t of ["", "no acepto", "No, no acepto", "aceptar", "hola", "acepto que me manden el audio de cómo hacer pan"]) assert.ok(!esAcepto(t), t);
+});
+
+test("textoCondiciones: lo mismo que la página, con el enlace y cómo aceptar", async () => {
+  const { textoCondiciones } = await import("../src/zavu.js");
+  const t = textoCondiciones("Juana Prueba");
+  assert.match(t, /^¡Hola, Juana! 👋/);
+  for (const r of [/su nombre y su voz/, /\$9\.990 al mes/, /el mes no se devuelve/, /sin que usted lo decida/, /Nunca le pedimos su tarjeta/, /\/legal\.html/, /responda \*ACEPTO\*/]) assert.match(t, r);
+  assert.doesNotMatch(t, /audio otra vez/);
+  assert.match(textoCondiciones("Juana", true), /ACEPTO\* y mándeme su audio otra vez/);
+});

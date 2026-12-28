@@ -58,6 +58,13 @@ async function entrarConWhatsapp(p) {
   await pasoWsp(p, 2, '123456');
 }
 
+// Cuenta nueva: «Antes de seguir, lo importante» pide marcar «Leí y acepto» (una vez por versión)
+async function aceptarCondiciones(p) {
+  if (!await p.hasta(`document.querySelector('#dlg-condiciones').open && !!document.querySelector('#dlg-condiciones-form').onsubmit`, 3000)) throw new Error('no pidió aceptar las condiciones');
+  await p.v(`__t.clic('#dlg-condiciones-acepto'); __t.enviar('#dlg-condiciones-form')`);
+  if (!await p.hasta(`!document.querySelector('#dlg-condiciones').open`, 3000)) throw new Error('no se cerró al aceptar las condiciones');
+}
+
 async function crearCuentaDeJuana(p) {
   await elegirCodigo(p);
   await pasoWsp(p, 1, '9 8765 4321');
@@ -65,6 +72,7 @@ async function crearCuentaDeJuana(p) {
   await pasoWsp(p, 3, 'Juana Prueba');
   await pasoWsp(p, 4, 'Maipú');
   await pasoWsp(p, 5, 'Tejer');
+  await aceptarCondiciones(p);
 }
 
 async function entrarComoRosa(p) {
@@ -322,7 +330,7 @@ grupo('Entrar sin WhatsApp', async (p) => {
 
 grupo('Crear cuenta con WhatsApp', async (p) => {
   await portada(p);
-  await check('W1 · Número nuevo → código → nombre, comuna y qué enseña → Mi inicio', async () => {
+  await check('W1 · Número nuevo → código → nombre, comuna y qué enseña → pide aceptar las condiciones', async () => {
     await elegirCodigo(p, true);
     await pasoWsp(p, 1, '9 8765 4321');
     const r = await pasos(() => contiene(p, '#wsp-dice', '+56 9 8765 4321'), () => contiene(p, '#wsp-nota', '123456'),
@@ -332,11 +340,31 @@ grupo('Crear cuenta con WhatsApp', async (p) => {
     await pasoWsp(p, 3, 'Juana Prueba');
     await pasoWsp(p, 4, 'Maipú');
     await pasoWsp(p, 5, 'Tejer');
-    return pasos(() => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Juana'));
+    if (!await p.hasta(`document.querySelector('#dlg-condiciones').open && !!document.querySelector('#dlg-condiciones-form').onsubmit`, 3000)) return 'no pidió aceptar las condiciones';
+    return true;
   });
-  await check('26b · Recién creada la cuenta, recargar no la saca', async () => {
+  await check('C1 · Las condiciones: lo importante en corto, con enlaces a las condiciones y a la privacidad', () => pasos(
+    () => contiene(p, '#dlg-condiciones-lista', 'su nombre y su voz'), () => contiene(p, '#dlg-condiciones-lista', 'no se devuelve'),
+    async () => (await p.v(`[...document.querySelectorAll('.condiciones-casilla a')].map(a => a.getAttribute('href')).join(' ')`)) === '/legal.html /privacidad.html' ? true : 'faltan los enlaces')
+  );
+  await check('C2 · «Seguir» sin marcar la casilla explica qué falta y no deja pasar', async () => {
+    await p.v(`__t.enviar('#dlg-condiciones-form')`);
+    return pasos(() => siVe(p, '#dlg-condiciones-error'), () => contiene(p, '#dlg-condiciones-error', 'marque la casilla'),
+      async () => (await p.v(`document.querySelector('#dlg-condiciones').open`)) ? true : 'se cerró sin aceptar');
+  });
+  await check('C3 · Esc no la cierra: hay que aceptar o salir', async () => {
+    await p.v(`document.querySelector('#dlg-condiciones').dispatchEvent(new Event('cancel', { cancelable: true }))`);
+    return (await p.v(`document.querySelector('#dlg-condiciones').open`)) ? true : 'se cerró con Esc';
+  });
+  await check('C4 · Marcar «Leí y acepto» y «Seguir» lleva a Mi inicio', async () => {
+    await p.v(`__t.clic('#dlg-condiciones-acepto'); __t.enviar('#dlg-condiciones-form')`);
+    return pasos(async () => (await p.hasta(`!document.querySelector('#dlg-condiciones').open`, 3000)) ? true : 'no se cerró',
+      () => en(p, 'inicio', 3000), () => contiene(p, '#inicio-saludo', 'Juana'));
+  });
+  await check('26b · Recién creada la cuenta, recargar no la saca ni vuelve a pedir las condiciones', async () => {
     await p.recargar();
-    return pasos(() => en(p, 'inicio', 3000), () => barra(p, 'app'), () => contiene(p, '#barra-hola', 'Juana'));
+    return pasos(() => en(p, 'inicio', 3000), () => barra(p, 'app'), () => contiene(p, '#barra-hola', 'Juana'),
+      async () => (await p.v(`document.querySelector('#dlg-condiciones').open`)) ? 'volvió a pedir las condiciones' : true);
   });
 });
 

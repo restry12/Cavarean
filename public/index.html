@@ -1272,6 +1272,24 @@
     <div class="hist-dlg-caja" id="dlg-historia-caja"></div>
   </dialog>
 
+  <!-- Condiciones de uso: se aceptan una vez por versión, al entrar (cuentas nuevas y de antes) -->
+  <dialog class="antes dlg-condiciones" id="dlg-condiciones" aria-labelledby="dlg-condiciones-t">
+    <form method="dialog" class="antes-caja" id="dlg-condiciones-form" novalidate>
+      <span class="antes-logo" aria-hidden="true"><i data-logo data-s="56"></i></span>
+      <h2 id="dlg-condiciones-t" class="antes-t">Antes de seguir, lo importante</h2>
+      <ul class="condiciones-lista" id="dlg-condiciones-lista"></ul>
+      <label class="condiciones-casilla" for="dlg-condiciones-acepto">
+        <input type="checkbox" id="dlg-condiciones-acepto">
+        <span>Leí y acepto las <a href="/legal.html" target="_blank" rel="noopener">Condiciones de uso</a> y <a href="/privacidad.html" target="_blank" rel="noopener">Cómo cuidamos sus datos</a></span>
+      </label>
+      <p class="wsp-error" id="dlg-condiciones-error" role="alert" hidden></p>
+      <div class="antes-botones">
+        <button type="submit" class="btn btn-p" id="dlg-condiciones-si">Seguir</button>
+        <button type="button" class="btn btn-s" id="dlg-condiciones-salir">Salir</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="antes" id="antes" aria-labelledby="antes-t">
     <form method="dialog" class="antes-caja">
       <span class="antes-logo" aria-hidden="true"><i data-logo data-s="56"></i></span>

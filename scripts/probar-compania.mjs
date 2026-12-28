@@ -56,7 +56,7 @@ async function levantar({ estado = {}, responder = {}, cambiar = {} } = {}) {
       if (cual === 'POST /api/bienestar') { actual.mostrar = null; return dar(200, cuerpo.saltar ? { ok: true } : { ok: true, apoyoPrimero: cuerpo.faltaCompania + cuerpo.dejadoDeLado + cuerpo.lejos >= 6 }); }
       if (['/api/guias', '/api/gracias', '/api/historias'].includes(ruta)) return dar(200, []);
       if (ruta === '/api/cuenta') return dar(200, { id: 'u-ana', nombre: 'Ana Pérez' });
-      if (ruta === '/api/entrar') return dar(200, { id: 'u-ana', nombre: 'Ana Pérez', token: 't-ana', estadoAcceso: 'activo' });
+      if (ruta === '/api/entrar') return dar(200, { id: 'u-ana', nombre: 'Ana Pérez', token: 't-ana', estadoAcceso: 'activo', condiciones: '2026-12' });
       if (ruta === '/api/salir') return dar(200, { ok: true });
       return dar(404, { error: 'Ruta no encontrada.' });
     }
@@ -83,7 +83,7 @@ async function comoAna(p, { sesion = {}, ruta = '/', letra = 0, pantalla = 'inic
   await p.send('Page.navigate', { url: p.base + '/privacidad.html' });   // mismo origen, sin la app
   await p.hasta(`location.pathname === '/privacidad.html' && document.readyState === 'complete'`);
   await p.v(`localStorage.clear(); sessionStorage.clear(); sessionStorage.setItem('saberes-intro', '1'); localStorage.setItem('saberes-letra', '${letra}');
-    localStorage.setItem('saberes-sesion', JSON.stringify(${J({ id: 'u-ana', nombre: 'Ana Pérez', token: 't-ana', ...sesion })})); true`);
+    localStorage.setItem('saberes-sesion', JSON.stringify(${J({ id: 'u-ana', nombre: 'Ana Pérez', token: 't-ana', condiciones: '2026-12', ...sesion })})); true`);
   await p.ir(ruta, { listo: false });
   if (!await p.hasta(`__t.P() === 'inicio' && !!document.querySelector('#c-escribir').onsubmit`, 6000)) throw new Error('no abrió Mi inicio');
   if (pantalla !== 'inicio') { await p.v(`void abrir(${J(pantalla)})`); await p.hasta(`__t.P() === ${J(pantalla)}`); }
@@ -263,7 +263,7 @@ const sinPedir = (api) => es('pedidos', api.pedidos.length, 0);
 grupo('Aparato compartido', await levantar({ estado: { mostrar: 'permiso' } }), async (p, api) => {
   await p.ir('/', { listo: false });
   await check('Al entrar marcando «Este aparato lo usan otras personas», ni se pide ni se pregunta, tampoco al recargar', () => pasos(
-    async () => { await p.v(`document.querySelector('[data-compartido]').checked = true; iniciarSesion({ id: 'u-ana', nombre: 'Ana Pérez', token: 't-ana', estadoAcceso: 'activo' }); void abrir('inicio'); true`); return true; },
+    async () => { await p.v(`document.querySelector('[data-compartido]').checked = true; iniciarSesion({ id: 'u-ana', nombre: 'Ana Pérez', token: 't-ana', estadoAcceso: 'activo', condiciones: '2026-12' }); void abrir('inicio'); true`); return true; },
     () => en(p, 'inicio'), () => sinTarjeta(p), async () => { await p.recargar().catch(() => {}); return true; }, () => en(p, 'inicio'), () => sinTarjeta(p), () => sinPedir(api)));
   await check('Configuración tampoco la ofrece ahí', () => pasos(async () => { await p.v(`void abrir('ajustes')`); return true; }, () => en(p, 'ajustes'),
     async () => { await sleep(600); return (await p.v(`__t.ve(document.querySelector('#aj-compania'))`)) ? 'la ofrece' : true; }));

@@ -126,7 +126,7 @@ const grupo = (nombre, fn) => GRUPOS.push({ nombre, fn: async (p) => {
   await fn(p, s);
 } });
 
-const ANA = { id: 'u-ana', nombre: 'Ana Soto', estadoAcceso: 'activo', token: 'u-ana' };
+const ANA = { id: 'u-ana', nombre: 'Ana Soto', estadoAcceso: 'activo', token: 'u-ana', condiciones: '2026-12' };
 async function entrarComo(p, u, ruta = '/') {
   await p.send('Page.navigate', { url: p.base + '/privacidad.html' });   // mismo sitio, sin la app
   await p.hasta(`location.pathname === '/privacidad.html' && document.readyState === 'complete'`);
@@ -376,7 +376,7 @@ grupo('Quién es', async (p, s) => {
   });
   await check('Otra persona en el mismo aparato: visita nueva, y nada de Ana con su token', async () => {
     await en(p, 'bienvenida');
-    await p.v(`tocar(); avanzar(3); iniciarSesion({ id: 'u-beto', nombre: 'Beto Rojas', estadoAcceso: 'activo', token: 'u-beto' }); void abrir('inicio')`);
+    await p.v(`tocar(); avanzar(3); iniciarSesion({ id: 'u-beto', nombre: 'Beto Rojas', estadoAcceso: 'activo', token: 'u-beto', condiciones: '2026-12' }); void abrir('inicio')`);
     await en(p, 'inicio');
     await p.v(`tocar(); avanzar(9)`);
     const m = await mandar(p, s);
@@ -398,7 +398,7 @@ grupo('Quién es', async (p, s) => {
     await p.v(`salirDeVerdad(); true`);
     await sleep(200);
     const n = s.medidas.length;
-    await p.v(`iniciarSesion({ id: 'u-beto', nombre: 'Beto Rojas', estadoAcceso: 'activo', token: 'u-beto', medicion: false }); tocar(); avanzar(60); MEDICION.enviar(); true`);
+    await p.v(`iniciarSesion({ id: 'u-beto', nombre: 'Beto Rojas', estadoAcceso: 'activo', token: 'u-beto', medicion: false, condiciones: '2026-12' }); tocar(); avanzar(60); MEDICION.enviar(); true`);
     await sleep(200);
     const de = s.medidas.slice(n).filter(x => x.quien === 'u-beto').length;
     await p.v(`iniciarSesion(${J(ANA)}); true`);

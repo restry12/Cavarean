@@ -1769,6 +1769,15 @@ body:has(#subtitulos:not([hidden])) #app { padding-bottom: 160px; }
 .antes-dos .antes-botones { flex-direction: column; align-items: stretch; }
 .sb .antes-dos .antes-botones .btn { flex: none; width: 100%; }
 .antes-dos .antes-nota { display: none; }
+/* Condiciones de uso: lo importante en corto, y una casilla grande que se toca en toda su línea */
+.condiciones-lista { display: grid; gap: 10px; margin: 0; padding-left: 1.2em; list-style: disc; line-height: 1.45; color: var(--tinta-2); }
+.condiciones-lista li { display: list-item; padding-left: 2px; }
+.condiciones-lista strong { color: var(--tinta); }
+.condiciones-casilla { width: 100%; display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 14px 18px; border: 2px solid var(--tinta); border-radius: 20px; background: var(--blanco); font-weight: 700; line-height: 1.35; cursor: pointer; }
+.condiciones-casilla input { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--terracota, #b4532a); cursor: pointer; }
+.condiciones-casilla a { color: var(--terracota-osc, #8f3f1f); text-underline-offset: 3px; }
+.condiciones-casilla:has(input:checked) { border-color: var(--salvia, #4b6b3c); background: #f3f7ef; }
+.condiciones-casilla:has(input:focus-visible) { outline: 3px solid var(--terracota, #b4532a); outline-offset: 3px; }
 
 /* ---------- Planes (portada) ---------- */
 #planes { max-width: 1320px; padding-top: 112px; scroll-margin-top: 104px; }
