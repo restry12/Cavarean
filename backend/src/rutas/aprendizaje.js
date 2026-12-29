@@ -1,6 +1,6 @@
 // SABERES · Completar una guía, certificados y "gracias" (WhatsApp por Zavu)
 import { randomBytes, randomUUID } from "node:crypto";
-import { avisarGracias } from "../../../supabase/functions/api/avisos.js";
+import { avisarGracias } from "../ia/avisos.js";
 import { filas, q, transaccion, una } from "../db.js";
 import { GRACIAS, graciasSeguras } from "../seguridad.js";
 import { enlaceHogar, falla, ipDe, limitar, textoCorto } from "../util.js";

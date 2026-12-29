@@ -33,7 +33,7 @@ import { ErrorAmable, enUnaLinea, errorSinDatos } from "./util.js";
 import { borrarPendientes, limpiarGuias } from "./borrado.js";
 import { misDatos } from "./rutas/datos.js";
 import { montarZavu, vueltaCuidado } from "./zavu.js";
-import { alUsarIA, siHayPresupuesto } from "../../supabase/functions/api/ia.js";
+import { alUsarIA, siHayPresupuesto } from "./ia/ia.js";
 import { modoGratis } from "./acceso.js";
 
 // Cada llamada a la IA queda anotada (panel del equipo: cuánto cuesta por día y por guía)
@@ -77,7 +77,7 @@ app.use((_req, res, next) => {
 // Antes de express.json(): la firma de Zavu se calcula sobre el cuerpo crudo
 montarZavu(app);
 
-// «version»: el commit que corre (lo pone Render). La compara con main scripts/vigia-produccion.mjs
+// «version»: el commit que corre (lo pone Render). La compara con main herramientas/vigia-produccion.mjs
 app.get("/salud", async (_req, res) => {
   const version = versionServidor();
   try {

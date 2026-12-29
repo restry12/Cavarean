@@ -1,7 +1,7 @@
 // En temas delicados la guía no lleva explicaciones agregadas por la IA, aunque la IA diga "bajo" (sin red)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estructurarGuia } from "../../supabase/functions/api/guias.js";
+import { estructurarGuia } from "../src/ia/guias.js";
 
 test("estructurarGuia: las ayudas de la IA quedan solo en temas sin riesgo", async () => {
   const original = globalThis.fetch, llave = process.env.OPENROUTER_API_KEY;

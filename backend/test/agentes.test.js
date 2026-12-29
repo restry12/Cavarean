@@ -1,7 +1,7 @@
 // Los agentes: quién decide qué, y que ante una falla nunca se publica solo (sin llamar a la red)
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { crearGuia, desenmascarar, detectar, limpiarEntrada, senales } from "../../supabase/functions/api/agentes.js";
+import { crearGuia, desenmascarar, detectar, limpiarEntrada, senales } from "../src/ia/agentes.js";
 
 const original = globalThis.fetch;
 const llave = process.env.OPENROUTER_API_KEY;

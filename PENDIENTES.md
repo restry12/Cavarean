@@ -5,7 +5,7 @@
 **Estado:** el backend de la hackatón (Supabase) ya no existe. El frontend quedó listo para un backend nuevo (lo hace **Camilo**) que use **solo OpenRouter (IA) y Zavu (WhatsApp)**.
 
 ### Para conectar el backend
-- [ ] Construir el backend según [`docs/API.md`](docs/API.md) (reutilizar `supabase/functions/api/ia.js` y `avisos.js`).
+- [ ] Construir el backend según [`docs/API.md`](docs/API.md) (reutilizar `backend/src/ia/ia.js` y `avisos.js`).
 - [ ] Poner su URL en `SABERES_API` (`.env` o variables del hosting) y probar el recorrido: registro → enseñar → publicar → aprender → "gracias" por WhatsApp.
 
 ### Ya hecho en el frontend
@@ -19,7 +19,7 @@
 
 ### Cursos por WhatsApp (función de la hackatón)
 - [x] Frontend listo: reproductor de audio/video, aviso «¡Nuevo curso!», `/?guia=<id>` y «Subir un audio o video» (hasta 4 MB).
-- [ ] Backend: webhook de Zavu, transcripción con OpenRouter y `/api/subir-curso`. Código de referencia en `backend-referencia/whatsapp/` (con lo que falta para producción en su README).
+- [ ] Backend: webhook de Zavu, transcripción con OpenRouter y `/api/subir-curso`. (Ya hecho: `backend/src/zavu.js` y `backend/src/cursos.js`.)
 
 ### Pendiente para producción
 - [ ] Dominio + hosting con HTTPS (sin HTTPS el micrófono no funciona).
@@ -42,11 +42,11 @@
 | Parte del plan | En el repo |
 |---|---|
 | Endpoints `registro`, `entrar`, `ensenar`, `buscar`, `ayuda`, `aprendi`, `guias` | Todos (+ `descartar`), en Supabase Edge Function |
-| Respaldo Mistral → OpenRouter | `supabase/functions/api/ia.js`, con **Mistral Medium 3.5** (`mistral-medium-2604`): ganó a Small y Large en `npm run probar-ia` |
+| Respaldo Mistral → OpenRouter | `backend/src/ia/ia.js`, con **Mistral Medium 3.5** (`mistral-medium-2604`): ganó a Small y Large en `npm run probar-ia` |
 | Filtro de seguridad (gas, electricidad, remedios → "en revisión") | Sí, con lista propia además de la IA |
 | Voz: `hablar`, `escuchar`, `grabarHastaQueToque`, `es-CL`, "más lento" | En `public/app.js` |
 | "Gracias" por WhatsApp (Zavu) + Telegram de respaldo | `avisos.js`, solo en hitos (1, 10, 50, 100, cada 100) |
-| 5 guías precargadas con los autores del plan | `supabase/seed.sql` |
+| 5 guías precargadas con los autores del plan | `base-de-datos/datos-de-ejemplo.sql` |
 | Respaldo si la IA tarda > 10 s | Pasa a `mock.js` (modo simulado) |
 | Pantallas, botones de 84 px, campo para escribir si falla el micrófono | Sí (20 pantallas) |
 | `.env` fuera del repo | Sí |

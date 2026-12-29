@@ -15,7 +15,7 @@ import { borrarArchivo } from "../borrado.js";
 import { anotar } from "../auditoria.js";
 import { anotarFallo, enlaceHogar, falla, ipDe, revisarFallos } from "../util.js";
 import { decidir, paraElPanel } from "./preguntar.js";
-import { avisarAprobada } from "../../../supabase/functions/api/avisos.js";
+import { avisarAprobada } from "../ia/avisos.js";
 
 const LARGO_MINIMO = 20;
 const MUCHOS_FALLOS = { max: 10, minutos: 15, mensaje: "Hubo muchos intentos con una llave equivocada. Espere 15 minutos." };

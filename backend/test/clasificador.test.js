@@ -1,7 +1,7 @@
 // Agente clasificador (WhatsApp), con la IA simulada
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { clasificar } from "../../supabase/functions/api/agentes.js";
+import { clasificar } from "../src/ia/agentes.js";
 
 const original = globalThis.fetch;
 process.env.OPENROUTER_API_KEY = "falsa";

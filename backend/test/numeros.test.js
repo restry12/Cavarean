@@ -1,7 +1,7 @@
 // numerosDe: "veinte minutos" y "20 minutos" son lo mismo. Si no, se perdían pasos que la persona sí dijo (sin red)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { numerosDe, ordenarGuia } from "../../supabase/functions/api/ia.js";
+import { numerosDe, ordenarGuia } from "../src/ia/ia.js";
 
 test("numerosDe: entiende los números dichos en palabras", () => {
   const tiene = (s, ...ns) => ns.forEach((n) => assert.ok(numerosDe(s).has(String(n)), `«${s}» → ${n}`));

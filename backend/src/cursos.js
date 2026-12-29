@@ -9,7 +9,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import ffmpeg from "ffmpeg-static";
 import { borrarArchivo } from "./borrado.js";
-import { transcribirAudio } from "../../supabase/functions/api/ia.js";
+import { transcribirAudio } from "./ia/ia.js";
 import { guardarMedia } from "./media.js";
 
 // Al proceso de ffmpeg no se le pasan las llaves del servidor: abre archivos que manda cualquiera

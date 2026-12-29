@@ -5,7 +5,7 @@
 // y la escuchan desde ahí todas las personas, aunque el servidor se reinicie.
 // Orden: memoria → archivo guardado → generar (y guardar).
 import { createHmac } from "node:crypto";
-import { MAX_CARACTERES_VOZ, hayVoz, sintetizarVoz } from "../../../supabase/functions/api/ia.js";
+import { MAX_CARACTERES_VOZ, hayVoz, sintetizarVoz } from "../ia/ia.js";
 import { guardarMedia, leerMedia } from "../media.js";
 import { falla, ipDe, limitar, norm, primerNombre } from "../util.js";
 

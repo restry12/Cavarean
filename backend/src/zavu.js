@@ -5,7 +5,7 @@
 // Lo que escribió antes del audio, si sirve, queda como título.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import express from "express";
-import { MENSAJE_RIESGO_PERSONA, clasificar } from "../../supabase/functions/api/agentes.js";
+import { MENSAJE_RIESGO_PERSONA, clasificar } from "./ia/agentes.js";
 import {
   CONDICIONES_VIGENTES, LIMITE_GRATIS_COMPLETO, PRECIO_MENSUAL, RESUMEN_GRATIS, accesoActivo, accesoLibre, apartarHistoriaGratis, devolverGuiaGratis, devolverHistoriaGratis,
   faltanCondiciones, mensajeSinAcceso, modoGratis, quedanGratis, textoQuedan,

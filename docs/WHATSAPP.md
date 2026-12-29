@@ -6,7 +6,7 @@ Decisión tomada para el MVP, para no volver a discutirla. Issue #11. Revisado e
 
 Usamos **Zavu, plan gratis**, con un **número prepago chileno solo para SABERES** (issue #15).
 
-- Para el MVP sale prácticamente gratis y el código ya está hecho (`backend/src/zavu.js` y `supabase/functions/api/avisos.js`).
+- Para el MVP sale prácticamente gratis y el código ya está hecho (`backend/src/zavu.js` y `backend/src/ia/avisos.js`).
 - **Plan B si Zavu falla o se encarece:** Meta directo (Cloud API). No hay intermediario, pero hay que reescribir `zavu.js` y `avisos.js`.
 - **Descartados:**
   - Twilio: US$0,005 por mensaje, incluso por los recibidos.
@@ -157,7 +157,7 @@ Todo lo de WhatsApp vive en dos archivos:
    - Lee el evento: `data.from`, `data.messageType`, `data.text` y `data.messageId`.
    - Descarga el audio (`bajarArchivo`) y responde (`responder`).
    - Al cambiar de proveedor hay que adaptar esas cuatro partes. La lógica del curso (`procesar`) no cambia.
-2. **`supabase/functions/api/avisos.js`** (el «gracias»): hay que cambiar `enviarZavu`.
+2. **`backend/src/ia/avisos.js`** (el «gracias»): hay que cambiar `enviarZavu`.
 3. Mover el número:
    - Un número registrado en WhatsApp Business sirve para un solo proveedor a la vez.
    - Para cambiarlo, hay que desconectarlo en Zavu y registrarlo en el nuevo proveedor con un código por SMS. Por eso el chip tiene que seguir vivo.
