@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
 process.env.DATABASE_URL ||= "postgres://prueba@localhost:1/prueba"; // zavu.js importa la conexión (no se conecta)
-const { esSi, firmaValida, textoSaludo } = await import("../src/zavu.js");
+const { esCuentaDeMeta, esSi, firmaValida, textoSaludo } = await import("../src/zavu.js");
 
 const SECRETO = "whsec_prueba";
 const AHORA = 1786113454;
@@ -92,4 +92,15 @@ test("textoCondiciones: lo mismo que la página, con el enlace y cómo aceptar",
   for (const r of [/su nombre y su voz/, /\$9\.990 al mes/, /el mes no se devuelve/, /sin que usted lo decida/, /Nunca le pedimos su tarjeta/, /\/legal\.html/, /responda \*ACEPTO\*/]) assert.match(t, r);
   assert.doesNotMatch(t, /audio otra vez/);
   assert.match(textoCondiciones("Juana", true), /ACEPTO\* y mándeme su audio otra vez/);
+});
+
+test("esCuentaDeMeta: la cuenta oficial de WhatsApp no recibe respuesta; ZAVU_IGNORAR suma otras", () => {
+  assert.equal(esCuentaDeMeta("+16465894168"), true);
+  assert.equal(esCuentaDeMeta("+56912345678"), false);
+  assert.equal(esCuentaDeMeta(""), false);
+  process.env.ZAVU_IGNORAR = "+1 555 000 1111, ";
+  try {
+    assert.equal(esCuentaDeMeta("+15550001111"), true);
+    assert.equal(esCuentaDeMeta("+56912345678"), false);
+  } finally { delete process.env.ZAVU_IGNORAR; }
 });

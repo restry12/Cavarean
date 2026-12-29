@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import {
-  _olvidarPlantillas, avisarAprobada, avisarGracias, avisarMeGusta, esHito, textoGracias,
+  _olvidarPlantillas, avisarAprobada, avisarGracias, avisarMeGusta, esHito, saleDeVerdad, textoGracias,
 } from "../src/ia/avisos.js";
 
 const original = globalThis.fetch;
@@ -92,4 +92,23 @@ test("me gusta con plantilla propia; sin nombre no queda la variable vacía", as
 test("fuera de hito no se manda nada", async () => {
   assert.equal((await avisarGracias({ ...datos, aprendieron: 7 })).enviado, false);
   assert.equal(enviados.length, 0);
+});
+
+test("fuera de producción con la llave de verdad: solo a los números de WHATSAPP_PRUEBAS", async () => {
+  const antes = { NODE_ENV: process.env.NODE_ENV, ZAVUDEV_API_KEY: process.env.ZAVUDEV_API_KEY, WHATSAPP_PRUEBAS: process.env.WHATSAPP_PRUEBAS };
+  try {
+    Object.assign(process.env, { NODE_ENV: "development", ZAVUDEV_API_KEY: "zv_live_x", WHATSAPP_PRUEBAS: "+56 9 2222 3333, +56944445555" });
+    const r = await avisarGracias({ ...datos, telefono: "+56912345678" });
+    assert.equal(r.enviado, false);
+    assert.equal(enviados.length, 0);
+    assert.equal(saleDeVerdad("+56922223333"), true);
+    assert.equal((await avisarGracias({ ...datos, telefono: "+56944445555" })).enviado, true);
+    assert.equal(enviados.length, 1);
+    process.env.NODE_ENV = "production"; // en producción sale a cualquiera
+    assert.equal(saleDeVerdad("+56912345678"), true);
+    process.env.NODE_ENV = "development"; process.env.ZAVUDEV_API_KEY = "zv_test_x"; // llave de prueba: sale (Zavu no entrega)
+    assert.equal(saleDeVerdad("+56912345678"), true);
+  } finally {
+    for (const [k, v] of Object.entries(antes)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
 });

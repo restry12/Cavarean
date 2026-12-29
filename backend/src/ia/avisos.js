@@ -10,6 +10,17 @@
 // =========================================================
 const env = (k) => (globalThis.Deno ? Deno.env.get(k) : process.env[k]);
 
+// Fuera de producción, con la llave de verdad (zv_live_…), un WhatsApp solo sale a los números de
+// WHATSAPP_PRUEBAS (separados por coma). Si no, va a la consola. Así un backend local con el .env de verdad
+// no les escribe a los números de las pruebas (+56912345678) ni a gente real con datos de prueba.
+// Con llave de prueba (zv_test_…) o en producción, sale siempre.
+const soloDigitos = (t) => String(t ?? "").replace(/\D/g, "");
+export function saleDeVerdad(to) {
+  if (env("NODE_ENV") === "production" || !String(env("ZAVUDEV_API_KEY") || "").startsWith("zv_live_")) return true;
+  const permitidos = String(env("WHATSAPP_PRUEBAS") || "").split(",").map(soloDigitos).filter(Boolean);
+  return permitidos.includes(soloDigitos(to));
+}
+
 const TIEMPO_MAXIMO = 9000; // ms por intento
 export const HITOS = [1, 10, 50, 100];
 const CADA_DESPUES = 100; // pasado el último hito: 200, 300, 400...
@@ -89,6 +100,7 @@ async function enviarZavu(to, { texto, plantilla, partes }) {
   const llave = env("ZAVUDEV_API_KEY");
   if (!llave) throw new Error("falta ZAVUDEV_API_KEY");
   if (!to) throw new Error("no hay teléfono ni NUMERO_DEMO");
+  if (!saleDeVerdad(to)) throw new Error("fuera de producción y el número no está en WHATSAPP_PRUEBAS");
   const libre = { to, text: texto, channel: "whatsapp" };
   if (!plantilla || !(await plantillaLista(plantilla, llave))) return mandarZavu(llave, libre);
   try {

@@ -6,6 +6,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { MENSAJE_RIESGO_PERSONA, clasificar } from "./ia/agentes.js";
+import { saleDeVerdad } from "./ia/avisos.js";
 import {
   CONDICIONES_VIGENTES, LIMITE_GRATIS_COMPLETO, PRECIO_MENSUAL, RESUMEN_GRATIS, accesoActivo, accesoLibre, apartarHistoriaGratis, devolverGuiaGratis, devolverHistoriaGratis,
   faltanCondiciones, mensajeSinAcceso, modoGratis, quedanGratis, textoQuedan,
@@ -42,7 +43,7 @@ export function firmaValida(cabecera, cuerpo, secreto, ahora = Date.now() / 1000
 const produccion = () => env("NODE_ENV") === "production";
 // true si Zavu recibió el mensaje. Nunca lanza errores
 async function responder(to, text, { plantilla, variables } = {}) {
-  if (!env("ZAVUDEV_API_KEY")) {
+  if (!env("ZAVUDEV_API_KEY") || !saleDeVerdad(to)) {
     console.log(produccion() ? `[zavu] sin llave: no se mandó un mensaje a ${enUnaLinea(telefonoOculto(to))}` : `[zavu → ${enUnaLinea(to)}] ${enUnaLinea(text)}`);
     return !produccion();
   }
@@ -77,7 +78,7 @@ export const puedeMandarCodigos = () =>
 // true si salió. Nunca lanza errores
 export async function mandarCodigo(to, codigo) {
   const plantilla = env("ZAVU_PLANTILLA_CODIGO");
-  if (!env("ZAVUDEV_API_KEY") || (!plantilla && !textoLibre())) {
+  if (!env("ZAVUDEV_API_KEY") || (!plantilla && !textoLibre()) || !saleDeVerdad(to)) {
     if (env("NODE_ENV") === "production") return false;
     console.log(`[código para entrar → ${to}] ${codigo}`);
     return true;
@@ -426,10 +427,18 @@ const anotarMensaje = (tel, { tipo, resultado, desde }) => q(
    select (select id from c), $2, $3, $4 where not exists (select 1 from c where not medicion)`,
   [tel, tipo, resultado, Date.now() - desde]).catch((e) => console.warn("[zavu] no se anotó el mensaje:", e.message));
 
+// Cuentas oficiales de WhatsApp/Meta: mandan avisos al número de SABERES (p. ej. «Verify your business»).
+// No son personas: no se les contesta ni se anotan. Se pueden sumar otras con ZAVU_IGNORAR (separadas por coma).
+const CUENTAS_DE_META = ["16465894168"];
+export const esCuentaDeMeta = (tel) => {
+  const n = String(tel ?? "").replace(/\D/g, "");
+  return [...CUENTAS_DE_META, ...String(env("ZAVU_IGNORAR") || "").split(",").map((x) => x.replace(/\D/g, ""))].some((x) => x && x === n);
+};
+
 async function procesar(evento) {
   const d = evento.data || {};
   const tel = String(d.from || "");
-  if (!tel || !(await primeraVez(d.messageId))) return;
+  if (!tel || esCuentaDeMeta(tel) || !(await primeraVez(d.messageId))) return;
   const nota = { tipo: ["text", "audio", "video"].includes(d.messageType) ? d.messageType.replace("text", "texto") : "otro", resultado: "saludo", desde: Date.now() };
   await atender(d, tel, nota);
   await anotarMensaje(tel, nota);
