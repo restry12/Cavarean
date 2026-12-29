@@ -3061,6 +3061,8 @@ async function flujoPlan(g, a = {}) {
   const d = await pensar(get('/api/mi-plan'));
   vigente(g);
   if (!d || d.error) {
+    // Sin la etiqueta («Activo», «Prueba gratis»): vacía se vería como un botón sin nada
+    $('#plan-etiqueta').hidden = true;
     $('#plan-nombre').textContent = 'No pude revisar su plan';
     $('#plan-estado').textContent = d?.error || 'Intente de nuevo en un rato.';
     return;
@@ -3100,13 +3102,14 @@ async function flujoPlan(g, a = {}) {
       + medidaPlan('Aprender', 'Sin límite');
   } else {
     const p = d.prueba || {};
-    etiqueta = 'Prueba gratis';
+    etiqueta = 'Activo';   // el nombre ya dice «Prueba gratis»: la etiqueta no lo repite
     nombre = 'Prueba gratis';
     estado = `Le quedan ${p.dias ?? DIAS_PRUEBA} días o ${p.guiasQuedan ?? GUIAS_PRUEBA} guías, lo que pase primero. Después elija un plan para seguir.`;
     medidas = medidaPlan('Días que quedan', p.dias ?? DIAS_PRUEBA, DIAS_PRUEBA) + medidaPlan('Guías que quedan', p.guiasQuedan ?? GUIAS_PRUEBA, GUIAS_PRUEBA) + medidaPlan('Después', `${precio} al mes`, null, 'o gratis con un código');
   }
   $('#plan-hero').dataset.tipo = d.plan;
   $('#plan-etiqueta').textContent = etiqueta;
+  $('#plan-etiqueta').hidden = !etiqueta;
   $('#plan-nombre').textContent = d.plan === 'prueba' ? nombre : `Plan ${nombre}`;
   $('#plan-estado').textContent = estado;
   $('#plan-medidas').innerHTML = medidas;

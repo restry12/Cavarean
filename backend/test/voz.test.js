@@ -80,3 +80,11 @@ test("nombreAudio: igual para todos, distinto si cambia el texto, la voz o el se
     }
   }
 });
+
+test("voz: en producción sin secreto no se guardan frases (su nombre se podría adivinar)", async () => {
+  const { sinSecretoEnProduccion } = await import("../src/rutas/voz.js");
+  assert.equal(sinSecretoEnProduccion({ NODE_ENV: "production" }), true);
+  assert.equal(sinSecretoEnProduccion({ NODE_ENV: "production", VOZ_SECRETO: "x" }), false);
+  assert.equal(sinSecretoEnProduccion({ NODE_ENV: "production", SUPABASE_SERVICE_ROLE_KEY: "x" }), false);
+  assert.equal(sinSecretoEnProduccion({ NODE_ENV: "development" }), false);
+});

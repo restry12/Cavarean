@@ -936,6 +936,14 @@
     },
     'GET /api/guias': (_, sesion) => guiasPara(sesion),
     'POST /api/perfil': perfil,
+    // Mi plan: la prueba gratis, o el plan Persona si la cuenta está activa (sin tarjeta ni pagos)
+    'GET /api/mi-plan': (_, sesion) => {
+      const u = sesion && usuarios.find(x => x.id === sesion.id);
+      if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+      const p = sinClave(u);
+      return { estadoAcceso: p.estadoAcceso, accesoHasta: p.accesoHasta, prueba: p.prueba, plan: p.estadoAcceso === 'activo' ? 'persona' : 'prueba',
+        pagoActivo: true, tarjeta: null, organizacion: null, precio: '$9.990', pagos: [] };
+    },
     'GET /api/cuenta': (_, sesion) => (sesion ? Object.assign({ medicion: cuentaDe(sesion)?.medicion !== false }, perfil({}, sesion)) : { error: 'Su sesión se cerró.' }),
     'POST /api/medicion': ({ activa }, sesion) => {
       const u = sesion && usuarios.find(x => x.id === sesion.id);
