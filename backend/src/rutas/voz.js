@@ -45,6 +45,11 @@ function generar(clave, texto, personal) {
   return enCurso.get(clave);
 }
 
+const secretoVoz = (e = process.env) => e.VOZ_SECRETO || e.SUPABASE_SERVICE_ROLE_KEY || e.SABERES_PROXY_KEY || "";
+// Sin secreto, el nombre de cada archivo se podría adivinar: en producción no se guarda nada (solo queda en memoria)
+export const sinSecretoEnProduccion = (e = process.env) => e.NODE_ENV === "production" && !secretoVoz(e);
+let avisadoSinSecreto = false;
+
 // El nombre cambia si cambia la voz, el modelo o la velocidad (así no se oye una voz vieja).
 // Va firmado con un secreto del servidor: el bucket es público y algunas frases llevan el nombre
 // de la persona ("Buenos días, Marta"); sin el secreto no se puede adivinar qué archivo es cuál.
@@ -53,7 +58,7 @@ export function nombreAudio(texto) {
   const voz = e.ELEVENLABS_API_KEY
     ? `eleven|${e.ELEVENLABS_VOZ || ""}|${e.ELEVENLABS_MODELO || ""}|${e.ELEVENLABS_VELOCIDAD || ""}`
     : `openrouter|${e.OPENROUTER_MODEL_VOZ || ""}|${e.OPENROUTER_VOZ || ""}`;
-  const secreto = e.VOZ_SECRETO || e.SUPABASE_SERVICE_ROLE_KEY || e.SABERES_PROXY_KEY || "saberes-local";
+  const secreto = secretoVoz() || "saberes-local";
   return `voz-${createHmac("sha256", secreto).update(`${voz}\n${texto}`).digest("hex").slice(0, 40)}.mp3`;
 }
 
@@ -87,7 +92,12 @@ export async function voz(req, res) {
       }
     }
     try {
-      audio = cache.get(clave) || await generar(clave, texto, esPersonal(texto, req.usuario));
+      const noGuardar = sinSecretoEnProduccion();
+      if (noGuardar && !avisadoSinSecreto) {
+        avisadoSinSecreto = true;
+        console.error("[voz] falta VOZ_SECRETO (o SUPABASE_SERVICE_ROLE_KEY): las frases no se guardan, cada una se paga de nuevo");
+      }
+      audio = cache.get(clave) || await generar(clave, texto, noGuardar || esPersonal(texto, req.usuario));
     } catch (e) {
       console.warn("[voz]", e.message);
       return res.status(503).json({ error: "La voz no está disponible ahora." });
