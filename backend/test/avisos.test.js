@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import {
   _olvidarPlantillas, avisarAprobada, avisarGracias, avisarMeGusta, esHito, saleDeVerdad, textoGracias,
-} from "../../supabase/functions/api/avisos.js";
+} from "../src/ia/avisos.js";
 
 const original = globalThis.fetch;
 let enviados, estado, rechazarPlantilla;

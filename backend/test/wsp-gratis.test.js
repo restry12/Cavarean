@@ -116,12 +116,14 @@ test("plan Gratis: la página y WhatsApp comparten cuenta y límites", { skip, t
   const contadores = async (tel) => { const [u] = await cuentaBD(tel); return [u.prueba_guias, u.gratis_historias]; };
   const publicados = async (tel) => (await bd.query(
     "select (select count(*)::int from public.guias where telefono = $1) g, (select count(*)::int from public.historias where telefono = $1) h", [tel])).rows[0];
-  // Crea la cuenta como en la vida real: «Entrar con WhatsApp» y su nombre
-  const crear = async (tel, nombre) => {
+  // Crea la cuenta como en la vida real: «Entrar con WhatsApp» y su nombre. Después acepta las condiciones
+  // respondiendo ACEPTO por WhatsApp (sin aceptarlas, sus audios no se publican)
+  const crear = async (tel, nombre, { aceptar = true } = {}) => {
     const { datos: e } = await s.api("POST", "pedir-entrada", { body: {} });
     await s.texto(tel, `Hola SABERES, quiero entrar (código ${e.clave})`);
     const r = await s.api("POST", "estado-entrada", { body: { id: e.id, nombre } });
     assert.equal(r.status, 200, JSON.stringify(r.datos));
+    if (aceptar) assert.match(await s.texto(tel, "ACEPTO"), /Quedó anotado|Ya las tenía aceptadas/);
     return r.datos;
   };
 
@@ -134,6 +136,38 @@ test("plan Gratis: la página y WhatsApp comparten cuenta y límites", { skip, t
     assert.equal((await cuentaBD(tel)).length, 0);
     assert.deepEqual(await publicados(tel), { g: 0, h: 0 });
     assert.doesNotMatch(s.salida(), /audio descargado: .*intruso/);
+  });
+
+  await t.test("condiciones: sin aceptarlas, sus audios no se publican; responde ACEPTO y queda anotado", async () => {
+    const tel = nuevoCelular();
+    await crear(tel, "Carmen Acepta", { aceptar: false });
+    const hola = await s.texto(tel, "Hola");
+    assert.match(hola, /^¡Hola, Carmen! 👋 Antes de publicar, lo importante/);
+    assert.match(hola, /su nombre y su voz[\s\S]*\$9\.990 al mes[\s\S]*https:\/\/saberes\.prueba\/legal\.html[\s\S]*responda \*ACEPTO\*/);
+    assert.match(await s.audio(tel, GUIA("sin-aceptar")), /responda \*ACEPTO\* y mándeme su audio otra vez/);
+    assert.doesNotMatch(s.salida(), /audio descargado: .*sin-aceptar/);
+    assert.deepEqual(await publicados(tel), { g: 0, h: 0 });
+    assert.deepEqual(await contadores(tel), [0, 0]);
+    assert.equal((await cuentaBD(tel))[0].condiciones_version, null);
+
+    assert.match(await s.texto(tel, "Acepto!"), /^¡Gracias, Carmen! Quedó anotado\. Mándeme un audio[\s\S]*le quedan 2 guías y 1 historia/);
+    const [u] = await cuentaBD(tel);
+    assert.equal(u.condiciones_version, "2026-12");
+    assert.equal(u.condiciones_por, "whatsapp");
+    assert.ok(u.condiciones_en);
+    assert.match(await s.audio(tel, GUIA()), /✅/);
+    assert.match(await s.texto(tel, "ACEPTO"), /Ya las tenía aceptadas/);
+    await new Promise((r) => setTimeout(r, 300));
+    const fines = (await bd.query("select resultado from public.mensajes_whatsapp where usuario_id = $1 order by creado_en", [u.id])).rows.map((m) => m.resultado);
+    assert.equal(fines.filter((x) => x === "condiciones").length, 3); // el Hola, el audio y el ACEPTO que valió
+
+    // Aceptadas en la página: WhatsApp no las vuelve a pedir
+    const tel2 = nuevoCelular(), { token } = await crear(tel2, "Pablo Pagina", { aceptar: false });
+    assert.equal((await s.api("POST", "condiciones", { token, body: { version: "2026-12" } })).status, 200);
+    assert.equal((await cuentaBD(tel2))[0].condiciones_por, "pagina");
+    assert.match(await s.texto(tel2, "Hola"), /¡Hola, Pablo! 👋 Mándeme un audio/);
+    // Una versión vieja no se acepta
+    assert.equal((await s.api("POST", "condiciones", { token, body: { version: "2020-01" } })).status, 400);
   });
 
   await t.test("cuenta nueva por WhatsApp: se le cuenta el plan, sin hablar de días de prueba", async () => {

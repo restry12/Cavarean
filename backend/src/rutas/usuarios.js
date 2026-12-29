@@ -1,6 +1,6 @@
 // SABERES · Registro y entrada (sin IA)
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { DIAS_PRUEBA, GRATIS, GUIAS_PRUEBA, PRECIO_MENSUAL, RESUMEN_GRATIS, accesoActivo, datosDeAcceso, enGratis, fechaDePrueba, leerPase, pagoActivo, sinAcceso } from "../acceso.js";
+import { CONDICIONES_VIGENTES, DIAS_PRUEBA, GRATIS, GUIAS_PRUEBA, PRECIO_MENSUAL, RESUMEN_GRATIS, accesoActivo, datosDeAcceso, enGratis, fechaDePrueba, leerPase, pagoActivo, sinAcceso } from "../acceso.js";
 import { filas, q, transaccion, una } from "../db.js";
 import {
   aUsted, anotarFallo, celularChileno, claveCorrecta, crearSesion, falla, hashClave, hashToken, ipDe, limitar, norm, primerNombre,
@@ -25,8 +25,19 @@ export async function aUsuario(u, extra = {}) {
     intereses: u.intereses, saberes: u.saberes, telefono: u.telefono, ensenados: u.ensenados,
     leccion: !!leccion?.si, telefonoVerificado: !!u.telefono_verificado, mostrarDatos: !!u.mostrar_datos,
     consentimiento: !!u.consentimiento_en, medicion: u.medicion !== false,
+    condiciones: u.condiciones_version || null,
     ...datosDeAcceso(u), ...extra,
   };
+}
+
+// ---------- Condiciones de uso ----------
+// La persona marcó «Leí y acepto»: se anota qué versión y cuándo (sirve aunque su acceso no esté activo)
+export async function aceptarCondiciones(req, res) {
+  if (req.body?.version !== CONDICIONES_VIGENTES) {
+    throw Object.assign(falla(400, "Las condiciones cambiaron. Recargue la página y léalas de nuevo."), { datos: { vigente: CONDICIONES_VIGENTES } });
+  }
+  await una("update public.usuarios set condiciones_version = $2, condiciones_en = now(), condiciones_por = 'pagina' where id = $1", [req.usuario.id, CONDICIONES_VIGENTES]);
+  res.json({ ok: true, condiciones: CONDICIONES_VIGENTES });
 }
 
 // «Este aparato lo usan otras personas»: la sesión se cierra sola tras 30 minutos sin uso

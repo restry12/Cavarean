@@ -120,6 +120,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/responder` | **obligatoria** | **sí** |
 | `POST /api/voz` | — | opcional |
 | `POST /api/salir` | **obligatoria** | no |
+| `POST /api/condiciones` | **obligatoria** (también sin pago) | no |
 | `GET /api/cuenta` | **obligatoria** | no |
 | `POST /api/perfil` | **obligatoria** | no |
 | `GET /api/mis-datos` | **obligatoria** | no |
@@ -151,7 +152,8 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - Sesiones: 30 días que se renuevan con el uso. En un aparato compartido (`compartido: true` al entrar) la sesión se cierra tras 30 minutos sin uso. `POST /api/salir` borra la sesión en la base.
 
 ### Cuenta de la persona
-- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`, `medicion`).
+- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`, `medicion`, `condiciones`: la versión de las condiciones de uso que aceptó, o `null`).
+- `POST /api/condiciones` `{ version }` → `{ ok, condiciones }`. La persona marcó «Leí y acepto»: se guarda la versión, la fecha y que fue en la página. Si `version` no es la vigente (`CONDICIONES_VIGENTES` en `backend/src/acceso.js`), `400` con `vigente`. Mientras la cuenta no tenga la versión vigente, la página muestra la casilla al entrar y WhatsApp no publica sus audios hasta que responda ACEPTO.
 - `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
 - `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 4 letras y no de las fáciles de adivinar (`backend/src/palabras.js`): `400` con `campo: "clave"`. Cierra la sesión en los demás aparatos.
 - `GET /api/mis-datos` → todo lo que se guarda de la persona, en un JSON descargable (derecho de acceso y portabilidad). Sin hashes, tokens ni datos de otras personas. Máximo 10 por hora. **Si se agrega una tabla con `usuario_id`, va también en `backend/src/rutas/datos.js`** (lo exige `test/privacidad.test.js`).
@@ -268,7 +270,7 @@ Dos usos:
 ```
 → `{ "texto": "…" }` y, en preguntas, opcionalmente `"guiaRelacionada": { "id", "titulo", "autor" }`.
 - **Usar la guía guardada en la base** (buscarla por `guia.id`), nunca la que manda el navegador.
-- Con `paso`: `explicarPaso()`. Sin `paso`: `responderPregunta()` con hasta 2 guías relacionadas. Ambas en `supabase/functions/api/ia.js`.
+- Con `paso`: `explicarPaso()`. Sin `paso`: `responderPregunta()` con hasta 2 guías relacionadas. Ambas en `backend/src/ia/ia.js`.
 - Si la IA falla, respaldo sin IA (la `ayuda` guardada de ese paso). Nunca dejar a la persona sin respuesta.
 
 ### `POST /api/ensenar` (IA, sesión obligatoria)
@@ -387,7 +389,7 @@ No son las lecciones de vida: aquí se escucha a la persona tal como lo contó. 
 - Los borradores de más de 24 h se borran con su audio.
 
 ### Uso y aprendizaje (trackers)
-Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`superpowers/specs/2026-12-22-trackers-design.md`](superpowers/specs/2026-12-22-trackers-design.md). Nunca se guarda la IP, el user-agent ni lo que la persona dice o busca. Se guarda 13 meses y se borra con la cuenta.
+Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`disenos/2026-12-22-trackers-design.md`](disenos/2026-12-22-trackers-design.md). Nunca se guarda la IP, el user-agent ni lo que la persona dice o busca. Se guarda 13 meses y se borra con la cuenta.
 
 - **`POST /api/medir`** → `{ ok: true }`. Totales **acumulados** de la visita: se guarda el mayor, así que repetir un envío o que llegue atrasado no cuenta doble.
   ```json
@@ -420,7 +422,7 @@ Para el dashboard: cuánto se usa SABERES y cuánto se aprende. Diseño: [`super
 - **`GET /api/seguimiento`** → `{ pregunta: null }` o una sola `{ pregunta: { guiaId, titulo, momento: "practica" | "recuerdo7" | "recuerdo30", preguntas? } }`. Práctica a los 3 días del certificado y recuerdo a los 7 y 30; cada una se ofrece por 21 días. Máximo una respondida o saltada al día (hora de Chile); primero la que vence antes.
 
 ### Soledad (con un permiso aparte)
-3 preguntas (UCLA), una vez al mes como máximo. Diseño y textos: [`superpowers/specs/2026-12-22-soledad-design.md`](superpowers/specs/2026-12-22-soledad-design.md). Es un dato sensible: sin permiso no se guarda nada, ninguna ruta devuelve las respuestas ni el puntaje de una persona, y los registros del servidor tampoco los incluyen. Es independiente de `medicion`. Se guarda 13 meses y se borra con la cuenta.
+3 preguntas (UCLA), una vez al mes como máximo. Diseño y textos: [`disenos/2026-12-22-soledad-design.md`](disenos/2026-12-22-soledad-design.md). Es un dato sensible: sin permiso no se guarda nada, ninguna ruta devuelve las respuestas ni el puntaje de una persona, y los registros del servidor tampoco los incluyen. Es independiente de `medicion`. Se guarda 13 meses y se borra con la cuenta.
 
 - **`GET /api/bienestar`** → `{ participa: bool, mostrar: null | "permiso" | "preguntas", conAcompana: bool }`.
   - `"permiso"`: no participa, su cuenta tiene 3 días o más y al menos un certificado, y no dijo «Ahora no» en los últimos 30 días, ni dos veces, ni «No, gracias».
@@ -496,7 +498,7 @@ Plan B de *Enseñar*: la persona sube un audio o video ya grabado.
 → Guía en **borrador** (igual que `ensenar`), con `media`. Después la página llama a `publicar` o `descartar`.
 - **Tamaño:** por Vercel, la página solo deja subir hasta **4 MB**; lo más grande se manda por WhatsApp. Si se quiere subir más, el backend puede entregar una URL firmada de subida directa al almacenamiento.
 - Transcribir con ElevenLabs Scribe (`ELEVENLABS_MODELO_AUDIO`; si falla, Gemini con `OPENROUTER_MODEL_AUDIO`), luego `estructurarGuia`. Si no se entendió nada, responder `400 { error: "No alcancé a entender la grabación. ¿La intentamos de nuevo?" }`: **no** inventar un relato.
-- Referencia: `crearCurso()` en `backend-referencia/whatsapp/curso.js`.
+- Código: `backend/src/cursos.js`.
 
 ### Guías e historias por WhatsApp (webhook de Zavu, no pasa por la página)
 Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webhooks/zavu`, evento `message.inbound`.
@@ -506,11 +508,11 @@ Zavu llama **directo al backend** (no al frontend): `POST https://<backend>/webh
 4. Si el agente se equivocó, responde **CAMBIAR**.
 - Lo que escriba antes del audio queda como título solo si sirve. Si el teléfono es de una cuenta, queda a su nombre.
 - **Teléfono verificado:** el teléfono del registro no se verifica. Lo que llega por WhatsApp queda a nombre de una cuenta solo si esa cuenta **verificó** el teléfono (`usuarios.telefono_verificado`). Si no, queda con el nombre del perfil de WhatsApp y su teléfono (le llegan igual los avisos). Si hay una cuenta sin verificar con ese teléfono, se le pregunta por WhatsApp si es suya: al registrarse y, como mucho una vez al día, después de un audio o en vez del saludo. Si responde algo que empieza con **sí** («Sí, gracias», «Si po»), la cuenta queda verificada y todo pasa a ella.
-- **Firma obligatoria** en producción: `X-Zavu-Signature` = `t=<unix>,v2=<HMAC-SHA256("t." + cuerpo crudo, ZAVU_WEBHOOK_SECRET)>`, con 5 min de tolerancia (`firmaValida()` en `zavu-entrada.js`).
+- **Firma obligatoria** en producción: `X-Zavu-Signature` = `t=<unix>,v2=<HMAC-SHA256("t." + cuerpo crudo, ZAVU_WEBHOOK_SECRET)>`, con 5 min de tolerancia (`firmaValida()` en `backend/src/zavu.js`).
 - Responder **200 al tiro** y procesar en segundo plano (Zavu corta a los 30 s).
 - Atender cada `messageId` **una sola vez**.
 - Los temas delicados quedan `en revisión` igual que en la web.
-- Referencia completa: `backend-referencia/whatsapp/zavu-entrada.js`. La versión de la hackatón revisaba Zavu cada 1,5 s en vez de usar el webhook; en producción, **usar el webhook**.
+- Código: `backend/src/zavu.js` (usa el webhook; la versión de la hackatón revisaba Zavu cada 1,5 s).
 
 ### `POST /api/voz` (opcional)
 `{ "texto": "…" }` → audio (`audio/mpeg`). La página la usa **por defecto**; si responde error dos veces seguidas (o con `?voz=navegador`) usa la voz del navegador.
@@ -518,13 +520,13 @@ Implementada con OpenRouter (`POST /api/v1/audio/speech`, `sintetizarVoz()` en `
 
 ## IA: OpenRouter
 
-- Código listo para usar: `supabase/functions/api/ia.js` (funciona en Node y Deno). Exporta `ordenarGuia`, `explicarPaso`, `responderPregunta`, `hayIA`, `tipoNombre`.
+- Código listo para usar: `backend/src/ia/ia.js` (funciona en Node y Deno). Exporta `ordenarGuia`, `explicarPaso`, `responderPregunta`, `hayIA`, `tipoNombre`.
 - Variables: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (por defecto `google/gemini-3.8-flash`), `OPENROUTER_MODEL_RESPALDO` (opcional).
 - Probar los prompts: `npm run probar-ia` (lee `.env`).
 
 ## WhatsApp: Zavu
 
-- Código listo: `supabase/functions/api/avisos.js` → `avisarGracias({ telefono, autor, titulo, aprendiz, aprendieron, nota })`. Nunca lanza errores.
+- Código listo: `backend/src/ia/avisos.js` → `avisarGracias({ telefono, autor, titulo, aprendiz, aprendieron, nota })`. Nunca lanza errores.
 - Solo avisa en **hitos**: 1, 10, 50, 100 y luego cada 100 (`AVISAR_SIEMPRE=1` avisa siempre, solo para demos).
 - `telefono` = el del autor; si no tiene, `NUMERO_DEMO`.
 - `nota` (mensaje del aprendiz): máx. 200 caracteres y **sin links ni teléfonos** (si los trae, se manda vacía).
@@ -604,4 +606,4 @@ La página avisa sola cuando algo le falla a la persona (`public/vigia.js`). No 
 
 ## Implementación
 
-**`backend/`** es el backend de producción que cumple este contrato (Node + Express + Postgres). Cómo correrlo, probarlo y desplegarlo: [`backend/README.md`](../backend/README.md). El esquema está en `supabase/migrations/` y las 5 guías de ejemplo en `supabase/seed.sql`.
+**`backend/`** es el backend de producción que cumple este contrato (Node + Express + Postgres). Cómo correrlo, probarlo y desplegarlo: [`backend/README.md`](../backend/README.md). El esquema está en `base-de-datos/migraciones/` y las 5 guías de ejemplo en `base-de-datos/datos-de-ejemplo.sql`.

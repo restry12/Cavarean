@@ -100,7 +100,7 @@ jobs:
       - name: Dependencias con fallas de seguridad conocidas
         run: npm audit --omit=dev --audit-level=high
       - name: La CSP permite los scripts de la página
-        run: node ../scripts/revisar-csp.js
+        run: node ../herramientas/revisar-csp.js
       - name: Sintaxis de la página
         run: for f in ../public/*.js; do node --check "$f" || exit 1; done
       - name: Migraciones y datos de ejemplo

@@ -8,7 +8,7 @@ import { comunaOficial, regionDe, REGIONES } from "../ortografia.js";
 import { falla } from "../util.js";
 import { anotarQueMiro } from "./admin.js";
 
-// Las cuentas de la semilla (supabase/seed.sql) no son personas. Las del equipo, tampoco cuentan como uso:
+// Las cuentas de la semilla (base-de-datos/datos-de-ejemplo.sql) no son personas. Las del equipo, tampoco cuentan como uso:
 // CUENTAS_EQUIPO=+56911112222,+56933334444 (el teléfono o el id de cada una)
 const SEMILLA = ["u-rosa", "u-equipo", "u-luis", "u-carmen"];
 export function cuentasEquipo(texto = process.env.CUENTAS_EQUIPO) {

@@ -82,7 +82,7 @@ export function errorDePagina(b) {
 export const versionServidor = () => versionLimpia(process.env.RENDER_GIT_COMMIT) || null;
 
 export function errorDeServidor(e, metodo, camino) {
-  // La primera línea de la pila que es nuestra (backend/ o supabase/), sin las librerías
+  // La primera línea de la pila que es nuestra (backend/; «supabase/» por los registros antiguos), sin las librerías
   const linea = String(e?.stack || "").split("\n").find((l) => !l.includes("node_modules") && /\/(?:backend|supabase)\/[\w./-]+\.js:\d+/.test(l));
   const codigo = calza(/^(?:[0-9A-Z]{5}|E[A-Z]{3,20})$/, e?.code);
   return {

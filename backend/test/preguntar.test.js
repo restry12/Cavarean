@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { senales } from "../../supabase/functions/api/agentes.js";
+import { senales } from "../src/ia/agentes.js";
 
 const DATOS = ["contacto", "direccion", "dinero"];
 const marcas = (t) => senales(t, { entrePersonas: true });

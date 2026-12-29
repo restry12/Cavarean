@@ -5,11 +5,11 @@
 // Lo que escribió antes del audio, si sirve, queda como título.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import express from "express";
-import { MENSAJE_RIESGO_PERSONA, clasificar } from "../../supabase/functions/api/agentes.js";
-import { saleDeVerdad } from "../../supabase/functions/api/avisos.js";
+import { MENSAJE_RIESGO_PERSONA, clasificar } from "./ia/agentes.js";
+import { saleDeVerdad } from "./ia/avisos.js";
 import {
-  LIMITE_GRATIS_COMPLETO, RESUMEN_GRATIS, accesoActivo, accesoLibre, apartarHistoriaGratis, devolverGuiaGratis, devolverHistoriaGratis,
-  mensajeSinAcceso, modoGratis, quedanGratis, textoQuedan,
+  CONDICIONES_VIGENTES, LIMITE_GRATIS_COMPLETO, PRECIO_MENSUAL, RESUMEN_GRATIS, accesoActivo, accesoLibre, apartarHistoriaGratis, devolverGuiaGratis, devolverHistoriaGratis,
+  faltanCondiciones, mensajeSinAcceso, modoGratis, quedanGratis, textoQuedan,
 } from "./acceso.js";
 import { NO_ENTENDI, SIN_IA_GRABACION, procesarArchivo } from "./cursos.js";
 import { cuidadoPrendido, escribio, recibir as recibirCuidado, vinculoDe, vuelta } from "./cuidado.js";
@@ -405,6 +405,20 @@ export const textoSaludo = (nombreCompleto, quedan = null) => {
   return `${hola(nombreCompleto)} Mándeme un audio ${que}. Hable tranquilo, yo me encargo del resto. 💛${quedan ? `\n\nEn su plan gratis ${textoQuedan(quedan)}.` : ""}`;
 };
 
+// Lo mismo que muestra la página antes de la casilla «Leí y acepto». Por WhatsApp se acepta respondiendo ACEPTO.
+// conAudio: si mandó un audio, que lo vuelva a mandar (no se escuchó ni se guardó)
+export const textoCondiciones = (nombreCompleto, conAudio = false) => `${hola(nombreCompleto)} Antes de publicar, lo importante:\n\n`
+  + "• Lo que publique se muestra con su nombre y su voz. Lo puede borrar cuando quiera.\n"
+  + `• El plan pagado cuesta ${PRECIO_MENSUAL} al mes. Una vez pagado, el mes no se devuelve. Nunca lo pasamos a un plan pagado sin que usted lo decida.\n`
+  + "• Nunca le pedimos su tarjeta ni su palabra clave por WhatsApp ni por teléfono.\n\n"
+  + `Las condiciones completas están en ${urlPublica()}/legal.html\n\n`
+  + `Si está de acuerdo, responda *ACEPTO*${conAudio ? " y mándeme su audio otra vez" : ""}. 💛`;
+// «Acepto», «ACEPTO!», «Sí, acepto», «acepto las condiciones». No: «no acepto», ni una frase larga que lo nombre
+export const esAcepto = (t) => {
+  const p = norm(t).split(" ").filter(Boolean);
+  return p.length > 0 && p.length <= 4 && p.some((x) => /^acept[oa]$/.test(x)) && !p.includes("no");
+};
+
 // Para los indicadores: qué tipo de mensaje era, en qué terminó y cuánto demoró. Nunca lo que dice ni el número.
 // De quien tiene cuenta y no quiere participar no se anota nada.
 const anotarMensaje = (tel, { tipo, resultado, desde }) => q(
@@ -451,6 +465,7 @@ async function atender(d, tel, nota) {
     // Sin cuenta, o con la cuenta suspendida o vencida: se le dice al tiro, antes de que grabe un audio
     if (!accesoActivo(cuenta)) nota.resultado = "sin_cuenta";
     if (!accesoActivo(cuenta)) return `${hola(cuenta?.nombre || d.profileName)} ${sinCuentaActiva(cuenta)}`;
+    if (faltanCondiciones(cuenta)) { nota.resultado = "condiciones"; return textoCondiciones(cuenta.nombre); }
     return textoSaludo(cuenta.nombre, quedanGratis(cuenta));
   };
   // Cada audio y cada cambio gasta IA
@@ -484,6 +499,15 @@ async function atender(d, tel, nota) {
         const anulada = await anularEntrada(tel);
         if (anulada) return fin("entrar", anulada);
       }
+      if (esAcepto(escrito)) {
+        const cuenta = await cuentaDe(tel);
+        if (cuenta && accesoActivo(cuenta)) {
+          if (!faltanCondiciones(cuenta)) return fin("saludo", `${hola(cuenta.nombre)} Ya las tenía aceptadas. Mándeme su audio cuando quiera. 💛`);
+          await q(`update public.usuarios set condiciones_version = $2, condiciones_en = now(), condiciones_por = 'whatsapp' where id = $1`,
+            [cuenta.id, CONDICIONES_VIGENTES]);
+          return fin("condiciones", `¡Gracias, ${primerNombre(cuenta.nombre)}! Quedó anotado. ${textoSaludo("", quedanGratis(cuenta)).replace(/^¡Hola! 👋 /, "")}`);
+        }
+      }
       if (norm(escrito) === "cambiar") {
         const activa = await cuentaDe(tel);
         if (!activa || !accesoActivo(activa)) return fin("sin_cuenta", sinCuentaActiva(activa));
@@ -508,6 +532,8 @@ async function atender(d, tel, nota) {
     // Sin cuenta activa no se escucha ni se transcribe (cada audio gasta IA)
     const activa = await cuentaDe(tel);
     if (!activa || !accesoActivo(activa)) return fin("sin_cuenta", sinCuentaActiva(activa));
+    // Sin aceptar las condiciones vigentes no se publica: ni se baja ni se transcribe
+    if (faltanCondiciones(activa)) return fin("condiciones", textoCondiciones(activa.nombre, true));
     // Plan Gratis sin nada disponible: no se baja ni se transcribe el audio
     const quedan = quedanGratis(activa);
     if (quedan && !quedan.guias && !quedan.historias) return fin("limite", `${LIMITE_GRATIS_COMPLETO} 💛`);

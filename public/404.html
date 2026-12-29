@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Esta página no existe · SABERES</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/iconos/icono-180.png">
+  <link rel="stylesheet" href="/fuentes/app.css">
+  <style>
+    :root { --tinta: #2b211c; --tinta-2: #5b4c43; --fondo: #fbf6ef; --acento: #b4532a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--fondo); color: var(--tinta); font: 22px/1.6 "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width: 100%; max-width: 640px; padding: 48px 24px; }
+    h1 { font-size: 1.8em; line-height: 1.15; margin: 0 0 .5em; }
+    p { color: var(--tinta-2); margin: 0 0 1.2em; }
+    .botones { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 32px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 64px; padding: 0 32px; border-radius: 999px; font-weight: 700; text-decoration: none; }
+    .btn-p { background: var(--acento); color: #fff; }
+    .btn-s { background: #fff; color: var(--tinta); box-shadow: inset 0 0 0 2px #e7dccf; }
+    .btn:focus-visible { outline: 4px solid var(--tinta); outline-offset: 3px; }
+    @media (max-width: 560px) { body { font-size: 20px; } .btn { width: 100%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Esta página no existe</h1>
+    <p>Puede que el enlace esté incompleto o que lo hayan cambiado. No es su culpa.</p>
+    <p>Toque el botón para ir al inicio de SABERES.</p>
+    <div class="botones">
+      <a class="btn btn-p" href="/">Ir a SABERES</a>
+      <a class="btn btn-s" href="/#guias">Ver las guías</a>
+    </div>
+  </main>
+</body>
+</html>

@@ -341,6 +341,7 @@
     oficio: 'Costurera', sueno: 'Ser profesora',
     intereses: ['hacer videollamadas'], saberes: ['Pan amasado', 'tejer a palillo'],
     palabra_clave: 'copihue', telefono: '+56911111111', ensenados: 2, leccion: true,
+    condiciones: '2026-12',   // ya aceptó las condiciones de uso (las cuentas nuevas las aceptan al entrar)
     bienvenida: 'Qué gusto tenerle de vuelta, Rosa.'
   }];
 
@@ -828,6 +829,13 @@
   // ---------- Enrutador ----------
   const RUTAS = {
     'POST /api/registro': registro,
+    'POST /api/condiciones': ({ version }, sesion) => {
+      if (!sesion) return SIN_SESION;
+      if (version !== '2026-12') return { error: 'Las condiciones cambiaron. Recargue la página y léalas de nuevo.' };
+      const u = cuentaDe(sesion);
+      if (u) { u.condiciones = version; guardarUsuarios(); }
+      return { ok: true, condiciones: version };
+    },
     'POST /api/entrar': entrar,
     'POST /api/pedir-codigo': pedirCodigo,
     'POST /api/verificar-codigo': verificarCodigo,
@@ -928,6 +936,14 @@
     },
     'GET /api/guias': (_, sesion) => guiasPara(sesion),
     'POST /api/perfil': perfil,
+    // Mi plan: la prueba gratis, o el plan Persona si la cuenta está activa (sin tarjeta ni pagos)
+    'GET /api/mi-plan': (_, sesion) => {
+      const u = sesion && usuarios.find(x => x.id === sesion.id);
+      if (!u) return { error: 'Su sesión se cerró. Por favor, entre de nuevo.' };
+      const p = sinClave(u);
+      return { estadoAcceso: p.estadoAcceso, accesoHasta: p.accesoHasta, prueba: p.prueba, plan: p.estadoAcceso === 'activo' ? 'persona' : 'prueba',
+        pagoActivo: true, tarjeta: null, organizacion: null, precio: '$9.990', pagos: [] };
+    },
     'GET /api/cuenta': (_, sesion) => (sesion ? Object.assign({ medicion: cuentaDe(sesion)?.medicion !== false }, perfil({}, sesion)) : { error: 'Su sesión se cerró.' }),
     'POST /api/medicion': ({ activa }, sesion) => {
       const u = sesion && usuarios.find(x => x.id === sesion.id);

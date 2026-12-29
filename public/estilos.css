@@ -300,6 +300,11 @@ body[data-barra="landing"].barra-sobre #barra-mayor { background: rgba(247, 243,
 .voz[data-estado="pensando"] .voz-puntos { display: flex; gap: 8px; }
 .voz-puntos i { width: 9px; height: 9px; border-radius: 50%; background: var(--blanco); }
 .voz-centro, .atajo-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* Con letra grande o en una columna angosta, el botón («Enviar», «Mandar») baja a su propio renglón:
+   así queda espacio para leer lo que se escribe, en vez de un campo de tres letras */
+.voz-pill:has(> .voz-listo) { flex-wrap: wrap; }
+.voz-pill:has(> .voz-listo) > .voz-centro { flex: 1 1 7em; }
+.sb .voz-pill > .voz-listo { margin-left: auto; }
 .voz-estado { display: flex; align-items: center; gap: 12px; font-family: var(--mono); font-size: max(18px, calc(15px * var(--escala, 1))); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; line-height: 1.25; color: var(--voz-texto); }
 .voz-estado::before { content: ''; width: 10px; height: 10px; flex: none; background: currentColor; }
 .voz[data-estado="escuchando"] .voz-estado::before { border-radius: 50%; }
@@ -613,6 +618,7 @@ body:has(#subtitulos:not([hidden])) .paso-celular .celular { transform: scale(.5
 .transcripcion::placeholder { color: var(--tinta-3); }
 .transcripcion:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px; }
 .voz--grabar .fila-botones { display: grid; grid-template-columns: 1.3fr 1fr; }
+.sb .voz--grabar .fila-botones .btn { min-width: 0; white-space: normal; text-wrap: balance; }
 
 /* ---------- Ordenando ---------- */
 .ordenando { justify-content: center; align-items: center; }
@@ -1432,7 +1438,7 @@ img[data-mosaico].en-mosaico { visibility: hidden; }
 .lp-wa-globo { position: relative; max-width: 84%; padding: 7px 9px 8px 12px; border-radius: var(--radio-s); font-size: max(18px, calc(15.5px * var(--escala, 1))); box-shadow: 0 1px .5px rgba(11, 20, 26, .13); }
 .lp-wa-yo { align-self: flex-end; background: #D9FDD3; border-top-right-radius: var(--radio-s); }
 .lp-wa-el { align-self: flex-start; background: var(--blanco); border-top-left-radius: var(--radio-s); }
-.lp-wa-meta { float: right; display: inline-flex; align-items: center; gap: 3px; margin: 8px 0 -4px 12px; font-size: max(18px, calc(11px * var(--escala, 1))); color: #667781; }
+.lp-wa-meta { float: right; display: inline-flex; align-items: center; gap: 3px; margin: 8px 0 -4px 12px; font-size: max(18px, calc(11px * var(--escala, 1))); color: #56646d; }
 .lp-wa-tick { color: #53BDEB; }
 .lp-wa-audio { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 12px; width: 84%; padding: 8px 12px 8px; }
 .lp-wa-play { grid-row: 1; display: inline-flex; color: #54656F; }
@@ -1442,7 +1448,7 @@ img[data-mosaico].en-mosaico { visibility: hidden; }
 .lp-wa-onda i:nth-child(-n+9) { background: #2F7A57; }
 .lp-wa-onda i:nth-child(3n) { height: 62%; } .lp-wa-onda i:nth-child(4n+1) { height: 88%; } .lp-wa-onda i:nth-child(5n) { height: 44%; } .lp-wa-onda i:nth-child(7n+2) { height: 74%; }
 .lp-wa-cara { grid-row: 1 / 3; grid-column: 3; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #F2C8A8; color: #7A3415; font-weight: 700; }
-.lp-wa-dura { grid-row: 2; grid-column: 2; font-size: max(18px, calc(11px * var(--escala, 1))); color: #667781; }
+.lp-wa-dura { grid-row: 2; grid-column: 2; font-size: max(18px, calc(11px * var(--escala, 1))); color: #56646d; }
 .lp-wa-audio .lp-wa-meta { grid-row: 2; grid-column: 2; justify-self: end; margin: 0; float: none; }
 
 /* 5 · Guías: panel claro, como el «Learn» de Cleo */
@@ -1778,6 +1784,15 @@ body:has(#subtitulos:not([hidden])) #app { padding-bottom: 160px; }
 .antes-dos .antes-botones { flex-direction: column; align-items: stretch; }
 .sb .antes-dos .antes-botones .btn { flex: none; width: 100%; }
 .antes-dos .antes-nota { display: none; }
+/* Condiciones de uso: lo importante en corto, y una casilla grande que se toca en toda su línea */
+.condiciones-lista { display: grid; gap: 10px; margin: 0; padding-left: 1.2em; list-style: disc; line-height: 1.45; color: var(--tinta-2); }
+.condiciones-lista li { display: list-item; padding-left: 2px; }
+.condiciones-lista strong { color: var(--tinta); }
+.condiciones-casilla { width: 100%; display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 14px 18px; border: 2px solid var(--tinta); border-radius: 20px; background: var(--blanco); font-weight: 700; line-height: 1.35; cursor: pointer; }
+.condiciones-casilla input { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--terracota, #b4532a); cursor: pointer; }
+.condiciones-casilla a { color: var(--terracota-osc, #8f3f1f); text-underline-offset: 3px; }
+.condiciones-casilla:has(input:checked) { border-color: var(--salvia, #4b6b3c); background: #f3f7ef; }
+.condiciones-casilla:has(input:focus-visible) { outline: 3px solid var(--terracota, #b4532a); outline-offset: 3px; }
 
 /* ---------- Planes (portada) ---------- */
 #planes { max-width: 1320px; padding-top: 112px; scroll-margin-top: 104px; }
@@ -1857,9 +1872,9 @@ body:has(#subtitulos:not([hidden])) #app { padding-bottom: 160px; }
 .plan-pago-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #E9F1DF; color: var(--salvia); }
 .plan-pagos .plan-sin { background: none; padding: 0; color: var(--tinta-2); }
 .plan-dudas { display: grid; gap: 12px; }
-.plan-dudas details { padding: 12px 16px; border-radius: var(--radio-m); background: var(--papel); }
-.plan-dudas summary { cursor: pointer; font-weight: 700; line-height: 1.35; }
-.plan-dudas details p { margin-top: 8px; line-height: 1.5; color: var(--tinta-2); }
+.plan-dudas details { padding: 2px 16px; border-radius: var(--radio-m); background: var(--papel); }
+.plan-dudas summary { padding-block: 10px; cursor: pointer; font-weight: 700; line-height: 1.35; }
+.plan-dudas details p { margin: 0 0 12px; line-height: 1.5; color: var(--tinta-2); }
 
 /* Configuración */
 .aj-resumen { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 24px; border-radius: var(--radio-xl); background: var(--papel); box-shadow: 0 0 0 1px var(--crema-3); }

@@ -25,7 +25,7 @@ import * as tarjeta from "./rutas/tarjeta.js";
 import { cobrosDelMes } from "./tarjeta.js";
 import { recibirArchivo, subirCurso } from "./rutas/subir.js";
 import {
-  activarCodigo, borrarCuenta, cambiarClave, cuenta, miPlan, planes, entrar, estadoEntrada, infoCodigo, pedirCodigo, pedirEntrada, perfil, registro, salir, verificarCodigo,
+  activarCodigo, aceptarCondiciones, borrarCuenta, cambiarClave, cuenta, miPlan, planes, entrar, estadoEntrada, infoCodigo, pedirCodigo, pedirEntrada, perfil, registro, salir, verificarCodigo,
 } from "./rutas/usuarios.js";
 import { voz } from "./rutas/voz.js";
 import { conSesion, cualquierSesion, sesionOpcional } from "./sesion.js";
@@ -33,7 +33,7 @@ import { ErrorAmable, enUnaLinea, errorSinDatos } from "./util.js";
 import { borrarPendientes, limpiarGuias } from "./borrado.js";
 import { misDatos } from "./rutas/datos.js";
 import { montarZavu, vueltaCuidado } from "./zavu.js";
-import { alUsarIA, siHayPresupuesto } from "../../supabase/functions/api/ia.js";
+import { alUsarIA, siHayPresupuesto } from "./ia/ia.js";
 import { modoGratis } from "./acceso.js";
 
 // Cada llamada a la IA queda anotada (panel del equipo: cuánto cuesta por día y por guía)
@@ -77,7 +77,7 @@ app.use((_req, res, next) => {
 // Antes de express.json(): la firma de Zavu se calcula sobre el cuerpo crudo
 montarZavu(app);
 
-// «version»: el commit que corre (lo pone Render). La compara con main scripts/vigia-produccion.mjs
+// «version»: el commit que corre (lo pone Render). La compara con main herramientas/vigia-produccion.mjs
 app.get("/salud", async (_req, res) => {
   const version = versionServidor();
   try {
@@ -108,6 +108,8 @@ api.post("/ver-codigo", r(infoCodigo));
 api.post("/activar-codigo", cualquierSesion, r(activarCodigo));
 // Cuenta: salir (aunque el pago haya vencido), datos frescos, perfil, palabra clave y borrar la cuenta
 api.post("/salir", cualquierSesion, r(salir));
+// Condiciones de uso: «Leí y acepto» (también con el acceso vencido o pendiente)
+api.post("/condiciones", cualquierSesion, r(aceptarCondiciones));
 api.get("/cuenta", conSesion, r(cuenta));
 // Copia de todos sus datos (acceso y portabilidad)
 api.get("/mis-datos", conSesion, r(misDatos));
