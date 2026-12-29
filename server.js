@@ -45,8 +45,10 @@ app.all("/api/:ruta", async (req, res) => {
   res.status(r.status).type(r.tipo).set("Cache-Control", "no-store").send(r.cuerpo);
 });
 app.all("/api/*resto", (_req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
-// Una dirección que no existe: la misma página amable que muestra Vercel (public/404.html)
-app.use((_req, res) => res.status(404).sendFile("404.html", { root: "public" }));
+// Una dirección que no existe: la misma página amable que muestra Vercel (public/404.html).
+// Se lee una vez al arrancar: así una lluvia de direcciones raras no toca el disco
+const PAGINA_404 = readFileSync("public/404.html");
+app.use((_req, res) => res.status(404).type("html").send(PAGINA_404));
 
 app.listen(PORT, (error) => {
   // Express 5 entrega aquí el error (p. ej. puerto ocupado): sin esto el proceso se cerraba en silencio
