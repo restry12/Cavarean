@@ -168,6 +168,12 @@ test("plan Gratis: la página y WhatsApp comparten cuenta y límites", { skip, t
     assert.match(await s.texto(tel2, "Hola"), /¡Hola, Pablo! 👋 Mándeme un audio/);
     // Una versión vieja no se acepta
     assert.equal((await s.api("POST", "condiciones", { token, body: { version: "2020-01" } })).status, 400);
+    // Sin sesión, o con una que ya venció: se le pide entrar de nuevo, no «Algo falló en el servidor»
+    for (const t of [undefined, "token-que-ya-vencio"]) {
+      const r = await s.api("POST", "condiciones", { token: t, body: { version: "2026-12" } });
+      assert.equal(r.status, 401);
+      assert.match(r.datos.error, /Su sesión se cerró/);
+    }
   });
 
   await t.test("cuenta nueva por WhatsApp: se le cuenta el plan, sin hablar de días de prueba", async () => {
