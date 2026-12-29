@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 
 process.env.DATABASE_URL ||= "postgres://prueba@localhost:1/prueba"; // zavu.js importa la conexión (no se conecta)
-const { esSi, firmaValida, textoSaludo } = await import("../src/zavu.js");
+const { esCuentaDeMeta, esSi, firmaValida, textoSaludo } = await import("../src/zavu.js");
 
 const SECRETO = "whsec_prueba";
 const AHORA = 1786113454;
@@ -77,4 +77,15 @@ test("saludo: usa el primer nombre que recibe y, sin nombre, saluda igual", () =
   assert.match(textoSaludo("Rosa María Pérez"), /^¡Hola, Rosa! 👋/);
   assert.match(textoSaludo(""), /^¡Hola! 👋/);
   assert.match(textoSaludo(undefined), /^¡Hola! 👋/);
+});
+
+test("esCuentaDeMeta: la cuenta oficial de WhatsApp no recibe respuesta; ZAVU_IGNORAR suma otras", () => {
+  assert.equal(esCuentaDeMeta("+16465894168"), true);
+  assert.equal(esCuentaDeMeta("+56912345678"), false);
+  assert.equal(esCuentaDeMeta(""), false);
+  process.env.ZAVU_IGNORAR = "+1 555 000 1111, ";
+  try {
+    assert.equal(esCuentaDeMeta("+15550001111"), true);
+    assert.equal(esCuentaDeMeta("+56912345678"), false);
+  } finally { delete process.env.ZAVU_IGNORAR; }
 });
