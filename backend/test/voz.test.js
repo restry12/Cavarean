@@ -1,7 +1,7 @@
 // sintetizarVoz arma bien la petición a ElevenLabs y a OpenRouter (sin llamar a la red)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { sintetizarVoz } from "../../supabase/functions/api/ia.js";
+import { sintetizarVoz } from "../src/ia/ia.js";
 
 test("sintetizarVoz sin ElevenLabs: OpenRouter POST /audio/speech y devuelve los bytes del MP3", async () => {
   const eleven = process.env.ELEVENLABS_API_KEY;
@@ -79,4 +79,12 @@ test("nombreAudio: igual para todos, distinto si cambia el texto, la voz o el se
       if (k in antes) process.env[k] = antes[k]; else delete process.env[k];
     }
   }
+});
+
+test("voz: en producción sin secreto no se guardan frases (su nombre se podría adivinar)", async () => {
+  const { sinSecretoEnProduccion } = await import("../src/rutas/voz.js");
+  assert.equal(sinSecretoEnProduccion({ NODE_ENV: "production" }), true);
+  assert.equal(sinSecretoEnProduccion({ NODE_ENV: "production", VOZ_SECRETO: "x" }), false);
+  assert.equal(sinSecretoEnProduccion({ NODE_ENV: "production", SUPABASE_SERVICE_ROLE_KEY: "x" }), false);
+  assert.equal(sinSecretoEnProduccion({ NODE_ENV: "development" }), false);
 });

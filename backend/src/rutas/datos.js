@@ -51,6 +51,7 @@ export async function misDatos(req, res) {
     perfil: {
       ...perfil, creadaEn: u.creado_en,
       permisoParaPublicar: u.consentimiento_en ? { fecha: u.consentimiento_en, version: u.consentimiento_version || "anterior a 2026-12" } : null,
+      condicionesDeUso: u.condiciones_en ? { fecha: u.condiciones_en, version: u.condiciones_version, por: u.condiciones_por } : null,
       permisoPreguntasDeCompania: u.bienestar_desde || null,
     },
     saberComoEsta: cuidado,

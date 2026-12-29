@@ -7,7 +7,7 @@ services:
     # El plan gratis se duerme y tarda ~50 s en despertar: la página espera solo 25 s
     plan: starter
     region: oregon
-    # Raíz del repo (el backend usa supabase/functions/api/ y supabase/migrations/)
+    # Raíz del repo (el backend usa backend/src/ia/ y base-de-datos/migraciones/)
     buildCommand: npm ci --prefix backend
     preDeployCommand: npm run migrar --prefix backend
     startCommand: npm start --prefix backend

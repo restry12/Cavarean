@@ -1,7 +1,7 @@
 // SABERES · Historias: una persona mayor cuenta algo con su voz y otras la escuchan, como un podcast.
 // Espacio libre: la IA no reordena ni corrige. Solo transcribe, revisa que se pueda publicar y propone un título.
-import { avisarMeGusta } from "../../../supabase/functions/api/avisos.js";
-import { presentarHistoria } from "../../../supabase/functions/api/ia.js";
+import { avisarMeGusta } from "../ia/avisos.js";
+import { presentarHistoria } from "../ia/ia.js";
 import { NO_ENTENDI, procesarArchivo, tipoDeMime } from "../cursos.js";
 import { filas, pool, q, transaccion, una } from "../db.js";
 import { borrarArchivo as borrarAudio } from "../borrado.js";

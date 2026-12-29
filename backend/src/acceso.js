@@ -23,6 +23,11 @@ const SIGUE = "Puede seguir aprendiendo todas las guías que quiera. Muy pronto 
 // ---------- Planes ----------
 // Persona: $9.990 al mes. Municipalidad, centro o club: gratis para la persona, con el código de su organización.
 export const PRECIO_MENSUAL = "$9.990";
+
+// La versión vigente de las condiciones de uso (public/legal.html). Si cambia, se le vuelve a pedir a todos que las acepten:
+// en la página con la casilla «Leí y acepto», y por WhatsApp respondiendo ACEPTO.
+export const CONDICIONES_VIGENTES = "2026-12";
+export const faltanCondiciones = (cuenta) => !!cuenta && cuenta.condiciones_version !== CONDICIONES_VIGENTES;
 // El mismo valor, en pesos, para cobrarlo con tarjeta (tarjeta.js)
 export const MONTO_MENSUAL = 9990;
 // Prueba gratis de cada cuenta nueva: 3 días o 2 guías, lo que pase primero

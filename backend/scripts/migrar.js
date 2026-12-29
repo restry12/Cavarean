@@ -1,4 +1,4 @@
-// Aplica supabase/migrations/*.sql en orden (y seed.sql con --semilla) sobre DATABASE_URL.
+// Aplica base-de-datos/migraciones/*.sql en orden (y datos-de-ejemplo.sql con --semilla) sobre DATABASE_URL.
 // Lleva registro en public._migraciones para no repetir. Uso: npm run migrar [-- --semilla]
 import "dotenv/config";
 import { readdir, readFile } from "node:fs/promises";
@@ -6,8 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "../src/db.js";
 
-const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../supabase");
-const carpeta = path.join(raiz, "migrations");
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../base-de-datos");
+const carpeta = path.join(raiz, "migraciones");
 
 // En Postgres sin Supabase no existen estos roles; las migraciones los nombran en "revoke"
 await pool.query(`do $$ begin
@@ -35,9 +35,10 @@ for (const nombre of (await readdir(carpeta)).filter((f) => f.endsWith(".sql")).
   }
 }
 
+// Se anota como «seed.sql» (su nombre antiguo) para que las bases que ya lo tienen no lo carguen dos veces
 if (process.argv.includes("--semilla") && !hechas.has("seed.sql")) {
-  await pool.query(await readFile(path.join(raiz, "seed.sql"), "utf8"));
+  await pool.query(await readFile(path.join(raiz, "datos-de-ejemplo.sql"), "utf8"));
   await pool.query("insert into public._migraciones (nombre) values ('seed.sql')");
-  console.log("✓ seed.sql");
+  console.log("✓ datos-de-ejemplo.sql");
 }
 await pool.end();

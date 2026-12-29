@@ -1,5 +1,5 @@
 // SABERES · Lecciones de vida: un momento difícil y qué aprendió, en 4 partes
-import { ETIQUETAS_LECCION, ordenarLeccion } from "../../../supabase/functions/api/ia.js";
+import { ETIQUETAS_LECCION, ordenarLeccion } from "../ia/ia.js";
 import { filas, una } from "../db.js";
 import { apartarHistoriaGratis } from "../acceso.js";
 import { datosVisibles, exigirPermiso } from "../permiso.js";
