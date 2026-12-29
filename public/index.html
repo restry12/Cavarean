@@ -30,6 +30,13 @@
   <script>try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('saberes-intro'))document.documentElement.dataset.intro='vista';else{document.documentElement.classList.add('con-intro');sessionStorage.setItem('saberes-intro','1')}}catch(e){}</script>
 </head>
 <body data-barra="landing">
+  <!-- Sin JavaScript la página no puede funcionar: se dice en vez de quedar en el logo para siempre -->
+  <noscript><style>body > :not(noscript) { display: none !important; }</style>
+    <div style="max-width:640px;margin:0 auto;padding:48px 24px;font:22px/1.6 system-ui,sans-serif;color:#2b211c">
+      <h1 style="font-size:1.6em;line-height:1.2">SABERES necesita JavaScript</h1>
+      <p>Este navegador lo tiene apagado o es muy antiguo. Pruebe con Chrome o Safari actualizados, o pídale a alguien que le ayude a activarlo.</p>
+    </div>
+  </noscript>
   <div class="intro" id="intro" aria-hidden="true">
     <div class="intro-marca">
       <svg class="intro-logo" viewBox="0 0 48 48"><path class="intro-burbuja" d="M24 4C12.4 4 4 11.6 4 21.5c0 5.3 2.5 10 6.6 13.2L9 43l9.2-4.9c1.8.4 3.8.7 5.8.7 11.6 0 20-7.6 20-17.3S35.6 4 24 4z" pathLength="1"></path><path class="intro-tallo" d="M24 32V21" pathLength="1"></path><path class="intro-hoja" d="M24 22c0-4.5-3-7.5-8-7.5 0 4.5 3 7.5 8 7.5zM24 25c0-4 2.6-7 7.5-7 0 4-2.6 7-7.5 7z" pathLength="1"></path></svg>
