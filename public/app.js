@@ -1697,6 +1697,8 @@ function pedirCondiciones(g) {
       si.disabled = true;
       const r = await post('/api/condiciones', { version: CONDICIONES }).catch(() => null);
       si.disabled = false;
+      // La sesión venció: ya se la llevó a entrar de nuevo. Se cierra para no tapar esa pantalla
+      if (r?.sesionVencida || !usuario) { limpiar(); d.close(); return listo(); }
       if (!r || r.error) return decir(r?.error || 'No pude guardar su respuesta. Revise su conexión y toque «Seguir» otra vez.');
       if (usuario) { usuario.condiciones = r.condiciones || CONDICIONES; guardarSesion(); }
       limpiar();

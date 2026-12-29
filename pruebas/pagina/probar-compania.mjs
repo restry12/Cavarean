@@ -270,6 +270,19 @@ grupo('Aparato compartido', await levantar({ estado: { mostrar: 'permiso' } }), 
   await comoAna(p);
   await check('En un aparato propio, sí', () => hayTarjeta(p, '¿Nos deja'));
 });
+grupo('Condiciones con la sesión vencida', await levantar({ responder: { 'POST /api/condiciones': (dar) => dar(401, { error: 'Su sesión se cerró. Por favor, entre de nuevo.' }) } }), async (p) => {
+  const pedir = async () => {
+    await p.v(`usuario.condiciones = null; void abrir('inicio'); true`);
+    return (await p.hasta(`document.querySelector('#dlg-condiciones').open && !!document.querySelector('#dlg-condiciones-form').onsubmit`, 3000)) ? true : 'no pidió aceptar las condiciones';
+  };
+  const seguir = async () => { await p.v(`__t.clic('#dlg-condiciones-acepto'); __t.enviar('#dlg-condiciones-form'); true`); return true; };
+  const cerrado = async () => (await p.hasta(`!document.querySelector('#dlg-condiciones').open`, 3000)) ? true : 'el aviso quedó abierto encima de la entrada';
+  await comoAna(p);
+  await check('Al aceptar, el aviso se cierra y la lleva a entrar de nuevo', () => pasos(pedir, seguir, () => en(p, 'entrar'), cerrado));
+  await comoAna(p);
+  await check('Igual si la sesión ya se había cerrado con el aviso abierto', () => pasos(pedir,
+    async () => { await p.v(`cerrarSesion(); void abrir('entrar'); true`); return true; }, seguir, () => en(p, 'entrar'), cerrado));
+});
 grupo('Compartido según el servidor', await levantar({ estado: { mostrar: 'permiso', compartido: true } }), async (p) => {
   await comoAna(p);
   await check('Si el servidor dice que la sesión es compartida, no se pregunta', () => sinTarjeta(p));

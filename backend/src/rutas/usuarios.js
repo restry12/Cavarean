@@ -33,6 +33,7 @@ export async function aUsuario(u, extra = {}) {
 // ---------- Condiciones de uso ----------
 // La persona marcó «Leí y acepto»: se anota qué versión y cuándo (sirve aunque su acceso no esté activo)
 export async function aceptarCondiciones(req, res) {
+  if (!req.usuario) throw falla(401, "Su sesión se cerró. Por favor, entre de nuevo.");
   if (req.body?.version !== CONDICIONES_VIGENTES) {
     throw Object.assign(falla(400, "Las condiciones cambiaron. Recargue la página y léalas de nuevo."), { datos: { vigente: CONDICIONES_VIGENTES } });
   }
