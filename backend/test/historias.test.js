@@ -1,8 +1,8 @@
 // Historias: lo que se puede probar sin red ni base de datos
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { textoMeGusta } from "../../supabase/functions/api/avisos.js";
-import { presentarHistoria, transcribirAudio } from "../../supabase/functions/api/ia.js";
+import { textoMeGusta } from "../src/ia/avisos.js";
+import { presentarHistoria, transcribirAudio } from "../src/ia/ia.js";
 import { duracion } from "../src/cursos.js";
 
 const original = globalThis.fetch;

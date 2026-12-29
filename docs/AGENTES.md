@@ -20,7 +20,7 @@ Qué IA usamos, para qué, con qué modelo y cuánto cuesta. Actualizado el 17 d
 
 El revisor es de otra empresa que el armador a propósito: si uno tiene un punto ciego, es difícil que el otro tenga el mismo.
 
-El código está en `supabase/functions/api/agentes.js` (detector, revisor y quien los coordina) y `ia.js` (transcriptor y armador). `backend/src/seguridad.js` los conecta con la base.
+El código está en `backend/src/ia/agentes.js` (detector, revisor y quien los coordina) y `ia.js` (transcriptor y armador). `backend/src/seguridad.js` los conecta con la base.
 
 ## Por WhatsApp: el clasificador
 
@@ -112,7 +112,7 @@ delete from guias where id = 'g-…';
 ## Probarlos
 
 - `npm run probar-agentes`: ataques y casos cotidianos contra la IA real. **Correrlo siempre que se cambie un modelo o una regla.** Si algo se cuela en producción, agregarlo ahí.
-- `npm run probar-casos -- casos-1.js`: 190 relatos de todo tipo. Resultados en [`PruebasIA/RESUMEN.md`](../PruebasIA/RESUMEN.md).
+- `npm run probar-casos -- casos-1.js`: 190 relatos de todo tipo. Resultados en [`pruebas/ia/casos/RESUMEN.md`](../pruebas/ia/casos/RESUMEN.md).
 - `npm run probar-agentes -- clasificador`: guía o historia, con 13 audios ya escritos. 13 de 13 el 17 de diciembre de 2026. Con `-- historias`, el detector con 8 historias: 8 de 8.
 - `npm run probar-historias`: 76 historias y audios de WhatsApp, con trampas. 0 fallas el 17 de diciembre de 2026.
 - `npm run probar-transcripcion`: audios de muestra con voz, ruido y silencio. Con `-- audio.ogg` prueba uno propio. La muestra gasta unos 140 créditos de ElevenLabs.

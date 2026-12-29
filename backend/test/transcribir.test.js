@@ -1,7 +1,7 @@
 // transcribirAudio: solo vale lo que dos escuchas oyen igual (sin llamar a la red)
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { PALABRAS_CHILENAS, alUsarIA, parecido, sintetizarVoz, transcribirAudio } from "../../supabase/functions/api/ia.js";
+import { PALABRAS_CHILENAS, alUsarIA, parecido, sintetizarVoz, transcribirAudio } from "../src/ia/ia.js";
 
 const original = globalThis.fetch;
 const llave = process.env.OPENROUTER_API_KEY, eleven = process.env.ELEVENLABS_API_KEY;

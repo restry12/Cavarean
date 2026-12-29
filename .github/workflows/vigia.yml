@@ -1,6 +1,6 @@
 # ¿La página y el backend responden y corren lo último de main? Si no, esta tarea queda en rojo
 # (al lado del commit, y GitHub le manda un correo a quien hizo el cambio). No publica ni avisa en otra parte.
-# A mano: node scripts/vigia-produccion.mjs, o Actions → Vigía de producción → Run workflow.
+# A mano: npm run vigia, o Actions → Vigía de producción → Run workflow.
 name: Vigía de producción
 
 on:
@@ -32,6 +32,6 @@ jobs:
         if: github.event_name == 'push'
         run: sleep 1860
       - name: Revisar producción
-        run: node scripts/vigia-produccion.mjs
+        run: node herramientas/vigia-produccion.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}

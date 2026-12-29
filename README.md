@@ -71,9 +71,9 @@ Las 22 pantallas, en [computador](docs/capturas/etapa-3-escritorio.jpg) y en [ce
 |---|---|
 | Frontend | HTML, CSS y JavaScript; Web Speech API (voz a texto y texto a voz del navegador) |
 | Servidor web | **Vercel** (`vercel.json` + `api/[ruta].js`) en producción; `server.js` (Express) en local. Ambos reenvían `/api/*` con `lib/reenviar.js` |
-| Backend | **En construcción** según [`docs/API.md`](docs/API.md). La versión de la hackatón (Supabase) queda como referencia en `supabase/` |
-| IA | **OpenRouter** (por defecto `google/gemini-3.8-flash`), código en `supabase/functions/api/ia.js` |
-| Mensajería | **Zavu** (WhatsApp), solo en hitos (1, 10, 50, 100…), código en `supabase/functions/api/avisos.js` |
+| Backend | **Express en Render** (`backend/`), contrato en [`docs/API.md`](docs/API.md). Base de datos Postgres en Supabase (`base-de-datos/`) |
+| IA | **OpenRouter** (por defecto `google/gemini-3.8-flash`), código en `backend/src/ia/ia.js` |
+| Mensajería | **Zavu** (WhatsApp), solo en hitos (1, 10, 50, 100…), código en `backend/src/ia/avisos.js` |
 
 ### La IA hace solo dos cosas
 
@@ -138,9 +138,12 @@ En este repo, `.env` (copia de `.env.example`) se usa para `SABERES_API` y para 
 ### Herramientas para el equipo
 
 ```bash
+npm run probar-flujo         # toca cada botón de la página en un Chrome sin ventana (modo simulado)
+npm run probar-recorrido     # recorrido completo contra el backend y un Postgres local (PRUEBA_DATABASE_URL)
 npm run probar-ia            # prueba los prompts de la IA contra OpenRouter
 npm run probar-certificado   # genera un PDF de prueba y valida su estructura
-node scripts/vigia-produccion.mjs   # ¿la página y el backend responden y corren lo último de main?
+npm run revisar-csp          # la CSP de vercel.json permite los scripts de la página
+npm run vigia                # ¿la página y el backend responden y corren lo último de main?
 ```
 
 ---
@@ -150,37 +153,62 @@ node scripts/vigia-produccion.mjs   # ¿la página y el backend responden y corr
 Una persona mayor participa **solo con WhatsApp**: manda un audio y nada más. El backend lo transcribe (ElevenLabs), un agente decide si está **enseñando algo** (guía) o **contando algo** (historia), y le responde con el link. Si el agente se equivocó, escribe **CAMBIAR**.
 
 - **Frontend (listo):** las guías con audio o video muestran el reproductor; Explorar y la portada revisan `/api/guias` cada 5 s y avisan «¡Nuevo curso!»; `/?guia=<id>` y `/?historia=<id>` abren esa guía o historia directo; en Enseñar, «Subir un audio o video» usa `POST /api/subir-curso`.
-- **Backend (lo arma el equipo de backend):** el webhook de Zavu, la transcripción y la subida. Código de referencia listo para reutilizar en [`backend-referencia/whatsapp/`](backend-referencia/whatsapp/README.md); el contrato, en [`docs/API.md`](docs/API.md).
+- **Backend (listo):** el webhook de Zavu (`backend/src/zavu.js`), la transcripción (`backend/src/cursos.js`) y la subida. El contrato, en [`docs/API.md`](docs/API.md).
 
 ## 📁 Estructura
 
+Cada carpeta tiene su README. Si busca algo, empiece aquí:
+
+| Busco… | Está en |
+|---|---|
+| La página que ve la gente (pantallas, estilos, voz) | `public/` |
+| El servidor, las rutas `/api/*`, pagos, WhatsApp | `backend/src/` |
+| La IA (ordenar guías, explicar, agentes, avisos) | `backend/src/ia/` |
+| Las tablas y sus cambios | `base-de-datos/migraciones/` |
+| Colores, letras, botones y el logo | `diseno/` |
+| El hogar 3D (`/hogar`) | `casa/` |
+| Pruebas de la página y de la IA | `pruebas/` |
+| Vigía de producción y revisión de la CSP | `herramientas/` |
+| Contrato de la API, WhatsApp, agentes, piloto | `docs/` |
+
 ```
-Cavarean/
-├─ server.js                    # desarrollo local: sirve la página y reenvía /api/*
-├─ vercel.json                  # producción: publica public/ y la función api/
-├─ api/[ruta].js                # (Vercel) reenvía /api/<ruta> al backend
-├─ lib/reenviar.js              # lógica común del reenvío (rutas permitidas, SABERES_API)
-├─ backend-referencia/whatsapp/ # cursos por WhatsApp y subida de archivos (para el backend)
-├─ public/
-│  ├─ index.html                # vistas para personas mayores y jóvenes
-│  ├─ estilos.css
-│  ├─ app.js                    # pantallas, voz, registro, guía paso a paso, enseñar
-│  ├─ certificados.js           # generación local del certificado PDF
-│  ├─ dibujos.js                # íconos, retratos e ilustraciones
-│  └─ mock.js                   # modo simulado (/?mock=1), imita el contrato de docs/API.md
-├─ supabase/                    # backend de la hackatón, solo como REFERENCIA
-│  ├─ functions/api/
-│  │  ├─ ia.js                  # IA: ordenar y explicar (OpenRouter) ← reutilizable
-│  │  └─ avisos.js              # "gracias" por WhatsApp en hitos (Zavu) ← reutilizable
-│  ├─ migrations/               # tablas, funciones y RLS
-│  └─ seed.sql                  # 5 guías precargadas y la cuenta de Rosa
-└─ scripts/
-   ├─ probar-ia.js              # pruebas de los prompts
-   └─ guias-ejemplo.json
-docs/
-├─ API.md                       # contrato que debe cumplir el backend
-├─ plan-completo-saberes.pdf
-└─ capturas/                    # pantallas para el README y las slides
+Caravean/
+├─ public/                 # LA PÁGINA (Vercel la publica tal cual)
+│  ├─ index.html           # todas las pantallas
+│  ├─ app.js               # pantallas, voz, registro, guía paso a paso, enseñar
+│  ├─ estilos.css          # estilos (siguen diseno/estandar/)
+│  ├─ mock.js              # modo simulado (/?mock=1), imita docs/API.md
+│  ├─ 404.html             # «Esta página no existe»
+│  ├─ legal.html           # condiciones de uso
+│  └─ hogar/               # el hogar 3D ya armado (sale de casa/)
+├─ api/[ruta].js           # (Vercel) reenvía /api/<ruta> al backend
+├─ lib/reenviar.js         # rutas permitidas y reenvío (Vercel y server.js)
+├─ server.js               # desarrollo local: sirve public/ y reenvía /api/*
+├─ vercel.json             # producción: cabeceras de seguridad (CSP) y caché
+├─ backend/                # EL SERVIDOR (Render, render.yaml)
+│  ├─ src/                 # servidor.js, sesión, acceso y pagos, zavu.js (WhatsApp)
+│  │  ├─ rutas/            # un archivo por grupo de rutas /api/*
+│  │  └─ ia/               # ia.js (OpenRouter), agentes.js, guias.js, avisos.js
+│  ├─ test/                # pruebas del backend (node --test)
+│  └─ scripts/migrar.js    # aplica base-de-datos/ sobre DATABASE_URL
+├─ base-de-datos/
+│  ├─ migraciones/         # tablas, funciones y RLS, en orden de fecha
+│  └─ datos-de-ejemplo.sql # guías precargadas y la cuenta de Rosa (--semilla)
+├─ diseno/
+│  ├─ estandar/            # el estándar de estilos (tokens.css) y su página en vivo (/estandar/)
+│  └─ marca/               # logos
+├─ casa/                   # código fuente del hogar 3D (npm run armar → public/hogar/)
+├─ pruebas/
+│  ├─ pagina/              # Chrome sin ventana: flujo, recorrido, compañía, libro…
+│  └─ ia/                  # prompts y agentes contra OpenRouter; casos/ con los resultados
+├─ herramientas/           # vigia-produccion.mjs y revisar-csp.js
+└─ docs/
+   ├─ API.md               # contrato entre la página y el backend
+   ├─ WHATSAPP.md, AGENTES.md
+   ├─ disenos/             # diseños aprobados (medición, soledad)
+   ├─ piloto/              # hoja de permiso para el piloto
+   ├─ capturas/            # pantallas para el README
+   └─ historia/            # documentos de la hackatón (ya no vigentes)
 ```
 
 ---

@@ -2,7 +2,7 @@
 // nunca va en las instrucciones del sistema, y un relato no puede cerrar su etiqueta (sin red)
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { explicarPaso, ordenarGuia, responderPregunta } from "../../supabase/functions/api/ia.js";
+import { explicarPaso, ordenarGuia, responderPregunta } from "../src/ia/ia.js";
 
 const original = globalThis.fetch;
 const llave = process.env.OPENROUTER_API_KEY;

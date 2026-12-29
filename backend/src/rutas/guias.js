@@ -1,5 +1,5 @@
 // SABERES · Guías: listar, buscar, explicar (IA), enseñar (IA), publicar y descartar
-import { explicarPaso, responderPregunta } from "../../../supabase/functions/api/ia.js";
+import { explicarPaso, responderPregunta } from "../ia/ia.js";
 import { filas, transaccion, una } from "../db.js";
 import { COLUMNAS_GUIA, aGuia, guardarGuia, guiasPublicadas } from "../guias.js";
 import { GRATIS, enGratis } from "../acceso.js";

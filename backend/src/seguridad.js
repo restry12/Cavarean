@@ -1,6 +1,6 @@
-// SABERES · Conecta los agentes (supabase/functions/api/agentes.js) con la base:
+// SABERES · Conecta los agentes (backend/src/ia/agentes.js) con la base:
 // guarda las alarmas, recuerda a quien intentó colar algo y arma la respuesta para la persona.
-import { MENSAJE_POLITICA, MENSAJE_RIESGO_PERSONA, crearGuia, detectar, limpiarEntrada, senales } from "../../supabase/functions/api/agentes.js";
+import { MENSAJE_POLITICA, MENSAJE_RIESGO_PERSONA, crearGuia, detectar, limpiarEntrada, senales } from "./ia/agentes.js";
 import { apartarGuiaDePrueba } from "./acceso.js";
 import { q, una } from "./db.js";
 import { ErrorAmable, falla, notaSegura, textoCorto } from "./util.js";

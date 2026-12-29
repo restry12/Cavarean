@@ -3,8 +3,8 @@
 Cumple el contrato de [`docs/API.md`](../docs/API.md): si este backend corre, la página funciona sin tocar el frontend.
 
 - **Node 20+ y Express**, con **Postgres** (Supabase u otro) por `DATABASE_URL`.
-- **IA:** OpenRouter, con el código de `supabase/functions/api/ia.js` (ordenar guías y lecciones, explicar pasos, responder dudas) y ElevenLabs (hablar y transcribir audios). Qué modelo hace cada cosa: [`docs/AGENTES.md`](../docs/AGENTES.md). Si la IA falla, siempre hay respaldo sin IA.
-- **WhatsApp:** Zavu, con `supabase/functions/api/avisos.js` (el "gracias" en hitos) y el webhook `POST /webhooks/zavu` (guías e historias por WhatsApp).
+- **IA:** OpenRouter, con el código de `backend/src/ia/ia.js` (ordenar guías y lecciones, explicar pasos, responder dudas) y ElevenLabs (hablar y transcribir audios). Qué modelo hace cada cosa: [`docs/AGENTES.md`](../docs/AGENTES.md). Si la IA falla, siempre hay respaldo sin IA.
+- **WhatsApp:** Zavu, con `backend/src/ia/avisos.js` (el "gracias" en hitos) y el webhook `POST /webhooks/zavu` (guías e historias por WhatsApp).
 - **Entrar con WhatsApp:** `pedir-codigo` manda un código de 6 números por WhatsApp (plantilla de autenticación de Zavu) y `verificar-codigo` lo revisa y entrega la sesión, o crea la cuenta pidiendo solo el nombre. Nombre + palabra clave (`registro`, `entrar`) quedan de respaldo.
 - **Sesión:** `registro`, `entrar` y `verificar-codigo` devuelven un token aleatorio de 32 bytes; en la base se guarda solo su hash (vence a los 180 días). La palabra clave se guarda con **scrypt**. Al navegador nunca vuelve ni la clave ni su hash.
 
@@ -69,12 +69,13 @@ Funciona en cualquier hosting de Node con ffmpeg (lo trae `ffmpeg-static`) y dis
 | `src/rutas/hogar.js` | `hogar`: lo que la persona enseñó, aprendió y contó, para *Tu hogar*. |
 | `src/rutas/indicadores.js` + `src/indicadores.js` | `admin-indicadores`: las cifras del dashboard del equipo. `src/ejemplo.js`: personas inventadas para mostrarlo. |
 | `src/rutas/lecciones.js` | Lecciones de vida: crear (IA), publicar, listar. |
+| `src/ia/` | La IA: `ia.js` (OpenRouter y ElevenLabs), `agentes.js` (clasificar, detectar temas delicados, revisar), `guias.js` (armar la guía), `avisos.js` (WhatsApp en hitos). |
 | `src/rutas/voz.js` | `voz` (opcional, con `?voz=ia`): texto → MP3 con OpenRouter, con caché en memoria. |
 | `src/rutas/subir.js` + `src/cursos.js` | `subir-curso`: ffmpeg → Storage + transcripción → guía en borrador. |
 | `src/zavu.js` | Webhook de WhatsApp con firma. Pendientes y mensajes vistos en la base. |
 | `src/errores.js` + `src/rutas/errores.js` | `error`: limpia, agrupa y guarda lo que le falla a la gente y al servidor (tabla `errores`). |
 | `src/media.js` | Supabase Storage (o carpeta local en desarrollo). |
-| `scripts/migrar.js` | Aplica `supabase/migrations/*.sql` (y `seed.sql`) una sola vez cada una. |
+| `scripts/migrar.js` | Aplica `base-de-datos/migraciones/*.sql` (y `base-de-datos/datos-de-ejemplo.sql` con `--semilla`) una sola vez cada una. |
 
 ## Límites
 
@@ -107,7 +108,7 @@ Para que alguien de afuera vea solo los indicadores (una municipalidad, un socio
 
 - **Errores:** lo que le falla a la gente y al servidor se ve en el panel → *Errores* (ver `docs/API.md`, *Errores*). Nunca queda lo que la persona dijo.
 - **Versión:** `GET /salud` responde `{ ok, version }` y `GET <la página>/api/version` responde `{ version }`: el commit que corre cada uno. Los ponen Render (`RENDER_GIT_COMMIT`) y Vercel (`VERCEL_GIT_COMMIT_SHA`). Si la página responde `null`: Vercel → *Settings → Environment Variables* → activar *Automatically expose System Environment Variables*.
-- **Vigía:** `node scripts/vigia-produccion.mjs` (desde la raíz) dice si la página, el backend y las guías responden y si corren lo último de `main`. Un cambio nuevo tiene 30 minutos para publicarse. GitHub lo corre 31 minutos después de cada subida a `main` y cada pocas horas (`.github/workflows/vigia.yml`): si algo está mal, la tarea queda en rojo.
+- **Vigía:** `npm run vigia` (desde la raíz) dice si la página, el backend y las guías responden y si corren lo último de `main`. Un cambio nuevo tiene 30 minutos para publicarse. GitHub lo corre 31 minutos después de cada subida a `main` y cada pocas horas (`.github/workflows/vigia.yml`): si algo está mal, la tarea queda en rojo.
 
 ## Que no se duerma
 

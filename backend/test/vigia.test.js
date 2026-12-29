@@ -1,11 +1,11 @@
-// scripts/vigia-produccion.mjs contra una producción y un GitHub de mentira (sin red ni base)
+// herramientas/vigia-produccion.mjs contra una producción y un GitHub de mentira (sin red ni base)
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import http from "node:http";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const SCRIPT = fileURLToPath(new URL("../../scripts/vigia-produccion.mjs", import.meta.url));
+const SCRIPT = fileURLToPath(new URL("../../herramientas/vigia-produccion.mjs", import.meta.url));
 const [NUEVO, MEDIO, VIEJO, RAMA] = ["a", "b", "c", "d"].map((x) => x.repeat(40));
 
 // main: NUEVO (une RAMA) → MEDIO → VIEJO. minutos: hace cuánto se subió NUEVO; MEDIO y RAMA son de hace días
