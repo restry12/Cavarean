@@ -120,6 +120,7 @@ Uno por (`guiaId`, `propietarioClave`). `propietarioClave` es `usuario:<id>` (co
 | `POST /api/responder` | **obligatoria** | **sí** |
 | `POST /api/voz` | — | opcional |
 | `POST /api/salir` | **obligatoria** | no |
+| `POST /api/condiciones` | **obligatoria** (también sin pago) | no |
 | `GET /api/cuenta` | **obligatoria** | no |
 | `POST /api/perfil` | **obligatoria** | no |
 | `GET /api/mis-datos` | **obligatoria** | no |
@@ -151,7 +152,8 @@ Entra solo quien tiene un pago registrado por el equipo (`usuarios.estado_acceso
 - Sesiones: 30 días que se renuevan con el uso. En un aparato compartido (`compartido: true` al entrar) la sesión se cierra tras 30 minutos sin uso. `POST /api/salir` borra la sesión en la base.
 
 ### Cuenta de la persona
-- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`, `medicion`).
+- `GET /api/cuenta` → Usuario (con `estadoAcceso`, `accesoHasta`, `consentimiento`, `mostrarDatos`, `medicion`, `condiciones`: la versión de las condiciones de uso que aceptó, o `null`).
+- `POST /api/condiciones` `{ version }` → `{ ok, condiciones }`. La persona marcó «Leí y acepto»: se guarda la versión, la fecha y que fue en la página. Si `version` no es la vigente (`CONDICIONES_VIGENTES` en `backend/src/acceso.js`), `400` con `vigente`. Mientras la cuenta no tenga la versión vigente, la página muestra la casilla al entrar y WhatsApp no publica sus audios hasta que responda ACEPTO.
 - `POST /api/perfil` `{ nombre?, comuna?, edad?, oficio?, sueno?, saberes?, mostrarDatos? }` → Usuario. El teléfono no se cambia aquí (es su forma de entrar).
 - `POST /api/cambiar-clave` `{ clave }` → `{ ok }`. Mínimo 4 letras y no de las fáciles de adivinar (`backend/src/palabras.js`): `400` con `campo: "clave"`. Cierra la sesión en los demás aparatos.
 - `GET /api/mis-datos` → todo lo que se guarda de la persona, en un JSON descargable (derecho de acceso y portabilidad). Sin hashes, tokens ni datos de otras personas. Máximo 10 por hora. **Si se agrega una tabla con `usuario_id`, va también en `backend/src/rutas/datos.js`** (lo exige `test/privacidad.test.js`).

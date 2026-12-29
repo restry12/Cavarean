@@ -316,7 +316,7 @@ const FALLAS = [
 const servidores = [];
 async function comoAna(p) {
   await p.ir('/', { listo: false });
-  await p.v(`localStorage.clear(); localStorage.setItem('saberes-sesion', JSON.stringify({ id: 'u-ana', nombre: 'Ana Pérez', token: 't-ana' })); true`);
+  await p.v(`localStorage.clear(); localStorage.setItem('saberes-sesion', JSON.stringify({ id: 'u-ana', nombre: 'Ana Pérez', token: 't-ana', condiciones: '2026-12' })); true`);
   await p.send('Page.navigate', { url: 'about:blank' });
   await p.ir('/', { listo: false });
   if (!await p.hasta(`__t.P() === 'inicio' && !!document.querySelector('#c-escribir').onsubmit`, 6000)) throw new Error('no abrió Mi inicio');

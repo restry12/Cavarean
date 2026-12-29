@@ -26,6 +26,8 @@ const COMO_PAGAR = [
 const pasosDePago = (cambiar) => cambiar
   ? [COMO_PAGAR[0].replace('«Ir a pagar»', '«Inscribir mi tarjeta»'), COMO_PAGAR[1]]
   : COMO_PAGAR;
+// Condiciones de uso: la misma versión que CONDICIONES_VIGENTES en backend/src/acceso.js
+const CONDICIONES = '2026-12';
 // Correo para avisar el pago (null: no se muestra). Con WHATSAPP_NUMERO, también se ofrece escribir por WhatsApp.
 const CONTACTO_PAGO = null;
 
@@ -1431,6 +1433,7 @@ function abrir(idPedido, argsPedidos = {}, { desdeVolver = false, navegador = fa
       anotarNavegador(id, args, false);
       irA(id, pantallaActual.seccion);
     } else irAPantalla(id, args, { navegador });
+    if (faltanCondiciones(id)) await pedirCondiciones(g);
     if (ENTRADAS[id]) await ENTRADAS[id](g, args);
   });
 }
@@ -1662,6 +1665,48 @@ async function leerInvitacionDelLink() {
 function alCerrarAviso(d, limpiar) {
   const alCerrar = () => { if (d.open) return; d.removeEventListener('close', alCerrar); limpiar(); };
   d.addEventListener('close', alCerrar);
+}
+
+/* =========================================================
+   Condiciones de uso: «Leí y acepto», una vez por versión
+   Aparece al entrar a cualquier pantalla con cuenta (nueva o de antes). Sin aceptar no se sigue: «Salir» cierra la sesión.
+   ========================================================= */
+const faltanCondiciones = (id) => !!usuario?.token && usuario.condiciones !== CONDICIONES && id !== 'sin-acceso';
+function pedirCondiciones(g) {
+  const d = $('#dlg-condiciones');
+  if (!d || typeof d.showModal !== 'function') return Promise.resolve();
+  const puntos = [
+    'Si publica una guía o una historia, se muestra con <strong>su nombre y su voz</strong>. La puede borrar cuando quiera.',
+    `El plan pagado cuesta <strong>${PRECIO_MENSUAL} al mes</strong>. Una vez pagado, el mes no se devuelve. Nunca lo pasamos a un plan pagado sin que usted lo decida.`,
+    '<strong>Nunca le pedimos</strong> su tarjeta ni su palabra clave por WhatsApp ni por teléfono.'
+  ];
+  $('#dlg-condiciones-lista').innerHTML = puntos.map(p => `<li>${p}</li>`).join('');
+  const casilla = $('#dlg-condiciones-acepto'), error = $('#dlg-condiciones-error'), si = $('#dlg-condiciones-si');
+  casilla.checked = false;
+  error.hidden = true;
+  return new Promise((listo) => {
+    const decir = (t) => { error.textContent = t; error.hidden = false; hablar(t).catch(() => {}); };
+    const noCerrar = (e) => e.preventDefault();   // Esc no la cierra: hay que aceptar o salir
+    const limpiar = () => { d.removeEventListener('cancel', noCerrar); $('#dlg-condiciones-form').onsubmit = null; $('#dlg-condiciones-salir').onclick = null; casilla.onchange = null; };
+    d.addEventListener('cancel', noCerrar);
+    casilla.onchange = () => { if (casilla.checked) error.hidden = true; };
+    $('#dlg-condiciones-salir').onclick = () => { limpiar(); d.close(); listo(); salirDeVerdad(); };
+    $('#dlg-condiciones-form').onsubmit = async (e) => {
+      e.preventDefault();
+      if (!casilla.checked) return decir('Para seguir, marque la casilla «Leí y acepto».');
+      si.disabled = true;
+      const r = await post('/api/condiciones', { version: CONDICIONES }).catch(() => null);
+      si.disabled = false;
+      if (!r || r.error) return decir(r?.error || 'No pude guardar su respuesta. Revise su conexión y toque «Seguir» otra vez.');
+      if (usuario) { usuario.condiciones = r.condiciones || CONDICIONES; guardarSesion(); }
+      limpiar();
+      d.close();
+      listo();
+    };
+    if (!d.open) d.showModal();
+    casilla.focus();
+    hablar(`Antes de seguir, lo importante. ${$('#dlg-condiciones-lista').textContent.replace(/\s+/g, ' ')} Si está de acuerdo, marque la casilla «Leí y acepto» y toque «Seguir».`).catch(() => {});
+  }).then(() => vigente(g));
 }
 
 function quieroEmpezar() {
@@ -3362,6 +3407,8 @@ async function flujoTransicion(g) {
   // Solo el botón (y la voz): escribir aquí no aporta
   await elegir([{ texto: 'Ir a mi inicio', clase: 'btn-s', icono: 'next', despues: true, valor: true, voz: ['inicio', 'vamos', 'si', 'ya', 'dale', 'listo', 'ir'] }], { sinCampo: true });
   irAPantalla('inicio');
+  // Aquí se llega sin pasar por abrir(): la casilla de las condiciones se pide igual
+  if (faltanCondiciones('inicio')) await pedirCondiciones(g);
   await flujoInicio(g);
 }
 
